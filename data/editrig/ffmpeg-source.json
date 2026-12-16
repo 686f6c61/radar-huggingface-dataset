@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "rigstudio/ffmpeg-source",
+  "renamed_at": "2026-12-16T09:52:08.703Z",
   "benchmarks": [],
   "sources": []
 }

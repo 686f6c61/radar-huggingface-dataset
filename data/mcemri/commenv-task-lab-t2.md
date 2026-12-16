@@ -2,96 +2,95 @@
 
 ## Resumen
 
-commenv-task-lab-t2 es un checkpoint de investigación publicado por mcemri, derivado de Qwen3-4B y entrenado con aprendizaje por refuerzo (GRPO) para experimentar con un entorno de comunicación multiagente. El escenario concreto es un ajuste de hiperparámetros colaborativo: tres copias del modelo deben seleccionar, de forma coordinada, la mejor combinación de tres ajustes sobre una red pequeña (FCNet), a partir de 27 combinaciones posibles extraídas de tablas de barrido de Syne Tune. Cada agente dispone de resultados parciales y debe compartir información por un tablero común durante un máximo de seis turnos.
+`mcemri/commenv-task-lab-t2` es un conjunto de checkpoints de investigación derivados de Qwen/Qwen3-4B, entrenados mediante aprendizaje por refuerzo (GRPO) para que tres instancias del modelo colaboren como un equipo en una tarea de optimización de hiperparámetros. El escenario consiste en tres copias del modelo que deben ajustar conjuntamente una red neuronal pequeña: cada agente dispone de 3 resultados iniciales de combinaciones de hiperparámetros (extraídos de las tablas de barrido de FCNet del repositorio Syne Tune) y puede entrenar hasta 3 combinaciones más, una por turno, comunicándose con los otros dos agentes a través de un tablero compartido durante un máximo de seis turnos para identificar la mejor combinación.
 
-El modelo parte del checkpoint final de mcemri/commenv-e1-t2-combined (entrenado previamente con puzles lógicos divididos, primero en solitario y luego en equipo) y se somete a 30 pasos adicionales de RL. Sobre 400 rondas reservadas, la tasa de acierto al nombrar la mejor combinación pasa del 15 % inicial al 39 %, 54 % y 60 % tras 10, 20 y 30 pasos, respectivamente; la coincidencia de los tres agentes en la respuesta correcta alcanza el 58 % (frente al 10 % de partida).
+El modelo parte del checkpoint final de `mcemri/commenv-e1-t2-combined` (entrenado previamente en puzles lógicos divididos, primero en solitario y luego en equipo) y se somete a 30 pasos adicionales de RL. En 400 rondas reservadas, la precisión al nombrar la mejor combinación pasa del 15% inicial al 39%, 54% y 60% tras 10, 20 y 30 pasos respectivamente; la tasa de equipos donde los tres agentes aciertan sube del 10% al 58%.
 
-Es relevante como artefacto de investigación sobre coordinación y comunicación en sistemas multiagente con modelos pequeños, no como modelo de propósito general. El autor lo describe explícitamente como "checkpoints de investigación, no un producto", y advierte de que parte de la mejora puede deberse al conocimiento de las tablas de barrido subyacentes más que a una capacidad genuina de reparto de trabajo.
+Es relevante como artefacto de investigación sobre comunicación y coordinación multiagente en modelos de lenguaje, no como producto listo para producción. La model card advierte explícitamente que son checkpoints de investigación y que parte de la mejora proviene de conocer las tablas de barrido empleadas, no solo de la capacidad de coordinación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B); ajuste con RL (GRPO) |
-| Parametros totales | 4 000 millones (aproximado, segun el modelo base Qwen3-4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-4B) |
+| Parametros totales | 4B (modelo base Qwen3-4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors en precision completa del export) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (carpetas export/global_step_{10,20,30}/policy); checkpoints del entrenador en 4 shards |
+| Formato de pesos | safetensors (Transformers) en `export/global_step_{10,20,30}/policy` (8,8 GB cada uno); checkpoints del trainer en `ckpt/global_step_{10,20,30}` (4 shards, 22,5 GB cada uno) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B, un transformer decoder-only de aproximadamente 4 000 millones de parámetros. Sobre ese modelo base, el autor aplica un ajuste fino con aprendizaje por refuerzo mediante GRPO (Group Relative Policy Optimization) durante 30 pasos, partiendo del checkpoint final de mcemri/commenv-e1-t2-combined. El entorno de entrenamiento es un juego cooperativo de selección de hiperparámetros: tres instancias del modelo (los tres agentes de un equipo) deben identificar la mejor de 27 combinaciones de tres ajustes, con resultados reales tomados de las tablas de barrido de FCNet del repositorio blackbox de Syne Tune.
+La arquitectura subyacente es la de Qwen/Qwen3-4B, un transformer decoder-only de 4.000 millones de parámetros. El entrenamiento añadido consiste en 30 pasos de GRPO (Group Relative Policy Optimization) sobre un entorno multiagente simulado: tres copias del modelo colaboran en una tarea de selección de hiperparámetros. Cada ronda presenta 27 combinaciones de tres ajustes extraídas de las tablas de barrido de FCNet (Syne Tune blackbox repository), de modo que evaluar una combinación es una consulta a tabla. Cada agente recibe 3 resultados iniciales y puede evaluar 3 combinaciones más (una por turno); solo el agente que ejecuta una combinación ve su resultado. Los agentes se comunican mediante un tablero compartido durante hasta seis turnos y cada uno debe nombrar la mejor combinación.
 
-Cada agente arranca con 3 resultados y puede probar hasta 3 combinaciones adicionales, una por turno; solo el agente que ejecuta una combinación ve su resultado. Los agentes se comunican por un tablero compartido durante un máximo de seis turnos y cada uno debe nombrar la mejor combinación al final. El entrenamiento se realizó sobre rondas construidas a partir de cuatro tablas de barrido, y la evaluación se hizo sobre 400 rondas reservadas pero derivadas de las mismas tablas. El autor señala dos caveats técnicos: una regla fija ajustada sobre las rondas de entrenamiento ya acierta el 39 % de las rondas reservadas sin ejecutar nada, y el equipo no aprendió a dividir el trabajo (sus nueve ejecuciones cubren de media 4,5 combinaciones no probadas distintas).
+El punto de partida es el checkpoint final de `mcemri/commenv-e1-t2-combined`, entrenado previamente en puzles lógicos divididos, primero en solitario y después en equipo. La model card señala dos caveats importantes: las rondas de evaluación reservadas son nuevas pero se construyen con las mismas cuatro tablas de barrido que las de entrenamiento (una regla fija ajustada sobre las rondas de entrenamiento acierta el 39% sin ejecutar nada), y en 400 rondas generadas con tablas nunca vistas (NAS-Bench-201, elecciones de arquitectura) la precisión pasa del 21% al 45%. Además, el equipo no aprendió a dividir el trabajo: sus nueve ejecuciones cubren de media 4,5 combinaciones distintas no probadas. Veinte pasos adicionales (global_step 40 y 50) no mejoraron el resultado: 58% y 60% en las rondas reservadas, 44% y 42% en las tablas no vistas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, heredados de Qwen3-4B.
-- Coordinación multiagente mediante un tablero de comunicación compartido (hasta seis turnos).
-- Selección de la mejor combinación de hiperparámetros en un espacio discreto de 27 opciones, a partir de resultados parciales observados.
-- Razonamiento con información parcial y asimétrica: cada agente solo ve los resultados de las combinaciones que él mismo ejecuta.
-- Capacidad de nombrar una respuesta final consensuada (los tres agentes deben indicar la mejor combinación).
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Capacidades de agente autónomo general: no documentadas; el entrenamiento está acotado al entorno descrito.
-- Capacidades multilingües: no disponibles.
-- Modo thinking, visión o audio: no documentados.
+- Generación de texto y razonamiento heredados de Qwen3-4B (capacidades del base model, no evaluadas específicamente en esta ficha).
+- Coordinación multiagente mediante un tablero compartido: tres instancias del modelo negocian y comparten información sobre resultados de experimentos.
+- Selección de hiperparámetros en tareas de barrido tabular (FCNet, NAS-Bench-201): el modelo propone y evalúa combinaciones y nombra la mejor.
+- Razonamiento multi-turno acotado a seis turnos de conversación en el tablero compartido.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada (heredado potencialmente de Qwen3-4B, no verificado para estos checkpoints).
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible explícitamente para estos checkpoints; el base model Qwen3-4B lo soporta.
 
 ## Casos de uso
 
-- Investigación en comunicación multiagente: usar el checkpoint como referencia para estudiar cómo emerge (o no) el reparto de trabajo entre agentes LLM en tareas cooperativas con información asimétrica, comparando los checkpoints de los pasos 10, 20 y 30.
-- Estudio de optimización de hiperparámetros colaborativa: reproducir el entorno de selección entre 27 combinaciones sobre tablas de Syne Tune y evaluar estrategias de exploración y explotación de los agentes.
-- Análisis de robustez de GRPO en modelos pequeños: comparar la curva de acierto (15 % → 39 % → 54 % → 60 %) con la línea base de una regla fija (39 %) para aislar cuánto del rendimiento proviene del aprendizaje frente al conocimiento previo de las tablas.
-- Evaluación de protocolos de comunicación: modificar el número de turnos, el tamaño del tablero o las reglas de compartición y medir el impacto en la tasa de acierto del equipo.
-- Reproducción de experimentos académicos: cargar los checkpoints exportados en formato Transformers para replicar los resultados publicados en rondas reservadas.
-- Docencia y divulgación sobre RL con LLM: emplear un escenario acotado y verificable (tablas de resultados reales) para explicar GRPO, recompensas y coordinación entre agentes.
-- Base para ajustes posteriores: continuar el entrenamiento desde los checkpoints del entrenador (con estado del optimizador) para explorar otras tareas de comunicación.
+- Investigación en coordinación multiagente: usar los tres checkpoints exportados como política de agentes en un entorno de tablero compartido para estudiar protocolos de comunicación, división del trabajo y consenso, comparando con la línea base sin entrenamiento RL (15% de acierto frente al 60%).
+- Estudio de generalización en RL: evaluar los checkpoints en tablas de barrido no vistas (NAS-Bench-201) para medir cuánto del rendimiento proviene de memorizar las tablas de entrenamiento frente a la capacidad real de coordinación (45% frente al 39% de una regla fija).
+- Reproducción de experimentos de GRPO: los checkpoints del trainer (`ckpt/global_step_{10,20,30}`, con estado del optimizador) permiten continuar el entrenamiento y reproducir la curva de aprendizaje reportada (15% → 39% → 54% → 60%).
+- Análisis de eficiencia de muestreo en equipos de agentes: medir cuántas combinaciones distintas cubren las nueve ejecuciones del equipo (4,5 de media) para diagnosticar fallos de división del trabajo y diseñar recompensas que la fomenten.
+- Benchmark de comunicación emergente: comparar el comportamiento de estos checkpoints con el modelo base Qwen3-4B sin ajuste en el mismo entorno para aislar el efecto del entrenamiento RL sobre el protocolo de comunicación en el tablero.
+- Docencia y divulgación sobre RL multiagente: servir como ejemplo reproducible y de tamaño manejable (4B) de un pipeline completo de GRPO con recompensa basada en tareas de optimización tabular.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Inicial | Paso 10 | Paso 20 | Paso 30 |
-|---|---|---|---|---|
-| Agentes que nombran la mejor combinacion (400 rondas reservadas) | 15 % | 39 % | 54 % | 60 % |
-| Equipos en los que los tres agentes aciertan | 10 % | no disponible | no disponible | 58 % |
-| Linea base: regla fija ajustada en entrenamiento | 39 % | — | — | — |
+| Metrica | Antes del run | Step 10 | Step 20 | Step 30 | Step 40 | Step 50 |
+|---|---|---|---|---|---|---|
+| Acierto al nombrar la mejor combinacion (400 rondas reservadas, mismas tablas) | 15% | 39% | 54% | 60% | 58% | 60% |
+| Equipos donde los tres agentes aciertan (mismas tablas) | 10% | no disponible | no disponible | 58% | no disponible | no disponible |
+| Acierto en 400 rondas con tablas no vistas (NAS-Bench-201) | 21% | no disponible | no disponible | 45% | 44% | 42% |
+| Regla fija ajustada en entrenamiento, sin ejecutar nada (mismas tablas) | 39% | — | — | — | — | — |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan 8,8 GB por checkpoint exportado; en precisión completa (fp16/bf16) se requiere aproximadamente 8-9 GB de VRAM, más overhead de activaciones y caché KV.
-- GPU recomendadas: A100, H100 o L40S para inferencia en fp16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para fp16 en contextos moderados.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 12-16 GB de VRAM en fp16; en cuantización de 8 bits o 4 bits cabría en GPUs de 8-12 GB (no se publican variantes cuantizadas).
-- Opciones de despliegue: Transformers (carga documentada con `AutoModelForCausalLM` y `AutoTokenizer` desde el subfolder `export/global_step_30/policy`); vLLM, llama.cpp, Ollama o TGI no están documentados para este checkpoint, aunque al ser un modelo Transformers estándar deberían ser compatibles previa conversión.
-- Almacenamiento: el repositorio completo ocupa 98,9 GB (incluye checkpoints del entrenador de 22,5 GB por paso); para inferencia basta con descargar la carpeta `export/global_step_N/policy` (8,8 GB).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: los pesos exportados ocupan 8,8 GB en safetensors (precisión del export, probablemente bf16 para 4B parámetros). En cuantización de 4 bits cabría en torno a 2,5-3 GB, aunque no se distribuyen versiones cuantizadas oficiales.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 4090 24 GB para inferencia en precisión completa del export; para el entrenamiento con estado del optimizador (22,5 GB por checkpoint en 4 shards) se recomienda al menos una GPU de 40 GB.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en GPUs de 12-16 GB si se cuantiza a 4/8 bits con herramientas de la comunidad (no verificadas para este checkpoint).
+- Opciones de despliegue: Transformers (`AutoModelForCausalLM.from_pretrained` con `subfolder="export/global_step_30/policy"`) es el método documentado. vLLM, llama.cpp, Ollama y TGI no están verificados en la información proporcionada, aunque al ser pesos safetensors de Qwen3-4B deberían ser compatibles con vLLM y TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| commenv-task-lab-t2 | ~4 000 M | no disponible | GRPO sobre Qwen3-4B, entorno multiagente | Apache-2.0 | Hugging Face (mcemri) |
-| Qwen/Qwen3-4B (base) | ~4 000 M | no disponible en la informacion | Preentrenamiento + post-entrenamiento general | Apache-2.0 | Hugging Face (Qwen) |
-| mcemri/commenv-e1-t2-combined (predecesor) | ~4 000 M | no disponible | RL sobre puzles logicos divididos, solo y en equipo | Apache-2.0 (segun model card del autor) | Hugging Face (mcemri) |
+| mcemri/commenv-task-lab-t2 (step 30) | 4B | no disponible | 60% en tablas vistas, 45% en no vistas | Apache-2.0 | Hugging Face, checkpoints de investigación |
+| Qwen/Qwen3-4B (base) | 4B | no disponible | no evaluado en esta tarea; punto de partida del entrenamiento | Apache-2.0 | Hugging Face |
+| mcemri/commenv-e1-t2-combined (checkpoint previo) | 4B | no disponible | 15% en tablas vistas antes de este run; 21% en no vistas | Apache-2.0 | Hugging Face |
+| Regla fija ajustada en entrenamiento | — | — | 39% en tablas vistas sin ejecutar nada | — | — |
 
-No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada. La comparación relevante es interna: el checkpoint del paso 30 frente al estado inicial (15 % → 60 % de acierto) y frente a la regla fija (39 %).
+No se dispone de datos de modelos comparables de la misma categoría (RL multiagente sobre Qwen3-4B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación, no un producto: el propio autor lo declara explícitamente; no está pensado para uso en producción general.
-- Sesgo de evaluación: las rondas reservadas se construyen a partir de las mismas cuatro tablas de barrido que las de entrenamiento; una regla fija ya alcanza el 39 %, por lo que parte de la mejora puede deberse al conocimiento de las tablas y no a la capacidad de coordinación.
-- No hay evidencia de reparto de trabajo: las nueve ejecuciones del equipo cubren de media 4,5 combinaciones no probadas distintas, lo que sugiere que los agentes no dividen eficazmente la exploración.
-- Alcance muy restringido: el ajuste está acotado a un único entorno (selección entre 27 combinaciones de tres ajustes sobre FCNet); no hay garantía de transferencia a otras tareas de coordinación.
-- Riesgo de alucinación: no evaluado en la información disponible; al derivar de un LLM generativo, persiste el riesgo inherente en cualquier uso fuera del entorno entrenado.
-- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto específica de este checkpoint.
-- Licencia: Apache-2.0 permite uso comercial, pero al tratarse de un artefacto de investigación sin validación externa, su uso en producción no está respaldado por el autor.
-- Tamaño del repositorio: 98,9 GB en total; es necesario seleccionar el subfolder correcto para evitar descargas innecesarias.
+- Checkpoints de investigación, no un producto: la model card lo indica explícitamente; no están pensados para uso en producción.
+- Sesgo de las tablas de entrenamiento: las rondas reservadas usan las mismas cuatro tablas de barrido que las de entrenamiento; una regla fija sin ejecutar nada acierta el 39%, por lo que parte de la mejora reportada (60%) proviene de conocer las tablas, no de coordinación real.
+- Generalización limitada: en tablas no vistas (NAS-Bench-201) el acierto cae al 45% (frente al 21% inicial), muy por debajo del 60% en tablas vistas.
+- El equipo no aprende a dividir el trabajo: las nueve ejecuciones cubren de media solo 4,5 combinaciones distintas no probadas, lo que indica redundancia en la exploración.
+- Saturación del entrenamiento: veinte pasos adicionales (40 y 50) no mejoran el rendimiento e incluso lo degradan ligeramente en tablas no vistas (44% y 42%).
+- Riesgo de alucinación: no evaluado en la información proporcionada; al ser un modelo de 4B ajustado con RL sobre una tarea concreta, no se garantiza el comportamiento fuera del entorno de entrenamiento.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo es un artefacto de investigación sin garantías de calidad.
+- Idiomas soportados: no disponibles; la tarea de entrenamiento es en inglés (tablero compartido y consignas), por lo que el comportamiento multilingüe no está verificado.
+- Los archivos `trainer_state.pt` no están incluidos en los checkpoints del trainer, lo que puede complicar la reanudación exacta del entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mcemri/commenv-task-lab-t2
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Checkpoint predecesor: https://huggingface.co/mcemri/commenv-e1-t2-combined
-- Repositorio Syne Tune (tablas de barrido FCNet, blackbox): no se proporciona enlace directo en la información disponible.
+- [Hugging Face: mcemri/commenv-task-lab-t2](https://huggingface.co/mcemri/commenv-task-lab-t2)
+- [Modelo base: Qwen/Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B)
+- [Checkpoint previo: mcemri/commenv-e1-t2-combined](https://huggingface.co/mcemri/commenv-e1-t2-combined)
+- [Syne Tune blackbox repository (tablas de barrido FCNet)](https://github.com/automl/SyneTune) (referenciado en la model card)

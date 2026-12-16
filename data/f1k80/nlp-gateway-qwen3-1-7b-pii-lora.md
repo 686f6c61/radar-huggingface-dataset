@@ -2,107 +2,114 @@
 
 ## Resumen
 
-El modelo `F1k80/nlp-gateway-qwen3-1.7b-pii-lora` es un adaptador LoRA de extracción de datos personales (PII) construido sobre el modelo base Qwen3-1.7B, desarrollado por el autor independiente F1k80. Su función es identificar y extraer menciones literales de entidades sensibles —PERSON, EMAIL, PHONE, ADDRESS, CASE_REF y FINANCIAL_ID— en texto en inglés, árabe y mezcla de ambos idiomas, devolviendo objetos JSON con los campos type, text y occurrence. No es un servicio de anonimización autónomo, sino un componente dentro de una pasarela de atención al cliente de un supuesto comercio minorista ficticio.
+`nlp-gateway-qwen3-1.7b-pii-lora` es un adaptador LoRA de PEFT entrenado sobre el modelo base Qwen/Qwen3-1.7B para la extracción literal de entidades personales (PERSON, EMAIL, PHONE, ADDRESS, CASE_REF y FINANCIAL_ID) en inglés, árabe y texto mixto. Lo desarrolla el usuario F1k80 como componente de una pasarela local de atención al cliente para un minorista ficticio, y no como servicio de anonimización autónomo. El adaptador devuelve objetos JSON con los campos type, text y occurrence, y está pensado para integrarse en un flujo más amplio con detección basada en reglas, mapeo de slots por caso y validación de respuestas.
 
-El adaptador se entrenó con QLoRA en cuantización NF4, rango 16 y alpha 32, durante una época sobre un corpus de 1937 elementos de entrenamiento (3874 vistas de prompt) y 300 de desarrollo. Los datos proceden de ventanas sintéticas de PII financiera en inglés (Gretel) y de ventanas en árabe (Sitr), complementadas con plantillas de mensajes de un dominio de equipo ficticio. El resultado medido es una mejora sustancial del micro F1 frente al modelo base en la tarea de extracción, especialmente en inglés.
+El modelo es relevante porque aborda un caso de uso muy concreto y sensible en producción: detectar datos personales en conversaciones bilingües de soporte antes de que salgan del entorno local. Con solo 1.700 millones de parámetros en el modelo base y un adaptador de aproximadamente 17,4 millones de parámetros entrenables, el coste de despliegue es bajo y permite ejecución en GPU de consumo. La licencia Apache 2.0 y el formato safetensors facilitan su integración en pipelines existentes.
 
-La relevancia del adaptador radica en su enfoque acotado: en lugar de prometer una solución integral de privacidad, se presenta como una pieza evaluada con un benchmark congelado de 100 casos y 180 turnos, con métricas A/B reproducibles. Es un ejemplo de adaptación PEFT de bajo coste (17,4 millones de parámetros entrenables) para una tarea de cumplimiento normativo concreta, con licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB.
+El adaptador se entrenó con QLoRA en NF4, rango 16 y alpha 32, sobre un corpus de 1.937 elementos de entrenamiento (3.874 vistas de prompt) y 300 de desarrollo, con una longitud de secuencia de 1.536 tokens. Los resultados medidos muestran una mejora sustancial en la extracción exacta de spans tipados respecto al modelo base, aunque el rendimiento en árabe sigue siendo limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible (el adaptador entrena 17.432.576 parámetros; el base Qwen3-1.7B ronda los 1.700 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (presupuesto de secuencia de entrenamiento: 1536 tokens) |
-| Tipos de cuantizacion | Entrenado con QLoRA en NF4; el adaptador es compatible con los formatos que admita el base (no detallado) |
-| Idiomas soportados | Inglés (en) y árabe (ar), incluida mezcla de ambos |
+| Arquitectura | Qwen3 (transformer decoder-only) con adaptador LoRA acoplado mediante PEFT |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B); adaptador LoRA con 17.432.576 parámetros entrenables |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada; el entrenamiento usó un presupuesto de secuencia de 1.536 tokens |
+| Tipos de cuantizacion | QLoRA NF4 durante el entrenamiento; el adaptador es compatible con cuantizaciones del modelo base (no se detallan en la información) |
+| Idiomas soportados | inglés (en), árabe (ar) y texto mixto inglés-árabe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT LoRA); requiere los pesos del modelo base Qwen/Qwen3-1.7B en revisión 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen/Qwen3-1.7B en la revisión concreta `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`, un transformer decoder-only de la familia Qwen3. El entrenamiento emplea PEFT con QLoRA: cuantización NF4 del modelo base, rango LoRA 16, alpha 32, una época, presupuesto de secuencia de 1536 tokens y 243 pasos de optimizador reales. Solo se entrenan 17.432.576 parámetros, lo que mantiene el coste computacional muy bajo y permite distribuir únicamente el adaptador (0,1 GB de repositorio).
+El modelo es un adaptador LoRA de bajo rango (rango 16, alpha 32) entrenado con QLoRA en cuantización NF4 sobre el modelo base Qwen3-1.7B, fijado a la revisión `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`. El entrenamiento se realizó durante 1 época con un presupuesto de secuencia de 1.536 tokens, 243 pasos de optimizador reales y 17.432.576 parámetros entrenables. La pérdida de entrenamiento fue de 0,04333 y la de validación de 0,03494.
 
-El corpus combina ventanas filtradas de PII financiera sintética en inglés del dataset `gretelai/synthetic_pii_finance_multilingual`, ventanas en árabe de `mabahboh/sitr-arabic-pii` y mensajes de plantilla de un dominio de equipo ficticio. La pérdida de entrenamiento fue de 0,04333 y la de validación de 0,03494. La evaluación se realizó sobre un benchmark congelado de 100 casos y 180 turnos con decodificación restringida y prompt versionado; el A/B mantiene fijos base, prompt, decodificación y casos, variando solo la activación del adaptador. No se menciona RLHF ni DPO; el ajuste es supervisado sobre la tarea de extracción.
+El corpus combina tres fuentes: ventanas filtradas en inglés del dataset `gretelai/synthetic_pii_finance_multilingual`, ventanas en árabe del dataset `mabahboh/sitr-arabic-pii` y mensajes de plantilla de un dominio de equipo ficticio. En total, 1.937 elementos de entrenamiento (3.874 vistas de prompt) y 300 de desarrollo. La metodología de separación, las revisiones fijadas de las fuentes y el alcance de la anotación se documentan en el DATA_CARD del repositorio del proyecto.
+
+Como innovación técnica destacable, el adaptador está diseñado para trabajar con decodificación restringida y validación de offsets exactos del texto fuente, de modo que las predicciones se puedan verificar contra el texto original. El proyecto también incluye un evaluador A/B con el mismo modelo base, prompt, decodificación restringida y casos, variando solo la activación del adaptador.
 
 ## Capacidades
 
-- Extracción literal de entidades PII tipadas: PERSON, EMAIL, PHONE, ADDRESS, CASE_REF y FINANCIAL_ID.
-- Salida estructurada en JSON con campos type, text y occurrence.
-- Procesamiento de texto en inglés, árabe y mensajes mixtos árabe-inglés.
-- Extracción por turno en conversaciones multi-turno (el benchmark evalúa 180 turnos en 100 casos).
-- Integración como componente de una pasarela de soporte con decodificación restringida y validación de offsets sobre el texto fuente.
-- Generación de texto conversacional heredada del base Qwen3-1.7B (pipeline text-generation), aunque el adaptador está especializado en extracción.
-- No se documentan capacidades de tool calling, agentes autónomos, visión ni audio para este adaptador.
+- Extracción literal de entidades personales tipadas: PERSON, EMAIL, PHONE, ADDRESS, CASE_REF y FINANCIAL_ID.
+- Salida estructurada en JSON con objetos type, text y occurrence.
+- Procesamiento de texto en inglés, árabe y mezcla de ambos idiomas en el mismo turno.
+- Soporte para conversaciones multiturno: el benchmark de evaluación cubre 100 casos y 180 turnos de entrada.
+- Integración con decodificación restringida y validación de spans exactos contra el texto fuente.
+- Diseñado para encajar en un flujo híbrido con detector basado en reglas, interpretación de slots local, mapeos por caso y validación de respuestas.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Enmascarado previo de PII en tickets de soporte: el adaptador detecta correos, teléfonos y direcciones en mensajes de clientes antes de que se registren en un sistema, permitiendo redactarlos o tokenizarlos con reglas posteriores.
-- Cumplimiento de privacidad en atención al cliente bilingüe: en entornos con clientes arabófonos e anglófonos, extrae identificadores financieros y referencias de caso para alimentar flujos de consentimiento y retención de datos.
-- Auditoría de conversaciones históricas: se ejecuta sobre transcripciones multi-turno para localizar menciones de datos personales que deban purgarse o clasificarse según políticas internas.
-- Preprocesado para anonimización en pipelines ETL: la salida JSON tipada se consume por un motor de sustitución que reemplaza cada span exacto, usando los offsets validados contra el texto fuente.
-- Detección de fugas de datos en respuestas de agentes: como validador de salida, comprueba que las respuestas generadas por otro modelo no incluyan PII no autorizada antes de enviarlas al usuario.
-- Clasificación y enrutado de casos: las referencias CASE_REF y FINANCIAL_ID extraídas permiten asociar un mensaje entrante al expediente correcto en un CRM.
-- Investigación sobre PEFT aplicado a privacidad: sirve como referencia reproducible de adaptación LoRA de bajo coste con benchmark congelado y métricas A/B documentadas.
+- Redacción segura de respuestas en atención al cliente: el adaptador detecta y marca datos personales en el mensaje entrante antes de que un sistema de plantillas genere la respuesta, lo que permite enmascarar o sustituir esos spans en el borrador local.
+- Enrutado de tickets con datos sensibles: al extraer CASE_REF y FINANCIAL_ID de conversaciones bilingües, el sistema puede clasificar y derivar el caso al equipo adecuado sin exponer identificadores en claro en los logs.
+- Cumplimiento de privacidad en soporte financiero: la extracción de EMAIL, PHONE y FINANCIAL_ID permite construir un registro auditable de qué datos personales aparecieron en cada conversación y en qué turno.
+- Soporte bilingüe inglés-árabe en mercados mixtos: el adaptador está entrenado para texto mixto, lo que resulta útil en conversaciones donde el cliente alterna idiomas dentro del mismo mensaje.
+- Preprocesado para anonimización en pipelines locales: el JSON de salida con type, text y occurrence se puede usar como entrada de un módulo de sustitución por tokens o placeholders antes de enviar el texto a otros componentes.
+- Evaluación de calidad de extracción en un gateway propio: el benchmark congelado de 100 casos y 180 turnos permite comparar el adaptador contra el modelo base en el mismo prompt y configuración de decodificación.
+- Prototipado de asistentes de soporte con datos ficticios: el adaptador se puede cargar sobre el modelo base con Transformers y PEFT para experimentar con prompts de extracción versionados y validación de offsets.
 
 ## Benchmarks y rendimiento
 
-Resultados de extracción medidos sobre el benchmark congelado de 100 casos y 180 turnos (coincidencia literal exacta de spans tipados):
+Resultados de extracción medidos sobre el benchmark congelado de 100 casos y 180 turnos de entrada (coincidencia exacta de spans tipados):
 
 | Extractor | Casos | Turnos | Precision | Recall | Micro F1 | Macro F1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Base | 100 | 180 | 65,65% | 27,22% | 38,48% | 36,17% |
-| Adaptado | 100 | 180 | 73,71% | 58,54% | 65,26% | 64,52% |
+| Base | 100 | 180 | 65,65 % | 27,22 % | 38,48 % | 36,17 % |
+| Adaptado | 100 | 180 | 73,71 % | 58,54 % | 65,26 % | 64,52 % |
 
 Desglose por idioma:
 
 | Idioma | Micro F1 base | Micro F1 adaptado | Recall adaptado |
 |---|---:|---:|---:|
-| Árabe | 32,18% | 38,58% | 29,23% |
-| Inglés | 44,68% | 85,71% | 88,64% |
-| Mixto | 37,65% | 61,86% | 55,56% |
+| Árabe | 32,18 % | 38,58 % | 29,23 % |
+| Inglés | 44,68 % | 85,71 % | 88,64 % |
+| Mixto | 37,65 % | 61,86 % | 55,56 % |
 
-Extracción exacta por turno: 45/180 antes de la adaptación y 82/180 después. Extracción estricta de todos los turnos: 8/100 y 28/100 casos. Cambio pareado: +20,0 puntos porcentuales (intervalo bootstrap al 95% por caso: +11,0 a +30,0 puntos).
+Extracción exacta por turno: 45/180 antes de la adaptación y 82/180 después. Extracción estricta de todos los turnos: 8/100 y 28/100 casos. Cambio emparejado: +20,0 puntos porcentuales (intervalo bootstrap al 95 % por caso: +11,0 a +30,0 puntos).
+
+Evaluación completa de la pasarela híbrida adaptada: 60,12 % de micro F1 en spans tipados sobre el mismo benchmark; 6/180 acciones de turno coincidentes; 0/100 casos estructurales de la pasarela superados. Los 100 casos entraron en revisión manual. La repetición produjo cero borradores y cero intentos de llamada externa, por lo que la utilidad de los borradores y la fuga por llamada no se midieron.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre Qwen3-1.7B, el requisito lo determina el modelo base. En FP16 el base ronda los 3,4 GB de pesos; en cuantización de 4 bits puede situarse en torno a 1-2 GB, pero no se aportan cifras oficiales.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño del base, es plausible su ejecución en GPUs de consumo, pero el autor no lo documenta.
-- Cabe en GPU de consumo: no confirmado oficialmente; el tamaño del base (1,7 mil millones de parámetros) y del adaptador (0,1 GB) lo hacen viable en teoría, pero falta validación publicada.
-- Opciones de despliegue: carga con Transformers (modelo base fijado por revisión) y PEFT para el adaptador; el autor exige el prompt de extracción versionado y la validación de offsets del repositorio del proyecto. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen3-1.7B en FP16 requiere aproximadamente 3,4 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 4 bits el peso baja a alrededor de 1 GB. El adaptador LoRA añade unos 17,4 millones de parámetros, con impacto mínimo en memoria.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 con contexto moderado; GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090 son suficientes. En entornos de servidor, A100, H100 o L40S ofrecen margen amplio, aunque el modelo es pequeño para ese hardware.
+- Cabe en GPU de consumo: sí, en GPUs con 6-8 GB o más, especialmente con cuantización de 4 u 8 bits.
+- Opciones de despliegue: Transformers con PEFT para cargar el adaptador sobre el modelo base; llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF; vLLM y TGI para servir el modelo base fusionado con el adaptador en producción. La información proporcionada no detalla configuraciones concretas de despliegue.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros adaptadores o modelos de extracción de PII en la información proporcionada. La única comparación documentada es contra el propio modelo base sin adaptador (ver sección de benchmarks). Cualquier comparación con alternativas como modelos NER especializados o adaptadores PII de otros autores quedaría fuera de los datos disponibles.
-
-| Modelo | Parametros | Contexto | Micro F1 (benchmark propio) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-1.7B base | ~1,7 mil millones | No disponible | 38,48% | Apache 2.0 (según base) | Público |
-| Este adaptador | 17,4 M entrenables sobre base | No disponible | 65,26% | Apache 2.0 | Público (0 descargas) |
-| Alternativas PII | No disponible | No disponible | No disponible | No disponible | No disponible |
+| nlp-gateway-qwen3-1.7b-pii-lora (este) | 1,7 B base + 17,4 M adaptador | no disponible (entrenado con 1.536 tokens) | Extracción de PII bilingüe en inglés y árabe | Apache 2.0 | Hugging Face, PEFT |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible | Generación de texto general | Apache 2.0 | Hugging Face |
+| Gretel synthetic PII finance (dataset, no modelo) | no aplica | no aplica | Datos sintéticos de PII financiera en inglés | no disponible | Hugging Face Datasets |
+| Sitr Arabic PII (dataset, no modelo) | no aplica | no aplica | Datos de PII en árabe | no disponible | Hugging Face Datasets |
+
+No se dispone de datos de benchmarks de modelos comparables de extracción de PII en la información proporcionada. La comparación directa más relevante es contra el propio modelo base Qwen3-1.7B, cuyos resultados en el mismo benchmark aparecen en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El recall en árabe es bajo (29,23%), lo que supone una limitación sustancial para uso real en ese idioma.
-- Los identificadores no vistos, las variantes ortográficas del árabe y las categorías sensibles no soportadas pueden provocar fallos de extracción.
-- Una interpretación incorrecta del estado local (slots, mapeos por caso) puede generar errores en el flujo completo.
-- El adaptador no debe usarse por sí solo para aprobar divulgaciones de información en producción; requiere validación y supervisión humana.
-- No se ha evaluado la memorización de pesos; el uso con datos personales reales queda fuera del alcance declarado.
-- El benchmark no fue revisado de forma ciega e independiente: hubo una revisión primaria antes del congelado y una segunda revisión en consenso (89 casos sin cambios, 11 corregidos por adjudicación).
-- Los resultados del extractor no garantizan la corrección completa del flujo ni constituyen una garantía de privacidad.
-- El modelo es experimental y su licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías; el repositorio tiene 0 descargas y 0 likes, sin validación comunitaria.
-- Solo se distribuyen el adaptador, su tokenizer/configuración y evidencias agregadas; no se incluyen textos crudos ni predicciones, lo que limita la reproducibilidad externa.
+- Identificadores no vistos, variantes ortográficas del árabe, categorías sensibles no soportadas y una interpretación incorrecta del estado local pueden provocar fallos de extracción.
+- El recall medido en árabe es bajo (29,23 % en el adaptador), lo que constituye una limitación sustancial; el adaptador no debe usarse por sí solo para aprobar divulgaciones en entornos reales.
+- El modelo es experimental y requiere validación y supervisión humana.
+- El benchmark fue revisado en primaria antes del congelado y después por un segundo miembro del equipo en un proceso de consenso compartido (89 casos sin cambios y 11 correcciones adjudicadas); no se trata de un acuerdo independiente ciego.
+- La memorización de pesos no se ha evaluado y el uso con información personal real queda fuera del alcance del proyecto.
+- Los resultados del extractor no garantizan la corrección completa del flujo de trabajo ni constituyen una garantía de privacidad.
+- En la evaluación completa de la pasarela híbrida, 0/100 casos estructurales fueron superados y la repetición produjo cero borradores, por lo que la utilidad en producción no está demostrada.
+- La liberación incluye solo el adaptador, su tokenizador y configuración, y evidencia agregada; no incluye textos crudos de entrenamiento o test, predicciones, objetos pickle, secretos ni registros privados de revisores.
+- Aunque la licencia es Apache 2.0, el uso con datos personales reales está fuera del alcance declarado y debe validarse de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/F1k80/nlp-gateway-qwen3-1.7b-pii-lora
+- Adaptador en Hugging Face: https://huggingface.co/F1k80/nlp-gateway-qwen3-1.7b-pii-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Repositorio del proyecto: https://github.com/F1k80/NLP_Project
-- Commit del benchmark pre-entrenamiento verificado: https://github.com/F1k80/NLP_Project/commit/33024cc22163da82ff46c7d0c9544bbb344e81a4
-- Data card del proyecto: https://github.com/F1k80/NLP_Project/blob/main/DATA_CARD.md
-- Recibo de la segunda revisión: https://github.com/F1k80/NLP_Project/blob/main/verification/second_review_status.json
-- Dataset Gretel PII finance: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
-- Dataset Sitr árabe PII: https://huggingface.co/datasets/mabahboh/sitr-arabic-pii
+- DATA_CARD del proyecto: https://github.com/F1k80/NLP_Project/blob/main/DATA_CARD.md
+- Instrucciones de demostración local: https://github.com/F1k80/NLP_Project/blob/main/README.md#3-run-the-local-demonstration-windows
+- Evidencia de evaluación completa del sistema: https://github.com/F1k80/NLP_Project/blob/ecda322bd6c46a2cf180cbb0d7fc43cb8dcfb777/verification/verified_full_system_evidence.json
+- Estado de la segunda revisión: https://github.com/F1k80/NLP_Project/blob/main/verification/second_review_status.json
+- Commit con benchmark congelado de preentrenamiento: https://github.com/F1k80/NLP_Project/commit/33024cc22163da82ff46c7d0c9544bbb344e81a4
+- Dataset Gretel synthetic PII finance multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
+- Dataset Sitr Arabic PII: https://huggingface.co/datasets/mabahboh/sitr-arabic-pii

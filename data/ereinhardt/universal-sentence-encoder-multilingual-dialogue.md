@@ -1,88 +1,81 @@
 # ereinhardt/universal-sentence-encoder-multilingual-dialogue
 
 ## Resumen
+`universal-sentence-encoder-multilingual-dialogue` es un modelo de recuperación de respuestas conversacionales desarrollado por el usuario ereinhardt, consistente en un ajuste fino del Universal Sentence Encoder Multilingual QA de Google. Su propósito es, dada una intervención del usuario en un chat, localizar la respuesta más adecuada dentro de un conjunto de candidatas, tanto en un mismo idioma como entre idiomas distintos.
 
-Universal Sentence Encoder Multilingual – Dialogue es un modelo de similitud semantica publicado por el usuario ereinhardt en Hugging Face. Se trata de un ajuste fino (fine-tuning) de los pesos originales de Google Universal Sentence Encoder Multilingual QA, orientado especificamente a la recuperacion de respuestas en conversaciones: dado un mensaje de chat, el modelo permite localizar la respuesta mas adecuada dentro de un conjunto de candidatas, tanto en un mismo idioma como entre 16 idiomas distintos.
+Arquitectura dual-encoder: un `question_encoder` para el mensaje y un `response_encoder` para la respuesta, ambos produciendo embeddings de 512 dimensiones L2-normalizados, por lo que el producto escalar equivale a la similitud coseno. Se entrenó con Matryoshka Representation Learning, lo que permite truncar los embeddings a 256, 128 o 64 dimensiones y re-normalizar sin reentrenar.
 
-La arquitectura es un dual encoder: un `question_encoder` que codifica el mensaje y un `response_encoder` que codifica la respuesta (y opcionalmente su contexto). Ambos producen vectores de 512 dimensiones normalizados en L2, de modo que el producto escalar equivale a la similitud coseno. El modelo incorpora Matryoshka Representation Learning, lo que permite truncar los embeddings a 256, 128 o 64 dimensiones sin reentrenar, reduciendo coste de almacenamiento y latencia en la busqueda vectorial.
+Cubre 16 idiomas (árabe, chino simplificado y tradicional, neerlandés, inglés, francés, alemán, italiano, japonés, coreano, polaco, portugués, ruso, español, tailandés, turco) y se distribuye en múltiples formatos (SavedModel, ONNX fp32/int8, TFLite fp32/fp16/int8), lo que facilita su despliegue en servidores y dispositivos edge.
 
-Su relevancia actual radica en que ofrece una alternativa ligera y multilingue para sistemas de retrieval conversacional (chatbots, atencion al cliente, moderacion de respuestas) con artefactos listos para produccion en TensorFlow SavedModel, ONNX (fp32 e int8) y TFLite/LiteRT (fp32, fp16 e int8), lo que facilita el despliegue tanto en servidor como en dispositivo. La licencia MIT elimina fricciones para uso comercial.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Dual encoder (transformer) derivado de Universal Sentence Encoder Multilingual QA |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la model card no especifica un limite explicito) |
-| Tipos de cuantizacion | fp32, fp16, int8 (ONNX y TFLite); truncado Matryoshka a 512, 256, 128 y 64 dimensiones |
-| Idiomas soportados | arabe, chino (simplificado y tradicional), neerlandes, ingles, frances, aleman, italiano, japones, coreano, polaco, portugues, ruso, espanol, tailandes, turco (16) |
+| Arquitectura | Dual-encoder (transformer, base Universal Sentence Encoder Multilingual QA) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada por turno; se documenta uso de historial de 4 a 9 mensajes concatenados) |
+| Tipos de cuantización | fp32, fp16, int8 (ONNX y TFLite) |
+| Idiomas soportados | 16: ar, zh (simplificado y tradicional), nl, en, fr, de, it, ja, ko, pl, pt, ru, es, th, tr |
 | Licencia | MIT |
-| Formato de pesos | TensorFlow SavedModel, ONNX (fp32 346 MB, int8 87 MB), TFLite/LiteRT (fp32 347 MB, fp16 174 MB, int8 88 MB) |
+| Formato de pesos | TensorFlow SavedModel, ONNX, TFLite / LiteRT |
 
 ## Arquitectura y entrenamiento
+El modelo parte del Universal Sentence Encoder Multilingual QA de Google y se ajusta para recuperación de respuestas en diálogo. La arquitectura es un dual-encoder con dos torres: `question_encoder` procesa el mensaje del usuario y `response_encoder` procesa la respuesta candidata junto con un campo `context` (el texto circundante a la respuesta). Ambos devuelven vectores de 512 dimensiones L2-normalizados. Los embeddings se entrenaron con Matryoshka Representation Learning, de modo que las primeras 256, 128 o 64 dimensiones son útiles tras re-normalizar.
 
-El modelo parte de los pesos de USE Multilingual QA de Google y ajusta ambos encoders sobre pares (mensaje, respuesta) extraidos de dialogos multiturno. La funcion de perdida es un contraste simetrico tipo InfoNCE (mensaje a respuesta y respuesta a mensaje) con negativos en lote; los mensajes o respuestas identicos dentro de un lote se enmascaran en lugar de tratarse como negativos, lo que evita penalizaciones espurias cuando varias conversaciones comparten turnos.
-
-El entrenamiento emplea lotes grandes de 4096 pares por paso mediante GradCache, procesados en fragmentos de 512. Cada lote proviene de un unico fichero fuente (un idioma y un corpus), de modo que los negativos comparten idioma y dominio, y los lotes se barajan. La perdida se promedia sobre las dimensiones de embedding 512, 256, 128 y 64 (Matryoshka), lo que habilita el truncado posterior. El `response_encoder` acepta ademas un campo `context` con el texto circundante a la respuesta; si no existe, se pasa la propia respuesta. Los encoders devuelven vectores normalizados L2, por lo que el producto escalar es directamente la similitud coseno.
+Parte de los datos de entrenamiento utiliza el historial de conversación como entrada del `question_encoder`: los últimos 4–9 mensajes de ambos hablantes unidos por saltos de línea y terminando en el mensaje a responder. La model card advierte que codificar solo el historial tiende a responder a mensajes antiguos, y que una respuesta incorrecta del bot en el historial arrastra las respuestas siguientes; recomienda combinar el embedding del último mensaje con el del historial, dando más peso al último. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Recuperacion de respuestas en conversaciones (response retrieval) a partir de un mensaje de chat.
-- Similitud semantica entre textos y busqueda vectorial multilingue en 16 idiomas.
-- Coincidencia cross-lingue: un mensaje en un idioma puede emparejarse con respuestas en otro.
-- Codificacion contextual de respuestas mediante el campo `context` del `response_encoder`.
-- Embeddings truncables (Matryoshka) a 512, 256, 128 o 64 dimensiones con renormalizacion.
-- Despliegue en multiples runtimes: TensorFlow SavedModel, ONNX Runtime y TFLite/LiteRT.
-- Tokenizacion SentencePiece incluida (`spm.model`), con IDs int32 y tokens BOS/EOS.
-- No es un modelo generativo: no produce texto, solo representaciones vectoriales para ranking y similitud.
+- Generación de embeddings de frase para similitud semántica y recuperación de respuestas (response retrieval) en diálogo.
+- Recuperación cross-lingual: mensaje y respuesta pueden estar en idiomas distintos entre los 16 soportados.
+- Soporte de contexto conversacional mediante el campo `context` del `response_encoder` y el historial concatenado en el `question_encoder`.
+- Embeddings truncables (Matryoshka) a 512, 256, 128 y 64 dimensiones con re-normalización.
+- Tokenización integrada en el SavedModel; en ONNX y TFLite se usa el `spm.model` (SentencePiece) con BOS y EOS e IDs int32.
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
+- No dispone de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: indexar un banco de respuestas frecuentes y recuperar la mas cercana al mensaje del usuario mediante similitud coseno, con soporte para clientes que escriben en distintos idiomas sin duplicar el indice.
-- Enrutamiento de tickets de soporte: codificar el mensaje entrante y compararlo con embeddings de categorias o respuestas historicas para asignar cola o agente, usando la variante int8 para reducir memoria del indice.
-- Sugerencia de respuestas en herramientas de chat: generar candidatas a partir de conversaciones previas y ordenarlas por similitud con el ultimo turno, aprovechando el `context` para desambiguar respuestas dependientes del hilo.
-- Moderacion y deteccion de duplicados: comparar mensajes contra un corpus de respuestas prohibidas o plantillas repetidas, con embeddings de 64 o 128 dimensiones para busqueda rapida en grandes volumenes.
-- Busqueda semantica en bases de conocimiento conversacionales: construir un indice vectorial de FAQs o documentacion de soporte y recuperar fragmentos relevantes en cualquiera de los 16 idiomas soportados.
-- Despliegue en dispositivo (edge): usar la variante TFLite int8 (88 MB) en aplicaciones moviles o embebidas para emparejar respuestas localmente sin conexion, con latencia baja y sin enviar texto a un servidor.
-- Evaluacion de calidad de dialogos: medir la adecuacion de respuestas generadas por otro sistema comparandolas con respuestas de referencia mediante similitud de embeddings.
+- Atención al cliente automatizada: ante cada mensaje del usuario, el modelo puntúa un catálogo de respuestas predefinidas o plantillas y selecciona la de mayor similitud coseno, manteniendo la conversación en el idioma del cliente gracias a la cobertura multilingüe.
+- Enrutamiento de tickets en soporte: se embebe el mensaje entrante y se compara contra embeddings de categorías o departamentos; con embeddings truncados a 128 dimensiones se reduce el coste de almacenamiento del índice.
+- Sistemas de FAQ multilingües: indexar todas las preguntas frecuentes una sola vez y responder consultas en cualquiera de los 16 idiomas sin traducción intermedia.
+- Búsqueda semántica en bases de conocimiento: usar los embeddings de 512 dimensiones como índice vectorial para recuperar pasajes relevantes antes de pasar la consulta a un LLM generativo (patrón RAG).
+- Despliegue en dispositivos edge: la variante TFLite int8 (88 MB) permite ejecutar la recuperación de respuestas en móviles o dispositivos embebidos sin conexión a servidor.
+- Moderación y detección de duplicados en foros: comparar mensajes entre sí para agrupar conversaciones similares o detectar spam reutilizando el mismo texto en varios idiomas.
+- Evaluación de chatbots: puntuar la adecuación de respuestas generadas frente a un conjunto de referencia midiendo la similitud coseno con el `response_encoder`.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: muy baja; los artefactos van de 87-88 MB (int8) a 346-347 MB (fp32) por conjunto de encoders, por lo que caben en cualquier GPU consumer con varios GB de VRAM.
-- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU moderna (RTX 3060 o superior, A100, H100) puede servir, aunque el modelo esta disenado para ejecutarse tambien en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer actuales, e incluso en CPU y dispositivos moviles con la variante TFLite.
-- Opciones de despliegue: TensorFlow SavedModel, ONNX Runtime (fp32/int8), TFLite/LiteRT (fp32/fp16/int8) mediante `ai-edge-litert`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un encoder).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el SavedModel fp32 ocupa aproximadamente 346 MB de pesos; la variante ONNX int8, 87 MB; TFLite int8, 88 MB. La VRAM necesaria es del orden de unos cientos de MB en fp32 y menos de 100 MB en int8, más el overhead de runtime.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100). En la práctica es un modelo pequeño que funciona bien en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU.
+- Opciones de despliegue: TensorFlow SavedModel, ONNX Runtime, TFLite / LiteRT (ai-edge-litert). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension de embedding | Idiomas | Licencia | Formatos |
+| Modelo | Tipo | Dimensiones de embedding | Idiomas | Licencia | Formatos |
 |---|---|---|---|---|---|
-| ereinhardt/universal-sentence-encoder-multilingual-dialogue | Dual encoder para retrieval de dialogo | 512 (truncable a 256/128/64) | 16 | MIT | SavedModel, ONNX, TFLite |
-| Universal Sentence Encoder Multilingual QA (Google) | Dual encoder QA | 512 | Multilingue (segun modelo base) | no disponible en la informacion | TensorFlow |
-| Otros modelos de sentence-similarity multilingues | Encoder de similitud | no disponible | no disponible | no disponible | no disponible |
+| universal-sentence-encoder-multilingual-dialogue | Dual-encoder ajustado para diálogo | 512 (truncable a 256/128/64) | 16 | MIT | SavedModel, ONNX, TFLite |
+| Universal Sentence Encoder Multilingual QA (Google, base) | Dual-encoder QA | 512 | 16 | no disponible en la información | SavedModel |
+| LaBSE (Language-agnostic BERT Sentence Embedding) | Bi-encoder | 768 | ~109 | Apache 2.0 | PyTorch, TF |
+| paraphrase-multilingual-MiniLM-L12-v2 | Bi-encoder | 384 | ~50 | Apache 2.0 | PyTorch, ONNX |
 
-La comparacion con alternativas concretas no esta disponible en la informacion proporcionada; el unico pariente documentado es el modelo base de Google del que deriva.
+El modelo destaca frente a los bi-encoders genéricos por estar ajustado específicamente a recuperación de respuestas en diálogo y por incluir el campo `context` en el `response_encoder`, además de soportar embeddings truncables. LaBSE y MiniLM ofrecen mayor cobertura de idiomas pero no están especializados en diálogo.
 
 ## Limitaciones y advertencias
-
-- No es un modelo generativo: solo produce embeddings; requiere un sistema externo de indexacion y busqueda vectorial para recuperar respuestas.
-- La model card no especifica la longitud maxima de contexto; textos largos pueden truncarse sin aviso segun la implementacion del tokenizador.
-- Al ser un fine-tuning sobre USE Multilingual QA, hereda los sesgos del modelo base y de los corpus de dialogos empleados, que no se detallan.
-- Riesgo de recuperar respuestas semanticamente proximas pero inadecuadas en dominios especializados; conviene validar con datos propios y umbrales de similitud.
-- El rendimiento cross-lingue puede variar entre pares de idiomas; no se publican metricas por idioma.
-- Los ficheros ONNX requieren mantener `encoders_<variant>.onnx_data` junto al `.onnx`; un empaquetado incorrecto rompe la carga.
-- La tokenizacion debe hacerse con el `spm.model` incluido (BOS/EOS, IDs int32, un texto por llamada); usar otro tokenizador invalida los resultados.
-- El repositorio ocupa 9.2 GB, por lo que conviene descargar solo los patrones necesarios con `allow_patterns`.
-- Licencia MIT: permite uso comercial, pero se recomienda conservar el aviso de copyright y verificar las condiciones del modelo base de Google.
+- No es un modelo generativo: solo produce embeddings; cualquier respuesta debe provenir de un catálogo o generador externo.
+- Riesgo de alucinación no aplica directamente, pero sí de recuperación errónea: si el catálogo de respuestas no contiene una adecuada, el modelo devolverá la más similar aunque sea irrelevante.
+- En conversaciones multi-turno, codificar solo el historial tiende a responder a mensajes antiguos; se recomienda combinar embedding del último mensaje con el del historial y ponderar más el último.
+- Una respuesta incorrecta del bot en el historial puede arrastrar las respuestas posteriores hacia la misma dirección semántica.
+- Cobertura limitada a 16 idiomas; fuera de esa lista el rendimiento no está garantizado.
+- La longitud máxima de entrada no está documentada explícitamente; entradas muy largas pueden truncarse en la tokenización SentencePiece.
+- Los formatos ONNX y TFLite requieren tokenización externa con `spm.model` (BOS y EOS, IDs int32); un error en la tokenización degrada la calidad de los embeddings.
+- En ONNX, los ficheros `*.onnx` cargan pesos desde `encoders_<variant>.onnx_data`, que debe mantenerse en la misma carpeta.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero conviene conservar el aviso de copyright.
+- El repositorio ocupa 20,2 GB por incluir todas las variantes; descargar solo los ficheros necesarios con `allow_patterns`.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ereinhardt/universal-sentence-encoder-multilingual-dialogue
-- Modelo base (Universal Sentence Encoder Multilingual QA, Google): https://www.kaggle.com/models/google/universal-sentence-encoder/tensorFlow2/multilingual-qa
+- Modelo base (Google Universal Sentence Encoder Multilingual QA): https://www.kaggle.com/models/google/universal-sentence-encoder/tensorFlow2/multilingual-qa

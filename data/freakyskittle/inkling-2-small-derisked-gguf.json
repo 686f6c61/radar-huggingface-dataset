@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "The-freezer/Inkling-2-Small-Derisked-GGUF",
+  "renamed_at": "2026-12-16T10:25:36.235Z",
   "benchmarks": [],
   "sources": []
 }

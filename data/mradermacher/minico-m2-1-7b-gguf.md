@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Minico-M2-1.7B-GGUF es una cuantizacion estatica del modelo Minico-M2-1.7B, publicada por el usuario mradermacher en Hugging Face. El repositorio no contiene un modelo entrenado desde cero, sino una conversion de los pesos originales (desarrollados por Mincofficial) a formato GGUF con multiples niveles de cuantizacion, pensados para su uso con llama.cpp y herramientas compatibles como Ollama o LM Studio.
+Minico-M2-1.7B-GGUF es la version cuantizada en formato GGUF del modelo Minico-M2-1.7B, desarrollado por Mincofficial y convertida por mradermacher. Se trata de un modelo de lenguaje de 1.728.801.600 parametros (aproximadamente 1,7 mil millones) orientado a tareas de razonamiento y conversacion, etiquetado como "small-model" y "reasoning" en el Hub de Hugging Face. Su relevancia radica en que permite ejecutar un modelo de razonamiento en hardware muy modesto, incluyendo GPUs de consumo y CPU, gracias a las cuantizaciones GGUF que reducen el peso de los pesos desde 3,6 GB en f16 hasta 0,9 GB en Q2_K.
 
-El modelo base es un transformer de aproximadamente 1.700 millones de parametros, lo que lo situa en la categoria de modelos pequenos aptos para inferencia en hardware de consumo. La ficha del repositorio no proporciona informacion sobre arquitectura interna, datos de entrenamiento, licencia ni idiomas soportados, por lo que muchos de los campos tecnicos quedan marcados como "no disponible".
-
-La relevancia de esta publicacion es practica: facilita el despliegue local del modelo original mediante cuantizaciones que reducen el peso en disco y la VRAM necesaria, desde Q2_K hasta Q8_0. Es un repositorio de distribucion, no de investigacion, y su utilidad depende enteramente de las capacidades del modelo base.
+El modelo base esta publicado por Mincofficial bajo la licencia lfm1.0 (etiquetada como "other" en el Hub), lo que condiciona su uso comercial. La ficha se centra en la version GGUF distribuida por mradermacher, que ofrece 12 variantes de cuantizacion estaticas (Q2_K a Q8_0, IQ4_XS y f16) y es compatible con endpoints de inferencia estandar. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada en la model card proporcionada, por lo que varios apartados se completan con "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, ~1.7B) |
-| Parametros totales | 1.700 millones (aproximado, segun nombre) |
-| Parametros activos | no aplica (no es MoE, segun informacion disponible) |
+| Arquitectura | no disponible (etiquetado como "reasoning" y "small-model"; no se detalla si es transformer denso o hibrido) |
+| Parametros totales | 1.728.801.600 (aprox. 1,7B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ingles (segun el campo language de la model card) |
+| Licencia | lfm1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en formato transformers/safetensors segun la libreria declarada |
+| Tamano del repo | 15,9 GB (incluye todas las cuantizaciones) |
+| Libreria | transformers |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Minico-M2-1.7B en la documentacion proporcionada. Por el tamano (1.7B) y la nomenclatura, se trata presumiblemente de un transformer decoder-only, pero no hay confirmacion en la model card ni en los metadatos del repositorio.
+La model card no proporciona detalles sobre la arquitectura interna del modelo base Minico-M2-1.7B: no se especifica si se trata de un transformer denso, un modelo hibrido con atencion lineal o una arquitectura MoE. Los unicos indicios son las etiquetas "reasoning" y "small-model", que sugieren un modelo pequeno entrenado o ajustado para tareas de razonamiento (posiblemente con modo de pensamiento, aunque no se confirma en la informacion disponible).
 
-Tampoco se detallan los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica disponible corresponde al proceso de cuantizacion: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversion desde pesos en formato Hugging Face a GGUF mediante la herramienta de cuantizacion estandar de llama.cpp.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO o ajuste con datos sinteticos de razonamiento. La version GGUF de mradermacher es una cuantizacion estatica del modelo base (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1); el autor indica que las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion y que podrian solicitarse mediante una discusion comunitaria. No se menciona ninguna innovacion tecnica especifica (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no se documentan tareas especificas.
-- Razonamiento y codigo: no disponible en la informacion proporcionada.
-- Matematicas: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" y el campo language de la model card.
+- Razonamiento: el modelo esta etiquetado como "reasoning", lo que sugiere capacidad para tareas de razonamiento multi-paso, aunque no se detalla si emplea un modo de pensamiento explicito con etiquetas think.
+- Modelo pequeno (1,7B) optimizado para despliegue en entornos con recursos limitados.
+- Compatibilidad con endpoints de inferencia estandar (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; la etiqueta "reasoning" es el unico indicio.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Despliegue local en equipos de consumo: al ofrecerse en cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en GPUs con 4-6 GB de VRAM o incluso en CPU mediante llama.cpp, lo que permite probar el modelo sin infraestructura dedicada.
-- Prototipado rapido de aplicaciones de texto: util para validar pipelines de generacion de texto en local antes de migrar a modelos mayores, gracias a la disponibilidad de multiples niveles de cuantizacion.
-- Integracion en Ollama o LM Studio: el formato GGUF permite importar el modelo directamente en estas herramientas y usarlo mediante API local para pruebas de integracion.
-- Experimentacion con cuantizacion: el repositorio incluye desde Q2_K hasta Q8_0 e IQ4_XS, lo que permite comparar el impacto de la cuantizacion en la calidad de salida sobre un mismo modelo base.
-- Evaluacion comparativa de modelos pequenos: sirve como punto de referencia en pruebas internas frente a otros modelos de ~1-2B en tareas de generacion general.
-- Educacion y demostraciones: su tamano reducido facilita su uso en entornos docentes o demos donde no se dispone de GPUs de datacenter.
+- Asistente conversacional local en ingles: el modelo puede ejecutarse en un portatil o en una Raspberry Pi con 4-8 GB de RAM usando cuantizaciones Q4_K_M (1,2 GB) o Q2_K (0,9 GB), ofreciendo respuestas conversacionales sin depender de la nube.
+- Razonamiento en dispositivos edge: gracias a su tamano reducido y a las cuantizaciones GGUF, es adecuado para tareas de razonamiento ligero en entornos con CPU o GPU integrada, como clasificacion de texto, resumen o respuesta a preguntas simples.
+- Prototipado rapido de aplicaciones de IA: los desarrolladores pueden integrar el modelo via llama.cpp u Ollama para validar pipelines de generacion de texto antes de migrar a modelos mayores.
+- Educacion e investigacion: util como modelo de referencia para estudiar el comportamiento de modelos pequenos de razonamiento y comparar el impacto de distintas cuantizaciones (Q2_K frente a Q8_0) en la calidad de salida.
+- Generacion de texto en entornos con restricciones de privacidad: al ejecutarse localmente, permite procesar texto en ingles sin enviar datos a servicios externos, adecuado para prototipos internos.
+- Evaluacion de cuantizaciones: el repositorio ofrece 12 variantes que permiten a investigadores medir el trade-off entre tamano (0,9 GB a 3,6 GB) y calidad, usando la grafica de perplejidad referenciada en la model card.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion):
-  - Q2_K: ~1,0-1,2 GB
-  - Q4_K_M: ~1,2-1,5 GB
-  - Q5_K_M: ~1,4-1,7 GB
-  - Q8_0: ~2,0-2,2 GB
-  - F16: ~3,4 GB
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). Para F16 seria recomendable 6 GB o mas.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas modernas con 4-8 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre 1 GB (Q2_K, 0,9 GB de pesos) y 4 GB (f16, 3,6 GB de pesos), mas el overhead de la ventana de contexto y el runtime de llama.cpp.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) puede ejecutar las cuantizaciones Q4_K_M o Q5_K_M con comodidad; para f16 se recomienda al menos 6 GB (RTX 2060, RTX 3060).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo, e incluso en GPU integradas y CPU con 4-8 GB de RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base tambien puede cargarse con transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Minico-M2-1.7B-GGUF | ~1.7B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama 3.2-1B-Instruct | 1.2B | 128K | Llama 3.2 Community | safetensors, GGUF | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1.7B | 8K | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Minico-M2-1.7B-GGUF | 1,7B | no disponible | lfm1.0 | GGUF | Modelo pequeno de razonamiento en ingles, 12 cuantizaciones |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa multilingue con contexto amplio y licencia permisiva |
+| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community | safetensors, GGUF | Modelo pequeno de Meta con contexto muy largo |
+| SmolLM2-1.7B-Instruct | 1,7B | 8K | Apache 2.0 | safetensors, GGUF | Modelo pequeno de Hugging Face con licencia permisiva |
 
-La comparacion con estos modelos es orientativa por tamano; no se dispone de datos de rendimiento del modelo Minico que permitan una comparacion cuantitativa.
+La comparativa se basa en caracteristicas publicas conocidas de estos modelos; no se dispone de datos de benchmarks del modelo Minico-M2-1.7B para comparar rendimiento real. La principal desventaja del modelo frente a las alternativas es la licencia lfm1.0 (no permisiva para uso comercial sin condiciones) y el soporte exclusivo de ingles.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base (Mincofficial/Minico-M2-1.7B) antes de cualquier despliegue en produccion.
-- No se documentan sesgos conocidos, pero al no haber informacion sobre los datos de entrenamiento no es posible evaluar riesgos de sesgo de genero, idioma o dominio.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
-- No se especifican idiomas soportados; el rendimiento fuera del ingles (o del idioma principal de entrenamiento) es desconocido.
-- La longitud de contexto no esta documentada, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad de forma notable en modelos pequenos; para uso real se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Al ser una cuantizacion de terceros, no hay garantia de que la conversion preserve fielmente el comportamiento del modelo original.
+- Sesgos conocidos: no disponible; al ser un modelo entrenado principalmente en ingles, es probable que herede sesgos de los datos de entrenamiento, pero no se documentan.
+- Riesgo de alucinacion: inherente a los modelos de 1,7B; la ausencia de benchmarks publicados impide cuantificar su fiabilidad.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte para ingles y no se especifica la longitud de contexto, lo que supone un riesgo para aplicaciones que requieran ventanas largas.
+- Restricciones de licencia: la licencia lfm1.0 (etiquetada como "other") condiciona el uso comercial; es necesario revisar el archivo LICENSE del modelo base antes de desplegarlo en produccion.
+- Caveats para produccion: la model card no documenta arquitectura, datos de entrenamiento ni evaluaciones, por lo que el modelo debe considerarse experimental; las cuantizaciones Q2_K y Q3_K_M tienen calidad reducida segun las notas del autor (Q3_K_M marcada como "lower quality").
+- Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion, lo que puede afectar a la calidad de las variantes de baja precision.
+- El modelo base es de Mincofficial; la version GGUF es una conversion de terceros (mradermacher), por lo que la responsabilidad sobre la calidad final recae en el proceso de cuantizacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Minico-M2-1.7B-GGUF
 - Modelo base: https://huggingface.co/Mincofficial/Minico-M2-1.7B
+- Pagina de descarga y vision general: https://hf.tst.eu/model#Minico-M2-1.7B-GGUF
+- Grafica de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa del cuantizador: https://www.nethype.de/

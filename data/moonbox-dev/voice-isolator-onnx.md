@@ -2,113 +2,101 @@
 
 ## Resumen
 
-Voice Isolator ONNX es la conversión a formato ONNX del modelo Inworld Voice Isolator v1, un sistema de aislamiento de voz y supresión de ruido desarrollado originalmente por Inworld AI. La conversión la ha realizado moonbox-dev con el objetivo de habilitar la inferencia en dispositivos mediante ONNX Runtime, con soporte para CPU, CUDA y DirectML. El modelo toma audio mono a 48 kHz y devuelve la señal de voz limpia, eliminando ruido, música y reverberación.
+Voice Isolator ONNX es una conversión a formato ONNX del modelo Inworld Voice Isolator v1, un sistema de aislamiento de voz y eliminación de ruido para audio mono a 48 kHz desarrollado originalmente por Inworld. La conversión la mantiene moonbox-dev y está pensada para inferencia en dispositivo mediante ONNX Runtime con proveedores CPU, CUDA y DirectML. El modelo base tiene 64 millones de parámetros y una arquitectura de red dual-path con separación de bandas, transformers y Mamba bidireccional a lo largo del tiempo y entre bandas.
 
-Arquitectónicamente se trata de una red dual-path con band-split, transformadores y Mamba bidireccional aplicada tanto a lo largo del tiempo como entre bandas de frecuencia. Cuenta con 64 millones de parámetros y trabaja en el dominio espectral: recibe la STFT de la señal y devuelve una corrección compleja que se suma al espectro original antes de aplicar la iSTFT. No es un modelo de streaming: procesa ventanas de 8 segundos con solapamiento de 2 segundos y crossfades lineales.
+El modelo recibe el espectro STFT de una señal ruidosa y devuelve una corrección compleja sobre ese espectro, de modo que la salida final es la entrada más la iSTFT de dicha corrección. Está orientado a eliminar ruido, música y reverberación conservando la voz, con una ventana de proceso de 8 segundos y solapamiento de 2 segundos para audios más largos. Se publican dos precisiones: fp16 (pesos en fp16 con aritmética fp32) e int8 (cuantización weight-only por canal de salida).
 
-La relevancia de esta ficha radica en que ofrece una alternativa cuantizada (fp16 e int8) del modelo original con pérdidas de calidad prácticamente despreciables, y con un coste de memoria y latencia que permite su despliegue en GPUs de consumo y en CPU. Es especialmente útil para pipelines de preprocesado de audio en aplicaciones de voz, transcripción o comunicación en tiempo real.
+Su relevancia actual radica en que ofrece una alternativa ligera (67-129 MB) y portable para pipelines de limpieza de voz en producción, con calidad prácticamente idéntica al modelo PyTorch original según las métricas publicadas en la model card (PESQ, STOI y SI-SDR sobre VoiceBank-DEMAND). No es un modelo de streaming: para tiempo real el autor remite a una variante separada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red band-split dual-path con transformers y Mamba bidireccional (tiempo y bandas) |
-| Parametros totales | 64 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de 8 s (no streaming); T libre en frames a 100 fps |
-| Tipos de cuantizacion | fp16 (pesos en fp16, aritmetica fp32) e int8 weight-only (por canal de salida, activaciones fp32) |
+| Arquitectura | Red dual-path con separación de bandas, transformers y Mamba bidireccional (tiempo y bandas); entrada/salida espectral STFT |
+| Parametros totales | 64 millones (modelo base Inworld Voice Isolator v1) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica; ventana de proceso de 8 s con solapamiento de 2 s (100 frames por segundo) |
+| Tipos de cuantizacion | fp16 (pesos fp16, aritmética fp32) e int8 weight-only por canal; existe un build 4-bit no publicado |
 | Idiomas soportados | no disponible (procesamiento de audio independiente del idioma) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (un grafo por precision) + pipeline.py en numpy/onnxruntime |
-| Frecuencia de muestreo | 48 kHz mono, full-band |
-| Entrada / salida | STFT `spec` [1, 1025, T, 2] -> `change` [1, 1025, T, 2] (correccion compleja) |
-| STFT | n_fft 2048, hop 480, Hann periodica, centrada |
-| Tamano del repo | 0.2 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`model.onnx`) más `pipeline.py` en numpy/onnxruntime |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es una red neuronal profunda de 64 millones de parametros que opera sobre la representacion tiempo-frecuencia de la senal. La arquitectura combina un esquema band-split (division del espectro en bandas de frecuencia) con bloques dual-path que alternan procesamiento a lo largo del eje temporal y a lo largo del eje de bandas. Incorpora capas transformer y capas Mamba bidireccionales, lo que permite modelar dependencias de largo alcance en ambas dimensiones con un coste computacional contenido.
+El modelo base es Inworld Voice Isolator v1, una red de 64 millones de parámetros con arquitectura band-split dual-path que combina bloques transformer y Mamba bidireccional tanto en el eje temporal como entre bandas de frecuencia. La entrada del grafo ONNX es `spec` con forma `[1, 1025, T, 2]`, correspondiente a las partes real e imaginaria de una STFT con `n_fft` 2048, hop 480 y ventana Hann periódica centrada. La salida es `change`, la corrección compleja que la red aplica al espectro (máscara delta multiplicada por el espectro más un residuo acotado). La señal final se obtiene sumando a la entrada la iSTFT de esa corrección.
 
-La red no reconstruye la senal desde cero, sino que estima una correccion compleja sobre el espectro de entrada: una mascara delta multiplicada por el espectro mas un residuo acotado. La salida final es la suma de la entrada y la iSTFT de esa correccion. El pipeline incluido gestiona la STFT, la iSTFT y el procesado por ventanas de 8 segundos con solapamiento de 2 segundos y crossfades lineales para audio mas largo.
-
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o muestras, ni sobre si se emplearon tecnicas de RLHF o DPO, ya que la model card de la conversion no detalla el proceso de entrenamiento del modelo base. La innovacion tecnica destacable de esta version es la cuantizacion: la variante fp16 mantiene los pesos en fp16 pero realiza la aritmetica en fp32 (las activaciones fp16 desbordan en esta red), mientras que la variante int8 aplica cuantizacion weight-only por canal de salida en todas las multiplicaciones de matrices y convoluciones, manteniendo las activaciones en fp32.
+La conversión a ONNX se realizó a partir de un grafo ONNX fp32 derivado del modelo original en la revisión `9b0285b3fe`. La precisión fp16 almacena los pesos en fp16 y los convierte a fp32 en la lectura, porque las activaciones en fp16 desbordan en esta red; la precisión int8 aplica cuantización weight-only por canal de salida detrás de `DequantizeLinear` en multiplicaciones de matrices y convoluciones, manteniendo las activaciones en fp32. No se dispone de información sobre el dataset de entrenamiento, el número de tokens o pasos, ni sobre si se empleó RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Aislamiento de voz: extrae la voz humana de una mezcla que contiene ruido, musica y reverberacion.
-- Supresion de ruido de fondo en audio mono a 48 kHz full-band.
-- Eliminacion de musica y reverberacion de grabaciones de voz.
-- Procesamiento por lotes de archivos de audio de duracion arbitraria mediante ventanas de 8 s con solapamiento.
-- Inferencia en dispositivo con ONNX Runtime: CPU, CUDA y DirectML.
-- Dos niveles de precision (fp16 e int8) con calidad practicamente identica al modelo original en PyTorch.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (es un modelo puramente de audio).
-- No es un modelo de streaming: no procesa audio en tiempo real continuo, sino por ventanas completas.
-- No dispone de capacidades multilingues en sentido estricto: el procesamiento es independiente del idioma hablado.
+- Aislamiento de voz y eliminación de ruido, música y reverberación en audio mono a 48 kHz (full-band).
+- Procesamiento offline por ventanas de 8 segundos con solapamiento de 2 segundos y crossfades lineales para audios más largos.
+- Inferencia en dispositivo mediante ONNX Runtime con proveedores CPU, CUDA y DirectML.
+- Ejecución en CPU y GPU con dos niveles de precisión (fp16 e int8) para ajustar tamaño y memoria.
+- No es un modelo de streaming: cada frame ve su ventana completa de 8 s.
+- No dispone de capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
 
 ## Casos de uso
 
-- Preprocesado para transcripcion automatica (ASR): limpiar el audio antes de pasarlo a un modelo de reconocimiento de voz mejora la precision en entornos ruidosos; el modelo acepta cualquier duracion mediante ventanas y devuelve voz limpia a 48 kHz.
-- Limpieza de grabaciones de podcast y entrevistas: elimina ruido de fondo, musica y reverberacion de grabaciones mono, con una calidad medida de PESQ 3.26 y STOI 0.955 sobre VoiceBank-DEMAND.
-- Pipelines de voz sobre IP y videollamadas: integrado en un servidor de medios, puede procesar segmentos de 8 s con un factor de tiempo real de 0.26-0.29 en una RTX 3080 Laptop, adecuado para procesamiento casi en tiempo real por bloques.
-- Aislamiento de voz para datasets de entrenamiento: limpiar corpus de audio ruidosos antes de usarlos para entrenar modelos de sintesis de voz o reconocimiento, con la ventaja de que la version int8 ocupa solo 67 MB y cabe en memoria de dispositivos modestos.
-- Despliegue en dispositivos de borde con DirectML: al exportarse a ONNX, puede ejecutarse en Windows con aceleracion DirectML o en CPU, lo que permite integrarlo en aplicaciones de escritorio sin GPU dedicada.
-- Analisis forense y de contenido: separar la voz de una grabacion con musica o ruido ambiente para su posterior analisis o transcripcion, manteniendo la senal a 48 kHz full-band.
-- Herramientas de accesibilidad: mejorar la inteligibilidad de audios para personas con dificultades auditivas, ya que el modelo preserva la voz y elimina ruido con STOI 0.955.
+- Limpieza de grabaciones de voz para podcasts y entrevistas: el modelo procesa audio mono a 48 kHz en ventanas de 8 s con solapamiento de 2 s, eliminando ruido de fondo y reverberación antes de la publicación o del transcripción.
+- Preprocesado para sistemas de reconocimiento automático de voz (ASR): al mejorar la relación señal-ruido (SI-SDR de 19,9 dB en VoiceBank-DEMAND), reduce errores de transcripción en entornos ruidosos.
+- Atención al cliente y centros de llamadas: limpieza de grabaciones de llamadas para análisis de calidad, minería de conversaciones y cumplimiento normativo, ejecutándose en CPU con ONNX Runtime sin depender de GPU.
+- Edición de vídeo y doblaje: aislamiento de la voz del locutor frente a música de fondo y ruido ambiental en material grabado a 48 kHz, integrándolo en pipelines de postproducción.
+- Aplicaciones de escritorio y móviles con procesamiento local: el build int8 de 66,8 MB y el fp16 de 129,1 MB permiten despliegue en dispositivo con ONNX Runtime (DirectML en Windows o CPU), sin enviar audio a la nube.
+- Reuniones y videoconferencia grabadas: mejora de la inteligibilidad de grabaciones multiusuario antes de generar actas o resúmenes automáticos, aprovechando el procesamiento por ventanas para audios de cualquier duración.
+- Archivado y restauración de audio histórico: recuperación de voz en grabaciones degradadas con ruido estacionario o reverberación, con control de calidad medible mediante PESQ y STOI.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test VoiceBank-DEMAND (824 utterances de dos hablantes no vistos, 48 kHz). PESQ wide-band (ITU-T P.862.2 a 16 kHz), STOI a 48 kHz, SI-SDR frente a la voz limpia. "vs original" es el SI-SDR de cada salida frente a la salida del modelo PyTorch en fp32 (media / peor archivo). Factor de tiempo real (RTF) medido en una RTX 3080 Laptop GPU.
+Resultados publicados en la model card sobre el conjunto de test VoiceBank-DEMAND (824 utterances de dos hablantes no vistos, 48 kHz). PESQ wide-band (ITU-T P.862.2 a 16 kHz), STOI a 48 kHz, SI-SDR frente a la voz limpia. La columna "vs original" es el SI-SDR de cada salida frente a la salida del modelo PyTorch (media / peor archivo). El factor de tiempo real (RTF) se midió en una RTX 3080 Laptop GPU con el pipeline completo.
 
 | Modelo | PESQ | STOI | SI-SDR (dB) | vs original (dB) | RTF |
 |---|---|---|---|---|---|
-| original (PyTorch fp32, CUDA) | 3.259 | 0.9553 | 19.91 | - | 0.22 |
-| original, bf16 autocast (por defecto en CUDA) | 3.276 | 0.9552 | 19.90 | 59.2 / 45.0 | 0.19 |
-| fp16/ (CUDA) | 3.261 | 0.9553 | 19.91 | 81.8 / 69.3 | 0.26 |
-| int8/ (CUDA) | 3.272 | 0.9554 | 19.90 | 52.8 / 43.1 | 0.29 |
+| Original PyTorch fp32 (CUDA) | 3,259 | 0,9553 | 19,91 | - | 0,22 |
+| Original, bf16 autocast (por defecto en CUDA) | 3,276 | 0,9552 | 19,90 | 59,2 / 45,0 | 0,19 |
+| `fp16/` (CUDA) | 3,261 | 0,9553 | 19,91 | 81,8 / 69,3 | 0,26 |
+| `int8/` (CUDA) | 3,272 | 0,9554 | 19,90 | 52,8 / 43,1 | 0,29 |
 
-La build de 4 bits (MatMulNBits, 44 MB) obtuvo PESQ 3.292 y SI-SDR 19.82 dB, pero 8 archivos quedaron mas de 0.5 dB por debajo del original (peor caso 1.44 dB; 35.4 dB de distancia media), por lo que no se publico.
+Un build 4-bit (MatMulNBits, 44 MB) obtuvo PESQ 3,292 y SI-SDR 19,82 dB, pero 8 archivos quedaron más de 0,5 dB por debajo del original (peor caso 1,44 dB; 35,4 dB de distancia media), por lo que no se publicó.
 
 ## Requisitos de hardware
 
-- VRAM estimada: una ventana de 8 s consume aproximadamente 5.4 GB de memoria GPU con el proveedor CUDA de ONNX Runtime (5.2 GB para int8; 2.4 GB para ventanas de 4 s). En CPU requiere una cantidad de RAM similar.
-- La mayor parte del consumo se debe a la atencion sobre 800 frames.
-- GPU recomendadas: cualquier GPU con al menos 6-7 GB de VRAM para fp16 (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 3080, A10, A100, H100). Para int8 se recomienda reservar 9 GB si se procesan muchos archivos de distinta duracion.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores; en GPUs con 8 GB puede requerir limitar el tamano de ventana o gestionar la fragmentacion del arena de CUDA.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider, CUDAExecutionProvider, DirectMLExecutionProvider); el pipeline incluido usa numpy y onnxruntime, con soundfile para leer archivos.
-- Fragmentacion de memoria: en CUDA, procesar muchos archivos de distinta duracion fragmenta el arena; el benchmark se ejecuto con `gpu_mem_limit` de 7 GB para fp16 y 9 GB para int8, con `arena_extend_strategy` `kSameAsRequested`.
-- Latencia y throughput: RTF de 0.26 (fp16) y 0.29 (int8) en RTX 3080 Laptop, es decir, procesar 1 segundo de audio requiere 0.26-0.29 segundos de computo.
-- En CPU el rendimiento no se ha publicado en la informacion disponible.
+- Una ventana de 8 s consume aproximadamente 5,4 GB de memoria GPU con el proveedor CUDA de ONNX Runtime (5,2 GB para `int8/`); una ventana de 4 s requiere unos 2,4 GB. En el proveedor CPU la necesidad de RAM es similar.
+- La mayor parte del consumo se debe a la atención sobre 800 frames.
+- Con muchos archivos de longitudes distintas el arena de CUDA se fragmenta; el benchmark se ejecutó con `gpu_mem_limit` de 7 GB para `fp16/` y 9 GB para `int8/`, con `arena_extend_strategy` en `kSameAsRequested`.
+- No cabe en GPU de consumo con poca VRAM para ventanas de 8 s; con ventanas de 4 s (2,4 GB) podría ejecutarse en GPUs de consumo de gama media-alta, aunque la model card no lo confirma explícitamente.
+- Despliegue mediante ONNX Runtime (CPU, CUDA, DirectML); requiere numpy y onnxruntime (o onnxruntime-gpu), y soundfile para leer archivos.
+- RTF medido en RTX 3080 Laptop GPU: 0,26 para `fp16/` y 0,29 para `int8/` (el original PyTorch fp32 obtiene 0,22).
+- El modelo no es de streaming; para tiempo real el autor remite a `moonbox-dev/voice-isolator-realtime-ONNX`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | PESQ (VoiceBank-DEMAND) | Licencia | Formato |
+| Modelo | Parametros | Contexto / ventana | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Voice Isolator ONNX (int8) | 64 M | 8 s por ventana | 3.272 | apache-2.0 | ONNX |
-| Voice Isolator ONNX (fp16) | 64 M | 8 s por ventana | 3.261 | apache-2.0 | ONNX |
-| Inworld Voice Isolator (original, PyTorch fp32) | 64 M | 8 s por ventana | 3.259 | apache-2.0 | safetensors (PyTorch) |
-| Inworld Voice Isolator (bf16 autocast) | 64 M | 8 s por ventana | 3.276 | apache-2.0 | safetensors (PyTorch) |
+| moonbox-dev/voice-isolator-ONNX (fp16) | 64 M | Ventana de 8 s, solapamiento 2 s | Apache 2.0 | ONNX | PESQ 3,261, SI-SDR 19,91 dB, RTF 0,26 |
+| moonbox-dev/voice-isolator-ONNX (int8) | 64 M | Ventana de 8 s, solapamiento 2 s | Apache 2.0 | ONNX | PESQ 3,272, SI-SDR 19,90 dB, RTF 0,29 |
+| inworld/voice-isolator (original) | 64 M | Ventana de 8 s | no disponible en la información proporcionada | PyTorch | PESQ 3,259, SI-SDR 19,91 dB, RTF 0,22 |
+| moonbox-dev/voice-isolator-realtime-ONNX | no disponible | Streaming | no disponible | ONNX | Variante en tiempo real citada en la model card |
 
-No se dispone en la informacion proporcionada de datos de otros modelos de aislamiento de voz comparables (por ejemplo, Demucs, FRCRN o MossFormer2) para esta tabla; no se inventan cifras.
+No se dispone de datos de otros modelos comparables de eliminación de ruido en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de streaming: procesa ventanas completas de 8 segundos, lo que introduce una latencia minima de 8 s en aplicaciones en tiempo real. La version realtime de Inworld (`denoiser_realtime.safetensors`) no esta convertida en este repositorio.
-- El audio de entrada debe ser mono a 48 kHz; otras frecuencias de muestreo deben remuestrearse antes.
-- El consumo de memoria es elevado para el tamano del modelo: 5.4 GB de VRAM por ventana de 8 s, debido a la atencion sobre 800 frames.
-- La fragmentacion del arena de CUDA al procesar muchos archivos de distinta duracion puede provocar fallos de memoria; se recomienda fijar `gpu_mem_limit` y `arena_extend_strategy`.
-- La cuantizacion int8 introduce una pequena deriva frente al original (52.8 dB de SI-SDR medio, peor archivo 43.1 dB); la build de 4 bits no se publico por superar el umbral de 0.5 dB en 8 archivos.
-- No se dispone de informacion sobre sesgos del modelo base ni sobre su comportamiento con idiomas distintos del ingles en la model card de la conversion.
-- Riesgo de alucinacion no aplicable en el sentido de generacion de texto, pero si puede introducir artefactos o distorsion en la voz en casos de ruido extremo o senales no verbales.
-- La licencia apache-2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base original (inworld/voice-isolator) y de los datos de entrenamiento antes de un despliegue en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
+- No es un modelo de streaming: cada frame ve su ventana completa de 8 s, lo que impide su uso en aplicaciones de baja latencia en tiempo real.
+- Consumo de memoria elevado para el tamaño del modelo: unos 5,4 GB de VRAM para una ventana de 8 s, debido a la atención sobre 800 frames.
+- Fragmentación del arena de CUDA al procesar muchos archivos de longitudes distintas; requiere configurar `gpu_mem_limit` y `arena_extend_strategy`.
+- Solo acepta audio mono a 48 kHz; las demás frecuencias de muestreo deben remuestrearse antes.
+- Las activaciones en fp16 desbordan en esta red, por lo que el build fp16 usa aritmética fp32; no debe asumirse aceleración fp16 completa.
+- El build 4-bit no se publicó por degradación de calidad en algunos archivos (hasta 1,44 dB de SI-SDR por debajo del original).
+- No se dispone de información sobre sesgos, idiomas o comportamiento fuera de las condiciones de VoiceBank-DEMAND.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `inworld/voice-isolator`, cuya licencia no consta en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/moonbox-dev/voice-isolator-ONNX
-- Modelo base original: https://huggingface.co/inworld/voice-isolator
+- Hugging Face (repo ONNX): https://huggingface.co/moonbox-dev/voice-isolator-ONNX
+- Modelo base: https://huggingface.co/inworld/voice-isolator
+- Variante en tiempo real: https://huggingface.co/moonbox-dev/voice-isolator-realtime-ONNX
 - Archivo fp16: https://huggingface.co/moonbox-dev/voice-isolator-ONNX/blob/main/fp16/model.onnx
 - Archivo int8: https://huggingface.co/moonbox-dev/voice-isolator-ONNX/blob/main/int8/model.onnx
 - Pipeline fp16: https://huggingface.co/moonbox-dev/voice-isolator-ONNX/blob/main/fp16/pipeline.py
 - Pipeline int8: https://huggingface.co/moonbox-dev/voice-isolator-ONNX/blob/main/int8/pipeline.py
-- Dataset VoiceBank-DEMAND (referencia en la model card): Valentini et al., no se proporciona URL directa en la informacion disponible.
-- Paper de la metrica PESQ: ITU-T P.862.2, no se proporciona URL directa en la informacion disponible.

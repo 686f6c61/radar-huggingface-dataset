@@ -2,115 +2,99 @@
 
 ## Resumen
 
-`stefanwiest/hct-spec` no es un modelo de lenguaje, sino la especificación canónica de Harmonic Coordination Theory (HCT), un protocolo de señales de coordinación para sistemas multiagente construidos sobre capas de transporte como MCP (Model Context Protocol) y A2A (Agent-to-Agent) y capas de orquestación como LangGraph, CrewAI o AutoGen. El repositorio define siete señales de coordinación en tiempo de ejecución (CUE, FERMATA, ATTACCA, VAMP, CAESURA, TACET y DOWNBEAT) que se mapean directamente a controles de gobernanza deterministas y a requisitos del EU AI Act y del OWASP Agentic Top 10.
+`stefanwiest/hct-spec` no es un modelo de lenguaje con pesos entrenados, sino una especificación de protocolo y un conjunto de librerías de coordinación para sistemas multiagente. Lo publica Stefan Wiest, arquitecto de sistemas de IA y gobernanza, bajo el paraguas de la Harmonic Coordination Theory (HCT), y define la semántica de coordinación en tiempo de ejecución que se sitúa por encima de capas de transporte (MCP, A2A) y de orquestación (LangGraph, CrewAI, AutoGen).
 
-El problema que aborda es la falta de semántica de coordinación estandarizada en sistemas multiagente: mientras que el transporte y la orquestación están bien definidos, las señales de control (dispatch, aprobación humana, handoff, reintentos acotados, circuit breakers, cuotas y barreras de sincronización) no lo están. HCT propone un vocabulario formal inspirado en la dirección musical para cubrir ese hueco con semántica determinista.
+El problema que aborda es la coordinación determinista entre agentes LLM: define siete señales (CUE, FERMATA, ATTACCA, VAMP, CAESURA, TACET y DOWNBEAT) que mapean a controles de ingeniería y gobernanza concretos, como aprobaciones humanas bloqueantes (FERMATA), reintentos acotados por verificador (VAMP), interruptores de emergencia (CAESURA) o barreras de sincronización entre pools de workers (DOWNBEAT). Cada señal se asocia explícitamente a controles de riesgo del EU AI Act y del OWASP Agentic Top 10.
 
-Es relevante ahora por la entrada en vigor progresiva del EU AI Act y por la publicación del OWASP Agentic Top 10, que exigen mecanismos auditables de supervisión humana y parada de emergencia en sistemas agénticos. El repositorio tiene 0 descargas y 0 likes en Hugging Face, y su licencia es MIT. No contiene pesos ni arquitectura de red neuronal: es documentación y especificación de protocolo.
+Su relevancia actual es de tipo normativo y de integración: no compite en capacidad de razonamiento con modelos fundacionales, sino que propone un contrato de coordinación portable entre lenguajes (Python, TypeScript, Rust y Go) para despliegues de agentes en producción con requisitos de auditoría y cumplimiento. Al ser una especificación con licencia MIT y librería `hct-spec`, se integra como dependencia en stacks de agentes existentes, no como un modelo a servir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; es una especificación de protocolo de coordinación multiagente) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica: especificación de protocolo de coordinación multiagente (no es un modelo neuronal con pesos) |
+| Parametros totales | No disponible (no procede) |
+| Parametros activos | No disponible (no procede) |
+| Longitud de contexto | No disponible (no procede) |
+| Tipos de cuantizacion | No disponible (no procede) |
+| Idiomas soportados | No disponible (la documentación y los ejemplos están en inglés) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene especificación y ejemplos de código; no hay pesos) |
+| Formato de pesos | No aplica; se distribuye como paquetes: PyPI (`hct-mcp-signals`), npm (`@hct-mcp/signals`), crates.io (`hct-mcp-signals`) y módulo Go (`github.com/stefanwiest/hct-mcp-signals/go`) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento. HCT es una especificación de protocolo que define semántica de coordinación en tiempo de ejecución sobre capas existentes: transporte (MCP, A2A) y orquestación (LangGraph, CrewAI, AutoGen). La innovación técnica consiste en formalizar siete señales con mapeo explícito a controles de gobernanza empresarial:
+No hay arquitectura de red neuronal ni proceso de entrenamiento: el artefacto es una especificación formal más implementaciones de referencia de las señales de coordinación. El diseño se organiza en capas: transporte (MCP y A2A), orquestación (LangGraph, CrewAI, AutoGen) y, por encima, la semántica HCT, que aporta determinismo a la despacho de tareas, las pausas de aprobación humana, los reintentos acotados, el corte de emergencia y la sincronización de barreras.
 
-| Señal | Equivalente de ingeniería | Control de gobernanza |
-|---|---|---|
-| CUE | Dispatch determinista de tareas | Activación de worker con prioridad y cotas de latencia |
-| FERMATA | Hold de aprobación humana | Bloqueo de herramientas de alto impacto (EU AI Act Art. 14, OWASP ASI02) |
-| ATTACCA | Handoff inmediato | Transición de etapa sin paradas |
-| VAMP | Gate de reintento determinista | Bucle acotado de AST, esquema o verificador antes de mutar estado |
-| CAESURA | Circuit breaker de emergencia | Parada inmediata del enjambre ante deriva o anomalías de gasto (OWASP ASI04/ASI08) |
-| TACET | Standby / conservación de cuota | Supresión explícita de worker bajo backpressure |
-| DOWNBEAT | Sincronización de barrera | Checkpoint de estado unificado entre pools de workers paralelos |
+Las siete señales definidas y su correspondencia con controles de gobernanza son: CUE (despacho determinista de tareas con prioridad y límites de latencia), FERMATA (retención bloqueante para aprobación humana, alineada con el artículo 14 del EU AI Act y OWASP ASI02), ATTACCA (traspaso inmediato entre etapas sin bloqueo), VAMP (bucle de reintento acotado con AST, esquema o verificador antes de mutar estado), CAESURA (interruptor de emergencia ante deriva o anomalías de gasto, OWASP ASI04/ASI08), TACET (supresión explícita de workers bajo backpressure) y DOWNBEAT (checkpoint de estado unificado entre pools paralelos).
 
-El repositorio incluye implementaciones de referencia en Python (`hct-mcp-signals` en PyPI), TypeScript (`@hct-mcp/signals` en npm), Rust (`hct-mcp-signals` en crates.io) y Go (`github.com/stefanwiest/hct-mcp-signals/go`). No se documentan datos de entrenamiento, tokens ni técnicas de RLHF/DPO porque no aplican.
+Como material asociado, el autor publica los papers "Harmonic Coordination Theory (2025)", que describe una pila de coordinación de seis capas y su semántica formal, y "Architectural Convergence (2026)", que afirma un isomorfismo con microarquitectura de hardware con un 2,6x de aceleración y coherencia de estado del 100 %. Estos datos son afirmaciones del autor y no se han verificado de forma independiente en la información disponible.
 
 ## Capacidades
 
-- Definición formal de siete señales de coordinación multiagente con semántica determinista.
-- Mapeo explícito de cada señal a controles de gobernanza del EU AI Act y del OWASP Agentic Top 10.
-- Extensión de protocolo para MCP (Model Context Protocol) mediante el paquete `hct-mcp-signals`.
-- Extensión de protocolo para A2A (Agent-to-Agent) de Google mediante `hct-a2a`.
-- Implementaciones de referencia en cuatro lenguajes: Python, TypeScript, Rust y Go.
-- Soporte de holds de aprobación humana bloqueantes (FERMATA) para herramientas de alto impacto.
-- Soporte de circuit breakers de emergencia (CAESURA) ante deriva o anomalías de gasto.
-- Mecanismo de reintento acotado (VAMP) con límites de AST, esquema o verificador antes de mutar estado.
-- Sincronización de barrera (DOWNBEAT) para checkpoints de estado entre workers paralelos.
-- No incluye capacidades de generación de texto, razonamiento, código, visión ni audio: no es un modelo generativo.
+- Definición de siete señales de coordinación con semántica determinista: CUE, FERMATA, ATTACCA, VAMP, CAESURA, TACET y DOWNBEAT.
+- Extensión de señales para el Model Context Protocol (MCP) mediante el paquete `hct-mcp-signals`.
+- Extensión de señales para el protocolo Agent-to-Agent (A2A) de Google mediante el repositorio `hct-a2a`.
+- Implementaciones en Python, TypeScript, Rust y Go con API equivalente (`cue`, `fermata` y tipos asociados como `Urgency`, `Tempo` y `HoldType`).
+- Mapeo explícito de cada señal a controles de gobernanza y riesgo: EU AI Act Art. 14 y OWASP Agentic Top 10 (ASI02, ASI04, ASI08).
+- Soporte para aprobaciones humanas bloqueantes (`hold_type="human"`), reintentos acotados por verificador y barreras de sincronización.
+- Compatibilidad declarada con capas de orquestación como LangGraph, CrewAI y AutoGen.
+- No incluye generación de texto, razonamiento, visión, audio ni tool calling propio: esas capacidades dependen de los modelos LLM sobre los que se aplique la especificación.
 
 ## Casos de uso
 
-- Gobernanza de agentes en producción regulada: integrar FERMATA como hold bloqueante antes de que un agente ejecute herramientas de alto impacto, de modo que se cumpla el requisito de supervisión humana del EU AI Act Art. 14 y el control OWASP ASI02.
-- Orquestación de pipelines multiagente con LangGraph o CrewAI: usar CUE y ATTACCA para dispatch determinista y handoffs sin paradas entre etapas, reduciendo la latencia de coordinación en flujos de varias etapas.
-- Control de gasto en enjambres de agentes: implementar CAESURA como circuit breaker que detiene el enjambre completo ante anomalías de coste o deriva de comportamiento, alineado con OWASP ASI04/ASI08.
-- Reintentos seguros en generación de código agéntica: aplicar VAMP para limitar bucles de verificación (AST, esquema, tests) antes de que el agente mute el estado del repositorio, evitando bucles infinitos de corrección.
-- Gestión de backpressure en sistemas con cuotas: usar TACET para suprimir explícitamente workers cuando se alcanzan límites de cuota o rate limits de APIs externas, conservando recursos.
-- Checkpointing distribuido: emplear DOWNBEAT como barrera de sincronización que unifica el estado entre pools de workers paralelos antes de continuar, útil en flujos con fan-out/fan-in.
-- Auditoría de conformidad: mapear las señales emitidas por el sistema a los controles del OWASP Agentic Top 10 para generar evidencia de gobernanza en auditorías internas o externas.
+- Orquestación de agentes en producción con puntos de control humano: usar FERMATA para bloquear la ejecución de herramientas de alto impacto hasta que un operador apruebe, cumpliendo con el requisito de supervisión humana del EU AI Act Art. 14 en flujos de decisión automatizada.
+- Pipelines multiagente con reintentos controlados: aplicar VAMP para limitar los bucles de reintento a un número acotado de iteraciones con validación por AST, esquema o verificador antes de permitir mutaciones de estado, evitando bucles infinitos y gasto descontrolado.
+- Interruptores de emergencia ante deriva de agentes: emitir CAESURA cuando se detecten anomalías de gasto o desviaciones de comportamiento en un enjambre de agentes, deteniendo de forma inmediata la ejecución (control OWASP ASI04/ASI08).
+- Coordinación de pools de workers paralelos: usar DOWNBEAT para crear checkpoints de estado unificados entre workers paralelos, garantizando coherencia antes de continuar con la siguiente fase del pipeline.
+- Gestión de backpressure y cuotas: emplear TACET para suprimir explícitamente workers cuando el sistema esté bajo presión de recursos o se haya alcanzado una cuota, evitando saturación y costes innecesarios.
+- Integración de agentes heterogéneos vía MCP y A2A: desplegar la extensión de señales sobre servidores MCP y agentes A2A para que agentes de distintos proveedores compartan una semántica de coordinación común en flujos de trabajo empresariales.
+- Auditoría y cumplimiento normativo: usar el mapeo de señales a controles de gobernanza como base documental para auditorías de sistemas de IA, registrando qué señales se emitieron y qué aprobaciones humanas se produjeron.
+- Transiciones entre etapas sin latencia: aplicar ATTACCA para traspasos inmediatos entre etapas de un pipeline, reduciendo el tiempo de espera entre agentes en cadenas de procesamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de rendimiento de modelos; la model card menciona un paper de "Architectural Convergence" con cifras de 2.6x de speedup y 100% de coherencia de estado, pero no se aportan detalles metodológicos ni datos verificables en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona en el paper "Architectural Convergence (2026)" un isomorfismo con microarquitectura de hardware con 2,6x de aceleración y 100 % de coherencia de estado, pero no se proporcionan metodología ni datos reproducibles en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no es un modelo neuronal).
+- VRAM estimada: no aplica; el artefacto es una librería de protocolo sin pesos, por lo que no requiere GPU para funcionar.
 - GPU recomendadas: no aplica.
-- Cabe en consumer GPU: no aplica.
-- Opciones de despliegue: las implementaciones de referencia se distribuyen como librerías (PyPI, npm, crates.io, Go modules) que se integran en el código del orquestador; no requieren infraestructura de inferencia.
-- Latencia y throughput: no disponibles; dependen de la implementación del orquestador y del transporte subyacente (MCP o A2A).
+- Cabe en cualquier máquina: al ser paquetes de código (Python, TypeScript, Rust, Go), se ejecuta en CPU y en entornos de contenedor estándar.
+- Opciones de despliegue: instalación vía `pip install hct-mcp-signals`, `npm install @hct-mcp/signals`, `cargo add hct-mcp-signals` o `go get github.com/stefanwiest/hct-mcp-signals/go`. Se integra en servidores MCP y en orquestadores como LangGraph, CrewAI o AutoGen.
+- Latencia y throughput: no disponibles; dependen del orquestador y de los modelos LLM subyacentes, no de la especificación en sí.
 
 ## Comparativa con modelos similares
 
-| Criterio | HCT (hct-spec) | MCP (Anthropic) | A2A (Google) |
-|---|---|---|---|
-| Categoría | Especificación de señales de coordinación | Protocolo de transporte para herramientas y contexto | Protocolo de comunicación agente-a-agente |
-| Nivel de la pila | Capa de coordinación sobre transporte y orquestación | Capa de transporte | Capa de transporte entre agentes |
-| Gobernanza integrada | Sí (mapeo a EU AI Act y OWASP Agentic Top 10) | No definida en el protocolo | No definida en el protocolo |
-| Implementaciones de referencia | Python, TypeScript, Rust, Go | SDKs oficiales en varios lenguajes | SDKs en varios lenguajes |
-| Licencia | MIT | Especificación abierta | Especificación abierta |
-| Madurez / adopción | 0 descargas, 0 likes en Hugging Face | Amplia adopción industrial | Adopción creciente |
-
-La comparativa con modelos de lenguaje no aplica porque HCT no es un modelo. Frente a frameworks de orquestación como LangGraph, CrewAI o AutoGen, HCT no compite sino que se posiciona como capa de semántica de coordinación que esos frameworks pueden consumir.
+No disponible. No se han identificado en la información proporcionada especificaciones o librerías comparables de coordinación multiagente con las que establecer una comparación cuantitativa. Como referencias conceptuales del ecosistema se pueden citar los propios protocolos sobre los que opera (MCP y A2A) y los orquestadores (LangGraph, CrewAI, AutoGen), pero no son alternativas equivalentes a HCT sino capas complementarias.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no puede usarse para tareas de inferencia.
-- Adopción prácticamente nula: 0 descargas y 0 likes en Hugging Face en la fecha de consulta, lo que implica ausencia de validación comunitaria.
-- Documentación dependiente del autor: la especificación, los papers y las implementaciones están vinculados a un único autor (Stefan Wiest), sin gobernanza multiempresa ni proceso de estandarización formal.
-- Riesgo de fragmentación: al definir semántica propia sobre MCP y A2A, podría divergir de futuras estandarizaciones de esos protocolos.
-- Idiomas soportados no documentados: la especificación está redactada en inglés y no se declara soporte multilingüe.
-- Sin benchmarks verificables: las cifras de rendimiento mencionadas en los papers asociados no están detalladas en la información disponible.
-- Licencia MIT: permisiva para uso comercial, pero sin garantías ni soporte; el autor ofrece servicios de advisory y auditoría de pago a partir del Q1 2027.
-- Caveat para producción: al tratarse de una especificación sin adopción extendida, su integración requiere validación propia y no debe asumirse interoperabilidad con implementaciones de terceros.
+- No es un modelo de lenguaje: no genera texto, no razona ni ejecuta tareas cognitivas por sí mismo; su utilidad depende de los agentes LLM sobre los que se aplique.
+- Madurez y adopción: el repositorio registra 0 descargas y 0 likes en Hugging Face, lo que indica una adopción muy limitada y ausencia de validación comunitaria.
+- Afirmaciones no verificadas: los datos de rendimiento del paper "Architectural Convergence" (2,6x de aceleración, 100 % de coherencia) son afirmaciones del autor sin metodología reproducible en la información disponible.
+- Dependencia de estándares externos: la especificación se apoya en MCP, A2A, LangGraph, CrewAI y AutoGen; cambios en esos protocolos o frameworks pueden afectar a la compatibilidad.
+- Cobertura de idiomas no documentada: la documentación y los ejemplos están en inglés; no hay información sobre soporte multilingüe.
+- Licencia MIT: permisiva para uso comercial, pero sin garantías ni soporte; conviene revisar el archivo LICENSE del repositorio y evaluar el riesgo de depender de un proyecto mantenido por un único autor.
+- Cumplimiento normativo: el mapeo a EU AI Act y OWASP Agentic Top 10 es una propuesta del autor; no constituye una certificación ni garantiza el cumplimiento por sí mismo.
+- Sin benchmarks ni pruebas de producción publicadas: no hay evidencia pública de comportamiento en cargas reales ni de latencia en escenarios de alta concurrencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stefanwiest/hct-spec
+- Hugging Face: https://huggingface.co/stefanwiest/hct-spec
+- Repositorio HCT-MCP Signals: https://github.com/stefanwiest/hct-mcp-signals
+- Repositorio HCT-A2A: https://github.com/stefanwiest/hct-a2a
+- Repositorio hct-patterns: https://github.com/stefanwiest/hct-patterns
+- PyPI: https://pypi.org/project/hct-mcp-signals/
+- npm: https://www.npmjs.com/package/@hct-mcp/signals
+- crates.io: https://crates.io/crates/hct-mcp-signals
 - Paper Harmonic Coordination Theory (2025): https://www.stefanwiest.de/research/papers/harmonic-coordination-theory/
 - Paper Architectural Convergence (2026): https://www.stefanwiest.de/research/papers/architectural-convergence/
 - Ensayo The 97% Problem: https://www.stefanwiest.de/writing/essays/97-percent-problem/
-- Paper The Genesis Framework: https://www.stefanwiest.de/research/papers/genesis-framework/
-- Repositorio hct-mcp-signals: https://github.com/stefanwiest/hct-mcp-signals
-- Repositorio hct-a2a: https://github.com/stefanwiest/hct-a2a
-- Repositorio hct-patterns: https://github.com/stefanwiest/hct-patterns
-- Paquete PyPI: https://pypi.org/project/hct-mcp-signals/
-- Paquete npm: https://www.npmjs.com/package/@hct-mcp/signals
-- Paquete crates.io: https://crates.io/crates/hct-mcp-signals
-- Advisory y auditorías: https://www.stefanwiest.de/advisory/
-- Web del autor: https://www.stefanwiest.de
+- The Genesis Framework: https://www.stefanwiest.de/research/papers/genesis-framework/
+- Advisory y auditorías: https://stefanwiest.de/advisory/
+- Web del autor: https://stefanwiest.de
 - GitHub del autor: https://github.com/stefanwiest
-- LinkedIn del autor: https://www.linkedin.com/in/stefanwiest
-- Substack del autor: https://seekingsota.substack.com
+- GitHub alternativo: https://github.com/skew202
+- LinkedIn: https://linkedin.com/in/stefanwiest
+- SeekingSota House: https://seekingsota.com
+- Substack: https://seekingsota.substack.com

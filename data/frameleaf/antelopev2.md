@@ -2,51 +2,46 @@
 
 ## Resumen
 
-Antelopev2 es un paquete de modelos de deteccion y reconocimiento facial publicado originalmente por InsightFace y redistribuido en este repositorio de Hugging Face por el usuario frameleaf. No se trata de un modelo de lenguaje, sino de un conjunto de redes neuronales especializadas en localizar rostros en imagenes y extraer embeddings faciales para tareas de verificacion e identificacion. El repositorio empaqueta los pesos en formato ONNX y esta orientado explicitamente a su uso con Immich, una biblioteca de fotos autoalojada que emplea estos modelos para agrupar caras por persona.
+antelopev2 es un paquete de ficheros de modelo en formato ONNX publicado por el usuario frameleaf en Hugging Face, que corresponde a los pesos del conocido modelo de reconocimiento facial antelopev2 de InsightFace. No se trata de un modelo de lenguaje generativo, sino de un conjunto de redes neuronales de vision por computador especializadas en deteccion y reconocimiento de rostros, empaquetadas para su uso en la aplicacion Frameleaf.
 
-El paquete incluye unicamente los modelos de deteccion y reconocimiento; segun la propia model card, no se incluyen los modelos de alineacion facial ni de otras tareas del ecosistema InsightFace. El tamano del repositorio es de 1,2 GB, coherente con varios ficheros ONNX de deteccion y reconocimiento empaquetados conjuntamente. La licencia es la de InsightFace, marcada como "other" con enlace a los terminos del proyecto original, lo que condiciona su uso comercial.
-
-Su relevancia actual es practica: Immich es uno de los proyectos de autoalojamiento de fotos con mas traccion de la comunidad open source, y este repositorio ofrece una via directa para obtener los pesos que el sistema espera, sin depender de descargas desde servidores de terceros. No obstante, al ser una redistribucion con cero descargas y cero likes en el momento de la consulta, conviene tratar la procedencia con cautela y verificar los hashes frente a la fuente original.
+El repositorio ocupa aproximadamente 1,2 GB y contiene los artefactos ONNX necesarios para ejecutar el pipeline de analisis facial (deteccion, alineacion y extraccion de embeddings). El autor indica que dispone de la licencia comercial de InsightFace y atribuye el modelo original a InsightFace. La relevancia de este repositorio es practica: ofrece los ficheros listos para descargar y usar en entornos de produccion con ONNX Runtime, aunque la documentacion tecnica es minima y no se publican especificaciones detalladas en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales convolucionales para deteccion y reconocimiento facial (familia InsightFace, pesos en ONNX) |
+| Arquitectura | Redes neuronales convolucionales (CNN) para vision, empaquetadas en ONNX (arquitectura exacta no disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX, sin variantes cuantizadas documentadas) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | InsightFace (marcada como "other", con enlace a los terminos del proyecto original) |
+| Tipos de cuantizacion | no disponible; los ficheros se distribuyen en formato ONNX |
+| Idiomas soportados | no disponible (no aplica; modelo de vision) |
+| Licencia | InsightFace commercial licence (licencia comercial adquirida por el autor) |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de cada submodelo. Por la familia a la que pertenece (InsightFace antelopev2), se trata de redes convolucionales para deteccion de caras y de un modelo de reconocimiento que genera embeddings faciales normalizados, habitualmente entrenado con funciones de perdida basadas en margen angular sobre datasets de identidades a gran escala. La model card no especifica el numero de tokens, la composicion del dataset ni si hubo etapas de refinamiento posteriores.
+No se dispone de informacion detallada sobre la arquitectura interna en la model card proporcionada. Por la naturaleza del paquete (antelopev2 de InsightFace) y el formato de distribucion (ONNX), se trata de un conjunto de modelos de vision por computador basados en redes convolucionales, tipicamente empleados para deteccion de rostros, puntos clave faciales y reconocimiento mediante embeddings. El repositorio no documenta el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens o imagenes procesadas, ni si se aplicaron tecnicas de ajuste fino o destilacion.
 
-El repositorio no documenta innovaciones tecnicas concretas ni variantes de decodificacion. La unica indicacion funcional es que se excluyen los modelos de alineacion facial y de otras tareas, de modo que el paquete cubre deteccion y reconocimiento pero no el pipeline completo de preprocesado que algunos flujos de InsightFace asumen.
+Tampoco se detallan innovaciones tecnicas especificas en la informacion disponible. El unico dato relevante de entrenamiento o procedencia es la atribucion a InsightFace y la mencion a la licencia comercial, lo que sugiere que los pesos provienen del ecosistema oficial de InsightFace y se redistribuyen bajo permiso comercial.
 
 ## Capacidades
 
-- Deteccion de rostros en imagenes, con localizacion de caras y puntos de referencia asociados al detector.
-- Extraccion de embeddings faciales para comparacion por similitud coseno.
-- Verificacion de identidad (misma persona o no) a partir de dos recortes faciales.
-- Agrupacion o clustering de caras por persona, que es el uso principal en Immich.
-- Procesamiento por lotes de bibliotecas fotograficas completas.
-- Integracion en pipelines de vision por computador mediante runtime ONNX.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de capacidades multilingues ni de modalidad de audio.
+- Deteccion de rostros en imagenes (pipeline tipico de antelopev2).
+- Alineacion facial mediante puntos clave (landmarks), segun el pipeline estandar de InsightFace.
+- Extraccion de embeddings faciales para reconocimiento y comparacion de identidades.
+- Procesamiento de imagenes en formato ONNX, ejecutable con ONNX Runtime en CPU y GPU.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, no tiene modo de razonamiento ni capacidades multilingues.
+- No se documentan capacidades de audio, video en tiempo real ni agentes.
 
 ## Casos de uso
 
-- Organizacion automatica de bibliotecas fotograficas en Immich: el paquete proporciona los modelos de deteccion y reconocimiento que Immich consume para detectar caras y agruparlas por persona, evitando depender de descargas externas.
-- Etiquetado de archivos personales a gran escala: se recorre un directorio de imagenes, se detectan caras y se generan embeddings que permiten buscar todas las fotos de un individuo concreto.
-- Verificacion de identidad en flujos internos: comparar el embedding de una selfie con el de una foto de referencia y aplicar un umbral de similitud para aceptar o rechazar.
-- Deduplicacion de retratos en catalogos: agrupar recortes faciales repetidos en un archivo digital o en un DAM (digital asset management) para consolidar metadatos.
-- Analitica de presencia en eventos: contar caras detectadas por imagen y estimar el numero de personas distintas mediante clustering de embeddings, sin identificar individuos.
-- Prototipado de sistemas de control de acceso en entornos de laboratorio: usar los embeddings como entrada de un clasificador propio entrenado con las identidades del equipo.
-- Preprocesado para otros modelos de vision: emplear los recortes y embeddings faciales como caracteristicas de entrada en pipelines de analisis de expresiones o de calidad de imagen.
+- Verificacion de identidad en aplicaciones moviles o web: el modelo permite extraer embeddings faciales y comparar la similitud entre dos imagenes para autenticacion o control de acceso, ejecutando inferencia ONNX en el dispositivo o en servidor.
+- Etiquetado y organizacion de fototecas: deteccion y agrupacion de rostros en colecciones de imagenes para clasificacion automatica por persona, aprovechando los embeddings para clustering.
+- Moderacion de contenido visual: deteccion de rostros en imagenes subidas por usuarios para aplicar politicas de privacidad o anonimizacion (desenfoque) antes de publicar.
+- Analisis de aforo y presencia en comercios: conteo de personas mediante deteccion facial en camaras, integrado en pipelines de vision con ONNX Runtime.
+- Automatizacion de flujos de RRHH o control horario: reconocimiento facial para fichaje o verificacion de asistencia, con comparacion de embeddings frente a una base de datos interna.
+- Integracion en pipelines de vision en produccion: al estar en ONNX, puede desplegarse con ONNX Runtime, Triton Inference Server o servicios en la nube que acepten modelos ONNX, facilitando su inclusion en arquitecturas existentes de Frameleaf u otras aplicaciones.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +49,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (1,2 GB) y la naturaleza de los modelos de reconocimiento facial, la inferencia cabe holgadamente en GPUs de consumo, aunque no se documentan cifras oficiales.
-- GPU recomendadas: no disponible. Cualquier GPU con soporte CUDA y runtime ONNX (por ejemplo, gama RTX o superior) es suficiente en la practica para lotes pequenos.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM; tambien es viable en CPU para volumenes moderados.
-- Opciones de despliegue: ONNX Runtime (CPU o CUDA), integracion nativa con Immich, y cualquier framework que cargue modelos ONNX.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,2 GB en disco, por lo que la huella en memoria es del orden de ese tamano o inferior segun el subconjunto de modelos cargado.
+- GPU recomendadas: no disponible; al ser modelos ONNX de vision, pueden ejecutarse en GPU consumer (RTX 3060, RTX 4090) y en GPU de datacenter (A100, H100) sin requisitos especificos documentados.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM, aunque no se documentan cifras exactas.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), Triton Inference Server, y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision ONNX.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Uso previsto |
-|---|---|---|---|---|
-| Antelopev2 (este repositorio) | Deteccion y reconocimiento facial | ONNX | InsightFace ("other") | Immich y pipelines propios |
-| InsightFace buffalo_l | Deteccion y reconocimiento facial | ONNX | InsightFace ("other") | Uso general con InsightFace |
-| FaceNet / MTCNN | Deteccion y reconocimiento facial | TensorFlow / varios | MIT o similar segun implementacion | Investigacion y produccion |
-| Dlib face recognition | Deteccion y reconocimiento facial | Varios | Boost | Integracion en aplicaciones C++/Python |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| antelopev2 (este repo) | Vision facial (ONNX) | no disponible | no aplica | InsightFace commercial licence (adquirida) | Hugging Face, 1,2 GB |
+| InsightFace buffalo_l | Vision facial (ONNX) | no disponible | no aplica | Licencia InsightFace (no comercial por defecto) | Disponible en el ecosistema InsightFace |
+| ArcFace (modelo base) | Reconocimiento facial | no disponible | no aplica | Uso no comercial en investigacion | Publicaciones y repos academicos |
 
-La comparativa se limita a la categoria funcional, ya que no se dispone de datos de rendimiento de antelopev2 en la informacion proporcionada. La diferencia practica frente a buffalo_l es el empaquetado especifico para Immich y la ausencia de modelos de alineacion en este repositorio.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de vision, no de lenguaje: no genera texto ni admite prompts.
-- No incluye modelos de alineacion facial, por lo que ciertos flujos de InsightFace que los requieren no funcionaran solo con este repositorio.
-- La licencia InsightFace esta marcada como "other"; es imprescindible revisar los terminos del proyecto original antes de cualquier uso comercial.
-- El reconocimiento facial biometrico esta sujeto a normativa estricta (RGPD en la UE, entre otras); su uso sobre personas identificables requiere base legal y evaluacion de impacto.
-- Riesgo de sesgo: los modelos de reconocimiento facial muestran historicamente tasas de error desiguales segun demografia; no se documentan evaluaciones de equidad en este repositorio.
-- Riesgo de falsos positivos y negativos en la agrupacion, especialmente con caras ocluidas, angulos extremos, baja iluminacion o resolucion reducida.
-- Repositorio redistribuido por un tercero con cero descargas y cero likes: conviene verificar la integridad de los ficheros frente a la fuente oficial de InsightFace.
-- No se documentan versiones, hashes ni procedencia exacta de los pesos en la model card.
+- Sesgos conocidos: no documentados en la model card; los modelos de reconocimiento facial suelen presentar sesgos de precision segun demografia, iluminacion y calidad de imagen.
+- Riesgo de alucinacion: no aplica como modelo generativo, pero si existe riesgo de falsos positivos y falsos negativos en deteccion y matching facial.
+- Limitaciones de contexto o idioma: no aplica; es un modelo de vision sin capacidades linguisticas.
+- Restricciones de licencia: la licencia es la licencia comercial de InsightFace adquirida por el autor. Cualquier uso por terceros requiere verificar los terminos de dicha licencia; no se garantiza redistribucion libre ni uso comercial sin permiso.
+- Caveats para produccion: la documentacion es minima (sin parametros, sin benchmarks, sin instrucciones de uso detalladas), por lo que la integracion requiere conocimiento previo del pipeline de InsightFace. El repositorio tiene 0 descargas y 0 likes, lo que indica que no cuenta con validacion comunitaria. El uso de reconocimiento facial esta sujeto a normativa de proteccion de datos (RGPD en la UE) y requiere base legal y consentimiento.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/frameleaf/antelopev2
-- Proyecto InsightFace en GitHub: https://github.com/deepinsight/insightface/tree/master
-- Licencia de InsightFace: https://github.com/deepinsight/insightface/tree/master/python-package#license
-- Immich: https://immich.app/
+- Aplicacion del autor: https://frameleaf.app
+- InsightFace (proyecto original): no se proporciona enlace en la informacion disponible.

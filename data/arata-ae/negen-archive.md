@@ -2,51 +2,51 @@
 
 ## Resumen
 
-negen-archive es un repositorio agregador publicado por el usuario arata-ae que reúne, en una sola colección organizada por carpetas, ocho modelos de voz ya existentes, convertidos o empaquetados para su ejecución en dispositivo (on-device) dentro de las aplicaciones de Negen. No es un modelo único ni un entrenamiento original: cada carpeta contiene una conversión (Core ML, GGUF, ONNX o Metal) de un modelo de terceros, con sus propios pesos, licencias y avisos. El repositorio está pensado para que las apps fijen un commit concreto y verifiquen cada archivo descargado contra su digest SHA-256.
+`arata-ae/negen-archive` es un repositorio empaquetado por el desarrollador arata-ae que reúne, en carpetas independientes, conversiones y cuantizaciones de modelos de voz (síntesis de habla, reconocimiento automático de voz y detección de actividad vocal) preparadas para ejecutarse en dispositivo dentro de las aplicaciones de Negen. No es un modelo único, sino un archivo de artefactos: cada carpeta contiene los pesos, su propio README, licencias y avisos, y las aplicaciones fijan un commit del repositorio verificando cada fichero descargado mediante su digest SHA-256.
 
-La colección cubre tres familias funcionales: síntesis de voz (Irodori-TTS-v5-Small-MF en Core ML y GGUF, y Qwen3-TTS-12Hz en variantes de 0,6B y 1,7B), reconocimiento automático de voz (Qwen3-ASR-0.6B y Cohere-Transcribe-2.0-Nano en Metal y GGUF) y proyección de actividad de voz (MaAI-VAP-10Hz en Core ML y ONNX), que estima cuándo llega el turno del oyente y cuándo este asentiría o emitiría una interjección de confirmación.
+El repositorio cubre tres familias funcionales: TTS japonés con clonación de voz (Irodori-TTS-v5-Small-MF, en Core ML y GGUF de 8 bits), TTS multilingüe en diez idiomas con clonación de voz (Qwen3-TTS-12Hz en variantes de 0,6B y 1,7B, Core ML de 8 bits), ASR multilingüe (Qwen3-ASR-0.6B en Core ML de 8 bits y Cohere-Transcribe-2.0-Nano en Metal y GGUF) y un modelo ligero de voice activity projection (MaAI-VAP-10Hz, en Core ML y ONNX). El total de parámetros declarados en los metadatos del Hub es de 456.018.823 y el tamaño del repositorio es de 8,4 GB.
 
-El dato de parámetros totales registrado en safetensors para el repositorio es de 456.018.823, correspondiente a los pesos consolidados disponibles en ese formato, no al conjunto completo de las ocho carpetas. El tamaño total del repositorio es de 7,8 GB y la licencia es por carpeta (per-folder), sin una licencia única para el conjunto. Es relevante ahora porque ejemplifica el patrón de distribución de modelos de voz pequeños y cuantizados para inferencia local en Apple Silicon y Windows, con formatos Core ML, GGUF y ONNX.
+Su relevancia radica en que ofrece pesos ya convertidos y cuantizados para Apple Neural Engine, Metal, ONNX Runtime y GGUF, lo que evita al desarrollador tener que reproducir el pipeline de conversión. La licencia es por carpeta (`per-folder`), con componentes MIT y Apache-2.0 según el artefacto.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (colección heterogénea: transformer de difusión para TTS, modelos ASR y modelo VAP; cada carpeta tiene la suya) |
-| Parámetros totales | 456.018.823 (pesos consolidados en safetensors del repositorio); por carpeta: 0,6B y 1,7B en Qwen3-TTS, 0,6B en Qwen3-ASR, nano en Cohere-Transcribe |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 16-bit (difusión y decoder de Irodori Core ML), 8-bit (resto de Irodori Core ML, Qwen3-ASR Core ML palettized, Qwen3-TTS Core ML, GGUF Q8_0, encoder Cohere Metal), 4-bit (decoder Cohere Metal), 32-bit (MaAI-VAP Core ML y ONNX) |
-| Idiomas soportados | ja, en, ko, zh, ar, de, el, es, fr, it, nl, pl, pt, vi (metadatos del repositorio); por modelo: Irodori solo japonés, Qwen3-TTS diez idiomas, Qwen3-ASR treinta idiomas, Cohere-Transcribe catorce idiomas |
-| Licencia | per-folder: MIT y Apache-2.0 según carpeta (Irodori MIT + Apache-2.0, Qwen3 Apache-2.0, Cohere Apache-2.0 + MIT del exportador, MaAI-VAP MIT) |
-| Formato de pesos | Core ML, GGUF (Q8_0), ONNX, export Metal; safetensors para los pesos consolidados del repo |
+| Arquitectura | Colección heterogénea de modelos: transformadores de difusión (Irodori-TTS), modelos de lenguaje de audio (Qwen3-TTS, Qwen3-ASR), encoder-decoder de transcripción (Cohere-Transcribe-2.0-Nano) y modelo de predicción de actividad vocal (MaAI-VAP) |
+| Parámetros totales | 456.018.823 en el conjunto del repositorio (metadatos del Hub); por carpeta: Irodori-TTS-v5-Small-MF sin dato desglosado, Qwen3-TTS 0,6B y 1,7B, Qwen3-ASR 0,6B, Cohere-Transcribe-2.0-Nano sin dato desglosado |
+| Parámetros activos | No disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Core ML: 16-bit para el transformador de difusión y el decodificador de Irodori-TTS (Neural Engine), 8-bit para el resto de pesos; Qwen3-ASR Core ML: 8-bit con pesos paletizados; Qwen3-TTS Core ML: 8-bit; Cohere-Transcribe Metal: encoder 8-bit y decoder 4-bit; GGUF: Q8_0 (8-bit); ONNX: 32-bit (MaAI-VAP) |
+| Idiomas soportados | ja (idioma declarado en el pipeline); el repositorio declara además ja, en, ko, zh, ar, de, el, es, fr, it, nl, pl, pt, vi. Por componente: Irodori-TTS solo japonés; Qwen3-TTS diez idiomas; Qwen3-ASR 30 idiomas; Cohere-Transcribe-2.0-Nano 14 idiomas |
+| Licencia | Otra (`per-folder`): MIT y Apache-2.0 según el componente; enlaces de licencia por carpeta |
+| Formato de pesos | Core ML, GGUF, ONNX, Metal (exportación de cohere-metal) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: agrupa conversiones y copias de pesos de terceros. La carpeta Irodori-TTS-v5-Small-MF-CoreML emplea un transformer de difusión de 16 bits junto con un decoder también de 16 bits y el resto de pesos en 8 bits, con generación de voz en cuatro pasos y clonación de voz, para macOS 15 o posterior. La misma familia aparece en GGUF de 8 bits (Q8_0) para speech.cpp en Windows, como copia sin modificar del trabajo de sakasegawa. Las carpetas Qwen3-TTS-12Hz-0.6B y 1.7B son conversiones Core ML de 8 bits para iOS 18 o macOS 15 y posteriores, con TTS en diez idiomas y clonación de voz.
+El repositorio no entrena modelos propios: agrupa conversiones y cuantizaciones de modelos de terceros. Cada carpeta es una copia o una conversión de un modelo base distinto, sin afiliación ni respaldo de los autores originales. Los modelos base declarados son CohereLabs/cohere-transcribe-2.0-nano, handy-computer/cohere-transcribe-2.0-nano-gguf, Aratako/Irodori-TTS-v5-Small-MF, sakasegawa/Irodori-TTS-v5-Small-MF-GGUF, aufklarer/Qwen3-ASR-CoreML, Qwen/Qwen3-TTS-12Hz-0.6B-Base, Qwen/Qwen3-TTS-12Hz-1.7B-Base, maai-kyoto/vap_tri_kyoto y maai-kyoto/vap_bc_tri.
 
-En reconocimiento de voz, Qwen3-ASR-0.6B-CoreML-8bit usa pesos palettizados de 8 bits y detecta el idioma de la señal entre treinta lenguas. Cohere-Transcribe-2.0-Nano-Metal-8bit es un export de cohere-metal con encoder de 8 bits y decoder de 4 bits para macOS 26 o posterior, mientras que Cohere-Transcribe-2.0-Nano-GGUF-8bit es una copia Q8_0 para transcribe.cpp en Windows. MaAI-VAP-10Hz, en Core ML y ONNX a 32 bits, procesa dos voces simultáneas para predecir el turno de palabra y las respuestas de confirmación del oyente. No se detallan en la información disponible el número de tokens de entrenamiento, la composición de los datasets ni el uso de RLHF o DPO para ninguno de los modelos.
+En cuanto a la técnica, Irodori-TTS-v5-Small-MF es un modelo de síntesis por difusión que genera habla en cuatro pasos y permite clonar una voz; su conversión a Core ML usa precisión de 16 bits en el transformador de difusión y el decodificador para ejecutarse en el Neural Engine, con el resto de pesos en 8 bits, y requiere macOS 15 o posterior. Las conversiones de Qwen3-TTS y Qwen3-ASR emplean pesos de 8 bits (paletizados en el caso de ASR). Cohere-Transcribe-2.0-Nano se exporta con encoder de 8 bits y decoder de 4 bits para Metal en macOS 26 o posterior. MaAI-VAP-10Hz estima, a partir de dos voces, cuándo llega el turno del interlocutor y cuándo un oyente asentiría o emitiría un "mm-hm". No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en japonés con clonación de voz en cuatro pasos (Irodori-TTS-v5-Small-MF, Core ML y GGUF).
-- Síntesis de voz en diez idiomas con clonación de voz, en variantes de 0,6B para móvil y 1,7B (Qwen3-TTS-12Hz).
-- Reconocimiento automático de voz en treinta idiomas con identificación del idioma detectado (Qwen3-ASR-0.6B).
-- Reconocimiento automático de voz en catorce idiomas (Cohere-Transcribe-2.0-Nano).
-- Proyección de actividad de voz: estimación del turno del oyente y de asentimientos o interjecciones de confirmación a partir de dos voces (MaAI-VAP-10Hz).
-- Ejecución en dispositivo: Core ML en iOS, macOS y Apple Silicon; GGUF para speech.cpp y transcribe.cpp en Windows; ONNX Runtime para VAP.
-- Verificación de integridad de descargas mediante SHA-256 por archivo y fijación de commits por parte de las apps.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso ni agentes.
+- Síntesis de voz en japonés en cuatro pasos con clonación de voz (Irodori-TTS-v5-Small-MF, Core ML y GGUF).
+- Síntesis de voz en diez idiomas con clonación de voz (Qwen3-TTS-12Hz en variantes de 0,6B y 1,7B).
+- Reconocimiento automático de voz en 30 idiomas con identificación del idioma detectado (Qwen3-ASR-0.6B).
+- Reconocimiento automático de voz en 14 idiomas (Cohere-Transcribe-2.0-Nano).
+- Predicción de actividad vocal a 10 Hz: detección del turno del oyente y de señales de escucha como asentimientos o "mm-hm", con entrada de dos voces (MaAI-VAP-10Hz).
+- Ejecución en dispositivo (on-device) en Apple Neural Engine, Metal y ONNX Runtime, y en Windows mediante speech.cpp y transcribe.cpp con pesos GGUF.
+- Verificación de integridad de ficheros por SHA-256 en la descarga desde las aplicaciones.
+- Soporte de tool calling, agentes, razonamiento multi-paso o visión: no disponible (no aplica a estos artefactos de audio).
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones iOS y macOS: la variante Qwen3-TTS de 0,6B en Core ML ocupa 0,82 GB y está pensada para el teléfono, de modo que puede sintetizar texto en diez idiomas sin conexión y con latencia local.
-- Clonación de voz para accesibilidad: Irodori-TTS-v5-Small-MF-CoreML genera voz japonesa en cuatro pasos a partir de una muestra, lo que permite construir voces personalizadas para usuarios con dificultades del habla dentro de macOS 15 o posterior.
-- Subtitulado y dictado local en Windows: Cohere-Transcribe-2.0-Nano-GGUF-8bit, con 0,53 GB en Q8_0, se integra en transcribe.cpp para transcribir audio en catorce idiomas sin enviar datos a la nube.
-- Transcripción multilingüe con detección de idioma: Qwen3-ASR-0.6B-CoreML-8bit nombra el idioma que escucha entre treinta lenguas, útil en aplicaciones de reuniones o notas de voz donde el usuario alterna idiomas.
-- Gestión de turnos en asistentes conversacionales: MaAI-VAP-10Hz detecta cuándo el interlocutor va a tomar la palabra y cuándo asentiría, lo que permite que un agente de voz espere su turno en lugar de interrumpir.
-- Doblaje y preproducción de audio en Mac: Qwen3-TTS-12Hz-1.7B-Base-CoreML-8bit (1,91 GB) permite generar locuciones con voz clonada en diez idiomas sobre Apple Silicon, con el modelo mayor para calidad y el de 0,6B para borradores rápidos.
-- Distribución verificable de modelos en una app: el patrón de commit fijo más comprobación SHA-256 sirve de referencia para equipos que empaquetan modelos de voz de terceros y necesitan garantizar la integridad de lo que descargan los usuarios.
+- Dictado y transcripción local en macOS e iOS: Qwen3-ASR-0.6B-CoreML-8bit (0,90 GB) permite transcribir audio en 30 idiomas en el dispositivo, sin enviar el audio a un servidor, lo que resulta adecuado para aplicaciones de notas de voz o reuniones con requisitos de privacidad.
+- Transcripción en Windows: Cohere-Transcribe-2.0-Nano-GGUF-8bit (0,53 GB) se integra en transcribe.cpp para procesar audio en 14 idiomas en equipos sin GPU dedicada, gracias a la cuantización Q8_0.
+- Lectura de texto en japonés con voz personalizada: Irodori-TTS-v5-Small-MF-CoreML (1,13 GB) genera habla en cuatro pasos y clona una voz, por lo que sirve para lectores de pantalla o audiolibros en japonés con la voz del propio usuario.
+- Asistente de voz multilingüe en el móvil: Qwen3-TTS-12Hz-0.6B-Base-CoreML-8bit (0,82 GB) es la variante pequeña pensada para iPhone y permite respuestas habladas en diez idiomas con clonación de voz en iOS 18 o macOS 15.
+- Síntesis de voz de mayor calidad en escritorio: Qwen3-TTS-12Hz-1.7B-Base-CoreML-8bit (1,91 GB) ofrece el mismo conjunto de idiomas con un modelo más grande, adecuado para generación de contenido pregrabado donde la latencia no es crítica.
+- Gestión de turnos en conversación hablada: MaAI-VAP-10Hz-CoreML (39 MB) o su versión ONNX (41 MB) permiten detectar cuándo el interlocutor va a terminar de hablar y cuándo el oyente mostraría señales de escucha, lo que mejora la naturalidad de agentes de voz en tiempo real.
+- Integración en pipelines de aplicaciones con verificación de integridad: las apps fijan un commit del repositorio y comprueban el SHA-256 de cada fichero, lo que permite distribuir modelos cuantizados con control de versiones reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -54,46 +54,49 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM y memoria: las carpetas oscilan entre 39 MB (MaAI-VAP Core ML) y 1,91 GB (Qwen3-TTS-1.7B Core ML); el conjunto del repositorio ocupa 7,8 GB, pero solo se descarga la carpeta necesaria.
-- Apple Silicon: Core ML requiere macOS 15 o posterior para Irodori y Qwen3-TTS, iOS 18 para Qwen3-TTS, iOS 17 o macOS 14 para MaAI-VAP y macOS 26 para Cohere-Transcribe en Metal. Los modelos de 0,49 a 0,90 GB caben con holgura en iPhone y iPad recientes.
-- Windows: las variantes GGUF (Irodori 1,65 GB, Cohere-Transcribe 0,53 GB) están pensadas para speech.cpp y transcribe.cpp, ejecutables en CPU sin GPU dedicada.
-- GPU recomendadas: no disponible; el diseño es on-device y no se documentan requisitos de A100, H100 o RTX 4090.
-- Despliegue: Core ML, GGUF mediante speech.cpp y transcribe.cpp, ONNX Runtime y el export Metal de cohere-metal. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada por carpeta según el tamaño declarado: Irodori-TTS-v5-Small-MF-CoreML 1,13 GB; Irodori-TTS-v5-Small-MF-GGUF-8bit 1,65 GB; Qwen3-ASR-0.6B-CoreML-8bit 0,90 GB; Qwen3-TTS-12Hz-0.6B-Base-CoreML-8bit 0,82 GB; Qwen3-TTS-12Hz-1.7B-Base-CoreML-8bit 1,91 GB; Cohere-Transcribe-2.0-Nano-Metal-8bit 0,49 GB; Cohere-Transcribe-2.0-Nano-GGUF-8bit 0,53 GB; MaAI-VAP-10Hz-CoreML 39 MB; MaAI-VAP-10Hz-ONNX 41 MB.
+- GPU recomendadas: no disponible. Los artefactos Core ML están orientados al Neural Engine de Apple silicon; la variante Metal requiere Apple silicon y macOS 26 o posterior; las variantes GGUF están pensadas para CPU en Windows mediante speech.cpp y transcribe.cpp; la variante ONNX funciona con ONNX Runtime.
+- Compatibilidad con GPU de consumo: los modelos de menor tamaño (MaAI-VAP, Cohere-Transcribe-2.0-Nano y Qwen3-TTS-0.6B) caben en equipos de consumo con menos de 2 GB de memoria; no se especifican modelos de GPU concretos (RTX 4090, A100, H100) en la información disponible.
+- Opciones de despliegue: Core ML (macOS 15 o posterior para Irodori-TTS y Qwen3-TTS; iOS 18 o macOS 15 para Qwen3-TTS; iOS 17 o macOS 14 para MaAI-VAP; macOS 26 para Cohere-Transcribe Metal), speech.cpp y transcribe.cpp con GGUF en Windows, ONNX Runtime para MaAI-VAP. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. Irodori-TTS-v5-Small-MF genera en cuatro pasos, dato que condiciona la latencia de síntesis, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Idiomas | Formato | Licencia |
 |---|---|---|---|---|---|
-| negen-archive (Qwen3-TTS-12Hz-1.7B) | 1,7B | 10 | Core ML 8-bit | Apache-2.0 | Hugging Face, 2.403 descargas del repo |
-| negen-archive (Qwen3-TTS-12Hz-0.6B) | 0,6B | 10 | Core ML 8-bit | Apache-2.0 | Hugging Face |
-| negen-archive (Irodori-TTS-v5-Small-MF) | no disponible | ja | Core ML y GGUF | MIT + Apache-2.0 | Hugging Face |
-| negen-archive (Cohere-Transcribe-2.0-Nano) | nano (no disponible) | 14 | Metal 8/4-bit, GGUF Q8_0 | Apache-2.0 + MIT | Hugging Face |
+| Irodori-TTS-v5-Small-MF (original) | TTS con clonación de voz | No disponible | Japonés | Pesos originales | MIT y Apache-2.0 |
+| Irodori-TTS-v5-Small-MF-CoreML (este repo) | TTS con clonación de voz | 1,13 GB | Japonés | Core ML | MIT y Apache-2.0 |
+| Qwen3-TTS-12Hz-0.6B-Base (original) | TTS con clonación de voz | 0,6B | 10 idiomas | Pesos originales | Apache-2.0 |
+| Qwen3-TTS-12Hz-0.6B-Base-CoreML-8bit (este repo) | TTS con clonación de voz | 0,82 GB | 10 idiomas | Core ML | Apache-2.0 |
+| Qwen3-ASR-0.6B (original) | ASR | 0,6B | 30 idiomas | Pesos originales | Apache-2.0 |
+| Cohere-Transcribe-2.0-Nano (original) | ASR | No disponible | 14 idiomas | Pesos originales | Apache-2.0 |
 
-La comparación con alternativas externas de la misma categoría no está disponible en la información proporcionada.
+La comparativa relevante es frente a los modelos base de los que proceden los artefactos: las versiones de este repositorio son conversiones cuantizadas (8 bits, o 16 bits parciales en Irodori-TTS) con el mismo alcance funcional y de idiomas que sus originales, pero orientadas a ejecución en dispositivo. No se dispone de datos de rendimiento comparativo entre las versiones originales y las cuantizadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo único: mezcla TTS, ASR y VAP con arquitecturas, licencias y requisitos de sistema distintos; evaluar el repositorio como un todo induce a error.
-- Licencia por carpeta: el uso comercial exige revisar la licencia de cada carpeta (MIT, Apache-2.0 o combinaciones) y los avisos incluidos; no hay licencia global.
-- Restricciones de plataforma: varias carpetas exigen versiones mínimas concretas (macOS 15, iOS 18, macOS 26), lo que limita el parque de dispositivos compatibles.
-- Idiomas: los metadatos listan catorce idiomas, pero Irodori solo cubre japonés y Cohere-Transcribe catorce; no debe asumirse cobertura multilingüe uniforme.
-- Riesgo de alucinación y errores: no se documentan tasas de error de ASR ni de inteligibilidad de TTS, ni evaluaciones de sesgo; en clonación de voz existe riesgo de uso indebido y de suplantación.
-- Procedencia: son copias o conversiones de trabajo ajeno, sin afiliación ni respaldo de los autores originales; las actualizaciones dependen del mantenedor del repositorio.
-- Integridad: las apps deben fijar un commit y verificar SHA-256, ya que los archivos pueden cambiar entre revisiones.
-- Sin datos de benchmarks, latencia ni throughput: no es posible comparar su rendimiento con alternativas sin medirlo en el dispositivo objetivo.
+- El repositorio no es un modelo único: cada carpeta tiene su propia licencia y sus propios avisos, por lo que el uso comercial debe verificarse componente a componente.
+- Los modelos son copias o conversiones de trabajo de terceros, sin afiliación ni respaldo de los autores originales.
+- Restricciones de plataforma: las variantes Core ML de Irodori-TTS y Qwen3-TTS requieren macOS 15 o posterior (iOS 18 en el caso de Qwen3-TTS); Cohere-Transcribe-2.0-Nano-Metal requiere macOS 26 o posterior; MaAI-VAP requiere iOS 17 o macOS 14.
+- La cuantización a 8 bits (y 4 bits en el decoder de Cohere-Transcribe) puede degradar la calidad de síntesis o transcripción respecto a los pesos originales; no se publican métricas que cuantifiquen esa pérdida.
+- Irodori-TTS-v5-Small-MF solo cubre japonés; el resto de idiomas declarados en los metadatos corresponden a otros componentes del repositorio.
+- Riesgo de alucinación en ASR: no se documentan tasas de error por idioma ni comportamiento ante audio ruidoso o con solapamiento de voces.
+- La clonación de voz plantea riesgos de uso indebido (suplantación de identidad); no se describen en la información disponible mecanismos de consentimiento o marcas de agua.
+- No se detallan requisitos de memoria en tiempo de ejecución ni latencias, por lo que la planificación de producción exige medir en el hardware objetivo.
+- El repositorio se actualiza añadiendo carpetas, y las aplicaciones fijan un commit concreto; usar una revisión distinta puede cambiar el conjunto de modelos disponibles.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/arata-ae/negen-archive
+- Enlace de licencias: https://huggingface.co/arata-ae/negen-archive/blob/main/README.md#licences
 - Sitio de Negen: https://negen.ai
-- Licencias del repositorio: https://huggingface.co/arata-ae/negen-archive/blob/main/README.md#licences
 - Modelo base Irodori-TTS-v5-Small-MF: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF
-- GGUF de Irodori-TTS-v5-Small-MF: https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-MF-GGUF
-- Qwen3-ASR-CoreML: https://huggingface.co/aufklarer/Qwen3-ASR-CoreML
-- Qwen3-TTS-12Hz-0.6B-Base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
-- Qwen3-TTS-12Hz-1.7B-Base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
-- Cohere-Transcribe-2.0-Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- GGUF de Cohere-Transcribe-2.0-Nano: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
-- VAP tri Kyoto: https://huggingface.co/maai-kyoto/vap_tri_kyoto
-- VAP bc tri: https://huggingface.co/maai-kyoto/vap_bc_tri
+- Modelo base Irodori-TTS-v5-Small-MF-GGUF: https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-MF-GGUF
+- Modelo base Qwen3-ASR-CoreML: https://huggingface.co/aufklarer/Qwen3-ASR-CoreML
+- Modelo base Qwen3-TTS-12Hz-0.6B-Base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
+- Modelo base Qwen3-TTS-12Hz-1.7B-Base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+- Modelo base CohereLabs/cohere-transcribe-2.0-nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Modelo base handy-computer/cohere-transcribe-2.0-nano-gguf: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
+- Modelo base maai-kyoto/vap_tri_kyoto: https://huggingface.co/maai-kyoto/vap_tri_kyoto
+- Modelo base maai-kyoto/vap_bc_tri: https://huggingface.co/maai-kyoto/vap_bc_tri
+- Resultado de búsqueda web sin relación con el modelo (foro 52pojie sobre el instalador de 剪映专业版): https://www.52pojie.cn/archiver/tid-2118625.html

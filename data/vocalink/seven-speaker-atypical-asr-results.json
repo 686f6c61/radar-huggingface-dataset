@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "VocaLink/seven-speaker-atypical-asr-results",
+  "slug": "vocalink-seven-speaker-atypical-asr-results",
+  "author": "VocaLink",
+  "url": "https://huggingface.co/VocaLink/seven-speaker-atypical-asr-results",
+  "created_at": "2026-12-16T05:06:06.000Z",
+  "updated_at": "2026-12-16T05:17:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "atypical-speech",
+    "personalized-asr",
+    "speech-recognition",
+    "mandarin",
+    "research-report",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 215734,
+  "storage_human": "215734 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Pastor Rickardo Taylor – Unitarian Universalists of South Bend",
+      "url": "https://firstunitarian.us/speaker/pastor-rickardo-taylor/",
+      "snippet": "Pastor Rickardo Taylor of Mount Carmel Missionary Baptist Church will visit the First Unitarian Church on October 29th. The mission …Read more"
+    }
+  ]
+}

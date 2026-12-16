@@ -2,109 +2,111 @@
 
 ## Resumen
 
-WALDO 4.1 · YOLOv26 es una familia de detectores de objetos orientada a imagen aérea (drones, aeronaves y satélite), desarrollada por MirilAI. El modelo localiza doce clases de objetos —vehículos ligeros, personas, bicicletas, autobuses, camiones, embarcaciones, edificios, postes de servicios, contenedores marítimos, tanques de almacenamiento, excavadoras y paneles solares— incluyendo objetos de tan solo unos pocos píxeles. Se distribuye en cuatro tamanos (N, S, M, L) y su metrica principal es AP small, es decir, el rendimiento sobre objetos de hasta 32 px.
+WALDO 4.1 · YOLOv26 es una familia de cuatro detectores de objetos (N, S, M y L) desarrollada por MirilAI, especializada en detección de objetos pequeños en imágenes aéreas capturadas desde drones, aeronaves y satélites. El modelo está construido sobre la arquitectura YOLOv26 y detecta doce clases: vehículos ligeros, personas, bicicletas, autobuses, camiones, embarcaciones, edificios, postes de servicios, contenedores marítimos, tanques de almacenamiento, excavadoras y paneles solares.
 
-La familia se basa en la arquitectura YOLOv26, entrenada desde cero con un harness propio de MirilAI y sin etapa NMS: la red selecciona directamente sus cajas finales. El modelo mas pequeno (N) tiene 2,4 M de parametros y 6,6 GFLOPs a 640 px, mientras que el mayor (L) alcanza 54,7 M de parametros y 148,8 GFLOPs. Todos los tamanos se publican como checkpoint propio, checkpoint compatible con Ultralytics y ONNX, bajo licencia MIT.
+La relevancia de este lanzamiento radica en su enfoque en la métrica AP small (objetos de hasta 1.024 píxeles cuadrados sobre entrada de 640 × 640), que es el indicador crítico para teledetección y vigilancia aérea. Los modelos se entrenaron desde inicialización aleatoria con un harness propio, sin paso NMS (la red selecciona sus propias cajas finales), y se distribuyen bajo licencia MIT en tres formatos: checkpoint propio, checkpoint Ultralytics y ONNX.
 
-Su relevancia radica en la combinacion de deteccion de objetos pequenos en imagenes aereas con un coste computacional reducido: segun la model card, los modelos YOLOv26 corren mas rapido en lote que los YOLOv8 equivalentes de MirilAI (por ejemplo, 1,18 ms frente a 1,32 ms por imagen en A100 para el tamano S) con entre el 54 % y el 73 % del computo, a costa de una pequena perdida de AP small (entre 0,006 y 0,023 puntos).
+La versión M 4.1.2 (epoch 210, weight decay matricial 0,001) mejora AP small de 0,4553 a 0,4689 y mAP50-95 de 0,5185 a 0,5330 respecto a la M original, aunque empeora Truck AP (0,6316 → 0,6091) y el recall medio en objetos diminutos (0,4663 → 0,4307).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv26 (familia YOLO, deteccion de objetos, sin NMS) |
-| Parametros totales | N: 2,4 M; S: 9,4 M; M: 26,0 M; L: 54,7 M |
+| Arquitectura | YOLOv26 (familia N/S/M/L), sin paso NMS |
+| Parametros totales | N: 2,4 M · S: 9,4 M · M: 26,0 M · L: 54,7 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos FP32/FP16 en .pt y ONNX) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos FP16/FP32 y ONNX; no se documentan cuantizaciones INT8/INT4) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | .pt (checkpoint propio), .pt (Ultralytics), .onnx |
+| Formato de pesos | PyTorch (.pt: checkpoint propio y Ultralytics) y ONNX (.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La familia sigue la arquitectura YOLOv26, un detector de objetos de una sola etapa con seleccion de cajas integrada en la red (sin paso NMS posterior). Los cuatro tamanos comparten diseno y se diferencian en profundidad y anchura: N (2,4 M parametros, 6,6 GFLOPs a 640 px), S (9,4 M, 24,4 GFLOPs), M (26,0 M, 69,2 GFLOPs) y L (54,7 M, 148,8 GFLOPs). Los modelos se entrenaron desde cero con el harness propio de MirilAI, partiendo de pesos aleatorios en lugar de pesos preentrenados, lo que la model card senala como causa de la ligera brecha de AP small frente a sus YOLOv8.
+La familia WALDO 4.1 emplea la arquitectura YOLOv26, con un diseño que elimina la etapa de Non-Maximum Suppression porque la propia red selecciona las cajas finales. Los modelos se entrenaron desde inicialización aleatoria (no desde pesos preentrenados) con un harness de entrenamiento propio de MirilAI y la librería de aumento de datos Obnubilated, también propia. La versión M 4.1.2 proviene del epoch 210 de un entrenamiento con weight decay matricial de 0,001 (frente a 0,0005 en la M original), usando anotaciones humanas y una única semilla de entrenamiento por modelo.
 
-El entrenamiento incorpora Obnubilated, una libreria de aumento de datos propia. A partir de la forma 3D estimada de cada foto de entrenamiento se generan recortes con iluminacion nueva (desde luz de amanecer baja hasta cielo cubierto, con sombras coherentes con edificios y arboles), niebla y calima que aumentan con la distancia, y defectos de camara (exposicion, ruido de sensor, desenfoque, compresion JPEG, perdida de resolucion, aberracion cromatica). Las cajas no se mueven: solo cambia la apariencia de la escena. Aproximadamente la mitad de las muestras recibe una nueva variacion en cada epoca y el aumento se desactiva en las ultimas 10 epocas para terminar el entrenamiento con imagenes reales. No se especifican en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento.
+El coste computacional es notablemente inferior al de la generación YOLOv8 del mismo tamaño de MirilAI: los modelos YOLOv26 consumen entre el 54 % y el 73 % del cómputo de sus equivalentes YOLOv8, con GFLOPs a 640 px de 6,6 (N), 24,4 (S), 69,2 (M) y 148,8 (L). No obstante, los YOLOv8 de WALDO 4.0 obtienen mejor AP small a igual tamaño porque partieron de pesos preentrenados. La evaluación se realizó sobre un conjunto de validación congelado de 710 imágenes de WALDO 4.0, con un único scorer para todos los modelos.
 
 ## Capacidades
 
-- Deteccion de objetos en imagen aerea con doce clases: vehiculos ligeros, personas, bicicletas, autobuses, camiones, embarcaciones, edificios, postes de servicios, contenedores maritimos, tanques de almacenamiento, excavadoras y paneles solares.
-- Deteccion de objetos pequenos, con AP small como metrica principal (objetos de hasta 32 px).
-- Seleccion de cajas finales sin NMS integrada en la red.
-- Robustez a condiciones de iluminacion, niebla, calima y defectos de camara aprendida mediante el aumento Obnubilated (herramienta de entrenamiento; en inferencia no se aplica).
-- Exportacion a ONNX para despliegue en runtimes no PyTorch.
-- Compatibilidad con el ecosistema Ultralytics mediante checkpoints estandar.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje o audio: es un modelo puramente de vision.
+- Detección de objetos en imágenes aéreas de dron, aeronave y satélite.
+- Detección de objetos pequeños de apenas unos píxeles (métrica AP small sobre objetos de hasta 1.024 px²).
+- Doce clases: vehículos ligeros, personas, bicicletas, autobuses, camiones, embarcaciones, edificios, postes de servicios, contenedores marítimos, tanques de almacenamiento, excavadoras y paneles solares.
+- Inferencia sin NMS: la red selecciona directamente las cajas finales, lo que simplifica el pipeline de postprocesado.
+- Exportación a ONNX para despliegue en entornos no PyTorch.
+- Compatibilidad con el ecosistema Ultralytics (checkpoints .pt con el formato de Ultralytics).
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Monitorizacion de trafico y aparcamiento en imagenes de satelite o dron: el modelo detecta vehiculos ligeros, autobuses y camiones en escenas cenitales, y su AP small de 0,371 a 0,468 permite contar unidades pequenas en imagenes de alta resolucion.
-- Inspeccion de infraestructuras energeticas: deteccion de paneles solares, postes de servicios y tanques de almacenamiento en vuelos de dron, con el tamano M (0,455 AP small) como equilibrio entre precision y coste.
-- Gestion de puertos y logistica: localizacion de contenedores maritimos y embarcaciones en imagenes portuarias, usando el tamano L cuando la prioridad es maxima recall sobre objetos pequenos.
-- Seguridad y vigilancia de obra: deteccion de excavadoras, personas y vehiculos en imagenes aereas de obras, con el tamano N (6,6 GFLOPs, 0,70 ms por imagen en A100) para procesamiento en tiempo casi real a gran escala.
-- Analisis urbanistico y catastral: identificacion de edificios y personas en ortofotos, aprovechando la robustez a cambios de iluminacion y haze aprendida con Obnubilated.
-- Procesamiento por lotes en pipelines de teledeteccion: exportacion ONNX e inferencia en lote (por ejemplo, 1,18 ms por imagen con el tamano S en A100 FP16, batch 32) para clasificar grandes volumenes de teselas satelitales.
-- Despliegue en edge sobre dron: el tamano N, con 2,4 M de parametros y 6,6 GFLOPs, es adecuado para inferencia a bordo con presupuesto energetico limitado, aunque no se detallan requisitos de VRAM en la informacion disponible.
+- Vigilancia aérea con drones: el modelo detecta vehículos, personas y embarcaciones en imágenes de dron con objetos de pocos píxeles, gracias a su AP small de 0,469 en la variante M y su inferencia sin NMS que reduce la latencia del pipeline.
+- Análisis de imágenes satelitales para planificación urbana: detección de edificios, paneles solares y tanques de almacenamiento en ortofotos, con la variante L (54,7 M parámetros) para máxima precisión o M para equilibrio coste/rendimiento.
+- Monitorización de infraestructuras críticas: identificación de postes de servicios, contenedores marítimos y excavadoras en puertos y obras, usando el checkpoint ONNX para integrarlo en servicios de inferencia agnósticos al framework.
+- Gestión de aparcamientos y tráfico: la variante N (2,4 M parámetros, 6,6 GFLOPs) permite contar vehículos ligeros en tiempo real sobre hardware modesto, con 0,70 ms por imagen en A100 FP16 a batch 32.
+- Inspección de instalaciones fotovoltaicas: detección de paneles solares y tanques de almacenamiento en vuelos de dron, con la variante S (9,4 M parámetros) como opción intermedia entre coste y precisión.
+- Búsqueda y rescate: detección de personas en terreno aéreo con imágenes de dron; conviene validar la versión M 4.1.2 frente a la M original, ya que en un conjunto separado de imágenes aéreas la 4.1.2 detectó menos personas y produjo más falsos positivos.
+- Procesamiento por lotes en servidor: con batch 32 en A100 FP16, la variante M procesa imágenes en 2,23 ms (original M) y la L en 3,45 ms, lo que permite analizar miles de imágenes por hora en pipelines de teledetección.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de validacion congelado WALDO 4.0 (710 imagenes), con un unico evaluador para todos los modelos. Tiempos medidos en A100, FP16, batch 32, en caliente (modelo cargado, sin arranque), incluyendo seleccion de cajas; mediana de 200 ejecuciones cronometradas tras 30 no cronometradas.
+Resultados sobre el conjunto de validación congelado de 710 imágenes de WALDO 4.0, con un único scorer para todos los modelos. Tiempos por imagen en una A100 en FP16 a batch 32, con modelo cargado y calentado, incluyendo selección de cajas; mediana de 200 ejecuciones tras 30 no cronometradas.
 
 | Metrica | N | S | M | L |
 |---|---:|---:|---:|---:|
-| AP small (objetos hasta 32 px) | 0,371 | 0,414 | 0,455 | 0,468 |
-| mAP50-95 (todos los objetos) | 0,437 | 0,482 | 0,519 | 0,518 |
+| AP small (metrica principal) | 0,371 | 0,414 | 0,469 | 0,468 |
+| mAP50-95, todos los objetos | 0,437 | 0,482 | 0,533 | 0,518 |
 | GFLOPs a 640 px | 6,6 | 24,4 | 69,2 | 148,8 |
 | Parametros | 2,4 M | 9,4 M | 26,0 M | 54,7 M |
-| A100 ms por imagen (caliente) | 0,70 | 1,18 | 2,23 | 3,45 |
-| YOLOv8 de MirilAI del mismo tamano, ms | 1,32 | 1,71 | 2,53 | 3,54 |
+| A100 ms/imagen, caliente | 0,70 | 1,18 | 2,23 (M original) | 3,45 |
+| YOLOv8 propio del mismo tamano, ms | 1,32 | 1,71 | 2,53 | 3,54 |
 
-Comparacion con los YOLOv8 de MirilAI (entrenados con Obnubilated): los YOLOv8 obtienen entre 0,006 y 0,023 puntos mas de AP small al mismo tamano, pero los YOLOv26 logran resultados cercanos con el 54 %-73 % del computo y menor latencia en lote. No se han publicado en la informacion disponible resultados frente a benchmarks externos como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+Comparativa interna M original (epoch 167) frente a M 4.1.2 (epoch 210), reevaluadas en FP32 sobre las mismas imágenes:
+
+| Metrica de validacion | M original (epoch 167) | M 4.1.2 (epoch 210) |
+|---|---:|---:|
+| AP small | 0,4553 | 0,4689 |
+| mAP50-95 | 0,5185 | 0,5330 |
+| Truck AP | 0,6316 | 0,6091 |
+| Recall medio, objetos diminutos | 0,4663 | 0,4307 |
+
+A confianza 0,25 e IoU 0,50, el número de objetos diminutos emparejados en todas las clases subió de 2.243 a 2.279 sobre 3.569 con área estrictamente inferior a 256 px². La caída del recall medio en objetos diminutos se atribuye principalmente al único contenedor marítimo diminuto de la clase.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
-- GPU de referencia para las mediciones publicadas: NVIDIA A100 con FP16 y batch 32.
-- Los tamanos N y S (2,4 M y 9,4 M de parametros, 6,6 y 24,4 GFLOPs) son candidatos razonables para GPU de consumo, pero no se publican requisitos de VRAM ni pruebas en RTX 4090 u otras tarjetas consumer.
-- Opciones de despliegue: PyTorch (checkpoint propio o Ultralytics) y ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
-- Latencia publicada: 0,70 ms (N), 1,18 ms (S), 2,23 ms (M) y 3,45 ms (L) por imagen en A100 FP16, batch 32, en caliente. No se publica throughput agregado ni latencia en otras GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Por tamaño de parámetros, N (2,4 M) y S (9,4 M) caben holgadamente en cualquier GPU consumer; M (26,0 M) y L (54,7 M) también caben en GPUs consumer con margen amplio en FP16.
+- GPU recomendadas: A100 para los tiempos publicados (0,70–3,45 ms/imagen en FP16 a batch 32). No se publican mediciones en H100, RTX 4090 ni otras GPUs.
+- Cabe en GPU consumer: sí, todas las variantes por su reducido número de parámetros (máximo 54,7 M en L). No se especifican modelos concretos de GPU consumer.
+- Opciones de despliegue: PyTorch (checkpoint propio o Ultralytics) y ONNX Runtime. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
+- Latencia y throughput estimados: A100 FP16 batch 32, mediana de 200 ejecuciones: N 0,70 ms, S 1,18 ms, M 2,23 ms (M original), L 3,45 ms por imagen. No se publican cifras de throughput agregado ni latencias en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | AP small | mAP50-95 | Latencia A100 (ms) | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| WALDO 4.1 YOLOv26 N | 2,4 M | 0,371 | 0,437 | 0,70 | MIT | HF (.pt, .onnx) |
-| WALDO 4.1 YOLOv26 S | 9,4 M | 0,414 | 0,482 | 1,18 | MIT | HF (.pt, .onnx) |
-| WALDO 4.1 YOLOv26 M | 26,0 M | 0,455 | 0,519 | 2,23 | MIT | HF (.pt, .onnx) |
-| WALDO 4.1 YOLOv26 L | 54,7 M | 0,468 | 0,518 | 3,45 | MIT | HF (.pt, .onnx) |
-| WALDO 4.0 YOLOv8 (mismo tamano, Obnubilated) | no detallado por tamano | 0,006-0,023 mas que YOLOv26 equivalente | no disponible | 1,32 / 1,71 / 2,53 / 3,54 (N/S/M/L) | no disponible en esta ficha | HF |
+| Modelo | Parametros | AP small | mAP50-95 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| WALDO 4.1 YOLOv26 N | 2,4 M | 0,371 | 0,437 | MIT | HF (pt, ONNX) |
+| WALDO 4.1 YOLOv26 S | 9,4 M | 0,414 | 0,482 | MIT | HF (pt, ONNX) |
+| WALDO 4.1 YOLOv26 M | 26,0 M | 0,469 | 0,533 | MIT | HF (pt, ONNX) |
+| WALDO 4.1 YOLOv26 L | 54,7 M | 0,468 | 0,518 | MIT | HF (pt, ONNX) |
+| WALDO 4.0 YOLOv8 (mismo tamano) | no disponible | superior a YOLOv26 a igual tamano (0,378 en S frente a 0,414) | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de comparaciones con otros detectores de imagen aerea (por ejemplo, familias YOLO de terceros o modelos especificos de teledeteccion), por lo que esa comparativa se considera no disponible.
+No se dispone de comparativas con otros detectores de objetos pequeños en imágenes aéreas (por ejemplo, variantes de YOLO de terceros o detectores específicos de teledetección) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre un dataset aereo concreto, el rendimiento puede degradarse en regiones, sensores o clases poco representadas.
-- Riesgo de falsos positivos y negativos en objetos muy pequenos o parcialmente ocluidos; la metrica AP small de 0,371 en el tamano N indica margen de mejora en ese regimen.
-- Los YOLOv26 rinden ligeramente por debajo de los YOLOv8 equivalentes de MirilAI en AP small (0,006-0,023 puntos) por haberse entrenado desde cero; la model card anticipa que WALDO 4.2 corrige esto con pesos preentrenados propios.
-- Ambito limitado a doce clases de objetos y a imagen aerea; no es un modelo de lenguaje ni soporta tool calling, agentes o razonamiento multi-paso.
-- El aumento Obnubilated es solo de entrenamiento; no debe aplicarse en inferencia.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones de los datasets subyacentes, no detalladas en la informacion disponible.
-- No se publican requisitos de VRAM, pruebas en GPU de consumo ni latencias fuera de A100, lo que dificulta planificar despliegues en produccion.
+- Entrenados desde inicialización aleatoria, no desde pesos preentrenados: a igual tamaño, los YOLOv8 de WALDO 4.0 obtienen mejor AP small. WALDO 4.2 planea entrenar las mismas redes desde pesos preentrenados propios.
+- La versión M 4.1.2 empeora Truck AP (0,6316 → 0,6091) y el recall medio en objetos diminutos (0,4663 → 0,4307) respecto a la M original. En un conjunto separado de imágenes aéreas a confianza 0,25 produjo más falsos positivos y detectó menos personas. Si el caso de uso depende de detección de personas o camiones, conviene comparar ambas versiones sobre imágenes propias antes de cambiar.
+- Los resultados provienen de una única semilla de entrenamiento por modelo, lo que limita la robustez estadística de las comparativas.
+- El conjunto de validación es de 710 imágenes; no se documenta evaluación en conjuntos externos ni de dominio cruzado.
+- La métrica principal (AP small) se define sobre objetos de hasta 1.024 px² en entrada de 640 × 640; el rendimiento en objetos grandes no se desglosa.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero no se documentan cláusulas adicionales ni obligaciones de atribución más allá de las estándar de MIT.
+- No se documentan sesgos por clase, condiciones de iluminación, altitud de captura ni resolución de imagen más allá de la entrada de 640 × 640.
+- Modelo exclusivamente de visión: no soporta texto, agentes ni tool calling.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MirilAI/WALDO41-YOLOv26
-- Familia YOLOv8 de MirilAI (WALDO 4.0): https://huggingface.co/MirilAI/WALDO40-YOLOv8
-- Checkpoint Ultralytics N: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/ultralytics/waldo41-yolov26n-p2-obnubilated.pt
-- Checkpoint Ultralytics S: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/ultralytics/waldo41-yolov26s-p2-obnubilated.pt
-- Checkpoint Ultralytics M: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/ultralytics/waldo41-yolov26m-p2-obnubilated.pt
-- Checkpoint Ultralytics L: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/ultralytics/waldo41-yolov26l-p2-obnubilated.pt
-- ONNX N: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/onnx/waldo41-yolov26n-p2-obnubilated.onnx
-- ONNX S: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/onnx/waldo41-yolov26s-p2-obnubilated.onnx
-- ONNX M: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/onnx/waldo41-yolov26m-p2-obnubilated.onnx
-- ONNX L: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/onnx/waldo41-yolov26l-p2-obnubilated.onnx
-- Checkpoint propio N: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/weights/waldo41-yolov26n-p2-obnubilated.pt
-- Checkpoint propio S: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/weights/waldo41-yolov26s-p2-obnubilated.pt
-- Checkpoint propio M: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/weights/waldo41-yolov26m-p2-obnubilated.pt
-- Checkpoint propio L: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/weights/waldo41-yolov26l-p2-obnubilated.pt
+- Hugging Face: https://huggingface.co/MirilAI/WALDO41-YOLOv26
+- Script de inferencia: https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/inference.py
+- Checkpoints Ultralytics (N/S/M/L): https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/ultralytics/waldo41-yolov26n-p2-obnubilated.pt · .../waldo41-yolov26s-p2-obnubilated.pt · .../waldo41-yolov26m-p2-obnubilated.pt · .../waldo41-yolov26l-p2-obnubilated.pt
+- Exportaciones ONNX (N/S/M/L): https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/onnx/waldo41-yolov26n-p2-obnubilated.onnx · .../waldo41-yolov26s-p2-obnubilated.onnx · .../waldo41-yolov26m-p2-obnubilated.onnx · .../waldo41-yolov26l-p2-obnubilated.onnx
+- Checkpoints propios (N/S/M/L): https://huggingface.co/MirilAI/WALDO41-YOLOv26/resolve/main/weights/waldo41-yolov26n-p2-obnubilated.pt · .../waldo41-yolov26s-p2-obnubilated.pt · .../waldo41-yolov26m-p2-obnubilated.pt · .../waldo41-yolov26l-p2-obnubilated.pt
+- Checkpoint M original y exportaciones: https://huggingface.co/MirilAI/WALDO41-YOLOv26/tree/75add1ffe4cdb55e7519eccb5c58cf6e1ae44bb3

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Aryan-05d/Depth-Estimation-Challenge",
+  "slug": "aryan-05d-depth-estimation-challenge",
+  "author": "Aryan-05d",
+  "url": "https://huggingface.co/Aryan-05d/Depth-Estimation-Challenge",
+  "created_at": "2026-12-14T12:13:47.000Z",
+  "updated_at": "2026-12-16T07:03:42.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "depth-estimation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "depth-estimation",
+    "low-light",
+    "denoising",
+    "depth-anything-v2",
+    "convnext",
+    "computer-vision",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 154027522,
+  "parameters_human": "154.0M",
+  "storage_bytes": 616189456,
+  "storage_human": "616 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

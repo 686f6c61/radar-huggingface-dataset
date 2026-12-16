@@ -2,85 +2,83 @@
 
 ## Resumen
 
-pipertts_pt-PT_voice4 es un modelo de síntesis de voz (text-to-speech) publicado por Phoonnx en Hugging Face y distribuido en formato ONNX, lo que lo hace directamente compatible con el motor Piper. El modelo está orientado al portugués (etiqueta `pt`), con la variante pt-PT indicada en el nombre, y se ha entrenado sobre el dataset `Phoonnx/tuga-tts-train-synthetic-voice4`. El repositorio ocupa aproximadamente 0,1 GB, un tamaño coherente con los pesos compactos que suele emplear la familia Piper para inferencia en CPU.
+Phoonnx/pipertts_pt-PT_voice4 es un modelo de sintesis de voz (text-to-speech) en formato ONNX, publicado por el usuario Phoonnx y orientado al portugues de Portugal (pt-PT). Forma parte del ecosistema Piper, un conjunto de voces neuronales ligeras disenadas para inferencia local y en tiempo real sobre CPU, lo que lo hace adecuado para integrarse en aplicaciones de escritorio, sistemas embebidos o servicios con recursos limitados.
 
-El modelo resuelve la necesidad de disponer de una voz sintética ligera y desplegable localmente para aplicaciones de lectura en voz alta, doblaje o asistentes embebidos en portugués. Al estar empaquetado en ONNX, está pensado para ejecutarse sin GPU dedicada, en entornos con recursos limitados, mediante el runtime onnxruntime o el binario piper.
+El modelo se ha entrenado sobre un dataset sintetico propio (`Phoonnx/tuga-tts-train-synthetic-voice4`), lo que sugiere una voz generada o clonada de forma sintetica en lugar de grabada con un hablante humano. El repositorio ocupa aproximadamente 0,1 GB, un tamano coherente con los checkpoints ONNX de Piper, que suelen rondar decenas de megabytes.
 
-La información pública disponible es muy escasa: la model card no incluye arquitectura detallada, número de parámetros, licencia ni resultados de evaluación. Esta ficha recoge lo que puede verificarse a partir de los metadatos del repositorio y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
+Es relevante porque cubre una voz concreta de portugues europeo dentro de una familia de modelos abiertos y ligeros, aunque su licencia CC BY-NC 4.0 restringe el uso comercial. La informacion publica disponible es muy escasa: la model card no incluye arquitectura, parametros, contexto ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (formato ONNX, compatible con el motor Piper; arquitectura interna no documentada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos servidos en ONNX; cuantizaciones adicionales no publicadas) |
-| Idiomas soportados | portugués (pt), variante pt-PT segun el nombre del modelo |
-| Licencia | no disponible |
+| Arquitectura | No disponible (modelo ONNX de text-to-speech, familia Piper) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en ONNX; el repositorio ocupa ~0,1 GB) |
+| Idiomas soportados | Portugues (pt), variante pt-PT segun el identificador |
+| Licencia | CC BY-NC 4.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. Por el nombre y el formato, se trata de una voz Piper: los modelos Piper son sistemas TTS ligeros basados en VITS entrenados para síntesis neuronal de extremo a extremo y exportados a ONNX para inferencia rápida en CPU. Sin embargo, el autor no confirma en la model card ni la arquitectura exacta, ni el número de parámetros, ni la configuración del vocoder.
+No se ha publicado informacion sobre la arquitectura interna en la model card. Por la nomenclatura (`pipertts`) y el formato ONNX, el modelo pertenece a la familia Piper de sintesis neuronal de voz, que habitualmente combina un modelo acustico basado en VITS o variantes similares con un vocoder neuronal, exportado a ONNX para inferencia rapida en CPU. No obstante, estos detalles no estan confirmados en la informacion disponible.
 
-Respecto al entrenamiento, el único dato disponible es el dataset declarado, `Phoonnx/tuga-tts-train-synthetic-voice4`, cuyo nombre sugiere datos sintéticos generados para construir la voz 4. No se documentan el número de horas de audio, la composición del corpus, el proceso de alineación, ni si se aplicaron técnicas de mejora como fine-tuning o ajuste prosódico. No hay información sobre evaluación subjetiva (MOS) ni objetiva.
+El unico dato de entrenamiento es el dataset referenciado, `Phoonnx/tuga-tts-train-synthetic-voice4`, de naturaleza sintetica segun su nombre. No se indica numero de horas de audio, numero de pasos de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO (poco habituales en TTS). Tampoco se documentan innovaciones tecnicas especificas.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en portugués europeo (pt-PT), con salida de audio.
-- Inferencia local en CPU mediante ONNX Runtime o el binario Piper, sin necesidad de GPU.
-- Integración con pipelines de text-to-speech de Hugging Face (la etiqueta de pipeline del repo es `text-to-speech`).
-- Voz única identificada como "voice4"; no se documenta soporte multi-hablante ni control de emoción.
-- No se documentan capacidades de clonación de voz, control de prosodia por SSML, tool calling, agentes ni razonamiento; al ser un modelo TTS, estas capacidades no aplican.
-- Cobertura multilingüe limitada al portugués según los metadatos.
+- Sintesis de voz (text-to-speech) en portugues de Portugal (pt-PT).
+- Generacion de audio a partir de texto, con una voz concreta identificada como `voice4`.
+- Inferencia en formato ONNX, pensada para ejecucion local y en CPU.
+- No se documenta soporte de control de prosodia, emocion, velocidad o hablante multiple.
+- No se documenta soporte de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso, ya que no es un modelo de lenguaje generativo.
+- Capacidades multilingues: no disponibles; el modelo declara unicamente portugues.
 
 ## Casos de uso
 
-- Lectura en voz alta de contenido web o documentos: el modelo puede convertir texto en audio en portugués con un coste computacional bajo, adecuado para extensiones de navegador o lectores de artículos que funcionan en local.
-- Asistentes por voz embebidos: al ejecutarse en CPU vía ONNX/Piper, puede integrarse en dispositivos con recursos limitados (Raspberry Pi, mini-PC) para dar respuestas habladas en portugués.
-- Accesibilidad: generación de audio para personas con discapacidad visual o dificultades de lectura, sintetizando artículos, correos o interfaces de usuario directamente en el cliente.
-- Doblaje y locución automatizada de bajo coste: producción de pistas de voz para vídeos cortos, tutoriales o material formativo en pt-PT, con revisión humana posterior.
-- Sistemas de atención al cliente telefónica o IVR: síntesis de mensajes y respuestas pregrabadas dinámicamente en portugués, sin depender de servicios TTS en la nube.
-- Prototipado de aplicaciones de audio: generación rápida de locuciones de prueba para videojuegos, audiolibros o podcast piloto antes de contratar voces profesionales.
-- Integración en pipelines de accesibilidad web: conversión de contenido dinámico a audio en servidores ligeros o directamente en el navegador mediante ONNX Runtime Web.
+- Lectura de articulos o noticias en voz alta: el modelo puede convertir texto en audio en portugues europeo para aplicaciones de accesibilidad o lectores de pantalla, con inferencia local en CPU gracias al formato ONNX.
+- Asistentes de voz para aplicaciones de escritorio: integracion en clientes ligeros que necesiten respuestas habladas en pt-PT sin depender de servicios en la nube.
+- Sistemas de navegacion o avisos por voz: generacion de mensajes cortos y predecibles en portugues de Portugal para dispositivos con recursos limitados.
+- Prototipado de interfaces conversacionales: generacion rapida de audio de prueba para validar flujos de voz antes de contratar voces comerciales.
+- Contenido educativo o audiovisual no comercial: narracion de materiales didacticos o videos divulgativos, siempre que se respete la restriccion de uso no comercial de la licencia.
+- Pruebas de integracion de Piper en pipelines propios: validacion de la cadena texto a fonemas a audio en entornos de desarrollo antes de desplegar otras voces.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye métricas de calidad de voz (MOS, CMOS), inteligibilidad (WER) ni latencia en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser un modelo ONNX de aproximadamente 0,1 GB de repositorio, está pensado para inferencia en CPU sin GPU.
-- GPU recomendadas: no aplica de forma específica; cualquier GPU compatible con ONNX Runtime puede ejecutarlo, pero no se documentan requisitos.
-- GPU consumer: el modelo, por tamaño, cabe holgadamente en cualquier GPU consumer, e incluso puede ejecutarse solo en CPU.
-- Opciones de despliegue: Piper (binario oficial), ONNX Runtime (Python, C++, Web), y pipelines de Hugging Face con backend ONNX. No se documenta compatibilidad con vLLM, llama.cpp, TGI ni Ollama, que no están orientados a TTS.
-- Latencia y throughput: no disponibles; no se publican medidas de tiempo real (RTF) ni de velocidad de síntesis.
+- VRAM estimada para inferencia: no disponible; al tratarse de un modelo ONNX de unos 0,1 GB en repositorio, es previsible que funcione en CPU sin GPU dedicada, aunque no se confirma.
+- GPU recomendadas: no disponibles; no se requiere GPU para la familia Piper en la mayoria de configuraciones.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no hay datos oficiales.
+- Opciones de despliegue: Piper (runtime oficial basado en ONNX Runtime), ONNX Runtime directamente y wrappers comunitarios de Piper; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pipertts_pt-PT_voice4 | no disponible | no aplica | no disponible | no disponible | Hugging Face, ONNX |
-| Otras voces Piper pt-PT (p. ej., variantes comunitarias) | no disponible | no aplica | no disponible | habitualmente MIT en el proyecto Piper base | Hugging Face / repositorio Piper |
-| Modelos TTS neuronales multilingües de mayor tamaño (p. ej., XTTS, Bark) | no disponible en esta ficha | no aplica | no disponible | varía segun el modelo | Hugging Face |
+| Phoonnx/pipertts_pt-PT_voice4 | TTS neuronal (Piper) | pt-PT | ONNX | CC BY-NC 4.0 | Hugging Face |
+| Voces Piper oficiales para portugues | TTS neuronal (Piper) | pt / pt-BR | ONNX | MIT (segun el proyecto Piper) | Repositorio Piper / Hugging Face |
+| Modelos TTS multilingues tipo XTTS o MMS-TTS | TTS neuronal | Multiples | PyTorch / ONNX en algunos casos | Variable (a menudo no comercial) | Hugging Face |
 
-No se dispone de datos objetivos para establecer una comparación cuantitativa con alternativas. La comparación se limita a la categoría (TTS ligero en ONNX) y a la disponibilidad pública.
+La comparativa detallada con metricas de calidad (MOS, intelligibilidad) no esta disponible porque no se han publicado evaluaciones para este modelo.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de desplegarlo en producción.
-- No hay información sobre sesgos de voz (edad, género percibido, acento regional) ni sobre la diversidad del dataset de entrenamiento.
-- Al ser un modelo TTS entrenado con datos sintéticos, existe riesgo de artefactos prosódicos, pronunciación incorrecta de nombres propios, siglas y números, y falta de naturalidad en frases largas.
-- Cobertura limitada al portugués; no se garantiza calidad en otras lenguas ni en variantes distintas del pt-PT.
-- No se documentan mecanismos de normalización de texto (números, fechas, abreviaturas), por lo que puede ser necesario preprocesar la entrada.
-- No se publican evaluaciones de robustez frente a texto con ruido, emoticonos, HTML o caracteres especiales.
-- El modelo no incorpora salvaguardas éticas documentadas; su uso para suplantación de identidad o generación de audio engañoso queda bajo responsabilidad del integrador.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa del titular.
+- El dataset de entrenamiento es sintetico, lo que puede introducir artefactos o una calidad de voz inferior a la de voces grabadas con hablantes reales.
+- No hay informacion sobre sesgos, cobertura de acentos, genero o edad de la voz.
+- No se documentan limitaciones de longitud de texto; en Piper suele ser necesario trocear entradas largas, pero no se confirma para este modelo.
+- Cobertura limitada al portugues de Portugal; no se garantiza un comportamiento correcto con portugues de Brasil u otros idiomas.
+- Ausencia total de benchmarks y de documentacion tecnica: el riesgo de comportamiento inesperado en produccion es alto sin evaluacion propia.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un modelo poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/pipertts_pt-PT_voice4
-- Dataset declarado: https://huggingface.co/datasets/Phoonnx/tuga-tts-train-synthetic-voice4
-- Proyecto Piper (motor compatible, referencia externa): https://github.com/rhasspy/piper
-- ONNX Runtime: https://onnxruntime.ai/
+- Dataset de entrenamiento: https://huggingface.co/datasets/Phoonnx/tuga-tts-train-synthetic-voice4
+- Proyecto Piper (runtime ONNX para TTS): https://github.com/rhasspy/piper

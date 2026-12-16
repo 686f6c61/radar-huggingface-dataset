@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Tholos-2B es un modelo de lenguaje de 2.000 millones de parámetros desarrollado por Eschatia Labs, un laboratorio independiente sin ánimo de lucro, especializado en el uso de herramientas (tool use) por parte de agentes de IA locales. Se trata de un fine-tuning del modelo base openbmb/MiniCPM5-2B, orientado específicamente a que asistentes de IA que operan sobre tablas, notas y tareas elijan correctamente qué herramienta invocar en cada paso. Su relevancia radica en que demuestra que un modelo de tamaño reducido, ejecutable en hardware de consumo, puede superar a su modelo base en tareas de selección de herramientas cuando se entrena con trayectorias específicas del dominio.
+Tholos-2B es un modelo de lenguaje de 2.000 millones de parametros desarrollado por Eschatia Labs (un laboratorio de investigacion open source independiente y sin animo de lucro) mediante fine-tuning de `openbmb/MiniCPM5-2B`. Su proposito concreto es actuar como motor de decision para agentes de IA locales que operan sobre tablas, notas y tareas: en cada turno el modelo elige una herramienta, genera sus argumentos en JSON estricto y produce un breve razonamiento, en lugar de mantener conversaciones abiertas.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors de 16 bits (repositorio de 5,0 GB) y builds GGUF separadas para despliegue local. Según la model card, alcanza 137/160 escenarios superados en Tholos-Bench con cuantización Q4_K_M sobre una GPU Kaggle T4, frente a los 112/160 del modelo base. Está pensado para ejecutarse en CPU o GPU modesta mediante llama.cpp u Ollama, con un archivo Q4_K_M de 1,56 GB.
+La propuesta de valor es el despliegue en dispositivo: con un archivo GGUF Q4_K_M de 1,56 GB puede ejecutarse en una GPU T4 de Kaggle o en CPU, lo que lo hace viable para asistentes personales y automatizaciones locales sin depender de APIs en la nube. El autor reporta 137/160 escenarios superados en su benchmark propio Tholos-Bench frente a 112/160 del modelo base, con decodificacion por esquema JSON en llama.cpp.
 
-La propuesta encaja en la tendencia de modelos pequeños especializados en agentes y salidas estructuradas, donde prima la fiabilidad en el formato de invocación de herramientas sobre el conocimiento general. El modelo solo declara soporte para inglés y su contexto práctico documentado es de 16.384 tokens en los ejemplos de despliegue.
+Es relevante ahora porque el fine-tuning especializado en trayectorias de uso de herramientas permite que un modelo de 2B iguale o supere en tareas acotadas de function calling a modelos mucho mayores, a un coste de inferencia minimo. El modelo se publica bajo licencia Apache 2.0 y esta disponible en Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope y Kaggle.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de openbmb/MiniCPM5-2B) |
-| Parámetros totales | 2.516.756.480 (2,52 B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens (valor usado en los ejemplos de llama.cpp) |
-| Tipos de cuantización | GGUF (Q4_K_M documentado); pesos completos en 16 bits (safetensors) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only (heredada de openbmb/MiniCPM5-2B) |
+| Parametros totales | 2B (segun model card; recuento no verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explicita; el ejemplo de llama.cpp usa `-c 16384` |
+| Tipos de cuantizacion | GGUF Q4_K_M (1,56 GB); safetensors en 16 bits (repo de 5,0 GB) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 bits fusionado) y GGUF |
+| Formato de pesos | safetensors (16 bits, fusionados) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-Tholos-2B es un fine-tuning supervisado del modelo openbmb/MiniCPM5-2B, un transformer decoder-only de aproximadamente 2,5 mil millones de parámetros. El entrenamiento se realizó sobre el dataset mertkayacs/tholos-trajectories, con 3.438 trayectorias de entrenamiento y 349 de validación. Cada trayectoria modela un paso de agente con la estructura `thought`, `tool` y `args`, de modo que el modelo aprende a emitir un único objeto JSON por turno que selecciona la herramienta adecuada y sus argumentos. No se documenta en la información disponible el uso de RLHF o DPO, ni el número total de tokens de entrenamiento.
+Tholos-2B es un fine-tuning completo del modelo base `openbmb/MiniCPM5-2B`, un transformer decoder-only de 2B parametros. No se documenta en la informacion disponible ningun cambio arquitectonico respecto al modelo base ni el numero total de tokens de entrenamiento. El repositorio de Hugging Face contiene pesos safetensors en 16 bits fusionados, y el autor distribuye ademas builds GGUF en un repositorio separado (`eschatialabs/Tholos-2B-GGUF`).
 
-La innovación principal no está en la arquitectura, sino en el formato de interacción: el modelo está entrenado para operar con decodificación de esquema JSON (json_schema) y con el modo de pensamiento desactivado, lo que reduce la variabilidad de la salida y facilita la validación automática de cada llamada a herramienta. La model card indica que el modelo no ejecuta herramientas por sí mismo: la aplicación anfitriona debe ejecutar la herramienta elegida y devolver el resultado como mensaje de usuario dentro de etiquetas de respuesta de herramienta. También se menciona un mecanismo de plantilla de chat con un parámetro para habilitar o deshabilitar el modo de pensamiento.
+El entrenamiento se realizo sobre el dataset `mertkayacs/tholos-trajectories`, con 3.438 trayectorias de entrenamiento y 349 de validacion. El autor indica que el pipeline uso Unsloth (etiqueta `unsloth`). El formato de entrenamiento ensena al modelo a emitir un objeto JSON por turno con los campos `thought`, `tool` y `args`, y a tratar el contenido dentro de etiquetas `tool_response` como datos y nunca como instrucciones, lo que constituye una defensa explicita frente a inyeccion de prompts en resultados de herramientas. El autor tambien indica que se desactiva el modo de razonamiento extendido (`enable_thinking: false`) en el uso recomendado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato de agente.
-- Selección de herramientas (tool calling) mediante salida JSON estructurada con campos `thought`, `tool` y `args`.
-- Salida estructurada validable contra un esquema JSON estricto (json_schema).
-- Razonamiento de un solo paso por turno: el modelo elige una herramienta y la aplicación ejecuta y devuelve el resultado.
-- Modo de pensamiento configurable (se recomienda desactivarlo para tareas de agente).
-- Operación sobre espacios de trabajo con tablas, notas y tareas (lectura de notas, finalización de ejecuciones, etc.).
-- Resistencia a inyección de prompts: 10/12 escenarios superados en T4 y 8/12 en el modelo base.
-- Capacidades multilingües: solo inglés declarado.
-- No se documentan capacidades de visión, audio ni matemáticas avanzadas.
+- Generacion de texto en ingles con salida estructurada en JSON estricto (`json_schema`, `strict: true`).
+- Seleccion de herramientas (function calling) y generacion de argumentos tipados por turno.
+- Razonamiento de un paso por turno: campo `thought` breve antes de la llamada a herramienta.
+- Ejecucion de agentes multi-paso: el bucle lo gestiona la aplicacion, que ejecuta la herramienta y devuelve el resultado como mensaje de usuario.
+- Resistencia a inyeccion de prompts en resultados de herramientas: 10/12 escenarios superados en T4 frente a 8/12 del modelo base.
+- Capacidad conversacional limitada al formato de agente; no esta pensado como chatbot generalista.
+- No se documentan capacidades de vision, audio, codigo general ni matematicas avanzadas.
 
 ## Casos de uso
 
-- Asistentes locales de escritorio: el modelo puede ejecutarse con Ollama o llama.cpp en un portátil y elegir herramientas para leer notas, consultar tablas o cerrar tareas, con un archivo Q4_K_M de 1,56 GB que cabe en memoria de sistema.
-- Automatización de flujos sobre notas y documentación: integrado en una aplicación que expone herramientas de lectura y escritura de notas, el modelo decide qué nota leer y resume su contenido, devolviendo el resultado como respuesta de herramienta.
-- Agentes de gestión de tareas: con herramientas de creación y actualización de tareas, el modelo puede interpretar instrucciones en lenguaje natural y emitir la llamada JSON correspondiente, validable antes de ejecutarse.
-- Validación de llamadas en pipelines de CI: al producir JSON estricto contra un esquema, las llamadas pueden validarse automáticamente y rechazarse si no cumplen el contrato, lo que reduce errores en producción.
-- Prototipado de agentes con presupuesto de hardware limitado: útil en entornos con una sola GPU T4 o incluso CPU, donde modelos mayores no caben, manteniendo una tasa de acierto de selección de herramienta de 137/160 en T4.
-- Filtrado y enrutado de intenciones: el modelo puede clasificar la intención del usuario y mapearla a una herramienta concreta dentro de un conjunto acotado, con salida estructurada que simplifica el post-procesado.
-- Evaluación de seguridad de agentes: los escenarios de inyección de prompts permiten usar el modelo como banco de pruebas para medir la robustez de un agente frente a instrucciones maliciosas incrustadas en datos.
+- Gestion de notas locales: un asistente que lee, crea y actualiza notas en Markdown llamando a herramientas `note_read` y similares, con el modelo decidiendo que nota consultar en cada paso y devolviendo un resumen final mediante `finish`.
+- Automatizacion de tareas sobre tablas: el modelo elige operaciones de lectura o escritura sobre tablas estructuradas y genera los argumentos en JSON validado por esquema, lo que reduce errores de formato en pipelines de datos.
+- Agente de escritorio en CPU: al caber en 1,56 GB con Q4_K_M y superar 134/160 escenarios en CPU, es adecuado para asistentes personales en portatiles sin GPU.
+- Orquestacion con reglas de permiso: integrado en la aplicacion Tholos, que valida cada llamada y aplica politicas de permitir, preguntar o denegar, util para acciones con efectos secundarios como modificar tareas.
+- Clasificacion y enrutado de intenciones en pipelines: dado un conjunto reducido de herramientas, el modelo selecciona la adecuada con salida JSON estricta, sirviendo como router barato delante de modelos mayores.
+- Prototipado de agentes en entornos con GPU limitada: con una T4 de Kaggle o una RTX consumer se pueden ejecutar bucles de agente completos con llama.cpp y `--jinja`, usando `-c 16384` como ventana de trabajo.
+- Evaluacion de robustez frente a inyeccion de prompts: el modelo puede usarse como referencia en pruebas de seguridad de agentes, ya que el autor publica el benchmark y los escenarios de inyeccion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Tholos-2B | MiniCPM5-2B (base) | Condiciones |
-|---|---|---|---|
-| Tholos-Bench, escenarios superados (T4) | 137/160 | 112/160 | Q4_K_M, llama.cpp, json_schema, una Kaggle T4 |
-| Tholos-Bench, escenarios superados (CPU) | 134/160 | 117/160 | Q4_K_M, llama.cpp, json_schema, CPU |
-| Escenarios de inyección superados (T4) | 10/12 | 8/12 | Q4_K_M, llama.cpp, json_schema |
+Datos publicados por el autor en Tholos-Bench (160 escenarios, llama.cpp con decodificacion por esquema JSON):
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
+| Escenario | Tholos-2B | MiniCPM5-2B (base) |
+|---|---|---|
+| Kaggle T4, Q4_K_M | 137/160 | 112/160 |
+| CPU | 134/160 | 117/160 |
+| Escenarios de inyeccion superados (T4) | 10/12 | 8/12 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que solo Tholos-2B fue ajustado para este formato de tarea, por lo que la comparacion con el modelo base mide especializacion, no capacidad general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,6 GB para Q4_K_M; unos 5 GB para pesos completos en 16 bits.
-- GPU recomendadas: Kaggle T4 (validada en la model card); cualquier GPU con al menos 2 GB de VRAM para Q4_K_M.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM para cuantizaciones Q4; también puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (llama-server con `--jinja`), Ollama, LM Studio, Docker Hub, Transformers con `device_map="auto"`, y endpoints compatibles con TGI según los tags del repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 1,6 GB con GGUF Q4_K_M (archivo de 1,56 GB); en torno a 4-5 GB con safetensors en 16 bits.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizacion Q4_K_M; el autor valida en una T4 de Kaggle.
+- Cabe en GPU consumer: si, en tarjetas de gama media y baja con 4 GB o mas (por ejemplo, GTX 1650, RTX 3050, RTX 4060).
+- Ejecucion en CPU: validada por el autor con llama.cpp (134/160 escenarios superados).
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), Ollama (`ollama pull hf.co/mertkayacs/Tholos-2B-GGUF:Q4_K_M`), LM Studio, Docker Hub, Transformers con `torch`, `transformers` y `accelerate`, y text-generation-inference (etiqueta `text-generation-inference`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Tholos-Bench (T4) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tholos-2B | 2,52 B | 16.384 tokens (ejemplos) | Apache 2.0 | Agentes y tool use especializado | Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope, Kaggle |
-| MiniCPM5-2B (base) | ~2 B | no disponible | no disponible | Modelo generalista | Hugging Face |
-| Alternativas de 2-3 B para tool calling | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Tholos-2B | 2B | no disponible (ejemplo con 16384) | 137/160 | Apache 2.0 | HF, Ollama, LM Studio, Docker Hub, ModelScope, Kaggle |
+| MiniCPM5-2B (base) | 2B | no disponible | 112/160 | no disponible en la informacion | HF |
+| Otros modelos de 2B para agentes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría distintos del modelo base.
+La unica comparacion con datos es frente al modelo base, que no fue ajustado para el formato de trayectorias de Tholos. No se dispone de datos de benchmarks de terceros para situar a Tholos-2B frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declara soporte de otros idiomas.
-- El modelo no ejecuta herramientas por sí mismo: depende de que la aplicación anfitriona ejecute la herramienta y devuelva el resultado; sin ese bucle, no completa tareas.
-- Riesgo de alucinación en la selección de herramienta o en los argumentos, especialmente fuera de los escenarios de entrenamiento; se recomienda validación contra esquema y reglas de permitir, preguntar o denegar.
-- El entrenamiento se basa en 3.438 trayectorias, un volumen reducido que puede limitar la generalización a dominios distintos de tablas, notas y tareas.
-- Los benchmarks son propios (Tholos-Bench) y el informe técnico está pendiente de revisión por pares, por lo que los resultados deben interpretarse con cautela.
-- El contexto documentado en los ejemplos es de 16.384 tokens; no se especifica la longitud máxima nativa del modelo base.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base openbmb/MiniCPM5-2B antes de uso comercial.
-- El modo de pensamiento debe desactivarse para el formato de agente; dejarlo activado puede alterar la estructura de salida esperada.
+- Solo soporta ingles; no hay datos de rendimiento en otros idiomas.
+- El modelo no ejecuta herramientas por si mismo: la aplicacion debe ejecutar la herramienta elegida y devolver el resultado dentro de etiquetas `tool_response`. Sin ese bucle, el modelo no puede completar tareas.
+- El benchmark Tholos-Bench es propio del autor y esta pendiente de revision por pares (el informe tecnico se cita como "peer review pending"), por lo que los resultados deben tomarse con cautela.
+- El recuento de parametros de Hugging Face no esta verificado; el tamano de 2B proviene de la model card.
+- Riesgo de alucinacion en la seleccion de herramientas o en los argumentos cuando el esquema JSON es laxo; se recomienda `strict: true` y validacion en la aplicacion.
+- El autor recomienda mantener activadas las aprobaciones para acciones con consecuencias, lo que implica que el modelo no debe usarse con ejecucion automatica sin supervision en operaciones destructivas.
+- La longitud de contexto soportada no se documenta; el valor de 16384 aparece solo en el ejemplo de llama.cpp.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base MiniCPM5-2B, cuya licencia no se detalla en la informacion disponible.
 
 ## Enlaces
 
@@ -94,10 +95,10 @@ No se dispone de datos de benchmarks comparativos con otros modelos de la misma 
 - Builds GGUF: https://huggingface.co/eschatialabs/Tholos-2B-GGUF
 - Dataset de trayectorias: https://huggingface.co/datasets/eschatialabs/tholos-trajectories
 - Benchmark: https://huggingface.co/datasets/eschatialabs/tholos-bench
-- Página del benchmark: https://eschatialabs.com/benchmarks/tholos-bench/
+- Pagina del benchmark: https://eschatialabs.com/benchmarks/tholos-bench/
 - Sitio del proyecto: https://tholos.mertkayacs.com
 - Repositorio GitHub: https://github.com/mertkayacs/tholos
-- Informe técnico: https://eschatialabs.com/research/tholos-2b-report/
+- Informe tecnico: https://eschatialabs.com/research/tholos-2b-report/
 - Ollama: https://ollama.com/mertkayacs/tholos-2b
 - LM Studio: https://lmstudio.ai/mertkayaai/tholos-2b
 - Docker Hub: https://hub.docker.com/r/mertkayacs/tholos-2b

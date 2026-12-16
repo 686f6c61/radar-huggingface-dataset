@@ -5,7 +5,7 @@
   "author": "hameduddin",
   "url": "https://huggingface.co/hameduddin/benchwork-claim-tagger",
   "created_at": "2026-12-15T20:56:48.000Z",
-  "updated_at": "2026-12-15T20:56:54.000Z",
+  "updated_at": "2026-12-15T22:07:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

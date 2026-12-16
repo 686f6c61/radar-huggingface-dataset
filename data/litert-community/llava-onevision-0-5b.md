@@ -2,106 +2,90 @@
 
 ## Resumen
 
-LLaVA-OneVision-0.5B es un modelo de visión-lenguaje (VLM) compacto publicado por la comunidad `litert-community` en formato LiteRT-LM (`.litertlm`) para inferencia local en dispositivos. Convierte el modelo original `llava-hf/llava-onevision-qwen2-0.5b-ov-hf` del equipo LLaVA a un artefacto de 829 MB cuantizado (int8 en visión, int4 en el decodificador) que se ejecuta íntegramente offline sobre el runtime LiteRT-LM de Google, el mismo motor que respalda los modelos oficiales `litert-community/*`.
+LLaVA-OneVision-0.5B es una conversión al formato LiteRT-LM (`.litertlm`) del modelo de visión-lenguaje llava-hf/llava-onevision-qwen2-0.5b-ov-hf, publicada por la comunidad litert-community para ejecución en dispositivo (on-device) con el runtime LiteRT-LM de Google. Combina un codificador visual SigLIP con un proyector MLP y un decodificador de lenguaje Qwen2-0.5B, lo que permite responder preguntas sobre imágenes de forma totalmente offline.
 
-La arquitectura combina un codificador visual SigLIP (384×384, 729 parches) con un proyector MLP que alimenta un decodificador de lenguaje Qwen2-0.5B de 24 capas y dimensión 896. El resultado es un modelo capaz de recibir una imagen y una pregunta y devolver una respuesta anclada al contenido visual, con una ventana de contexto de 2048 tokens para la caché KV. Su relevancia actual radica en que permite llevar VLM multimodales a móviles, portátiles y sistemas embebidos sin depender de la nube, con latencias de decodificación superiores a 200 tok/s en GPU de escritorio.
+El archivo pesa aproximadamente 829 MB y está cuantizado en int8 para la torre de visión y en int4 (simétrico, blockwise-32 + OCTAV) para el decodificador, con embeddings INT8 externalizados. La ventana de contexto de la caché KV es de 2048 tokens y la entrada de imagen se redimensiona a 384×384, generando 730 tokens de imagen.
 
-El paquete está pensado para el despliegue en el borde: se ejecuta en macOS, Linux y Windows a través de la CLI `litert-lm`, expone una API compatible con OpenAI mediante `litert-lm serve` y ha sido validado en hardware Android (Samsung Galaxy S26) con delegación completa de operadores en la GPU. La licencia Apache 2.0 facilita su integración en productos comerciales.
+Su relevancia actual radica en que demuestra que un VLM puede ejecutarse en hardware de consumo y móvil (Galaxy S26, Apple M4 Max) con latencias de decodificación de 69,5 a 239,3 tok/s según backend, y con licencia Apache 2.0, lo que facilita su integración en aplicaciones de borde sin dependencia de la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLM: codificador SigLIP + proyector MLP + decodificador Qwen2-0.5B (transformer) |
-| Parametros totales | 0.5B en el decodificador de lenguaje (el codificador visual SigLIP añade parámetros no desglosados; no disponible el total exacto) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (caché KV) |
-| Tipos de cuantizacion | Visión int8; decodificador int4 simétrico con blockwise-32 + OCTAV; embedding atado int8 externalizado |
-| Idiomas soportados | no disponible |
+| Arquitectura | SigLIP (codificador visual) + MLP projector + Qwen2-0.5B (decodificador) |
+| Parámetros totales | No disponible (decodificador Qwen2-0.5B; 896-dim, 24 capas) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 (caché KV) |
+| Tipos de cuantización | Vision: int8; decoder: int4 (simétrico, blockwise-32 + OCTAV); embeddings INT8 externalizados |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en safetensors en el repo original |
-| Resolucion de imagen | 384×384 (normalización OpenAI-CLIP integrada en el codificador visual) |
-| Tokens de imagen | 730 (729 parches + un token `image_newline`) |
-| Tamano del fichero | ~829 MB (`LLaVA-OneVision-0.5B.litertlm`) |
-| Tamano del repo | 5.0 GB |
-| Computo | entero (integer) |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema clásico de LLaVA-OneVision: un codificador visual SigLIP que procesa la imagen a 384×384 y la divide en 729 parches sin token CLS, un proyector MLP que traduce las representaciones visuales al espacio del decodificador y un modelo de lenguaje Qwen2-0.5B con 24 capas y dimensión oculta de 896. La imagen se convierte en 730 tokens (los 729 parches más un token separador `image_newline`) que se inyectan en la secuencia de texto. La ventana de contexto de la caché KV es de 2048 tokens, suficiente para una imagen y un diálogo corto.
+El modelo sigue el diseño LLaVA-OneVision: un codificador visual SigLIP a 384×384 con 729 parches y sin token CLS, seguido de un proyector MLP que alimenta un decodificador Qwen2-0.5B de 896 dimensiones y 24 capas. La imagen se redimensiona a 384×384 con normalización OpenAI-CLIP integrada en el codificador visual, y produce 730 tokens de imagen (729 parches más un token `image_newline`). El cómputo es entero en todo el pipeline.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovación técnica destacable de esta publicación no está en el entrenamiento sino en la conversión: el pipeline `litert-torch` (antes `ai-edge-torch`) transforma el modelo PyTorch sin modificaciones y el resultado se cuantiza de forma agresiva (int4 con blockwise-32 + OCTAV en el decodificador, int8 en visión) manteniendo fidelidad numérica. El autor reporta que la torre SigLIP se convierte de forma bit-fiel respecto a la referencia, con correlación ≈ 1.0 en salida float en CPU.
+Se trata de una conversión cuantizada del modelo base llava-hf/llava-onevision-qwen2-0.5b-ov-hf, no de un entrenamiento nuevo. La model card no proporciona datos sobre el dataset de entrenamiento original, número de tokens, ni si hubo RLHF/DPO. La innovación destacable es la cuantización blockwise-32 con OCTAV y la externalización de embeddings, que permiten ejecutar el modelo en formato `.litertlm` con el runtime LiteRT-LM en macOS, Linux, Windows y Android.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales (VQA) y captioning.
-- Respuestas ancladas al contenido visual en una sola imagen; el soporte multi-imagen existe en la CLI pasando `--attachment` varias veces, aunque no se detalla el comportamiento con varias imágenes en la información disponible.
-- Ejecución completamente offline en dispositivo, sin llamadas a servicios externos.
-- Chat interactivo multi-turno a través de la CLI (`litert-lm run` sin `--prompt`).
-- Servicio local con API compatible con OpenAI mediante `litert-lm serve`.
-- Ejecución multiplataforma: macOS, Linux y Windows con el mismo fichero.
-- Aceleración por GPU en escritorio (Metal en Apple Silicon) y en Android (backend LiteRT GPU con delegación completa de operadores).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, matemáticas avanzadas, audio ni modo de razonamiento explícito (thinking).
+- Generación de texto e image-text-to-text: responde preguntas sobre imágenes (VQA) de una sola imagen.
+- Comprensión visual: descripción de imágenes, respuestas fundamentadas en el contenido visual.
+- Soporte de múltiples imágenes: la CLI acepta `--attachment` más de una vez para varias imágenes.
+- Modo interactivo de chat y API local compatible con OpenAI (`litert-lm serve`).
+- Ejecución offline en dispositivo, sin conexión a la nube.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en aplicaciones móviles: el modelo cabe en 829 MB y se ejecuta offline en un teléfono Android, por lo que puede generar pies de foto o descripciones para accesibilidad sin enviar la imagen a un servidor.
-- Asistencia a personas con discapacidad visual: dado que procesa una imagen y responde preguntas sobre ella en local, puede integrarse en apps de lectura de escenas con latencias de TTFT de 160 ms en GPU móvil.
-- Moderación y etiquetado de contenido en el borde: clasificación y descripción de imágenes en pipelines de preprocesado donde la privacidad impide subir el contenido a la nube.
-- Prototipado rápido de productos VLM: la CLI `litert-lm run --from-huggingface-repo` descarga y ejecuta el modelo en un solo comando, lo que permite validar ideas de producto en minutos en un portátil.
-- Servicio local compatible con OpenAI: `litert-lm serve` expone el modelo como API local, lo que facilita integrarlo en aplicaciones existentes que ya consumen la interfaz de OpenAI sin cambiar el código cliente.
-- Procesamiento de documentos escaneados o capturas en entornos sin conectividad: extracción de descripciones y respuestas sobre imágenes en kioscos, dispositivos de campo o sistemas industriales aislados.
-- Evaluación de viabilidad de VLM en hardware empotrado: sirve como referencia para medir throughput y latencia (por ejemplo, 239 tok/s de decodificación en GPU Metal de un M4 Max) antes de invertir en modelos mayores.
+- Descripción automática de imágenes en aplicaciones móviles: el modelo puede generar un pie de foto en una frase a partir de una foto adjunta, ejecutándose offline con el runtime LiteRT-LM en Android, macOS, Linux o Windows.
+- Asistencia visual para accesibilidad: un usuario invidente puede fotografiar su entorno y recibir una descripción textual generada localmente, sin enviar imágenes a servidores externos.
+- Moderación y etiquetado de contenido en el borde: clasificación y descripción de imágenes en dispositivos con recursos limitados gracias a los 829 MB del archivo y la cuantización int4/int8.
+- Prototipado de VLM en investigación: evaluación rápida de un VLM compacto en portátiles y móviles con la CLI `litert-lm run`, sin necesidad de GPUs dedicadas.
+- Integración en pipelines de visión por computador con API local: `litert-lm serve` expone el modelo como API compatible con OpenAI, lo que permite conectarlo a herramientas existentes que consuman ese formato.
+- Aplicaciones de campo sin conectividad: inspección de equipos o documentación visual en entornos sin red, donde la inferencia local con 2048 tokens de contexto es suficiente para preguntas y respuestas sobre una imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, VQA) en la información disponible. Los únicos datos numéricos publicados son de rendimiento de inferencia:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de rendimiento de inferencia:
 
-| Dispositivo | Backend | Prefill (256 tokens) | Decode | TTFT |
+| Dispositivo | Backend | Prefill (256) | Decode | TTFT |
 |---|---|---|---|---|
-| Apple M4 Max (macOS) | CPU | 955 tok/s | 113.7 tok/s | 0.31 s |
-| Apple M4 Max (macOS) | GPU (Metal) | 7030 tok/s | 239.3 tok/s | 0.04 s |
-| Samsung Galaxy S26 (Android 16) | GPU | 1376 tok/s | 86.5 tok/s | 160 ms |
-| Samsung Galaxy S26 (Android 16) | CPU | 303 tok/s | 69.5 tok/s | 720 ms |
+| Apple M4 Max (macOS) | CPU | 955 tok/s | 113,7 tok/s | 0,31 s |
+| Apple M4 Max (macOS) | GPU (Metal) | 7030 tok/s | 239,3 tok/s | 0,04 s |
+| Galaxy S26 (Android 16) | GPU | 1376 tok/s | 86,5 tok/s | 160 ms |
+| Galaxy S26 (Android 16) | CPU | 303 tok/s | 69,5 tok/s | 720 ms |
 
-Las cifras de escritorio corresponden a `litert-lm benchmark` 0.15.0 con `-p 256 -d 256 --runs 3`, max-num-tokens 4096, media de tres iteraciones y warm-up descartado; cubren la ruta de texto y excluyen el codificador visual, que se ejecuta una vez por imagen. En el Galaxy S26 se midió con LiteRT-LM 0.16.0, delegando 3098 de 3098 operadores en tres subgrafos a LiteRT GPU y con un pico de memoria de 441 MiB.
+Medido con `litert-lm benchmark` (0.15.0) en M4 Max con `-p 256 -d 256 --runs 3`, y con `litert_lm_advanced_main` (0.16.0) en Galaxy S26. Las cifras de escritorio cubren la ruta de texto; el codificador visual se ejecuta una vez por imagen y no está incluido. En Galaxy S26 con GPU se delegaron 3098/3098 operaciones en tres subgrafos de LiteRT GPU, con un pico de 441 MiB.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero ocupa ~829 MB; en el Galaxy S26 el proceso alcanzó un pico de 441 MiB (`VmHWM`) con backend GPU, por lo que el modelo cabe holgadamente en dispositivos con 1-2 GB de memoria libre.
-- GPU recomendadas: cualquier GPU Apple Silicon con Metal (validado en M4 Max), GPU Android con soporte LiteRT GPU (validado en Galaxy S26 / SM8850) y, en general, GPUs de escritorio compatibles con el backend LiteRT; no se especifican modelos NVIDIA concretos en la información disponible.
-- Cabe en GPU de consumo: sí, por tamaño; la validación publicada se limita a Apple Silicon y Android, no a tarjetas NVIDIA/AMD de consumo.
-- Opciones de despliegue: runtime LiteRT-LM (`pip install litert-lm`), CLI `litert-lm run`, servidor `litert-lm serve` con API compatible con OpenAI, y el binario `litert_lm_advanced_main` para selección de backend. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan el formato `.litertlm`.
-- Latencia y throughput: ver tabla de benchmarks; TTFT de 0.04 s en GPU Metal y 160 ms en GPU móvil, con decodificación de 239.3 tok/s y 86.5 tok/s respectivamente.
+- VRAM/RAM: archivo de aproximadamente 829 MB; pico medido de 441 MiB en Galaxy S26 con backend GPU.
+- GPU recomendadas: no se especifican modelos de datacenter; el modelo está orientado a dispositivos de borde.
+- Cabe en GPU de consumo y en móviles: verificado en Apple M4 Max (Metal) y Samsung Galaxy S26 (SM-S942Q / SM8850).
+- Opciones de despliegue: runtime LiteRT-LM (`pip install litert-lm`), CLI `litert-lm run` y servidor `litert-lm serve` (API compatible con OpenAI). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (TTFT de 0,04 s en M4 Max GPU a 720 ms en Galaxy S26 CPU; decodificación de 69,5 a 239,3 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| LLaVA-OneVision-0.5B (LiteRT-LM) | 0.5B (decodificador) | 2048 | `.litertlm` / LiteRT-LM | Apache 2.0 | Cuantizado int4/int8, orientado a dispositivo |
-| llava-hf/llava-onevision-qwen2-0.5b-ov-hf | 0.5B (decodificador) | no disponible | safetensors / Transformers | Apache 2.0 | Modelo base sin cuantizar; requiere PyTorch |
-| Otros VLM de ~0.5B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
-
-La comparación con alternativas de la misma categoría (otros VLM de menos de 1B parámetros) no está disponible en la información proporcionada; solo se puede contrastar con su propio modelo base, del que se diferencia por el formato, la cuantización y el runtime de despliegue.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. El modelo base sin cuantizar es llava-hf/llava-onevision-qwen2-0.5b-ov-hf, que comparte arquitectura pero no formato de despliegue. No disponible para el resto de alternativas.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto de solo 2048 tokens en la caché KV: suficiente para una imagen y un diálogo breve, insuficiente para conversaciones largas o múltiples imágenes en una misma sesión.
-- Resolución de imagen fija a 384×384: los detalles finos (texto pequeño, objetos lejanos) pueden perderse tras el reescalado.
-- Modelo de 0.5B parámetros: capacidad de razonamiento, conocimiento factual y precisión limitadas en comparación con VLM de mayor tamaño; riesgo elevado de alucinación en preguntas visuales complejas o ambiguas.
-- No se documentan los idiomas soportados; el ejemplo publicado responde en inglés y no hay garantía de calidad en castellano.
-- No se documentan sesgos concretos del modelo ni evaluaciones de seguridad en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de los componentes (SigLIP, Qwen2) en sus repositorios originales.
-- Problemas conocidos del runtime: la CLI `litert-lm` (0.14.0 a 0.19.2 y nightly 0.20.0.dev20261112) puede reutilizar descargas incompletas en `~/.litert-lm/cache/` sin verificar su tamaño, provocando errores como `too large for file size` o un bus error (exit status 138 en macOS); es necesario borrar el fichero cacheado y volver a descargar.
-- Si se descargó el fichero antes del reemplazo del 2026-11-08 (21:38 UTC), hay que eliminar la copia en caché para que la CLI no siga ejecutando la versión anterior.
-- La ruta GPU en Android del fichero actual remite a la sección de problemas conocidos del runtime; la validación GPU publicada en el Galaxy S26 corresponde a un fichero anterior del repo (2026-08-25), no al actual.
-- El modelo no incluye tool calling ni capacidades de agente; no es adecuado para pipelines que requieran invocación de funciones.
+- Riesgo de alucinación: la model card solo indica que las respuestas son coherentes y fundamentadas en la imagen en VQA de una sola imagen; no se documentan tasas de error.
+- Contexto limitado a 2048 tokens de caché KV, lo que restringe conversaciones largas y múltiples imágenes simultáneas.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
+- La cuantización int4/int8 puede degradar la precisión frente al modelo base en tareas exigentes.
+- Caveat de descarga: la CLI de litert-lm (0.14.0 a 0.19.2) puede conservar un archivo incompleto o la versión anterior del archivo en `~/.litert-lm/cache/huggingface/litert-community/LLaVA-OneVision-0.5B/` sin verificar su tamaño; si la ejecución falla con bus error (exit 138 en Mac) o con `too large for file size`, hay que borrar el archivo en caché y repetir la descarga.
+- La sección de backend GPU en Galaxy S26 describe un archivo anterior del repositorio (el que contenía el 2026-08-25); para la ruta GPU Android del archivo actual se remite a "Known runtime issues".
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución; no se documentan restricciones adicionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/LLaVA-OneVision-0.5B
+- Hugging Face: https://huggingface.co/litert-community/LLaVA-OneVision-0.5B
 - Modelo base: https://huggingface.co/llava-hf/llava-onevision-qwen2-0.5b-ov-hf
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Tarjeta de resultados edge-compat del modelo: https://github.com/john-rocky/edge-compat/blob/main/cards/llava-onevision-0.5b/CARD.md
-- Benchmark de runtimes en Apple Silicon y Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
-- Imagen de ejemplo COCO: https://huggingface.co/huggingface/documentation-images/blob/main/coco_sample.png
+- Ficha edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/llava-onevision-0.5b/CARD.md
+- Benchmark Android (referenciado en la model card): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

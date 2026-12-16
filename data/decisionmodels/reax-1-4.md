@@ -2,100 +2,103 @@
 
 ## Resumen
 
-REAX 1.4 es un modelo de decisión publicado por decisionmodels, un laboratorio descentralizado que opera en la subred 92 de Bittensor, donde distintos mineros entrenan modelos de decisión en competición abierta y los lanzamientos del laboratorio se construyen sobre los mejores resultados de esa competición. El modelo no genera texto libre: devuelve probabilidades sobre opciones tipadas de decisión a través de una interfaz compatible con Jev, de modo que cada petición recibe una distribución de probabilidad sobre las alternativas suministradas por el cliente.
+REAX 1.4 es un modelo de decisión publicado por decisionmodels, un laboratorio descentralizado que opera en la subred 92 de Bittensor, donde distintos mineros entrenan modelos de decisión en competición abierta. El modelo no es un generador de texto al uso: recibe un estado y un conjunto de preguntas tipadas (por ejemplo, elección entre opciones con criterios), y devuelve una distribución de probabilidad sobre cada opción mediante una interfaz compatible con Jev.
 
-Técnicamente, REAX 1.4 es un ensemble de tres partes que se ejecutan simultáneamente en una única GPU (referencia: una NVIDIA RTX PRO 6000 Blackwell de 96 GB). La parte U es un fine-tune de la competición REAX Generalist (utopia-lab/utopia-r2-v1, linaje Gemma 4 / karpo-decision-31B) cargado en FP8; la parte K es MachinePulseAI/karpo-decision-31B (Gemma-4-31B) en cuantización NVFP4; y la parte D es vllm-sr/d3-ultra (27B, linaje Qwen) en FP8. La respuesta final es la media aritmética con pesos iguales (1/3 cada una) de las probabilidades por opción de las tres partes.
+Técnicamente es un ensamblado de tres modelos de decisión independientes que se ejecutan conjuntamente en una única GPU. La Parte U es utopia-lab/utopia-r2-v1 (linaje Gemma 4, 31B, cargada en FP8), la Parte K es MachinePulseAI/karpo-decision-31B en cuantización NVFP4 y la Parte D es vllm-sr/d3-ultra (27B, linaje Qwen, cargada en FP8). La respuesta final es la media aritmética con pesos iguales (1/3 cada una) de las probabilidades de las tres partes.
 
-Su relevancia actual radica en dos factores: por un lado, demuestra un patrón de ensemble heterogéneo (bases Gemma y Qwen con errores distintos) que mejora la calibración de decisiones sin entrenamiento adicional; por otro, todo el stack de inferencia (REAX Engine, modo `reax14`) es abierto bajo licencia MIT, con pesos Apache-2.0, lo que permite reproducir el despliegue de extremo a extremo en hardware de una sola GPU de gama profesional.
+Su relevancia radica en que demuestra una estrategia de agregación heterogénea: al combinar modelos de bases distintas (Gemma frente a Qwen) que cometen errores distintos, el ensamblado obtiene una ganancia medible sobre cada componente individual. El repositorio ocupa 135,2 GB e incluye copias byte a byte de las tres partes y el motor de inferencia REAX Engine.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de tres modelos transformer (parte U: fine-tune Gemma 4 / karpo-decision-31B; parte K: Gemma-4-31B; parte D: Qwen 27B), media de probabilidades con pesos iguales |
-| Parametros totales | No disponible como cifra agregada; componentes: 31B (parte U, linaje karpo-decision-31B), 31B (parte K), 27B (parte D) |
+| Arquitectura | Ensamblado de tres modelos de decisión basados en transformers (Parte U: Gemma 4 31B; Parte K: Gemma-4-31B; Parte D: Qwen 27B) |
+| Parametros totales | No disponible de forma agregada; componentes de 31B (U), 31B (K) y 27B (D) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; el autor indica que las peticiones largas no se truncan y se empaquetan para responderse completas |
+| Longitud de contexto | 32.768 tokens en las partes U y K; las peticiones más largas se resuelven solo con la parte D (cobertura parcial) |
 | Tipos de cuantizacion | FP8 block-128 (partes U y D), NVFP4 (parte K) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (pesos); REAX Engine MIT; kernels karpo-family Apache-2.0 |
-| Formato de pesos | Safetensors (repositorio de 135,2 GB con copias byte-identical de las revisiones upstream en `part-utopia/`, `part-karpo/`, `part-d3u/`) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-REAX 1.4 no es un modelo entrenado de forma monolítica, sino un ensemble de inferencia sobre tres checkpoints preexistentes. La parte U proviene de utopia-lab/utopia-r2-v1, una entrada de la Ronda 2 de la competición REAX Generalist entrenada por un minero de la subred, con linaje karpo-decision-31B / Gemma 4. La parte K es MachinePulseAI/karpo-decision-31B (Gemma-4-31B) en la cuantización NVFP4 de machinez. La parte D es vllm-sr/d3-ultra (27B, linaje Qwen), deliberadamente de una base distinta: según el autor, comete errores diferentes, y de esa diversidad procede la mayor parte de la ganancia del promedio.
+REAX 1.4 no entrena un modelo desde cero, sino que ensambla tres modelos de decisión ya entrenados por mineros de la competición REAX Generalist en la subred 92 de Bittensor. Cada parte es un transformer afinado para tareas de decisión: produce una probabilidad por cada opción tipada de cada petición. La Parte U proviene de utopia-lab/utopia-r2-v1, una entrada de la Ronda 2 de la competición, con linaje karpo-decision-31B / Gemma 4. La Parte K es MachinePulseAI/karpo-decision-31B (Gemma-4-31B) en la cuantización NVFP4 de machinez. La Parte D es vllm-sr/d3-ultra, un modelo de 27B de linaje Qwen que aporta diversidad de base y, según el autor, es la principal fuente de ganancia del promedio.
 
-Cada parte produce una probabilidad para cada opción de cada petición y la respuesta final es la media con pesos iguales (1/3). Los pesos se fijaron antes de la ejecución de evaluación, aunque el conjunto público completo se usó para elegir entre dos ponderaciones predeclaradas (igual y 1/2 · 1/3 · 1/6), por lo que la medición no constituye un holdout intacto. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en las partes constituyentes. La innovación destacable es el empaquetado de peticiones largas sin truncamiento (respuestas completas, con latencias de hasta aproximadamente un minuto) y la integración de tres cuantizaciones distintas en una sola GPU con un pico de memoria asignada de unos 84 GiB.
+La innovación técnica destacable es la agregación por media de probabilidades con pesos iguales entre modelos de familias distintas, ejecutada en una sola GPU mediante el REAX Engine (modo reax14, licencia MIT, con kernels de la familia karpo bajo Apache 2.0). El motor envía cada petición a las tres partes, promedia sus probabilidades por opción y devuelve todas las opciones suministradas. El autor no documenta detalles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en las partes.
 
 ## Capacidades
 
-- Predicción de decisiones: devuelve una distribución de probabilidad sobre opciones tipadas (por ejemplo, tipo `choice` con criterios etiquetados) para cada petición.
-- Interfaz compatible con Jev: endpoint HTTP `POST /v1/systemone` con estado (`state`) y preguntas estructuradas; también puntuable mediante el kit Decision Index sin HTTP.
-- Soporte de múltiples preguntas por petición: cada solicitud puede contener varias preguntas, cada una con su propio conjunto de opciones y criterios.
-- Peticiones largas sin truncamiento: el motor empaqueta las solicitudes extensas y las responde íntegramente.
-- Agregación por ensemble: combina las probabilidades de tres modelos de linajes distintos (Gemma y Qwen) para reducir el error correlacionado.
-- Despliegue reproducible: motor de inferencia abierto con configuración de release versionada (tag `reax14-release-20261126`, commit `2cccfee650459a3f49fdf33cef1080ac12ac55f6`).
-- No dispone de generación de texto libre, tool calling, capacidades de agente, visión ni audio según la información disponible.
+- Modelo de decisión: devuelve probabilidades sobre opciones tipadas (por ejemplo, preguntas de tipo "choice" con criterios) en lugar de texto libre.
+- Interfaz compatible con Jev: la API de petición y respuesta sigue el formato Jev (solo interfaz, sin implicar respaldo ni salidas idénticas).
+- Cobertura de áreas declarada por el autor: conocimiento (65,9), lenguaje (77,2), recuperación (77,7), herramientas (89,1) y artes (68,0) según el Decision Index 0.3.
+- Gestión de peticiones largas: las peticiones de más de 32.768 tokens se responden solo con la parte D, marcando cobertura parcial en la procedencia.
+- Sin rechazos: el autor indica que no se rechaza ninguna petición.
+- Servidor HTTP local: endpoints GET /healthz y POST /v1/systemone en 127.0.0.1:8080.
+- Modo de puntuación offline mediante el Decision Index kit, con ejecución en contenedor aislado (--network none, --read-only).
+- Multilingüe: no disponible; solo inglés declarado.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dada una descripción del incidente y un conjunto de equipos (por ejemplo, soporte de entregas frente a facturación), el modelo devuelve la probabilidad de que cada equipo sea el adecuado, lo que permite umbrales de derivación automática y revisión humana solo en casos ambiguos.
-- Triaje de reclamaciones y devoluciones: clasificar solicitudes de clientes entre rutas de resolución predefinidas con una distribución calibrada, útil para priorizar colas y estimar la confianza de cada asignación.
-- Moderación de contenido con opciones tipadas: evaluar si un contenido debe publicarse, revisarse o rechazarse, aprovechando la salida probabilística para fijar políticas de corte según el riesgo tolerado.
-- Decisión en pipelines de negocio: integrar el endpoint `/v1/systemone` en sistemas de gestión para resolver elecciones discretas (aprobación, escalado, categoría) con latencias de mediana 133 ms en una sola RTX PRO 6000, adecuadas para flujos interactivos.
-- Evaluación comparativa de modelos de decisión: usar el kit Decision Index y el motor abierto para puntuar candidatos sobre el conjunto público de 140.178 peticiones puntuables y seleccionar variantes antes de producción.
-- Investigación en ensembles heterogéneos: reproducir el patrón de media de probabilidades entre bases Gemma y Qwen para estudiar calibración y diversidad de errores en tareas de decisión.
-- Procesamiento por lotes de cuestionarios largos: gracias al empaquetado sin truncamiento, admite documentos extensos con múltiples preguntas asociadas, con timeouts de cliente de al menos 1.800 s.
+- Enrutamiento de tickets de soporte: dado un estado textual (por ejemplo, "una parcela llegó tarde") y una pregunta de elección entre equipos con criterios, el modelo devuelve probabilidades por equipo para asignar el ticket al área adecuada.
+- Clasificación de riesgo con incertidumbre calibrada: en lugar de una etiqueta dura, el modelo entrega una distribución de probabilidad sobre opciones tipadas, útil para umbrales de confianza en procesos de compliance o triaje.
+- Enrutamiento de consultas en pipelines de recuperación: con un área de "retrieval" puntuada en 77,7, el modelo puede decidir qué fuente o índice consultar antes de recuperar documentos.
+- Selección de herramientas en agentes: el área de "tools" obtiene 89,1, por lo que el modelo es adecuado para elegir entre herramientas disponibles en un flujo de agente antes de ejecutar la acción.
+- Evaluación automática de decisiones en competiciones o simulaciones: la interfaz de probabilidades permite puntuar políticas de decisión en suites de evaluación como el Decision Index 0.3.
+- Procesamiento de peticiones muy largas: las peticiones de hasta más de 32.768 tokens se atienden con la parte D, con cobertura parcial declarada, útil en documentos extensos donde se requiere una decisión puntuada.
+- Servicio local de baja latencia: con una mediana de 133 ms en el muestreo secuencial del autor, puede desplegarse como microservicio interno de decisión en una única GPU.
 
 ## Benchmarks y rendimiento
 
+Los datos siguientes son mediciones propias del autor, internas y no puntuaciones oficiales de leaderboard.
+
 | Medida | Resultado | Base |
 |---|---|---|
-| Decision Index 0.3 público, suite completa, índice nativo | Ejecución en curso (resultados previstos en decisionmodels/REAX-1.4-decision-index) | Ejecución de extremo a extremo del motor y configuración liberados con el kit y scorer oficiales |
-| Latencia mediana / media / p80 | 133 / 649 / 417 ms | Motor y configuración liberados, muestra uniforme de 1.000 llamadas de la suite pública, una RTX PRO 6000, una petición a la vez, las 1.000 respondidas |
-| Latencia p95 | 1.070 ms | Misma muestra |
+| Decision Index 0.3 público, suite completa, índice nativo | 75,63 (bruto 81,33) | Ejecución extremo a extremo del motor y configuración liberados con el kit y scorer oficiales, 26 nov 2026; 140.178 peticiones puntuables respondidas (complete: true), 0 faltantes, 0 rechazadas |
+| Habilidad por área: conocimiento / lenguaje / recuperación / herramientas / artes | 65,9 / 77,2 / 77,7 / 89,1 / 68,0 | Misma ejecución |
+| Latencia mediana / media / p80 | 133 / 723 / 414 ms | Motor y configuración liberados, muestra uniforme de 1.000 llamadas de la suite pública, una RTX PRO 6000, una petición a la vez, 1.000 respondidas (p95 1.070 ms) |
 
-El autor indica que las peticiones largas con múltiples preguntas tardan mucho más que la mediana y pueden llegar a aproximadamente un minuto. La comparación con las partes constituyentes sobre la suite pública completa (140.178 peticiones puntuables, scorer Decision Index 0.3, diferencias pareadas con errores estándar de 2.000 remuestreos bootstrap) está anunciada pero el valor del índice aparece truncado en la información disponible. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La petición más larga de la ejecución pública completa tardó 294,69 s. El resumen de latencia procede de la muestra secuencial separada. El autor indica que la comparativa con las partes individuales sobre la suite pública completa es una medición propia y no puntuaciones oficiales, pero el texto disponible no incluye los valores numéricos de esa comparativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico de memoria asignada de aproximadamente 84 GiB con las tres partes cargadas (U y D en FP8 block-128, K en NVFP4).
-- GPU recomendada: una NVIDIA RTX PRO 6000 Blackwell de 96 GB con driver CUDA 13 / SM120; el autor no documenta otras GPU compatibles.
-- GPU de consumo: no cabe en GPU de consumo convencionales según los requisitos publicados (96 GB de VRAM en una sola tarjeta).
-- Almacenamiento y RAM: al menos 300 GB de disco libre y 64 GiB de RAM (128 GiB recomendados durante la carga de pesos); el repositorio de pesos ocupa 135,2 GB.
-- Despliegue: REAX Engine en modo `reax14` mediante Docker con NVIDIA Container Toolkit; también ejecución del kit Decision Index sin red (`--network none --read-only`). No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones de despliegue.
-- Latencia y throughput: mediana de 133 ms, media de 649 ms, p80 de 417 ms y p95 de 1.070 ms en una muestra de 1.000 llamadas, una petición a la vez; el throughput concurrente no está documentado.
+- VRAM estimada: pico de memoria asignada de aproximadamente 84 GiB con las tres partes cargadas simultáneamente (U y D en FP8 block-128, K en NVFP4).
+- GPU recomendada: una NVIDIA RTX PRO 6000 Blackwell de 96 GB con driver con CUDA 13 / SM120. El autor indica explícitamente que el modelo está pensado para una sola GPU de ese tipo.
+- GPU de consumo: no disponible; el requisito de 84 GiB de pico excede la VRAM de las GPU de consumo habituales.
+- Otros requisitos: Linux, Docker con NVIDIA Container Toolkit, al menos 300 GB de disco libre y 64 GiB de RAM (128 GiB recomendados durante la carga de pesos).
+- Opciones de despliegue: REAX Engine en modo reax14 (imagen Docker propia, tag reax14-release-20261126, commit 2cccfee650459a3f49fdf33cef1080ac12ac55f6); servidor HTTP local con /healthz y /v1/systemone; ejecución offline con el Decision Index kit. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 133 ms, media de 723 ms, p80 de 414 ms y p95 de 1.070 ms en una muestra secuencial de 1.000 llamadas con una petición a la vez. El autor recomienda un timeout de cliente de al menos 1.800 s para peticiones muy largas. El throughput no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| REAX 1.4 | Ensemble 31B + 31B + 27B | No disponible | Decisión probabilística sobre opciones tipadas | Apache-2.0 | Hugging Face (decisionmodels/REAX-1.4) |
-| MachinePulseAI/karpo-decision-31B (parte K) | 31B | No disponible | Decisión (componente del ensemble) | No disponible en la información | Hugging Face |
-| vllm-sr/d3-ultra (parte D) | 27B | No disponible | Decisión (componente del ensemble) | No disponible en la información | Hugging Face |
-| utopia-lab/utopia-r2-v1 (parte U) | Linaje 31B | No disponible | Decisión (componente del ensemble) | No disponible en la información | Hugging Face |
+| REAX 1.4 (ensamblado) | 31B + 31B + 27B | 32.768 (U y K); D para peticiones más largas | Decision Index 0.3: 75,63 nativo (81,33 bruto) | Apache 2.0 | Hugging Face, 135,2 GB |
+| utopia-lab/utopia-r2-v1 (Parte U) | 31B | 32.768 | No disponible en la información proporcionada | No disponible | Hugging Face |
+| MachinePulseAI/karpo-decision-31B (Parte K) | 31B | 32.768 | No disponible en la información proporcionada | No disponible | Hugging Face (también en NVFP4) |
+| vllm-sr/d3-ultra (Parte D) | 27B | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con modelos de decisión externos al ensemble; la única comparación publicada es la del propio REAX 1.4 frente a sus tres partes sobre la suite pública, cuyos valores de índice no están completos en la información disponible.
+El autor afirma que el ensamblado supera a cada parte individual en la suite pública completa, pero los valores numéricos de esa comparación no aparecen en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo solo devuelve probabilidades sobre opciones suministradas; no genera texto libre ni mantiene conversaciones, por lo que no sustituye a un LLM generativo en tareas abiertas.
-- Idiomas: únicamente inglés declarado; el rendimiento en castellano u otros idiomas no está documentado.
-- La evaluación pública con el Decision Index 0.3 está en curso en el momento de la publicación; no hay puntuación oficial de leaderboard disponible.
-- La comparación con las partes usó el conjunto público completo para elegir entre dos ponderaciones predeclaradas, de modo que no es un holdout intacto y puede sobreestimar la ganancia del ensemble.
-- Requiere hardware muy específico (RTX PRO 6000 Blackwell de 96 GB, CUDA 13 / SM120) y un entorno Docker con NVIDIA Container Toolkit; no hay soporte documentado para otras GPU.
-- Las peticiones largas pueden tardar hasta aproximadamente un minuto; se recomienda un timeout de cliente de al menos 1.800 s.
-- La configuración por defecto de la imagen Docker corresponde a un modelo anterior de dos partes; es obligatorio pasar `reax14-release.json` para obtener el comportamiento de REAX 1.4.
-- Riesgo de sesgo y alucinación: no documentado en la información disponible; al tratarse de un ensemble de modelos base sin evaluación de sesgos publicada, la calibración debe validarse en el dominio de despliegue.
-- La licencia Apache-2.0 permite uso comercial de los pesos, pero las licencias y avisos de los contribuyentes upstream deben consultarse en `ATTRIBUTION.md`, `NOTICE` y `licenses/` antes de redistribuir.
+- Sesgos conocidos: no disponibles; el autor no documenta análisis de sesgo.
+- Riesgo de alucinación: el modelo no genera texto libre, sino probabilidades sobre opciones suministradas; el riesgo se traslada a la calibración de esas probabilidades, que no está documentada.
+- Limitaciones de contexto: las partes U y K tienen un límite de 32.768 tokens; las peticiones más largas se responden solo con la parte D y se marcan con cobertura parcial (403 de 140.620 peticiones en la suite pública).
+- Idioma: solo inglés declarado; no hay soporte multilingüe documentado.
+- Licencia: Apache 2.0 para el modelo, pero las partes incorporan modelos base de terceros con sus propias licencias y avisos, recogidos en ATTRIBUTION.md, NOTICE y la carpeta licenses/; conviene revisarlos antes de uso comercial.
+- Caveat de producción: el modelo requiere hardware muy específico (RTX PRO 6000 Blackwell de 96 GB, CUDA 13 / SM120) y el motor de inferencia es propio del proyecto; no hay soporte documentado para servidores de inferencia estándar.
+- La compatibilidad con Jev describe solo la interfaz de petición y respuesta, no implica respaldo ni salidas idénticas.
+- Las métricas de rendimiento son mediciones internas del autor, no puntuaciones oficiales de leaderboard.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/decisionmodels/REAX-1.4
-- Resultados del Decision Index (previstos): https://huggingface.co/decisionmodels/REAX-1.4-decision-index
-- REAX Engine (MIT): https://github.com/reaxlabs/reax-engine
-- Kernels karpo-family (Apache-2.0): https://github.com/machinepulse-ai/karpo-decision
+- Resultados del Decision Index: https://huggingface.co/datasets/decisionmodels/REAX-1.4-decision-index/tree/main/runs/reax14-public-0.3-20261126
 - Parte U: https://huggingface.co/utopia-lab/utopia-r2-v1
 - Parte K: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- Cuantización NVFP4 de la parte K: https://huggingface.co/machinez/karpo-decision-31B-NVFP4
+- Parte K en NVFP4: https://huggingface.co/machinez/karpo-decision-31B-NVFP4
 - Parte D: https://huggingface.co/vllm-sr/d3-ultra
+- REAX Engine: https://github.com/reaxlabs/reax-engine
+- Kernels karpo-decision: https://github.com/machinepulse-ai/karpo-decision

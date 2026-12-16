@@ -5,9 +5,9 @@
   "author": "fffoivos",
   "url": "https://huggingface.co/fffoivos/greek-ocr",
   "created_at": "2026-10-29T10:18:41.000Z",
-  "updated_at": "2026-12-06T15:02:01.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-15T17:16:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
   "pipeline_tag": "image-to-text",
   "library": null,
   "languages": [
@@ -27,6 +27,7 @@
     "image-to-text",
     "el",
     "grc",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,

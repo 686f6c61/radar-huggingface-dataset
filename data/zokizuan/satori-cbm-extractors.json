@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sésamath - Accueil",
-      "url": "https://www.sesamath.net/",
-      "snippet": "Ce projet est associé à Sésamath (l’association n’en est pas responsable). J3P, pour Parcours Pédagogiques Personnalisés, …"
-    },
-    {
-      "title": "Sésamath - Accueil",
-      "url": "https://sesaprof.sesamath.net/",
-      "snippet": "Sésaprof est l’espace de Sésamath pour les professeurs. Les enseignants inscrits peuvent grace à leur compte Sésamath : accéder …"
-    },
-    {
-      "title": "Manuels et Cahiers Sésamath - Téléchargements",
-      "url": "https://manuel.sesamath.net/index.php?page=telechargement",
-      "snippet": "Manuels et Cahiers Sésamath - Versions numériques , compléments numériques, sources téléchargeables."
-    },
-    {
-      "title": "Manuels et Cahiers Sésamath - Téléchargements",
-      "url": "https://manuel.sesamath.net/index.php?page=telechargement_5e_cahier_2026",
-      "snippet": "Cahier Sésamath 5e (2026) Introduction Ce cahier suit les nouveaux programmes de 5e en vigueur à la rentrée 2026. Il reprend des …"
-    },
-    {
-      "title": "Sésamath — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/S%C3%A9samath",
-      "snippet": "Sésamath, en tant qu'association, est l'auteur de plusieurs manuels scolaires et de cahiers d'exercices en mathématiques. Ces …"
-    }
-  ]
+  "sources": []
 }

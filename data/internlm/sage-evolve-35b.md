@@ -2,57 +2,55 @@
 
 ## Resumen
 
-Sage-Evolve-35B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 35.951.822.704 parámetros totales y 3.000 millones activos por token, desarrollado por el Shanghai Artificial Intelligence Laboratory (InternLM). Se basa en la arquitectura `qwen3_5_moe` y ha sido obtenido mediante Sage Evolve 1.0, un marco de post-entrenamiento auto-evolutivo automatizado que opera con agentes de investigación autónomos en un bucle de diagnóstico, planificación, construcción de datos, entrenamiento y validación de resultados.
+Sage-Evolve-35B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 35.951.822.704 parámetros totales y 3.000 millones activos, desarrollado por Shanghai Artificial Intelligence Laboratory (InternLM). Se trata de un modelo base de la familia Qwen3.5 (`qwen3_5_moe`) sometido a un post-entrenamiento automatizado denominado Sage Evolve 1.0, un marco de auto-evolución que emplea agentes de investigación autónomos para ejecutar un bucle verificable de diagnóstico, planificación, construcción de datos, entrenamiento y validación de resultados.
 
-Su relevancia radica en el método: en lugar de un ajuste fino clásico, el modelo se ha optimizado contra un banco de tareas dinámico (Sage Atlas) que evoluciona cuando el progreso se estanca, con una matriz de capacidades de grano fino y aislamiento de caja negra de los ítems de evaluación para evitar memorización y sobreajuste a benchmarks concretos. El resultado, según el autor, es un modelo que lidera 10 de 14 benchmarks entre modelos de escala comparable, con especial énfasis en contexto largo y programación competitiva.
+Su relevancia radica en la metodología: en lugar de optimizar contra benchmarks estáticos, el sistema emplea bancos de tareas dinámicos (Sage Atlas) y una matriz de observación de capacidades multidimensional, con aislamiento de caja negra para evitar memorización y ajuste dirigido a métricas. El modelo está orientado a contexto largo (evaluado hasta 256K tokens en RULER) y declara soporte para inglés y chino, con licencia MIT.
 
-El modelo está publicado con licencia MIT, soporta inglés y chino, y se distribuye en formato safetensors para `transformers`, con compatibilidad con endpoints. Es relevante ahora porque ofrece una alternativa de 35B totales con solo 3B activos, lo que reduce drásticamente el coste de inferencia frente a modelos densos del mismo tamaño, y porque documenta un pipeline de auto-mejora reproducible que otros equipos pueden estudiar o replicar.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), familia `qwen3_5_moe`, transformer decoder |
-| Parámetros totales | 35.951.822.704 (≈35B) |
-| Parámetros activos | 3B por token (según el autor) |
-| Longitud de contexto | Evaluado hasta 256K (RULER 256K); longitud máxima de entrenamiento no disponible |
-| Tipos de cuantización | No disponible (repo en safetensors; no se listan GGUF ni AWQ) |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Mixture-of-Experts (MoE) basada en Qwen3.5 (`qwen3_5_moe`) |
+| Parametros totales | 35.951.822.704 (~35,95B) |
+| Parametros activos | 3B (según la model card: "35B total / 3B active") |
+| Longitud de contexto | Hasta 256K tokens (evaluado en RULER 128K y 256K); longitud máxima nominal no disponible |
+| Tipos de cuantizacion | No disponible en la información proporcionada |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers); repo de 71,9 GB |
+| Formato de pesos | safetensors (tamaño del repo: 71,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas MoE de tipo `qwen3_5_moe`, con 35B parámetros totales y 3B activos por token. El modelo parte de una base de la familia Qwen3.5 y se somete a Sage Evolve 1.0, un framework de post-entrenamiento auto-evolutivo. En cada iteración, agentes de investigación autónomos ejecutan un ciclo verificable de diagnóstico de carencias, planificación, construcción de datos de entrenamiento, entrenamiento y validación del resultado. Cuando la mejora se estanca, el sistema pasa al bucle de observación dinámica y actualiza el banco de tareas para elevar dificultad y cobertura.
+La arquitectura es un transformer de tipo Mixture-of-Experts con 35,95B parámetros totales y 3B activos por token, construido sobre la base Qwen3.5 (`qwen3_5_moe`). El entrenamiento posterior se realizó mediante Sage Evolve 1.0, un framework de auto-evolución que combina dos bucles: un bucle de optimización del modelo, que ataca las carencias de capacidad diagnosticadas, y un bucle de observación dinámica que se activa cuando la mejora se estanca para ampliar cobertura, elevar la dificultad de las tareas y realimentar nuevas lagunas.
 
-La innovación principal no está en la arquitectura sino en el protocolo de evaluación y entrenamiento: Sage Atlas organiza la evaluación como una matriz multidimensional de capacidades con ítems ocultos al lado del entrenamiento (aislamiento de caja negra), lo que evita que el modelo memorice tests o explote detalles de puntuación. Además, un árbol de experimentos registra hipótesis, ramas de estrategia, comprobaciones de replicación y calibración de ganancias, consolidando los métodos verificados en habilidades reutilizables. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron RLHF o DPO; el informe técnico figura como "coming soon".
+La innovación técnica principal es el sistema de evaluación Sage Atlas, que sustituye los conjuntos de test estáticos por bancos de tareas evolutivos organizados en una matriz de capacidades multidimensional, con detalles de evaluación ocultos al lado de entrenamiento (aislamiento de caja negra). El proceso registra un árbol de experimentos con hipótesis, ramas de estrategia, comprobaciones de replicación y calibración de ganancias, consolidando los métodos verificados en habilidades reutilizables. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y multiturno en inglés y chino.
-- Razonamiento sobre contexto largo: resultados sólidos en LongBench v2, RULER 128K y RULER 256K.
-- Programación competitiva y generación de código, con mejoras destacadas según el autor.
-- Seguimiento de instrucciones (instruction following) evaluado en el conjunto de 14 benchmarks.
-- Traducción, escritura y revisión (translation, writing & review) como categorías evaluadas.
-- Procesamiento image-text-to-text según los tags del repositorio (pipeline declarado como text-generation).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Generación de texto conversacional y razonamiento multitarea.
+- Comprensión de contexto largo, con rendimiento evaluado hasta 256K tokens (RULER 256K: 97,21).
+- Programación competitiva y tareas de código (categoría "coding" evaluada en la comparativa del autor).
+- Seguimiento de instrucciones (categoría "instruction following" evaluada).
+- Traducción, escritura y revisión (categoría "translation, writing & review" evaluada).
+- Capacidades multilingües limitadas a inglés y chino según los metadatos de la model card.
+- Auto-mejora mediante post-entrenamiento automatizado con agentes de investigación (metodología Sage Evolve, no una capacidad de inferencia en tiempo de ejecución).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no documentadas de forma explícita, aunque el modelo se ha entrenado dentro de un pipeline de agentes.
+- Soporte de agentes y razonamiento multi-paso en inferencia: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (thinking mode), visión o audio: no disponible en la información proporcionada (el pipeline declarado es text-generation).
 
 ## Casos de uso
 
-- Análisis de documentación extensa: con contexto validado hasta 256K tokens (RULER 256K = 97,21), el modelo puede resumir contratos, informes técnicos o expedientes completos sin truncar y manteniendo coherencia entre secciones distantes.
-- Asistentes de código en producción: su rendimiento en programación competitiva y su coste de inferencia reducido (3B activos) lo hacen adecuado para autocompletado y revisión de código en pipelines de CI/CD, siempre que se valide el soporte real de tool calling en despliegue.
-- Atención al cliente multilingüe en inglés y chino: conversaciones multiturno con contexto largo para conservar el historial completo de la sesión y documentación de producto.
-- Generación aumentada por recuperación (RAG) sobre corpus grandes: la ventana de 128K-256K permite inyectar muchos fragmentos recuperados y razonar sobre ellos, reduciendo la necesidad de re-ranking agresivo.
-- Traducción y localización EN-ZH: el modelo declara ambos idiomas y ha sido evaluado en tareas de traducción, por lo que encaja en flujos de localización de documentación técnica.
-- Escritura y revisión de contenido: generación de borradores, corrección y revisión editorial en inglés y chino, aprovechando la categoría "writing & review" de su evaluación.
-- Investigación sobre auto-mejora de modelos: el checkpoint sirve como referencia reproducible para estudiar los efectos del post-entrenamiento guiado por observación dinámica.
+- Análisis de documentos extensos: con contexto evaluado hasta 256K tokens y 97,21 en RULER 256K, el modelo es adecuado para resumir, extraer y razonar sobre contratos, informes técnicos o expedientes completos sin fragmentación agresiva.
+- Asistentes conversacionales multi-turno en inglés y chino: su nature conversacional y su ventana de contexto permiten mantener hilos largos con historial extenso, útil en atención al cliente o soporte técnico bilingüe.
+- Programación competitiva y generación de código: la model card reporta mejoras sustanciales en programación competitiva frente a modelos de escala comparable, lo que lo hace apto para generación de soluciones algorítmicas y asistencia en entornos de desarrollo.
+- Traducción y revisión de textos entre inglés y chino: la categoría de traducción, escritura y revisión está evaluada explícitamente, por lo que encaja en pipelines de localización y control de calidad editorial.
+- Seguimiento de instrucciones complejas en producción: útil para tareas de extracción estructurada y transformación de datos donde se requiere obediencia estricta al formato solicitado.
+- Investigación en post-entrenamiento y auto-evolución: el modelo y su framework sirven como referencia reproducible para estudiar evaluación dinámica y entrenamiento iterativo con agentes autónomos.
+- Despliegue con requisitos de coste moderado: al activar solo 3B parámetros por token, el coste de inferencia es inferior al de un modelo denso de 35B, lo que facilita servir cargas de trabajo de contexto largo con menor presupuesto de cómputo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (negrita = mejor global; subrayado = mejor entre modelos de escala comparable):
+Resultados publicados por el autor en la model card (14 benchmarks; se muestran los disponibles en la información proporcionada):
 
 | Benchmark | Sage-Evolve-35B | Qwen3.5-35B-Base | Qwen3.5-35B-A3B | Qwen3.6-35B-A3B | Qwen3.8-27B | GLM-5.3-Flash | DeepSeek-V4.1-Flash |
 |---|---|---|---|---|---|---|---|
@@ -60,43 +58,41 @@ Resultados publicados por el autor en la model card (negrita = mejor global; sub
 | RULER 128K | 97,78 | 87,70 | 97,50 | 97,30 | 97,50 | 89,10 | 93,83 |
 | RULER 256K | 97,21 | 79,10 | 95,80 | 96,60 | 96,60 | 95,82 | 97,84 |
 
-Los resultados de MRCR v2 (128K) y del resto de las 14 categorías no están completos en la información disponible. El autor afirma que el modelo ocupa el primer puesto entre modelos de escala comparable en 10 de 14 benchmarks.
+El autor declara que Sage-Evolve-35B ocupa el primer puesto entre modelos de escala comparable en 10 de los 14 benchmarks evaluados. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni del resto de benchmarks de las categorías de instrucciones, código y traducción.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16/FP16: aproximadamente 72 GB solo para pesos (35,95B × 2 bytes), más caché KV; requiere GPUs de 80 GB (A100/H100) o múltiples GPUs.
-- Cuantización a 8 bits: ~36 GB de pesos, viable en una A100 80GB o en dos RTX 4090 de 24 GB.
-- Cuantización a 4 bits: ~18-20 GB de pesos, cabe en una RTX 4090 (24 GB) o RTX 3090, con contexto reducido.
-- Al ser MoE con 3B activos, el throughput por token es notablemente superior al de un denso de 35B, aunque la VRAM viene determinada por los parámetros totales.
-- Opciones de despliegue: `transformers` (soporte nativo declarado), vLLM y TGI previsiblemente compatibles por arquitectura Qwen MoE, aunque no se confirman en la información disponible; llama.cpp/Ollama requerirían conversión a GGUF, no publicada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, los pesos en safetensors ocupan 71,9 GB en el repositorio, lo que implica que la carga en precisión completa requiere más de 72 GB de VRAM; con cuantización a 8 bits o 4 bits el requisito se reduciría aproximadamente a la mitad y a un cuarto, respectivamente, aunque el autor no publica cifras oficiales.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Encaje en GPU de consumo: no disponible; por el tamaño del repositorio, no cabe en GPU de consumo sin cuantización agresiva.
+- Opciones de despliegue: el modelo declara compatibilidad con `transformers` y con endpoints compatibles (`endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | LongBench v2 | RULER 256K | Licencia |
+| Modelo | Parámetros | Contexto | LongBench v2 | RULER 256K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Sage-Evolve-35B | 35B | 3B | hasta 256K (evaluado) | 66,00 | 97,21 | MIT |
-| Qwen3.5-35B-A3B | 35B | 3B | no disponible | 58,05 | 95,80 | no disponible |
-| Qwen3.6-35B-A3B | 35B | 3B | no disponible | 55,07 | 96,60 | no disponible |
-| GLM-5.3-Flash | no disponible | no disponible | no disponible | 61,03 | 95,82 | no disponible |
-| DeepSeek-V4.1-Flash | no disponible | no disponible | no disponible | 68,59 | 97,84 | no disponible |
+| Sage-Evolve-35B | 35,95B totales / 3B activos | Hasta 256K evaluado | 66,00 | 97,21 | MIT | Hugging Face (internlm) |
+| Qwen3.5-35B-A3B | 35B / A3B | No disponible | 58,05 | 95,80 | No disponible | Referenciado en la model card |
+| Qwen3.6-35B-A3B | 35B / A3B | No disponible | 55,07 | 96,60 | No disponible | Referenciado en la model card |
+| GLM-5.3-Flash | No disponible | No disponible | 61,03 | 95,82 | No disponible | Referenciado en la model card |
+| DeepSeek-V4.1-Flash | No disponible | No disponible | 68,59 | 97,84 | No disponible | Referenciado en la model card |
 
-Sage-Evolve-35B supera a los modelos Qwen de escala comparable en LongBench v2 y RULER, y queda por detrás de DeepSeek-V4.1-Flash en LongBench v2 (66,00 frente a 68,59) y RULER 256K (97,21 frente a 97,84), aunque con licencia MIT explícita.
+Frente a los modelos de escala comparable (Qwen3.5-35B-A3B y Qwen3.6-35B-A3B), Sage-Evolve-35B supera a ambos en LongBench v2 y en RULER 256K. Frente a DeepSeek-V4.1-Flash queda por detrás en LongBench v2 (66,00 frente a 68,59) y en RULER 256K (97,21 frente a 97,84), aunque por delante en RULER 128K.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran inglés y chino; el rendimiento en castellano u otros idiomas no está validado.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineación.
-- Riesgo de alucinación inherente a los modelos generativos; no hay datos de calibración publicados.
-- La información sobre tool calling, function calling y modo thinking no está disponible, lo que limita la planificación de despliegues agénticos.
-- El informe técnico está pendiente ("coming soon"), por lo que no se pueden verificar detalles de datos de entrenamiento ni metodología completa.
-- Los benchmarks son autoinformados por el autor; conviene replicarlos antes de decisiones de producción.
-- No hay pesos cuantizados oficiales (GGUF, AWQ, GPTQ) publicados, lo que añade trabajo de conversión para despliegues en consumer GPU.
-- El repositorio pesa 71,9 GB, lo que exige almacenamiento y ancho de banda considerables para su descarga.
+- Sesgos conocidos: no se documentan en la información proporcionada; al estar entrenado principalmente en inglés y chino, es esperable un rendimiento inferior en otros idiomas.
+- Riesgo de alucinación: no cuantificado por el autor; como modelo generativo de texto, persiste el riesgo habitual en tareas factuales y de contexto largo.
+- Limitaciones de contexto o idioma: cobertura lingüística declarada solo para inglés y chino; la longitud máxima nominal de contexto no se especifica, solo se evalúa hasta 256K.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no se indican restricciones adicionales en la información disponible.
+- Caveats para producción: los benchmarks publicados proceden del propio autor y cubren solo 3 de los 14 benchmarks en la información disponible; no hay datos de cuantización, latencia ni throughput, por lo que la planificación de despliegue requiere pruebas propias. El pipeline declarado es text-generation, por lo que no debe asumirse soporte multimodal pese a la etiqueta `image-text-to-text` presente en los tags del Hub.
+- La metodología de auto-evolución con evaluación de caja negra depende de infraestructura externa (Sage Atlas) que no forma parte del checkpoint distribuido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/internlm/Sage-Evolve-35B
-- Colección HF: https://huggingface.co/collections/internlm/sage-evolve
 - Página del proyecto: https://sage-evolve.github.io/
-- GitHub: https://github.com/InternLM/Sage-Evolve
+- Repositorio GitHub: https://github.com/InternLM/Sage-Evolve
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.24800
+- Colección en Hugging Face: https://huggingface.co/collections/internlm/sage-evolve

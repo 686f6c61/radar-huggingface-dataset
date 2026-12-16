@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "superbolt-labs/Qwen4-35B-A3B-GGUF",
+  "slug": "superbolt-labs-qwen4-35b-a3b-gguf",
+  "author": "superbolt-labs",
+  "url": "https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-GGUF",
+  "created_at": "2026-12-16T06:25:15.000Z",
+  "updated_at": "2026-12-16T06:31:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "superbolt-dynamic",
+    "self-calibrated",
+    "model-xray",
+    "kld-verified",
+    "nvidia-nemotron-3.5-bolt-e4b-bf16",
+    "text-generation",
+    "conversational",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 446571248,
+  "parameters_human": "446.6M",
+  "storage_bytes": 1302307725,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "r/LocalLLaMA on Reddit: Qwen4-35B-A3B - Benchmarks, Evaluations, ...",
+      "url": "http://go/v1/AR4YoxX0NG5-ayI3LAF0odH4kIccAxOf67oG9grtgx7IiAoP4qgc4LrEU3g8dXEXIYvg1MtY8ZlIvHpdjkldHtRQiysxzvtsIiVV-jX26PKNTcw4zt1sFlaloSPCWyqGTORUz1E9iieh3D5eIkz6FMXZ0Onj_1kcXIuLwdmUUIwbqQqEZttERyn8_IixNWoqh8aPzzygOjU3hHQxMvtwF6LtJv821s3zChDJCLNosMKe2EH3M4p7081ERKKiuZWVzNKEKcwRMnGN7gHv21WoymXMPgo",
+      "snippet": "Well, we got Qwen4-35B-A3B now & Quantizations including GGUF. Nice to see that it came with Engram & 1 Million Context natively."
+    }
+  ]
+}

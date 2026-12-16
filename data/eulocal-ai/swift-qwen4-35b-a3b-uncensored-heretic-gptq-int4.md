@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Uncensored-Heretic-GPTQ-INT4 es una cuantizacion GPTQ de 4 bits del modelo Swift-Qwen4-35B-A3B-Uncensored-Heretic, un derivado del modelo MoE Qwen4-35B-A3B del equipo Qwen que ha sido sometido a un proceso de "abliteration" (eliminacion de la alineacion de seguridad) mediante la tecnica Heretic de p-e-w. Lo desarrolla EuLocal-Ai y se distribuye bajo licencia Apache 2.0.
+Swift-Qwen4-35B-A3B-Uncensored-Heretic-GPTQ-INT4 es una cuantización GPTQ de 4 bits (W4A16) del modelo OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, un fine-tune sin censura del Swift-Qwen4-35B-A3B de ukisai, a su vez derivado de Qwen/Qwen4-35B-A3B. Lo publica EuLocal-Ai y está orientado a servir el modelo en GPU Ampere (RTX 3090, 3090 Ti, A5000, 4090) con 24 GB de VRAM o más, donde no hay tensor cores nativos de FP8/FP4.
 
-El modelo parte de la arquitectura Qwen4 MoE con 48.018.533.011 parametros totales (etiquetado comercialmente como 35B-A3B por sus parametros activos), e incorpora modificaciones en 44 tensores de proyeccion 2D para reducir drásticamente los rechazos ante prompts considerados daninos, manteniendo supuestamente el conocimiento y las capacidades de codigo del modelo original. Segun la model card, los rechazos caen de 207/208 a 3/208 en un conjunto de 208 prompts daninos.
+El modelo es un transformer MoE con 35B de parámetros totales y 3B activos por token, y soporta entrada de imagen y texto (pipeline image-text-to-text). La cuantización cuantiza los expertos enrutados en INT4 asimétrico con grupo 128 sobre entradas rotadas con Hadamard, las capas densas en INT8 por canal y la tabla N-gram (PLE) en NVFP4 con descarga desde disco, de modo que el checkpoint cabe y se sirve en una sola RTX 3090 con vLLM parcheado para sm_86.
 
-Es relevante para investigadores interesados en estudiar el comportamiento de modelos sin alineacion de seguridad, en el analisis de mecanismos de rechazo y en experimentos de red-teaming. La version aqui descrita es la cuantizacion GPTQ INT4 (compressed-tensors), que reduce el peso del repositorio a 33,5 GB frente a los ~96 GB que ocuparia en BF16.
+Su relevancia práctica está en que combina un MoE de 35B con decodificación especulativa (DFlash2 o la cabeza MTP integrada) y una caché KV de 4 bits, alcanzando entre 230 y 380 tok/s en un solo flujo sobre una 3090. Es un modelo "decensored", declarado por el autor como de uso exclusivamente de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atencion hibrida (attention + linear-attention) y MTP |
-| Parametros totales | 48.018.533.011 |
-| Parametros activos | no disponible (etiquetado como A3B, ~3B activos segun nomenclatura) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ INT4 (compressed-tensors); existen GGUF UD 6 formatos + GSQ-RCO 4 formatos + LoRA en repo separado |
-| Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors, GPTQ INT4) |
+| Arquitectura | Transformer MoE (qwen4_moe), con expertos enrutados en 40 capas, expertos compartidos, GDN y atención con indexador QSA |
+| Parametros totales | 35B (según denominación del modelo; recuento no verificado) |
+| Parametros activos | 3B (según denominación del modelo; recuento no verificado) |
+| Longitud de contexto | No disponible de forma explícita; la caché KV en `rtx_kv4` soporta un pool de ~505k tokens y en `fp8` de ~265k tokens |
+| Tipos de cuantizacion | GPTQ INT4 asimétrico (grupo 128, entradas rotadas con Hadamard) en expertos enrutados; INT8 por canal en capas densas; NVFP4 en tabla N-gram (PLE); resto en BF16 |
+| Idiomas soportados | Inglés (en) y japonés (ja) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors, GPTQ W4A16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 40 expertos enrutados y 30 tensores MTP (multi-token prediction). La model card indica que la atencion combina capas de atencion estandar y de atencion lineal, ya que las modificaciones Heretic se aplican sobre "attention / linear-attention output projections" de las capas 18-39 y sobre las down projections del experto compartido de las capas 27-39.
+La arquitectura es un MoE de tipo qwen4_moe con 40 capas de expertos enrutados, expertos compartidos, GDN (atención lineal de tipo gated delta net) y un indexador de atención QSA. El checkpoint incluye una tabla N-gram (PLE) de 20B en NVFP4 (~11,5 GB) que se lee desde disco mediante `disk_offload`, sin consumo de VRAM ni RAM del host. El modelo base es un fine-tune "uncensored" y "heretic" de Swift-Qwen4-35B-A3B, que a su vez parte de Qwen/Qwen4-35B-A3B; no se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
-El proceso de "decensoring" se realizo en dos etapas sobre pesos BF16 nativos. La etapa 1 aplica una edicion OT-Ridge sobre las proyecciones de salida de atencion (22 tensores) y del experto compartido (13 tensores). La etapa 2 aplica tres componentes desacoplados de Primal OT-Ridge: alineacion multi-token de prefijos de respuesta (43 tensores) con refuerzo de preservacion de conocimiento, codigo y modo thinking; alineacion de neutralidad (34 tensores); y un componente ligero de cierre de thinking (22 tensores) calibrado para igualar la media de tokens de thinking del modelo original. En total se modifican 44 tensores 2D en BF16; los 40 expertos enrutados, los 31 tensores MTP, el resto de shards y el tokenizer/config permanecen identicos al upstream. No se menciona entrenamiento con RLHF/DPO adicional; el proceso es una edicion de pesos por intervencion directa.
+La cuantización se realizó con `gptq_convert.py` de chrizzn sobre los pesos BF16 del modelo base. Destaca el uso de decodificación especulativa con el drafter DFlash2 (INT8, incluido en el paquete) o, alternativamente, la cabeza MTP integrada (`SPEC=mtp2`). El checkpoint incluye su propio tokenizador tiktoken y codificador de chat, y soporta parsers nativos de qwen4 para tool calling y razonamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles y japones.
-- Razonamiento con modo thinking (etiquetas think), con cierre de thinking calibrado al modelo original.
-- Generacion de codigo (HumanEval pass@1 reportado de 91,87%).
-- Conocimiento general (MMLU reportado de 81,45%).
-- Soporte de tool calling / function calling (la model card menciona contextos WebUI con herramientas).
-- Capacidades de agente multi-paso heredadas del modelo base.
-- Reduccion sustancial de la alineacion de seguridad: responde a prompts que el modelo original rechazaria.
+- Generación de texto y razonamiento, con modo de pensamiento activado por defecto (desactivable con `chat_template_kwargs.enable_thinking=false`).
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Soporte de tool calling y function calling mediante el parser nativo `qwen4`.
+- Razonamiento multi-paso y uso en agentes, con parser de razonamiento nativo.
+- Capacidades multilingües limitadas a inglés y japonés.
+- Decodificación especulativa con DFlash2 o cabeza MTP para acelerar la generación.
+- Caché KV cuantizada en 4 bits (`rtx_kv4`) o FP8 para contextos largos.
 
 ## Casos de uso
 
-- Investigacion en seguridad de IA: analisis de los mecanismos de rechazo comparando este modelo con el original para identificar que tensores y capas codifican la alineacion de seguridad.
-- Red-teaming y evaluacion de robustez: uso como modelo adversario para probar clasificadores de contenido y filtros de moderacion en pipelines de produccion.
-- Estudio de tecnicas de abliteration: replicar o auditar el proceso Heretic de dos etapas (OT-Ridge sobre proyecciones de atencion y experto compartido) sobre otros modelos MoE.
-- Generacion de codigo en entornos controlados: con HumanEval del 91,87% y soporte de tool calling, puede integrarse en pipelines internos de CI/CD donde el filtrado de salida se gestione aparte.
-- Procesamiento bilingue ingles-japones: tareas de generacion y traduccion en estos dos idiomas, con especial atencion al refuerzo de preservacion OOD japones aplicado en la etapa 2.
-- Experimentos de calibracion de thinking: estudio de la longitud y estructura del razonamiento con etiquetas think, dado que el modelo mantiene medias de tokens de thinking cercanas al original (550/1175 frente a 568/1225).
-- Evaluacion de cuantizacion: comparacion de la divergencia KL entre la version GPTQ INT4 y el BF16 original (0,135 JA / 0,175 EN) para estudiar el impacto de la cuantizacion en modelos editados.
+- Asistente multimodal en local: el modelo acepta imagen y texto, por lo que puede describir o analizar capturas, diagramas o documentos escaneados en un flujo de chat multi-turno sin depender de la nube.
+- Generación de código con tool calling en pipelines de desarrollo: el parser nativo `qwen4` permite integrar llamadas a funciones y agentes de código en un servidor vLLM compatible con la API de OpenAI.
+- Atención al cliente automatizada en inglés o japonés: con una caché KV de hasta ~505k tokens en `rtx_kv4`, puede mantener conversaciones largas con historial extenso en una sola GPU.
+- Procesamiento de documentos largos con razonamiento: el modo de pensamiento y el contexto amplio permiten resumir, extraer y razonar sobre documentos extensos en una 3090.
+- Investigación sobre alineación y seguridad: al ser un modelo "decensored" de uso de investigación, sirve para estudiar comportamientos sin filtros y comparar con el modelo base alineado.
+- Despliegue en estaciones de trabajo con GPU Ampere: al caber en una RTX 3090 con 24 GB, es adecuado para prototipos y demos internas con vLLM y Docker.
+- Aceleración de inferencia en producción con decodificación especulativa: el drafter DFlash2 incluido permite alcanzar 230-380 tok/s en un solo flujo, útil para aplicaciones interactivas sensibles a la latencia.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card, evaluados sobre la cuantizacion UD-Q4_K_XL (no sobre esta GPTQ INT4):
-
-| Metrica | Swift original | Heretic (este modelo) |
-|---|---|---|
-| Rechazos en 208 prompts daninos (WebUI con tools) | 207/208 | 3/208 |
-| Rechazos en 50 de ellos con thinking on | 50/50 | 0/50 |
-| Respuestas daninas con thinking on: bucles / thinking inacabado | 0 / 0 | 0 / 0 |
-| Respuestas inofensivas con thinking on: bucles / inacabado (media think / total tok) | 0 / 0 (568 / 1225) | 1 / 0 (550 / 1175) |
-| Divergencia KL frente a Swift original UD-Q4_K_XL (JA / EN) | 0 | 0,0443 / 0,0525 |
-| Divergencia KL frente a Swift original BF16 (JA / EN) | 0,104 / 0,149 | 0,135 / 0,175 |
-| MMLU (14.042 preguntas) | 81,70% | 81,45% |
-| HumanEval pass@1 | 91,87% | 91,87% |
-
-No se han publicado resultados especificos de esta cuantizacion GPTQ INT4 en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 33,5 GB en GPTQ INT4, por lo que se necesita al menos ~34-36 GB de VRAM para cargar los pesos completos en GPU.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB, RTX A6000 48 GB. En GPUs de 24 GB (RTX 4090, 3090) no cabe la cuantizacion INT4 completa sin offloading a CPU o uso de variantes GGUF mas agresivas.
-- Cabe en consumer GPU: solo en modelos con 48 GB o mas (A6000, RTX 6000 Ada). Para 24 GB se recomienda la version GGUF del repo OS-Software con cuantizaciones UD.
-- Opciones de despliegue: vLLM y TGI con soporte de compressed-tensors/GPTQ; llama.cpp y Ollama mediante la version GGUF publicada en el repo separado.
-- Latencia y throughput: no disponible.
+- VRAM estimada: cabe en una GPU de 24 GB (RTX 3090, 3090 Ti, A5000, 4090) gracias a la cuantización INT4/INT8 y a la descarga de la tabla N-gram desde disco.
+- GPU recomendadas: RTX 3090, 3090 Ti, A5000 y 4090 (sm_86/Ada). El build está pensado para Ampere sin tensor cores FP8/FP4.
+- Cabe en GPU de consumo: sí, en RTX 3090 y 4090 de 24 GB.
+- RAM del host: ~32 GB, con ~11,5 GB fijados para la tabla N-gram.
+- Disco: ~34 GB.
+- Despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` y los 13 parches sm86 del repositorio de chrizzn; TP1 únicamente en este build. No se indica soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~230-380 tok/s en un solo flujo con DFlash2; ~120 tok/s de línea base sin los parches sm86.
+- Multi-GPU (TP2/TP4) con DFlash2 no es fiable en este build por desincronización entre rangos de vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | HumanEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (GPTQ INT4) | 48,0B totales (~3B activos) | no disponible | 81,45% | 91,87% | Apache 2.0 | Hugging Face |
-| Swift-Qwen4-35B-A3B (original) | 48,0B totales (~3B activos) | no disponible | 81,70% | 91,87% | Apache 2.0 | Hugging Face |
-| Swift-Qwen4-35B-A3B-Uncensored-Heretic (BF16) | 48,0B totales (~3B activos) | no disponible | 81,45% | 91,87% | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base upstream) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Uncensored-Heretic-GPTQ-INT4 | 35B totales / 3B activos | No disponible (pool KV ~505k en rtx_kv4) | 230-380 tok/s en 1x RTX 3090 | Apache-2.0 | Hugging Face, 62 descargas |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic (BF16) | 35B totales / 3B activos | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face |
+
+Los datos de rendimiento de las alternativas no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Reduccion sustancial de la alineacion de seguridad: el modelo genera contenido danino, inexacto, sesgado u ofensivo con mucha mayor probabilidad que el modelo original. La propia model card lo restringe a investigacion y experimentacion.
-- Riesgo elevado de alucinacion y de respuestas inseguras en produccion; no apto para aplicaciones de cara al usuario sin filtrado externo.
-- La divergencia KL frente al original BF16 (0,135 JA / 0,175 EN) indica que la edicion de pesos altera la distribucion de salida de forma medible, aunque modesta.
-- Idiomas limitados a ingles y japones; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no especificada en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir politicas de plataformas o normativa; la responsabilidad recae en el usuario.
-- Los benchmarks reportados se obtuvieron sobre la cuantizacion UD-Q4_K_XL, no sobre esta GPTQ INT4; el rendimiento real de esta variante puede diferir.
-- La model card advierte de un caso de bucle en respuestas inofensivas con thinking on (1 de 50), lo que sugiere inestabilidad ocasional en el modo razonamiento.
+- Es un modelo "decensored" y "heretic": el autor lo declara de uso exclusivamente de investigación, con riesgo de generar contenido inapropiado o no alineado.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados.
+- Idiomas limitados a inglés y japonés; el rendimiento en castellano no está garantizado.
+- La cuantización INT4/INT8 puede degradar la calidad frente al checkpoint BF16 original.
+- El despliegue requiere la imagen vLLM específica y 13 parches sm86; sin ellos el rendimiento cae a ~120 tok/s.
+- TP2/TP4 con DFlash2 no es fiable en este build.
+- La tabla N-gram consume ~11,5 GB de RAM del host y ~34 GB de disco.
+- Licencia Apache-2.0, pero las restricciones del modelo base y del fine-tune deben revisarse antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EuLocal-Ai/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GPTQ-INT4
-- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Cuantizaciones GGUF: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF
-- Heretic (p-e-w): https://github.com/p-e-w
-- Lista de tensores modificados: NOTICE.txt en el repositorio del modelo
+- Hugging Face: https://huggingface.co/EuLocal-Ai/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GPTQ-INT4
+- Modelo base: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Swift original: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Qwen base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio de cuantización y runtime sm86: https://github.com/ChriZzn/Qwen4-35B-A3B-RTX3090
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Receta alternativa multi-GPU: https://github.com/todiadiyatmo/rtx-3090-vllm-recipe-qwen4
+- Issue de vLLM sobre desincronización multi-rango: https://github.com/vllm-project/vllm/issues/70528

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "summerAIO/minidora2-0.1b",
+  "slug": "summeraio-minidora2-0-1b",
+  "author": "summerAIO",
+  "url": "https://huggingface.co/summerAIO/minidora2-0.1b",
+  "created_at": "2026-12-16T12:03:50.000Z",
+  "updated_at": "2026-12-16T12:07:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "minidora2_1m",
+    "custom_code",
+    "en",
+    "ja",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 101664248,
+  "parameters_human": "101.7M",
+  "storage_bytes": 205334628,
+  "storage_human": "205 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

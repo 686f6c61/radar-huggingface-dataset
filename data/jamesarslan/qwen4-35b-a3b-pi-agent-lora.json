@@ -5,7 +5,7 @@
   "author": "jamesarslan",
   "url": "https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA",
   "created_at": "2026-12-04T12:44:14.000Z",
-  "updated_at": "2026-12-09T08:03:47.000Z",
+  "updated_at": "2026-12-15T18:48:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -20,17 +20,18 @@
     "qwen4",
     "qwen4-moe",
     "lora",
+    "rank-8",
+    "harness-adapter",
     "coding-agent",
     "pi-coding-agent",
+    "mcp",
     "tool-calling",
     "function-calling",
     "swe-agent",
-    "sdpo",
-    "egca",
-    "dpop",
-    "kl-anchoring",
-    "shared-expert",
-    "unsloth",
+    "pcgrad",
+    "dual-teacher-distillation",
+    "model-soup",
+    "mtp",
     "llama-cpp",
     "text-generation",
     "en",
@@ -42,11 +43,11 @@
   ],
   "likes": 31,
   "downloads_30d": 24345,
-  "trending_score": 16,
+  "trending_score": 14,
   "parameters": 22179840,
   "parameters_human": "22.2M",
-  "storage_bytes": 2098564868,
-  "storage_human": "2.1 GB",
+  "storage_bytes": 2168403554,
+  "storage_human": "2.2 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -63,58 +64,58 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "Live Pi 1.8.0 Multi-Language SWE 3-Seed Avg (N=60, Thinking Med)",
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "BFCL v3 All 7 Splits (1,820 · UD-IQ4_XS + v5.0 LoRA)",
+      "value": 88.85
+    },
+    {
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "Full IFEval-541 Prompt-Strict (541 · UD-IQ4_XS + v5.0 LoRA)",
+      "value": 79.3
+    },
+    {
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "Pi 1.8.0 + MCP First-Decision Surface (240 · Thinking On)",
+      "value": 87.08
+    },
+    {
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "When2Call Held-Out Tool Triage (216 · Seed 12449)",
+      "value": 87.5
+    },
+    {
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "Held-Out Live Pi20 3-Seed Clean (60 Runs, 0 Loops)",
       "value": 88.33
     },
     {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "Live Pi 1.8.0 Peak Pass Rate (All 20 Polyglot Repos, Seed 42)",
-      "value": 100
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "Held-Out Live Pi20 3-Seed Tests Pass (60 Runs)",
+      "value": 93.33
     },
     {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "BFCL v3 All 7 Splits (1,820 · UD-IQ4_XS + v4.0 LoRA)",
-      "value": 87.97
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "Aider Polyglot 118 Clean (Seed 6011, 0 Loops)",
+      "value": 96.61
     },
     {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "BFCL v3 + Full IFEval-541 Combined (2,361 · UD-IQ4_XS + v4.0 LoRA)",
-      "value": 85.77
-    },
-    {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "Full IFEval-541 Prompt-Strict (541 · UD-IQ4_XS + v4.0 LoRA)",
-      "value": 78.37
-    },
-    {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "HumanEval+ (164 · UD-IQ4_XS + v4.0 LoRA)",
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "HumanEval+ (164 · UD-IQ4_XS + v5.0 LoRA)",
       "value": 89.02
     },
     {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "MATH-500 (200 · UD-IQ4_XS + v4.0 LoRA)",
-      "value": 79
-    },
-    {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "Grand Total All 3,123 Official Public Tasks (UD-IQ4_XS + v4.0 LoRA)",
-      "value": 83.8
-    },
-    {
-      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
-      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
-      "metric": "8,192-Position BFCL Tools Perplexity (UD-IQ4_XS, -3.83% vs Stock)",
-      "value": 1.6461
+      "task": "Pi-Agent v5.0 Paired Standard-Engine Evaluation (Rank-8 Spectral-Denoising Soup, 25.87 MiB)",
+      "dataset": "11 Paired Suites on RTX 5090 (BFCL v3 1,820, IFEval 541, Pi+MCP 240, bfcl-pi 25, When2Call 432, EvalPlus 542, Pi20 3-Seed 60, Aider Polyglot 118, SWE-bench Verified 20)",
+      "metric": "SWE-bench Verified 20 Resolved (Seed 8333, 240s Cap)",
+      "value": 70
     }
   ],
   "sources": []

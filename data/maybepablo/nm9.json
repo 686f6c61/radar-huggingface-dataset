@@ -26,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 554701998,
-  "storage_human": "555 MB",
+  "storage_bytes": 451706472,
+  "storage_human": "452 MB",
   "context_length": null,
   "base_model": "ACE-Music/Ace-Step1.5",
   "formats": [

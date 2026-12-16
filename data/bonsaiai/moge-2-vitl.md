@@ -2,94 +2,89 @@
 
 ## Resumen
 
-MoGe-2 ViT-L es un modelo de estimacion de profundidad metrica y reconstruccion geometrica a partir de una sola imagen. Desarrollado originalmente por Ruicheng (Microsoft Research Asia), predice mapas de profundidad con escala metrica real sin necesidad de conocer la distancia focal de la camara, ademas de nubes de puntos 3D, normales de superficie y una mascara de validez. La version aqui descrita, `bonsaiai/moge-2-vitl`, es una conversion cuantizada del checkpoint original `Ruicheng/moge-2-vitl-normal` realizada por el proyecto bonsaiai para ejecutarse sobre NPUs de consumo.
+MoGe-2 ViT-L es un modelo de estimación de profundidad y reconstrucción geométrica 3D desarrollado originalmente por Microsoft Research Asia (repositorio Ruicheng/moge-2-vitl-normal). Este repositorio concreto, publicado por bonsaiai, contiene conversiones cuantizadas del modelo base optimizadas para ejecutarse en NPUs de distintos fabricantes: AMD XDNA2 (Ryzen AI), Apple Neural Engine (Core AI), y Qualcomm Hexagon (QNN y ggml). El modelo original estima profundidad métrica sin necesidad de conocer la distancia focal, además de generar nubes de puntos, normales de superficie y máscaras de validez.
 
-El interes de esta ficha reside en que no se trata de un modelo de lenguaje, sino de un modelo de vision puro empaquetado para aceleradores de hardware especificos: AMD XDNA2 (Ryzen AI), Apple Neural Engine (Core AI) y Qualcomm Hexagon (Snapdragon X y X2). Esto lo hace relevante para desarrolladores que quieran ejecutar estimacion de profundidad en local, sin GPU dedicada, sobre portatiles con NPU integrada.
+La relevancia de esta conversión radica en que permite ejecutar un modelo de visión de 310 millones de parámetros directamente en aceleradores NPU integrados en portátiles y equipos de sobremesa con 16 GB de RAM, sin necesidad de GPU dedicada. El repositorio no contiene pesos en formato transformers, llama.cpp ni ONNX, sino exportaciones específicas para cada NPU, gestionadas mediante la herramienta bonsaiai.
 
-La arquitectura subyacente es un Vision Transformer de tamano L (ViT-L) adaptado a la tarea de profundidad; el repositorio no incluye pesos en formato safetensors ni GGUF, sino artefactos compilados por plataforma. La licencia es MIT, lo que permite uso comercial sin restricciones adicionales.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-L) para estimacion de profundidad metrica |
-| Parametros totales | no disponible (el modelo base es ViT-L; el repo no declara el recuento exacto) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; procesa una imagen por inferencia) |
-| Tipos de cuantizacion | pesos cuantizados para NPU (sin detalle de bits; artefactos compilados por plataforma) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Arquitectura | Vision Transformer (ViT-Large), modelo base MoGe-2 |
+| Parámetros totales | 310.670.337 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantización | no disponible (exportaciones específicas por NPU: IRON para AMD, Core AI para Apple, QNN para Qualcomm, ggml-hexagon) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | artefactos compilados para NPU: IRON (amd-xdna2), Core AI (coreai), QNN contexts (qnn-v73, qnn-v81); no safetensors ni GGUF |
-| Modelo base | Ruicheng/moge-2-vitl-normal (commit cb0e8bbd6b1e243589717c78e750b1ba4c093acf) |
-| Tamano del repositorio | 31.7 GB |
-| Pipeline | depth-estimation |
+| Formato de pesos | Exportaciones propietarias bonsaiai: `amd-xdna2` (IRON), `coreai`, `qnn-v73`, `qnn-v81`, `ggml-hexagon` (GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original MoGe-2 emplea un backbone ViT-L que procesa una imagen de entrada y produce, en una sola pasada, un mapa de profundidad metrica, una nube de puntos 3D, normales de superficie y una mascara de regiones validas. La innovacion principal del modelo base es resolver la ambiguedad de escala de la profundidad monocular sin requerir la distancia focal de la camara como entrada, lo que permite obtener metricas absolutas a partir de una unica imagen.
+El modelo base MoGe-2 ViT-L es un transformer de visión (ViT-Large) diseñado para estimación de profundidad monoculo y reconstrucción geométrica. Su innovación principal consiste en resolver la profundidad métrica sin requerir la distancia focal de la cámara, algo que la mayoría de modelos de profundidad necesitan como entrada. Produce simultáneamente mapas de profundidad, nubes de puntos 3D, normales de superficie y máscaras de validez.
 
-Esta version concreta no aporta cambios arquitectonicos: es una conversion cuantizada del checkpoint `moge-2-vitl-normal` para ejecutarse sobre NPUs. El repositorio incluye exportaciones compiladas por plataforma (IRON para AMD, Core AI para Apple, contextos QNN para Qualcomm) junto con los ficheros de configuracion y tokenizer necesarios. Los detalles de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF) no se incluyen en la informacion disponible y deben consultarse en la model card del modelo base.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Este repositorio no incluye información sobre el proceso de entrenamiento, ya que se trata exclusivamente de una conversión cuantizada del modelo original para su ejecución en NPUs.
 
 ## Capacidades
 
-- Estimacion de profundidad metrica a partir de una sola imagen, con escala absoluta en metros.
-- Generacion de nubes de puntos 3D densas por pixel.
-- Prediccion de normales de superficie.
-- Mascara de validez que identifica regiones con prediccion fiable.
-- Ejecucion sobre NPU sin conversion previa por parte del usuario.
-- Soporte de multiples resoluciones de entrada en la exportacion Core AI (desde 532x938 hasta 938x532, pasando por 700x700).
-- No soporta tool calling, agentes, texto ni capacidades multilingues: es un modelo puramente visual.
+- Estimación de profundidad métrica monoculo sin necesidad de distancia focal.
+- Generación de nubes de puntos 3D a partir de una única imagen.
+- Estimación de normales de superficie.
+- Generación de máscaras de validez para identificar regiones fiables.
+- Ejecución en NPUs de AMD (XDNA2), Apple (Neural Engine) y Qualcomm (Hexagon).
+- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingües, al ser un modelo puramente de visión.
 
 ## Casos de uso
 
-- Reconstruccion 3D en local sobre portatiles: usar la NPU integrada (Ryzen AI o Snapdragon X) para generar nubes de puntos de una escena a partir de fotos, sin GPU dedicada ni conexion a la nube.
-- Realidad aumentada en movil o portatil: obtener profundidad metrica por fotograma para anclar objetos virtuales con escala correcta, aprovechando que el modelo no requiere la distancia focal de la camara.
-- Digitalizacion de interiores: procesar fotografias de habitaciones para estimar dimensiones reales y generar modelos 3D preliminares en un Mac con Neural Engine.
-- Robotica de bajo coste: dotar a un robot con computadora Snapdragon de perception de profundidad monocular para navegacion basica, con un consumo de memoria de 2.6 GB en Hexagon.
-- Postproduccion y VFX: extraer mapas de profundidad y normales de material filmado para aplicar desenfoque de campo, relighting o composicion, ejecutando el modelo en una workstation con NPU AMD.
-- Escaneo de documentos y objetos: usar la mascara de validez y las normales para separar primer plano de fondo en pipelines de captura automatizada en macOS.
-- Prototipado rapido en investigacion: al estar bajo licencia MIT y empaquetado para NPU, permite desplegar un baseline de profundidad metrica en entornos de laboratorio con hardware de consumo.
+- Reconstrucción 3D en portátiles con NPU: el modelo permite generar nubes de puntos a partir de fotografías en equipos con Ryzen AI o Apple Silicon sin GPU dedicada, aprovechando la NPU integrada con un consumo de 1,4-2,6 GB de memoria.
+- Realidad aumentada en dispositivos móviles: la estimación de profundidad métrica sin distancia focal facilita la superposición de objetos virtuales en entornos reales desde una sola imagen, útil en aplicaciones de AR para Windows on Arm con Snapdragon X.
+- Escaneo de objetos para impresión 3D: la generación de nubes de puntos y normales permite capturar la geometría de objetos con una sola fotografía, ejecutándose localmente en el NPU del equipo.
+- Robótica de bajo coste: la estimación de profundidad en tiempo real sobre NPU integrada permite dotar de percepción espacial a robots o drones con hardware embebido (Snapdragon, Ryzen AI) sin GPU.
+- Procesamiento de imágenes en el borde (edge computing): el modelo puede integrarse en pipelines de visión por computador en dispositivos con NPU para tareas de navegación, medición de distancias o detección de obstáculos.
+- Automatización de flujos de trabajo con imágenes: integrado mediante la CLI `bonsaiai-image depth`, permite procesar lotes de imágenes para generar mapas de profundidad en equipos de sobremesa con NPU, sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta conversion remite a la del modelo base (`Ruicheng/moge-2-vitl-normal`) para datos de calidad y evaluacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria en ejecucion: 2.6 GB en AMD XDNA2 y Qualcomm Hexagon; 1.4 GB en Apple Neural Engine.
-- Memoria minima de maquina: 16 GB en las tres plataformas.
-- Descarga por plataforma: 8.21 GB en AMD XDNA2, 6.73 GB en Apple Core AI, 8.21 GB en Qualcomm qnn-v73 y 8.64 GB en qnn-v81.
-- AMD: NPU Ryzen AI XDNA2 (Strix Point y posteriores); Linux verificado, Windows via XRT sin verificar.
-- Apple: cualquier Mac con Core AI (macOS 27 o posterior); carpetas especificas por chip (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d).
-- Qualcomm: Hexagon NPU qnn-v73 (Snapdragon X) y qnn-v81 (Snapdragon X2), sobre Windows on Arm.
-- No se ejecuta en GPU convencionales ni en CPU mediante llama.cpp, transformers u ONNX; requiere el runtime bonsaiai.
-- Despliegue: comando `bonsaiai-image depth -m moge-2-vitl`, que descarga automaticamente solo los artefactos de la NPU detectada.
+- Memoria en ejecución: 2,6 GB para AMD XDNA2 y Qualcomm Hexagon; 1,4 GB para Apple Neural Engine.
+- Memoria mínima de la máquina: 16 GB en todos los casos.
+- AMD Ryzen AI NPU (XDNA2: Strix Point y posteriores): Linux verificado; Windows mediante XRT no verificado. Descarga de 8,21 GB.
+- Apple Neural Engine (cualquier Mac con Core AI, macOS 27 o posterior): descarga de 6,73 GB. Carpetas específicas por chip: h13g (M1), h14g (M2), h15g (M3), h16g (M4), h17g (M5) y variantes c/s/d.
+- Qualcomm Hexagon NPU (qnn-v73: Snapdragon X; qnn-v81: Snapdragon X2) en Windows on Arm: descarga de 8,98 GB.
+- Qualcomm Hexagon NPU mediante ggml (cualquier HTP, archivo GGUF): descarga de 8,98 GB.
+- No requiere GPU dedicada; está diseñado exclusivamente para NPUs.
+- Despliegue mediante la herramienta bonsaiai (repositorio github.com/shibukawa/bonsaiai). No es compatible con transformers, llama.cpp ni ONNX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| bonsaiai/moge-2-vitl | ViT-L (no detallado) | una imagen, multiples resoluciones | profundidad metrica, puntos, normales, mascara | MIT | NPU AMD, Apple, Qualcomm via bonsaiai |
-| Ruicheng/moge-2-vitl-normal | ViT-L | una imagen | profundidad metrica, puntos, normales, mascara | MIT | GPU/CPU via PyTorch |
-| Otros estimadores de profundidad monocular (p. ej. Depth Anything, MiDaS) | no disponible en esta informacion | una imagen | profundidad relativa (no metrica en muchos casos) | variable | GPU/CPU |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MoGe-2 ViT-L (bonsaiai, NPU) | 310,7 M | no disponible (visión) | MIT | Hugging Face, solo NPU vía bonsaiai |
+| MoGe-2 ViT-L original (Ruicheng) | 310,7 M | no disponible (visión) | MIT | Hugging Face, pesos originales |
+| Depth Anything V2 | no disponible | no disponible (visión) | no disponible | Hugging Face |
+| ZoeDepth | no disponible | no disponible (visión) | no disponible | Hugging Face |
 
-La diferencia clave frente al checkpoint original es el formato: esta version solo funciona con el runtime bonsaiai y esta optimizada para NPU, mientras que el original se ejecuta en GPU con PyTorch. Frente a estimadores de profundidad relativa, MoGe-2 aporta escala metrica sin distancia focal conocida.
+La comparativa con otros modelos de estimación de profundidad no está disponible en la información proporcionada; los datos de los modelos alternativos no se han verificado en esta ficha.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de transformers, llama.cpp ni ONNX: solo funciona con la libreria bonsaiai; el `config.json` del repo no es un config de transformers.
-- Dependencia de hardware muy especifica: sin NPU AMD XDNA2, Apple Neural Engine o Qualcomm Hexagon compatible, el modelo no se puede ejecutar.
-- Cobertura de plataformas incompleta: Windows en AMD via XRT no esta verificado; Apple requiere macOS 27 o superior.
-- Es un modelo de vision: no procesa texto, no soporta tool calling ni agentes.
-- Riesgo de predicciones imprecisas en escenas con superficies reflectantes, transparentes o sin textura, comun en estimacion de profundidad monocular; la mascara de validez debe usarse para filtrar.
-- No se detallan sesgos del dataset de entrenamiento original en la informacion disponible.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base y de los artefactos compilados por plataforma.
-- El tamano del repositorio (31.7 GB) implica descargas grandes si se clonan todas las plataformas en lugar de dejar que bonsaiai seleccione la adecuada.
+- Los archivos solo funcionan con la herramienta bonsaiai; no son compatibles con transformers, llama.cpp ni ONNX. El `config.json` es la lista de contenidos de bonsaiai, no una configuración de transformers.
+- El modelo está diseñado exclusivamente para NPUs; no se ha verificado su ejecución en GPU o CPU.
+- La compatibilidad con Windows para AMD XDNA2 mediante XRT no está verificada (solo Linux está comprobado).
+- Requiere macOS 27 o posterior para Apple Neural Engine.
+- Al ser un modelo de visión, no tiene capacidades de texto, razonamiento lingüístico ni multilingües.
+- Riesgo de alucinación geométrica: como todo modelo de profundidad, puede producir estimaciones incorrectas en escenas ambiguas, superficies reflectantes o texturas repetitivas.
+- La licencia MIT permite uso comercial, pero se deriva de los pesos originales de Microsoft (MoGe) y queda sujeta a la misma licencia.
+- El tamaño del repositorio es de 32,1 GB, aunque cada máquina descarga solo la carpeta correspondiente a su NPU (entre 6,73 y 8,98 GB).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bonsaiai/moge-2-vitl
-- Modelo base: https://huggingface.co/Ruicheng/moge-2-vitl-normal
-- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai
-- Licencia del modelo original (Microsoft MoGe): https://github.com/microsoft/MoGe/blob/main/LICENSE
+- Modelo base original: https://huggingface.co/Ruicheng/moge-2-vitl-normal
+- Herramienta bonsaiai: https://github.com/shibukawa/bonsaiai
+- Repositorio MoGe (Microsoft): https://github.com/microsoft/MoGe
+- Licencia MoGe: https://github.com/microsoft/MoGe/blob/main/LICENSE

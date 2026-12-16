@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Lythri-Gala-7B-Uncensored es un modelo de lenguaje de 7.463.013.674 parámetros derivado del modelo base zaakirio/Lythri-Gala-7B-Uncensored, que a su vez se etiqueta en la model card como una variante "heretic", "abliterated" y "decensored" orientada a escritura creativa y conversación de tipo companion. La ficha que nos ocupa corresponde concretamente a las cuantizaciones GGUF generadas por mradermacher, un conocido publicador de versiones cuantizadas de modelos open source, no al modelo original en safetensors.
+Lythri-Gala-7B-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo zaakirio/Lythri-Gala-7B-Uncensored, un modelo de lenguaje de 7.463.013.674 parametros (~7,46 B) orientado a escritura creativa, conversacion y compania, con ajustes de "abliteration" y decensurado (etiquetas heretic, abliterated, uncensored) que eliminan parcialmente los rechazos del modelo base. El autor de esta ficha de cuantizacion es mradermacher, que distribuye los pesos en 12 variantes GGUF desde Q2_K hasta f16, manteniendo la licencia Apache 2.0 del modelo original.
 
-El modelo resuelve el problema de ejecutar localmente un modelo conversacional de 7B sin las restricciones de alineación típicas de los modelos comerciales, empaquetándolo en formatos GGUF que van desde Q2_K (4,5 GB) hasta f16 (15 GB), de modo que pueda desplegarse en GPU de consumo mediante llama.cpp, Ollama o interfaces equivalentes. La licencia declarada es Apache 2.0 según los metadatos del repositorio, aunque la model card enlaza a una licencia separada del proyecto Lythri.
+El modelo base pertenece a la familia Lythri y esta etiquetado como "gemma4", lo que sugiere una arquitectura derivada de Gemma, aunque la model card no detalla la arquitectura exacta ni los datos de entrenamiento. Esta pensado para uso conversacional en ingles (unico idioma declarado) y para aplicaciones de escritura creativa sin las restricciones tipicas de los modelos alineados.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso de cuantización estática de un modelo de 7B, y por otro advierte de que la información técnica disponible sobre arquitectura, datos de entrenamiento y benchmarks es prácticamente nula en la documentación publicada. El repositorio ocupa 74,8 GB en total, lo que refleja la suma de todas las variantes de cuantización más los archivos auxiliares.
+Su relevancia actual radica en que ofrece una alternativa de 7 B ejecutable en GPU de consumo (a partir de ~4,5 GB en Q2_K y ~5,4 GB en Q4_K_M) con comportamiento desinhibido, algo demandado por desarrolladores que construyen personajes virtuales, herramientas de escritura o agentes conversacionales donde el filtrado excesivo resulta contraproducente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card menciona la etiqueta "gemma4", sin confirmación técnica) |
-| Parámetros totales | 7.463.013.674 |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiqueta "gemma4" en el modelo base, sin detalle en la model card) |
+| Parametros totales | 7.463.013.674 (~7,46 B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 (según metadatos; la model card enlaza a la licencia del proyecto Lythri) |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base se distribuye en safetensors |
-| Tamaño del repositorio | 74,8 GB |
-| Modelo base | zaakirio/Lythri-Gala-7B-Uncensored |
-| Fecha de creación | 2026-12-13 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (16 bpw) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (tambien existe el modelo base en transformers/safetensors en zaakirio/Lythri-Gala-7B-Uncensored) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información verificable sobre la arquitectura interna del modelo en la documentación proporcionada. Los metadatos incluyen la etiqueta "gemma4", que sugiere una posible base en la familia Gemma de Google, pero la model card no confirma ni detalla la arquitectura (transformer denso, atención, número de capas, dimensión oculta o vocabulario). Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF, DPO o fine-tuning supervisado.
+La model card no documenta la arquitectura interna del modelo base. Los metadatos lo etiquetan como "gemma4" y el pipeline declarado es transformers, lo que apunta a un transformer decoder-only derivado de la familia Gemma, pero no se confirman capas, dimensiones, atencion ni mecanismos de normalizacion. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO o SFT.
 
-Lo que sí se explicita es el proceso de "abliteration" y "decensored" mencionado en las etiquetas, un procedimiento habitual en la comunidad que consiste en modificar los pesos para reducir la tendencia del modelo a rechazar peticiones, típicamente mediante la proyección ortogonal de la dirección de rechazo en el espacio de activaciones. Este proceso se aplica sobre el modelo base zaakirio/Lythri-Gala-7B-Uncensored, y las cuantizaciones aquí publicadas son conversiones estáticas de ese modelo, sin recuantización ponderada ni imatrix (el autor indica que estas últimas no estaban disponibles en el momento de la publicación).
+Lo que si consta es el proceso de modificacion: el modelo se presenta como "abliterated", "heretic" y "decensored", tecnicas que tipicamente eliminan o atenuan las direcciones de rechazo en el espacio de activaciones para reducir los comportamientos de negativa del modelo alineado original. La cuantizacion GGUF la realiza mradermacher con su pipeline habitual (quantize_version 2, output_tensor_quantised 1, convert_type hf), y existe una variante adicional con cuantizaciones ponderadas por imatrix en el repositorio mradermacher/Lythri-Gala-7B-Uncensored-i1-GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, orientada a diálogo de compañía (companion) y escritura creativa.
-- Generación de narrativa y ficción sin las restricciones de contenido habituales en modelos alineados, gracias al proceso de abliteration.
-- Conversación en inglés; no se declara soporte de otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
-- No se documenta modo de razonamiento (thinking), visión, audio ni otras capacidades multimodales.
-- No se documenta una ventana de contexto concreta, por lo que no puede confirmarse el manejo de contextos largos.
+- Generacion de texto en ingles con enfasis en estilo creativo, narrativa y conversacion abierta.
+- Escritura creativa y roleplay: el ajuste "uncensored" reduce los rechazos en temas sensibles o adultos.
+- Conversacion multi-turno orientada a "companion" (personajes virtuales, asistencia conversacional).
+- Generacion de codigo y razonamiento general: no documentada explicitamente en la model card; no disponible como capacidad verificada.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
+- Modo de pensamiento (etiquetas think), vision o audio: no disponible.
 
 ## Casos de uso
 
-- Escritura creativa y narrativa: el modelo está etiquetado como "creative-writing" y "companion", por lo que es adecuado para generar relatos, diálogos y ficción continua en inglés, ejecutándose localmente con cuantizaciones Q4_K_M o Q5_K_M.
-- Personajes conversacionales para aplicaciones de rol: su orientación a conversación multi-turno y su falta de filtros de rechazo lo hacen apto para chatbots de personaje en entornos controlados, desplegado con llama.cpp u Ollama.
-- Prototipado local en GPU de consumo: con Q4_K_S (5,3 GB) o Q4_K_M (5,4 GB) cabe en tarjetas de 8 GB de VRAM, lo que permite experimentar sin infraestructura en la nube.
-- Investigación sobre alineación y abliteration: sirve como caso de estudio para comparar el comportamiento de un modelo abliterated frente a su base alineada, analizando tasas de rechazo y coherencia.
-- Generación de contenido en pipelines offline: al ser GGUF y funcionar con llama.cpp, puede integrarse en scripts de generación por lotes sin dependencia de APIs externas.
-- Evaluación de cuantizaciones: el repositorio ofrece doce variantes de cuantización del mismo modelo, lo que permite medir el impacto de la compresión (de Q2_K a f16) en perplejidad y calidad de generación sobre una misma base.
+- Personajes virtuales y compania conversacional: el modelo esta etiquetado como "companion" y "conversational", y el decensurado permite mantener personajes con personalidad sin rechazos intermitentes; su tamano de 7 B cabe en GPU de consumo con cuantizacion Q4_K_M (~5,4 GB).
+- Escritura creativa y ficcion: la etiqueta "creative-writing" y el ajuste uncensored lo hacen adecuado para generar relatos, dialogos y escenas sin las restricciones de modelos alineados, ejecutandolo localmente con llama.cpp u Ollama.
+- Roleplay interactivo en local: con Q4_K_S o Q4_K_M (~5,3-5,4 GB) puede correr en una RTX 3060 de 12 GB o superior, manteniendo conversaciones largas en ingles.
+- Prototipado de chatbots sin filtros para investigacion: util para estudiar comportamiento conversacional y evaluar diferencias entre modelos alineados y abliterated en entornos controlados.
+- Generacion de contenido para juegos narrativos: guiones de dialogo y ramificaciones argumentales en ingles, con despliegue via llama.cpp o vLLM (este ultimo requiere el modelo base en safetensors).
+- Evaluacion de tecnicas de abliteration: como referencia practica para comparar la calidad de un modelo decensurado frente a su version alineada en tareas de instruccion general.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, ni comparaciones cuantitativas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,5 GB con Q2_K, 5,4 GB con Q4_K_M, 6,3 GB con Q6_K, 8,1 GB con Q8_0 y 15 GB con f16 (tamaños de archivo; la VRAM real añade overhead de contexto y caché KV).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para las variantes de mayor precisión y contextos largos.
-- Cabe en GPU de consumo: sí, con Q4_K_S o Q4_K_M en tarjetas de 8 GB; con Q8_0 en tarjetas de 12 GB o superiores.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repositorio se etiqueta como "endpoints_compatible".
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: desde ~4,5 GB (Q2_K) hasta ~15 GB (f16); Q4_K_M ocupa ~5,4 GB y Q8_0 ~8,1 GB, a los que hay que sumar el KV cache segun la longitud de contexto (no documentada).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones Q4-Q8; A100/H100 solo si se busca throughput alto o el modelo base en precision completa.
+- Cabe en GPU de consumo: si, en cualquier GPU con 6 GB o mas para Q4_K_S/Q4_K_M; con 8 GB se puede usar Q6_K o Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF; para el modelo base en safetensors, transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Lythri-Gala-7B-Uncensored (este) | 7,46B | no disponible | Apache 2.0 | GGUF | Abliterated, solo inglés, sin benchmarks |
-| Modelos 7B abliterated de la comunidad (p. ej. variantes de Mistral o Llama 2 7B) | ~7B | variable según base | variable (a menudo Apache 2.0 o Llama) | safetensors, GGUF | Misma filosofía de decensoring; benchmarks escasos |
-| Gemma 7B (si la etiqueta "gemma4" es correcta) | ~8,5B | 8K en la versión original | Gemma Terms of Use | safetensors, GGUF | Modelo base alineado, con benchmarks publicados |
+| Lythri-Gala-7B-Uncensored-GGUF | ~7,46 B | no disponible | Apache 2.0 | GGUF | Decensurado, solo ingles, orientado a creatividad y conversacion |
+| Modelo base zaakirio/Lythri-Gala-7B-Uncensored | ~7,46 B | no disponible | Apache 2.0 | safetensors | Version sin cuantizar del mismo modelo |
+| Llama 3.1 8B Instruct | 8 B | 128 K | Llama 3.1 Community | GGUF/safetensors | Alineado, multilingue, con benchmarks publicos |
+| Mistral 7B Instruct | 7,2 B | 32 K | Apache 2.0 | GGUF/safetensors | Alineado, licencia permisiva, ampliamente soportado |
 
-La comparación cuantitativa no es posible porque no hay datos de rendimiento publicados para este modelo. La principal diferencia frente a alternativas es su naturaleza abliterated y su licencia Apache 2.0 declarada, frente a las licencias más restrictivas de algunas familias base.
+La comparativa con Llama 3.1 8B y Mistral 7B es orientativa: no hay datos de benchmarks del modelo Lythri que permitan una comparacion de rendimiento cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al derivar de un modelo base y aplicar abliteration es probable que se amplifiquen sesgos de género, raza y otros presentes en los datos originales.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni evaluaciones de fidelidad, el riesgo es desconocido y debe asumirse alto en producción.
-- Limitaciones de idioma: solo se declara inglés; el rendimiento en castellano no está garantizado.
-- Restricciones de licencia: los metadatos indican Apache 2.0, pero la model card enlaza a la licencia del proyecto Lythri, lo que introduce ambigüedad jurídica para uso comercial; conviene verificar la licencia del modelo base antes de desplegarlo.
-- Contenido sin filtrar: al ser un modelo abliterated/uncensored, puede generar contenido ofensivo, sexual o dañino sin rechazo; requiere moderación externa en cualquier aplicación pública.
-- Ausencia de datos técnicos: no se documentan contexto, arquitectura ni proceso de entrenamiento, lo que dificulta la reproducibilidad y la evaluación rigurosa.
-- Repositorio de cuantizaciones: esta ficha corresponde a las versiones GGUF de mradermacher, no al modelo original; para safetensors debe consultarse zaakirio/Lythri-Gala-7B-Uncensored.
+- Modelo decensurado ("abliterated"/"uncensored"): puede generar contenido sensible, ofensivo o inapropiado; no es apto para productos dirigidos al publico general sin moderacion adicional.
+- Solo soporta ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no disponible: no se puede planificar el uso en conversaciones largas sin verificarla en el modelo base.
+- Riesgo de alucinacion: no hay datos de evaluacion; los modelos pequenos decensurados suelen degradar la fidelidad factual tras el proceso de abliteration.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base remite a un LICENSE en Lythri/Lythri-Gala-7B que conviene revisar por si anade condiciones.
+- El proceso de cuantizacion introduce perdida de calidad en las variantes bajas (Q2_K, Q3_K_M); se recomienda Q4_K_M o superior para produccion.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento; no asumir su disponibilidad.
+- La fecha de creacion del repositorio (2026) y la ausencia de likes y de benchmarks publicos limitan la confianza en su validacion por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Lythri-Gala-7B-Uncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Lythri-Gala-7B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/zaakirio/Lythri-Gala-7B-Uncensored
-- Página de descargas del autor: https://hf.tst.eu/model#Lythri-Gala-7B-Uncensored-GGUF
-- Licencia del proyecto Lythri: https://huggingface.co/Lythri/Lythri-Gala-7B/blob/main/LICENSE
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Análisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Lythri-Gala-7B-Uncensored-i1-GGUF
+- Vista general de cuantizaciones: https://hf.tst.eu/model#Lythri-Gala-7B-Uncensored-GGUF
+- Licencia referenciada: https://huggingface.co/Lythri/Lythri-Gala-7B/blob/main/LICENSE
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

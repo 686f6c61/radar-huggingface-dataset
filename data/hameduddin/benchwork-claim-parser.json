@@ -5,7 +5,7 @@
   "author": "hameduddin",
   "url": "https://huggingface.co/hameduddin/benchwork-claim-parser",
   "created_at": "2026-12-15T20:57:20.000Z",
-  "updated_at": "2026-12-15T20:57:40.000Z",
+  "updated_at": "2026-12-15T22:07:48.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

@@ -2,104 +2,88 @@
 
 ## Resumen
 
-PolyPlex-14B-Duplex-KE es un modelo de investigación desarrollado por RetentionLabs que adapta el modelo multimodal PolyPlex-14B-Dense para gestionar el turn-taking (toma de turno conversacional) en diálogo duplex en coreano, manteniendo el comportamiento en inglés anclado a PersonaPlex. El modelo se construye sobre una arquitectura híbrida que combina las 36 capas feed-forward de Qwen3-8B con las de PersonaPlex (basado en Moshi), añade 4 capas adicionales y fusiona los vocabularios de Helium y Qwen3, dando como resultado un backbone de aproximadamente 14B parámetros con pesos en formato NVFP4.
+PolyPlex-14B-Duplex-KE es un modelo de la familia PolyPlex desarrollado por RetentionLabs, derivado por fine-tuning de PolyPlex-16B-Dense (a su vez construido sobre Qwen3-8B y PersonaPlex). Su propósito específico es enseñar al modelo a gestionar el cambio de turno (turn-taking) en coreano sobre diálogo dúplex "silencioso": el modelo procesa diálogos en coreano dispuestos fotograma a fotograma con silencio en ambos flujos de audio, aprendiendo cuándo debe hablar y cuándo esperar, sin haber escuchado ni producido voz coreana todavía. El inglés se mantiene anclado al comportamiento de PersonaPlex.
 
-La relevancia de este modelo radica en su enfoque de entrenamiento: aprende el turn-taking coreano exclusivamente a partir de texto, presentando el diálogo como frames duplex con silencio en ambos flujos de audio. Esto permite que el modelo sepa cuándo hablar y cuándo esperar en coreano sin haber procesado aún audio real en ese idioma, lo que constituye una etapa intermedia hacia el modelo PolyPlex-14B-KE, que incorporará el habla coreana. El inglés se mantiene alineado con PersonaPlex mediante una corrección de rango 64 en las capas 0-31.
+La arquitectura es la de PolyPlex-16B-Dense, sin cambios: dos flujos residuales, 36 capas feed-forward de Qwen3-8B junto a las de PersonaPlex, 4 capas añadidas y pesos de backbone en NVFP4. El entrenamiento congela todo lo aprendido en la fase de alineamiento denso y solo mueve tres componentes pequeños: 64 neuronas reservadas para coreano en cada capa del MLP de PersonaPlex, las filas Hangul de la LM head y una corrección de inglés de rango 64 en las capas 0-31.
 
-Es importante señalar que, en el momento de la información disponible, los pesos del modelo no están subidos al repositorio: solo se incluyen el código, la configuración, el tokenizador y el procesador. El modelo está pensado para investigadores interesados en diálogo duplex, turn-taking multilingüe y arquitecturas híbridas de fusión de modelos.
+Es relevante ahora porque muestra una técnica de adaptación multilingüe sin datos en inglés: las neuronas reservadas se mantienen ortogonales al subespacio de energía de entrada del inglés, de modo que permanecen apagadas con entrada inglesa y el inglés no se degrada. Es un paso intermedio hacia PolyPlex-16B-KE, que añadirá voz coreana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 36 capas feed-forward de Qwen3-8B + capas de PersonaPlex (Moshi) + 4 capas añadidas; dos flujos residuales; backbone en NVFP4 |
-| Parametros totales | ~14B (según nombre del modelo; no se detalla desglose exacto) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (forward del backbone); no se especifican otros formatos de cuantización para despliegue |
-| Idiomas soportados | Multilingüe, inglés, coreano (el coreano solo en texto en esta etapa; el habla coreana llega en PolyPlex-14B-KE) |
-| Licencia | NVIDIA Open Model License |
-| Formato de pesos | No disponible (los pesos aún no están subidos; el repositorio contiene código, configuración, tokenizador y procesador) |
+| Arquitectura | PolyPlex (doble flujo residual, backbone Qwen3-8B + PersonaPlex, 4 capas añadidas) |
+| Parametros totales | 14B (según el ID del modelo; el recuento no está verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (backbone); etiqueta 8-bit |
+| Idiomas soportados | Multilingüe (lista extensa de códigos ISO en la model card); entrenamiento específico en coreano e inglés |
+| Licencia | nvidia-open-model-license |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de PolyPlex-14B-Dense, sin cambios: dos flujos residuales que combinan las 36 capas feed-forward de Qwen3-8B con las de PersonaPlex, más 4 capas añadidas que transportan el conocimiento de Qwen3 al flujo de PersonaPlex para todos los idiomas. Los pesos del backbone están en NVFP4. El vocabulario fusiona Helium y Qwen3.
+El modelo hereda la arquitectura de PolyPlex-16B-Dense: 36 capas feed-forward de Qwen3-8B colocadas junto a las de PersonaPlex, 4 capas adicionales y vocabularios de Helium y Qwen3 unidos. El backbone está en NVFP4. En esta fase de adaptación dúplex todo lo aprendido en el alineamiento denso permanece congelado, incluida la transferencia de conocimiento de Qwen3 al flujo de PersonaPlex en 116 idiomas.
 
-El entrenamiento de esta etapa (Duplex adaptation) congela todo lo aprendido en la alineación densa y mueve solo tres componentes: las primeras 64 de las 128 neuronas reservadas para el grupo coreano-japonés en la MLP de PersonaPlex de cada capa (neuronas 11.264–11.327 de 12.288), las filas Hangul del LM head, y una corrección de inglés de rango 64 en las proyecciones gate y up de las 11.264 neuronas originales de PersonaPlex en las capas 0–31, restringida a 64 direcciones de entrada que PersonaPlex no usa en inglés. Los datos coreanos provienen del diálogo diario multisessión de AI Hub (011 y 141) y del lado coreano de un corpus paralelo coreano-inglés, dispuestos como frames duplex con silencio en ambos flujos de audio: 56.000 filas de hasta 1.024 frames (35% / 35% / 30%). El inglés usa 4.000 filas de conversaciones entre dos modelos PersonaPlex (60 s cada una, ambos lados), con pérdida KL hacia PersonaPlex en logits de texto y en los logits de audio del decodificador de profundidad sobre 64 frames por lote. Se realizaron 500 pasos con 112 filas coreanas y 8 inglesas por paso, optimizador Muon para matrices y AdamW para el resto, learning rate 1e-3, 25 pasos de warm-up lineal y decaimiento coseno a 0 en los últimos 100. Precisión: forward NVFP4 y backward MXFP8, sobre 2 × NVIDIA B300 en paralelo de datos.
+Solo se entrenan tres componentes: (1) las primeras 64 de las 128 neuronas reservadas para el grupo coreano-japonés en el MLP de PersonaPlex de cada capa (neuronas 11.264-11.327 de 12.288), con gate y up inicializados como las filas entrenadas y down a 0; (2) las filas Hangul de la LM head, inicializadas desde Dense; y (3) una corrección de inglés de rango 64 en las capas 0-31 sobre las proyecciones gate y up de las 11.264 neuronas originales de PersonaPlex, restringida a 64 direcciones de entrada que PersonaPlex no usa en inglés. Las neuronas coreanas se mantienen ortogonales al subespacio que concentra el 99% de la energía de entrada del inglés, por lo que con entrada inglesa permanecen apagadas. Tanto las neuronas reservadas como la corrección de inglés se entrenaron con conciencia de cuantización (quantization aware): en cada forward pass se escribían en los pesos NVFP4 y se recuantizaban, de modo que el modelo final no contiene matrices extra.
+
+Datos de entrenamiento: 56.000 filas de hasta 1.024 fotogramas de diálogo coreano (turnos del lado asistente del corpus AI Hub 011, ambos hablantes del corpus AI Hub 141 y el lado coreano de un corpus paralelo coreano-inglés conversacional), dispuestas como fotogramas dúplex con silencio en ambos flujos de audio (35% / 35% / 30%). La pérdida es entropía cruzada por fotograma, con peso 0,5 para fotogramas PAD y EPAD y 1 para fotogramas de palabra. Para inglés se usaron 4.000 filas de conversaciones entre dos modelos PersonaPlex (60 s cada una, ambos lados) durante los primeros 500 pasos.
 
 ## Capacidades
 
-- Generación de texto y diálogo conversacional en coreano e inglés.
-- Turn-taking duplex: el modelo distingue cuándo debe hablar y cuándo esperar en coreano, aprendido a partir de texto con frames de silencio.
-- Procesamiento de diálogo estructurado en frames duplex con flujos de audio simulados (silencio en esta etapa).
-- Alineación con PersonaPlex en inglés: mantiene el comportamiento conversacional de PersonaPlex en inglés mediante la corrección de rango 64.
-- Capacidades multilingües heredadas de la alineación densa (116 idiomas en la etapa Dense), aunque esta etapa se centra en coreano e inglés.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio real: no en esta etapa (el audio coreano llega en PolyPlex-14B-KE).
+- Generación de texto y extracción de características (pipeline text-generation y feature-extraction).
+- Gestión de cambio de turno (turn-taking) en coreano sobre diálogo dúplex con flujos de audio silenciosos: predice cuándo hablar y cuándo esperar.
+- Diálogo dúplex completo (full-duplex) en el sentido de la arquitectura PersonaPlex/Moshi.
+- Capacidades multilingües heredadas de la fase densa (116 idiomas en el alineamiento).
+- Inglés anclado al comportamiento de PersonaPlex mediante la corrección de rango 64.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio o modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Investigación en turn-taking conversacional: el modelo permite estudiar cómo un sistema duplex aprende a ceder y tomar el turno en coreano a partir de datos textuales, sirviendo de base para experimentos de diálogo hablado sin necesidad de audio real.
-- Desarrollo de asistentes de voz duplex en coreano: una vez completada la etapa de habla (PolyPlex-14B-KE), este modelo sirve como base para asistentes que deben gestionar interrupciones y silencios en conversaciones telefónicas o de atención al cliente en coreano.
-- Evaluación de arquitecturas híbridas de fusión: investigadores pueden analizar cómo se comportan los dos flujos residuales y las capas añadidas al combinar Qwen3-8B con PersonaPlex, usando este checkpoint como referencia intermedia.
-- Generación de diálogo sintético en coreano: el modelo puede producir turnos de conversación en coreano con estructura duplex, útil para aumentar datasets de diálogo o para pruebas de sistemas de diálogo.
-- Estudio de alineación cross-lingüe: la corrección de inglés de rango 64 permite investigar cómo preservar el comportamiento de un modelo base (PersonaPlex) mientras se añade un nuevo idioma (coreano) sin degradar el original.
-- Benchmarking de eficiencia en NVFP4: al usar forward NVFP4 y backward MXFP8, el modelo es un caso práctico para medir el rendimiento de entrenamiento e inferencia en precisión reducida sobre hardware Blackwell (B300).
-- Base para investigación en diálogo multisessión: los datos de AI Hub (011 y 141) y el formato de frames de hasta 1.024 posiciones permiten estudiar conversaciones de múltiples sesiones con contexto largo.
+- Investigación en diálogo dúplex: permite estudiar cómo un modelo aprende turn-taking en un idioma nuevo usando solo texto dispuesto en fotogramas dúplex con silencio, sin necesidad de datos de voz coreana.
+- Base para la siguiente etapa de adaptación a voz: este checkpoint sirve como punto de partida para PolyPlex-16B-KE, que añadirá habla coreana; los equipos pueden usarlo para validar el pipeline de entrenamiento antes de invertir en datos de audio.
+- Evaluación de técnicas de adaptación sin datos en inglés: útil para medir si la ortogonalidad de las neuronas reservadas preserva el rendimiento en inglés, comparando contra PersonaPlex en conversaciones en inglés.
+- Prototipos de sistemas de conversación por turnos en coreano: en entornos de investigación donde se quiera probar la lógica de turn-taking sin componente de voz, alimentando el modelo con diálogos enmarcados en fotogramas.
+- Análisis de cuantización NVFP4 con entrenamiento quantization-aware: caso de estudio para quienes diseñan flujos de fine-tuning que escriben directamente en pesos cuantizados.
+- Extracción de características en entornos multilingües: el pipeline feature-extraction permite usar el modelo como extractor en tareas de representación de diálogo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de evaluación publicados en la información disponible son las pérdidas de entrenamiento y validación:
-
-| Paso | Pérdida coreano (nats) | Perplejidad coreano | KL texto inglés | KL audio inglés |
-|---:|---:|---:|---:|---:|
-| 0 (Dense) | 10,79 | 48.548 | 11,48 | 4,10 |
-| 125 | 2,33 | 10,32 | 0,188 | 0,227 |
-| 250 | 2,17 | 8,78 | 0,114 | 0,168 |
-| 375 | 2,10 | 8,18 | 0,111 | 0,150 |
-| 500 (este modelo) | No disponible en el extracto | No disponible en el extracto | No disponible en el extracto | No disponible en el extracto |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El backbone usa pesos NVFP4, lo que reduce el espacio frente a FP16, pero no se especifica el tamaño exacto en memoria ni los requisitos de inferencia.
-- GPU recomendadas: el entrenamiento se realizó en 2 × NVIDIA B300 (Blackwell). Para inferencia no se indican GPU concretas; NVFP4 requiere hardware compatible con esa precisión (serie Blackwell).
-- ¿Cabe en GPU de consumo? No disponible. Al ser un modelo de ~14B en NVFP4, podría caber en GPUs de consumo con suficiente VRAM, pero no se confirma en la información.
-- Opciones de despliegue: la librería indicada es transformers (≥ 5.14 según el badge). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma exacta; el repositorio ocupa 25,9 GB y el backbone está en NVFP4, por lo que la inferencia requerirá al menos del orden de la decena de GB, pero no se confirma en la información.
+- GPU recomendadas: no disponible (NVFP4 sugiere GPUs NVIDIA con soporte de FP4, como Blackwell, pero no se especifica).
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: transformers ≥ 5.14 (requisito indicado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PolyPlex-14B-Duplex-KE | ~14B | No disponible | Multilingüe, en, ko | NVIDIA Open Model License | Pesos no subidos aún |
-| PolyPlex-14B-Dense | ~14B | No disponible | 116 idiomas (texto) | No disponible | Pesos publicados |
-| PersonaPlex-7B-v1 (nvidia) | ~7B | No disponible | Inglés (habla) | No disponible | Pesos publicados |
-| Qwen3-8B | 8B | No disponible | Multilingüe | No disponible | Pesos publicados |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| PolyPlex-14B-Duplex-KE | 14B (sin verificar) | no disponible | Turn-taking coreano en diálogo dúplex silencioso | nvidia-open-model-license | Hugging Face |
+| PolyPlex-16B-Dense | 16B | no disponible | Alineamiento denso multilingüe (116 idiomas) | no disponible | Hugging Face |
+| PersonaPlex | no disponible | no disponible | Diálogo dúplex con voz (inglés) | no disponible | no disponible |
+| Qwen3-8B | 8B | no disponible | LLM de texto general | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los pesos no están subidos: el repositorio contiene solo código, configuración, tokenizador y procesador. No es posible ejecutar el modelo tal cual.
-- El coreano se ha aprendido solo a partir de texto: el modelo no ha oído ni hablado coreano; el habla coreana llegará en PolyPlex-14B-KE. Cualquier uso con audio coreano real no está soportado en esta etapa.
-- El inglés está anclado a PersonaPlex mediante una corrección de rango 64; no se garantiza un comportamiento idéntico fuera de las distribuciones de entrenamiento.
-- Los frames PAD no se puntúan en la pérdida, ya que sus longitudes provienen de un ritmo de habla nominal y se aprenden de habla real en la siguiente etapa; esto puede afectar a la naturalidad de las pausas.
+- El modelo no ha escuchado ni hablado coreano todavía: solo ha aprendido turn-taking coreano a partir de texto enmarcado en fotogramas; la voz coreana llega en PolyPlex-16B-KE.
+- El inglés depende del comportamiento de PersonaPlex; la corrección de inglés está restringida a 64 direcciones de entrada y no se garantiza paridad completa.
 - Riesgo de alucinación: no evaluado en la información disponible.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: NVIDIA Open Model License; es necesario revisar sus términos para uso comercial.
-- Modelo de investigación: no se han publicado benchmarks estándar ni evaluaciones de robustez en producción.
-- El entrenamiento usó solo 500 pasos y cada fila se leyó una vez; el ajuste fino adicional puede ser necesario para dominios específicos.
+- Sesgos conocidos: no documentados; los datos provienen de corpus coreanos de AI Hub y de conversaciones entre modelos PersonaPlex, con los sesgos que ello implique.
+- Restricciones de licencia: NVIDIA Open Model License, con condiciones específicas de uso comercial que deben revisarse antes de producción.
+- Requiere transformers ≥ 5.14 y código personalizado (custom_code), lo que puede complicar el despliegue en herramientas estándar.
+- El recuento de parámetros no está verificado y el tamaño del repo (25,9 GB) no debe usarse para inferir VRAM.
+- No se documentan capacidades de tool calling, agentes ni visión; no asumirlas en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RetentionLabs/PolyPlex-14B-Duplex-KE
-- Modelo base PolyPlex-14B-Dense: https://huggingface.co/RetentionLabs/PolyPlex-14B-Dense
-- Modelo base PersonaPlex-7B-v1: https://huggingface.co/nvidia/personaplex-7b-v1
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Licencia NVIDIA Open Model: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Paper referenciado (arXiv:2602.06053): https://arxiv.org/abs/2602.06053
-- Paper referenciado (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- PolyPlex-14B-KE (etapa posterior, habla coreana): https://huggingface.co/RetentionLabs/PolyPlex-14B-KE
+- Modelo en Hugging Face: https://huggingface.co/RetentionLabs/PolyPlex-14B-Duplex-KE
+- Modelo base: https://huggingface.co/RetentionLabs/PolyPlex-16B-Dense
+- Siguiente etapa (voz coreana): https://huggingface.co/RetentionLabs/PolyPlex-16B-KE
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- Paper referenciado: arxiv:2602.06053
+- Paper referenciado: arxiv:2505.09388

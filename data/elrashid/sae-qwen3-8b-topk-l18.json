@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/sae-qwen3-8b-topk-l18 · Hugging Face",
-      "url": "https://huggingface.co/elrashid/sae-qwen3-8b-topk-l18",
-      "snippet": "A TopK sparse autoencoder for Qwen/Qwen3-8B, residual-stream layer 18 (d_in=4096, d_sae=65536, k=64, FVU=0.4224). Trained with the v2 recipe (BOS-drop + per-dim standardization) for The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence (M. Elrashid, BUiD)."
-    },
-    {
-      "title": "elrashid/sae-qwen3-8b-topk-l18 at main - Hugging Face",
-      "url": "https://huggingface.co/elrashid/sae-qwen3-8b-topk-l18/tree/main",
-      "snippet": "elrashid / sae-qwen3-8b-topk-l18 like 0 sparse-autoencoder interpretability mechanistic-interpretability quantization safety License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    }
-  ]
+  "sources": []
 }

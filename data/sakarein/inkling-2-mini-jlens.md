@@ -2,84 +2,84 @@
 
 ## Resumen
 
-Inkling 2 Mini J-lens es un artefacto de investigación publicado por el usuario Sakarein en Hugging Face. No se trata de un modelo de lenguaje en sentido estricto, sino de un conjunto de cuatro matrices de lente jacobiana (Jacobian lens) calculadas para el modelo `thinkingmachines/Inkling-2-Mini`, desarrollado por Thinking Machines. El paquete se creó para participar en el NDIF Looped Lens Challenge, un certamen centrado en interpretabilidad de modelos con capas repetidas.
+Sakarein/inkling-2-mini-jlens no es un modelo de lenguaje, sino un conjunto de matrices de una "lente jacobiana" (Jacobian lens) calculadas sobre el modelo `thinkingmachines/Inkling-2-Mini`. Las matrices permiten proyectar el estado oculto intermedio de una visita concreta de capa directamente al espacio de logits del modelo, lo que sirve para interpretar qué token predice el modelo en cada punto de su cómputo interno.
 
-El fichero `jlens_run_B_v35_v36_v44_v45.safetensors` contiene cuatro matrices float32 de forma (2304, 2304), asociadas a cuatro visitas de capa concretas (35, 36, 44 y 45) del modelo base. Cada matriz permite aproximar de forma lineal el efecto que tiene el estado oculto de entrada a una visita sobre la salida del mix final del modelo, proyectándolo después con el `lm_head` para obtener logits.
+El paquete se publicó para el NDIF Looped Lens Challenge y contiene dos ficheros safetensors en float32 con matrices de 2304x2304, correspondientes a distintos puntos de visita de capa (layer visits) del modelo base. El interés es fundamentalmente de interpretabilidad mecanística: permite estudiar modelos con arquitectura "looped" (capas repetidas), donde un mismo token atraviesa 48 visitas de capa aunque el modelo tenga solo 24 capas.
 
-La relevancia de este artefacto es acotada: sirve para estudiar cómo fluye la información a través de un transformer con capas repetidas (loop), y solo tiene sentido en combinación con el modelo Inkling 2 Mini. No es desplegable de forma autónoma ni sustituye al modelo base.
+El repositorio ocupa 0,3 GB, no declara licencia, idiomas ni pipeline, y no tiene descargas ni likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Matrices de lente jacobiana (no es un modelo; artefacto de interpretabilidad para un transformer con capas repetidas) |
-| Parámetros totales | no disponible (el artefacto contiene 4 matrices de 2304 x 2304 en float32) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en float32) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | No es un modelo; son matrices lineales (lente jacobiana) aplicadas sobre el modelo base `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | 4 matrices de 2304x2304 en float32 (fichero de 4 visitas) y 9 matrices de 2304x2304 en float32 (fichero de 9 visitas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo base) |
+| Tipos de cuantizacion | No disponible; los pesos se publican en float32 |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo; ajusta cuatro matrices `M` de 2304 x 2304 que aproximan la media del jacobiano `d y / d h`, donde `y` es la salida del mix final del modelo (el vector previo a la normalización final) y `h` es el estado que entra en una visita de capa concreta. La media se calcula sobre 256 secuencias de WikiText-103 (split de entrenamiento, 128 tokens cada una) y sobre las posiciones 16 a 126 de cada secuencia. El gradiente en una posición agrega los efectos sobre `y` en todas las posiciones conservadas iguales o posteriores a ella.
+Las matrices son promedios de la matriz jacobiana `dy/dh`, donde `y` es la salida de la mezcla final del modelo base (el vector previo a la normalización final) y `h` es el estado que entra en una visita de capa concreta. El promedio se calcula sobre 256 secuencias de WikiText-103 (split de entrenamiento, 128 tokens cada una) y sobre las posiciones 16 a 126 de cada secuencia. El gradiente en una posición suma los efectos sobre `y` en todas las posiciones conservadas iguales o posteriores, siguiendo el código de J++ lens (`safety-research/jpp_lens`).
 
-El estimador sigue el código J++ lens del repositorio `safety-research/jpp_lens`. La "Run B" aplica reglas de detach: se tratan como constantes el factor de escala de cada RMS norm, los pesos softmax de cada mix, las compuertas de mensaje (message gates), los pesos del router y las compuertas de salida de atención; además, el producto dentro de la activación de expertos recibe la mitad del gradiente. El modelo base se ejecutó en bfloat16.
+La variante "run B" aplica reglas de detach: los factores de escala de cada RMS norm, los pesos de softmax de cada mezcla, las puertas de mensaje, los pesos del router y las puertas de salida de atención se tratan como constantes, y el producto dentro de la activación de expertos recibe la mitad del gradiente. El modelo base se ejecutó en bfloat16.
 
-El modelo base Inkling 2 Mini tiene 24 capas, y las capas 6 a 17 se ejecutan tres veces, de modo que un token atraviesa 48 visitas de capa (0 a 47). Las matrices publicadas corresponden a las visitas 35, 36, 44 y 45, que leen respectivamente: salida de la capa 10 en la tercera pasada, salida de la capa 11 en la tercera pasada, salida de la capa 19 y salida de la capa 20.
+El modelo base tiene 24 capas, con las capas 6 a 17 ejecutándose tres veces, de modo que un token atraviesa 48 visitas de capa (0 a 47). El estado que entra en la visita `v` es la salida de la aplicación de capa anterior.
 
 ## Capacidades
 
-- Proyección lineal del estado oculto de una visita de capa hacia el espacio de logits del modelo base mediante `lm_head(norm(M @ h))`.
-- Lectura aproximada de la contribución de capas intermedias (visitas 35, 36, 44 y 45) a la predicción final.
-- Análisis de flujo de información en arquitecturas con capas repetidas (looped transformers).
-- Soporte para experimentos de interpretabilidad mecanística sobre el modelo Inkling 2 Mini.
-- No soporta generación de texto, tool calling, agentes, visión ni capacidades multilingües por sí mismo.
-- No incluye modo thinking ni ninguna capacidad de inferencia autónoma.
+- Proyección de estados ocultos intermedios a logits: para un estado `h` que entra en una visita y la matriz `M` de esa visita, se calcula `logits = lm_head(norm(M @ h))`, donde `norm` es la normalización final del modelo y `lm_head` su unembedding.
+- Cobertura de visitas: el fichero de 4 matrices cubre las visitas 35, 36, 44 y 45; el de 9 matrices cubre las visitas 32, 34, 36, 42, 43, 44, 45, 46 y 47.
+- Correspondencia con el modelo base: la visita 35 lee la salida de la capa 10 en la tercera pasada; la 36 la capa 11 en la tercera pasada; la 44 la capa 19; la 45 la capa 20; la 32 la capa 7 en la tercera pasada; la 34 la capa 9 en la tercera pasada; la 42 la capa 17 en la tercera pasada; la 43 la capa 18; la 46 la capa 21; la 47 la capa 22.
+- No es un modelo generativo: no tiene capacidades de generación de texto, tool calling, agentes ni multilingüismo propias.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanística: aplicar las matrices para aproximar qué información de una visita intermedia llega al `lm_head`, sin necesidad de ejecutar el modelo completo hasta el final.
-- Análisis de capas repetidas: estudiar cómo las pasadas segunda y tercera de las capas 6 a 17 (visitas 35 y 36) transforman las representaciones, comparando con las visitas 44 y 45 de la pasada única.
-- Reproducción del NDIF Looped Lens Challenge: usar el fichero como entrega de referencia o como base para comparar estimadores de lente jacobiana.
-- Diagnóstico de atención y routing: al fijar como constantes las compuertas y pesos del router en la Run B, permite aislar el efecto de las rutas de expertos en la salida final.
-- Docencia y divulgación: ilustrar con matrices concretas cómo se construye una lente jacobiana y qué significa promediar el jacobiano sobre un corpus.
-- Validación de pipelines de gradientes: servir de test para verificar implementaciones propias del estimador J++ lens contra un resultado publicado.
+- Interpretabilidad mecanística de modelos looped: aplicar `M` a estados intermedios capturados en las visitas cubiertas para observar qué token predice el modelo en cada punto del cómputo, lo que permite estudiar cómo se refina la predicción a lo largo de las tres pasadas de las capas 6 a 17.
+- Análisis de trayectorias de razonamiento interno: comparar los logits proyectados en visitas tempranas (32, 34) frente a visitas tardías (46, 47) para detectar en qué momento el modelo "decide" el siguiente token.
+- Investigación de circuitos: usar las matrices como aproximación lineal del efecto de una perturbación en una visita sobre la salida final, útil para atribución y localización de componentes.
+- Evaluación de la fidelidad de la lente jacobiana: reproducir el ajuste descrito (WikiText-103, 256 secuencias, posiciones 16 a 126) y comparar con la implementación de referencia `jpp_lens`.
+- Participación en el NDIF Looped Lens Challenge: el paquete está pensado explícitamente para esa competición, de modo que sirve como envío o como referencia para otros participantes.
+- Docencia y divulgación sobre interpretabilidad: ilustrar con un caso real cómo se construye una lente jacobiana promedio y qué significa tratar ciertos parámetros como constantes (run B).
+- Depuración de comportamiento del modelo base: inspeccionar qué información está disponible en capas concretas antes de diseñar intervenciones o ediciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El artefacto ocupa aproximadamente 0,1 GB (cuatro matrices float32 de 2304 x 2304, unos 21 MB cada una).
-- Para usar las matrices es necesario cargar el modelo base `thinkingmachines/Inkling-2-Mini` y su `lm_head` y norm final; los requisitos de VRAM dependen de ese modelo, no disponibles en la información proporcionada.
-- No cabe esperar inferencia autónoma: el artefacto solo se emplea junto al modelo base.
-- Opciones de despliegue: carga directa con `safetensors` en PyTorch; no aplica vLLM, llama.cpp, Ollama ni TGI para estas matrices.
-- Latencia y throughput: no disponibles; la operación principal es un producto matriz-vector de 2304 x 2304 por visita.
+- VRAM estimada para inferencia: las matrices son pequeñas (4 o 9 matrices de 2304x2304 en float32, aproximadamente 85 MB y 191 MB respectivamente); el requisito real lo marca el modelo base `thinkingmachines/Inkling-2-Mini`, cuyo tamaño no está disponible en la información proporcionada.
+- GPU recomendadas: no disponible; depende del modelo base. Para aplicar únicamente las matrices basta con CPU o una GPU consumer con unos pocos cientos de MB libres.
+- Cabe en consumer GPU: sí para las matrices; para el modelo base no se dispone de datos.
+- Opciones de despliegue: carga directa con `safetensors` (Python) y aplicación mediante producto matricial; no se indica integración con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelo base | Matrices | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sakarein/inkling-2-mini-jlens | thinkingmachines/Inkling-2-Mini | 4 (visitas 35, 36, 44, 45) | safetensors float32 | no disponible | Hugging Face |
-| safety-research/jpp_lens (código) | Genérico | Estimador J++ | Código Python | no disponible | GitHub |
-| Otras lentes jacobianas del NDIF Looped Lens Challenge | Distintos modelos | no disponible | no disponible | no disponible | no disponible |
+| Sakarein/inkling-2-mini-jlens | Matrices de lente jacobiana | 4 o 9 matrices 2304x2304 float32 | No aplica | No disponible | Hugging Face, 0 descargas |
+| `thinkingmachines/Inkling-2-Mini` | Modelo base (24 capas, looped) | No disponible | No disponible | No disponible | Hugging Face |
+| `safety-research/jpp_lens` | Código de referencia de la lente J++ | No aplica | No aplica | No disponible | GitHub |
+
+No se dispone de información sobre otros paquetes de lentes jacobianas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts.
-- Solo cubre cuatro visitas de capa (35, 36, 44 y 45); no ofrece una lente completa para las 48 visitas.
-- La aproximación es lineal y promediada sobre WikiText-103; puede no capturar comportamientos no lineales ni dominios distintos.
-- La Run B introduce reglas de detach que simplifican el jacobiano real; los resultados son una aproximación, no el jacobiano exacto.
-- Depende de la versión exacta del modelo base Inkling 2 Mini; cambios en el modelo invalidan las matrices.
-- Licencia no disponible: verificar condiciones antes de cualquier uso, incluido el comercial.
-- Sin datos de sesgos, alucinación o rendimiento multilingüe porque el artefacto no realiza inferencia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin garantías de mantenimiento.
+- No es un modelo de lenguaje: no debe usarse para generación, clasificación ni tareas de NLP; solo tiene sentido junto al modelo base `thinkingmachines/Inkling-2-Mini`.
+- Las matrices son promedios sobre un corpus concreto (WikiText-103, 256 secuencias de 128 tokens, posiciones 16 a 126); su fidelidad fuera de esa distribución no está garantizada.
+- La variante "run B" trata como constantes varios parámetros (escalas de RMS norm, pesos de softmax, puertas de mensaje, pesos del router, puertas de salida de atención) y aplica medio gradiente en la activación de expertos, lo que introduce sesgo respecto al jacobiano exacto.
+- Cobertura parcial: solo se publican 10 visitas distintas (32, 34, 35, 36, 42, 43, 44, 45, 46, 47) de las 48 totales; las visitas 0 a 31 y 37 a 41 no están cubiertas.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- El repositorio no declara idiomas, pipeline ni metadatos de evaluación; no hay descargas ni likes que permitan inferir validación externa.
+- El tamaño del modelo base y sus requisitos de hardware no se detallan, por lo que no se puede planificar el despliegue completo solo con esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sakarein/inkling-2-mini-jlens
+- Repositorio en Hugging Face: https://huggingface.co/Sakarein/inkling-2-mini-jlens
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Código J++ lens: https://github.com/safety-research/jpp_lens
+- Código de referencia de la lente J++: https://github.com/safety-research/jpp_lens

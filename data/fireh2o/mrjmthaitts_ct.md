@@ -2,117 +2,101 @@
 
 ## Resumen
 
-MrJMThaiTTS_CT es un modelo de síntesis de voz (text-to-speech) para tailandés desarrollado por FireH2O, un fine-tune del modelo Kyutai Pocket TTS. Su particularidad es que está diseñado para ejecutarse en tiempo real sobre CPU, sin necesidad de tarjeta gráfica, manteniendo capacidad de clonación de voz a partir de un clip de referencia corto. El modelo lee fonemas en IPA con tonos, no escritura tailandesa directamente; el front-end que convierte el texto a fonemas se incluye en el repositorio bajo `frontend/`.
+MrJMThaiTTS_CT es un modelo de síntesis de voz (text-to-speech) en tailandés desarrollado por FireH2O, publicado en Hugging Face bajo el identificador `FireH2O/MrJMThaiTTS_CT`. Se trata de un ajuste fino en tailandés de Kyutai Pocket TTS, un modelo de 6 capas destilado durante 200.000 pasos a partir de un profesor tailandés de 24 capas. El modelo lee fonemas en IPA con tonos, no escritura tailandesa directamente, y el front-end que convierte texto tailandés en fonemas se incluye en el repositorio (`frontend/`).
 
-Técnicamente es un modelo compacto: 105.930.434 parámetros totales, un checkpoint de 424 MB en `model.safetensors`, destilado durante 200.000 pasos desde un modelo profesor tailandés de 24 capas hasta una arquitectura de 6 capas. El repositorio completo ocupa 0,6 GB e incluye el código de inferencia (`ct.py`), el front-end de normalización de texto y un motor de síntesis (`engine/`).
+Su principal propuesta de valor es la clonación de voz en tiempo real sobre CPU, sin necesidad de tarjeta gráfica: con unos 2,1 GB de RAM pico y un factor de tiempo real (RTF) de aproximadamente 0,29, puede generar 4 segundos de habla en unos 1,2 segundos. El repositorio ocupa 0,6 GB y el archivo de pesos `model.safetensors` pesa 424 MB, con 105.930.434 parámetros totales según los metadatos del Hub.
 
-Su relevancia radica en la combinación de tasas de error de lectura bajas (4,9 % sobre 1.000 clips de Common Voice Thai, según la model card) con un coste computacional muy reducido: 2,1 GB de RAM en pico, alrededor de 1,2 s para generar 4 s de audio (RTF 0,29) y carga del modelo en 6,5 s. Está pensado para despliegues en dispositivos sin GPU, incluidos móviles mediante su variante reducida de 6,6M parámetros.
+Es relevante ahora porque demuestra que la clonación de voz de calidad aceptable en tailandés puede ejecutarse en hardware modesto (incluso en móviles con la versión reducida de 6,6 M de parámetros), y porque publica una evaluación comparativa frente a alternativas como ThonburianTTS, Meta MMS-TTS Thai y Wayu-Paxa-TTS-Edge con métricas concretas de error de lectura y similitud de voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer destilado de 6 capas (base: Kyutai Pocket TTS) |
-| Parametros totales | 105.930.434 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit durante la carga (comportamiento por defecto de `ct.py`); 16-bit en la variante de 7M |
-| Idiomas soportados | tailandés (th) |
-| Licencia | CC BY-SA 4.0 (pesos); código de ejecución con todos los derechos reservados (`CODE_LICENSE`) |
-| Formato de pesos | safetensors |
-| Entrada | fonemas IPA con tonos (no texto tailandés directo) |
-| Frecuencia de muestreo | no disponible |
-| Tamano del checkpoint | 424 MB (`model.safetensors`) |
-| Tamano del repositorio | 0,6 GB |
-| Modelo base | kyutai/pocket-tts |
-| Libreria | pocket-tts |
-| Acceso | repositorio con gate (aceptación de reglas de uso) |
+| Arquitectura | Modelo de 6 capas destilado de un profesor tailandés de 24 capas (familia Kyutai Pocket TTS); no se detalla el tipo exacto de bloque en la información disponible |
+| Parametros totales | 105.930.434 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Carga en 8 bits durante la inferencia (según el código de ejemplo); no se enumeran otros formatos |
+| Idiomas soportados | Tailandés (th) |
+| Licencia | CC BY-SA 4.0 para los archivos del modelo; el código de ejecución tiene todos los derechos reservados (`CODE_LICENSE`) |
+| Formato de pesos | safetensors (`model.safetensors`, 424 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune tailandés de Kyutai Pocket TTS, una arquitectura transformer compacta de 6 capas. Según la model card, se destiló durante 200.000 pasos desde un modelo profesor tailandés de 24 capas, lo que explica la reducción de tamaño manteniendo una precisión de lectura competitiva. El checkpoint final tiene el mismo tamaño y forma que el medido en el paso 147.500.
+MrJMThaiTTS_CT es un ajuste fino tailandés de Kyutai Pocket TTS. El modelo base es una arquitectura de 6 capas que fue destilada durante 200.000 pasos a partir de un profesor tailandés de 24 capas. El modelo no procesa directamente la escritura tailandesa: opera sobre fonemas en IPA con tonos, y el front-end incluido en `frontend/` se encarga de la normalización y conversión del texto tailandés a esa representación fonética.
 
-Los datos de entrenamiento provienen de tres conjuntos indicados en las etiquetas del repositorio: `pythainlp/som_tts_dataset`, `CMKL/Porjai-Thai-voice-dataset-central` y `airesearch/thai-ser`. No se detalla en la información disponible el número total de horas de audio, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La innovación principal es la destilación agresiva (24 a 6 capas) orientada a inferencia en CPU en tiempo real, junto con un front-end de normalización de texto tailandés que genera fonemas IPA con marcas de tono.
+Los datos de entrenamiento citados en la model card incluyen los conjuntos `pythainlp/som_tts_dataset`, `CMKL/Porjai-Thai-voice-dataset-central` y `airesearch/thai-ser`. No se especifica el número total de tokens ni la composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO. La innovación destacable es la eficiencia: el modelo está diseñado para clonar una voz a partir de un clip de referencia de 5 a 10 segundos y sintetizar en tiempo real sobre CPU, con un pico de 2,1 GB de RAM y un RTF de 0,29 medido en un Ryzen 5 3600.
 
 ## Capacidades
 
-- Síntesis de voz en tailandés a partir de texto, con conversión interna de texto a fonemas IPA con tonos.
-- Clonación de voz zero-shot a partir de un clip de referencia de 5 a 10 segundos de habla limpia de un solo hablante.
-- Ejecución en tiempo real sobre CPU sin GPU (RTF 0,29 con voz precargada).
-- Guardado de voces clonadas como voicepacks (`.safetensors`) para carga rápida posterior.
-- Procesamiento por lotes de múltiples líneas con una sola carga del modelo en memoria.
-- División automática de texto en frases de hasta 160 caracteres para mitigar cortes prematuros.
-- Pronunciación de palabras en inglés dentro de texto tailandés con acento tailandés.
-- No soporta tool calling, function calling, razonamiento multi-paso ni visión; es exclusivamente un modelo TTS.
+- Síntesis de voz en tailandés a partir de texto, con conversión de texto a fonemas IPA con tonos mediante el front-end incluido.
+- Clonación de voz a partir de un clip de referencia de 5 a 10 segundos de un solo hablante.
+- Ejecución en tiempo real sobre CPU sin tarjeta gráfica (RTF 0,29 con voz cargada).
+- Guardado de voces clonadas en formato `.safetensors` mediante `voices/voicepack.py` para carga rápida.
+- Procesamiento por lotes de múltiples líneas en una misma sesión de Python, cargando el modelo una sola vez.
+- División automática de texto en frases (máximo 160 caracteres) en `ct.py` para mitigar cortes prematuros en líneas largas.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es un modelo exclusivamente de texto a voz.
 
 ## Casos de uso
 
-- Lectura de contenidos en aplicaciones móviles: la variante de 7M (13,3 MB a 16 bits) y el modelo completo permiten síntesis local en dispositivos sin conexión, útil para lectores de noticias o accesibilidad.
-- Asistentes de voz embebidos: con 2,1 GB de RAM en pico y 2 hilos de CPU suficientes, se puede integrar en sistemas de atención telefónica o kioscos sin infraestructura GPU.
-- Generación de audiolibros y pódcast en tailandés: la clonación de voz permite mantener una voz consistente a lo largo de capítulos largos dividiendo el texto en frases.
-- Doblaje y localización de contenido: a partir de un clip de referencia del hablante original se puede generar una pista de voz sintética en tailandés para vídeos o cursos.
-- Pruebas de accesibilidad y prototipado de interfaces de voz: el bajo coste de carga (6,5 s) y la inferencia rápida facilitan iterar sobre guiones y voces en entornos de desarrollo sin GPU.
-- Investigación en TTS de bajos recursos: sirve como línea base reproducible para comparar técnicas de destilación o front-ends fonéticos en tailandés.
-- Generación de avisos y mensajes dinámicos: precios, nombres y cifras se normalizan en el front-end (`ราคา 1,250 บาท` como ejemplo de la model card), adecuado para sistemas de megafonía o notificaciones automatizadas.
+- Atención al cliente automatizada en tailandés: el modelo puede generar respuestas habladas con una voz consistente clonada de un locutor autorizado, ejecutándose en servidores sin GPU y con un consumo de RAM de unos 2,1 GB, lo que reduce costes de infraestructura frente a soluciones que requieren GPU.
+- Audiolibros y contenido educativo: con un clip de referencia de 5 a 10 segundos de un narrador con consentimiento, se puede sintetizar texto largo dividido en frases de hasta 160 caracteres, manteniendo la voz del narrador en todo el contenido.
+- Sistemas de accesibilidad para personas con discapacidad visual: integración en lectores de pantalla en tailandés que funcionen en dispositivos de gama baja o móviles (usando la versión de 6,6 M de parámetros, 13,3 MB a 16 bits).
+- Locuciones para vídeo y publicidad: generación rápida de voces en off en tailandés con una voz de marca clonada, aprovechando la velocidad de síntesis (1,2 s para 4 s de audio) para iterar guiones.
+- Prototipado de asistentes de voz en tailandés: el modelo permite a desarrolladores probar pipelines de voz a texto y texto a voz en local sin GPU, con carga del modelo en 6,5 s y ejecución en 2 hilos de CPU.
+- Generación de avisos y notificaciones habladas: integración en sistemas de megafonía o aplicaciones de mensajería que conviertan texto en audio en tiempo real, con la advertencia de revisar la salida cuando cada palabra sea crítica por el riesgo de corte prematuro en líneas largas.
+- Investigación en TTS tailandés: sirve como línea base reproducible y ligera para comparar técnicas de destilación y clonación de voz, dado que el autor publica métricas de error de lectura y similitud de voz frente a otros sistemas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (16 de noviembre de 2026), medidos como error de lectura sobre 1.000 clips de Common Voice Thai:
+Los resultados publicados en la model card (fecha de pruebas: 2026-11-16) se basan en 1.000 clips de Common Voice Thai para el error de lectura y en muestras de voz cortas (3,4 s de media) de hablantes no vistos para la similitud de voz.
 
 | Modelo | Error de lectura (%) | Similitud de voz | Notas |
 |---|---|---|---|
-| MrJMThaiTTS_CT | 4,9 | 0,37 | CPU en tiempo real |
-| MrJMThaiTTS_CT-7M | 4,0 / 4,4 (dos ejecuciones) | no disponible | Versión reducida |
-| Wayu-Paxa-TTS-Edge | 4,9 | no disponible | Voces fijas |
+| MrJMThaiTTS_CT | 4,9 | 0,37 | Clonación en CPU en tiempo real |
+| MrJMThaiTTS_CT-7M | 4,0 y 4,4 (dos ejecuciones) | No disponible | Versión reducida, 6,6 M de parámetros |
 | ThonburianTTS | 6,1 | 0,53 | Ejecutado en GPU |
-| MrJMThaiTTS (anterior) | 12,1 | no disponible | — |
-| Meta MMS-TTS Thai | 12,5 | no disponible | — |
-| Grabaciones humanas | 2,8 | 0,64 | Referencia con el mismo juez |
+| MrJMThaiTTS (versión previa) | 12,1 | No disponible | No disponible |
+| Meta MMS-TTS Thai | 12,5 | No disponible | No disponible |
+| Wayu-Paxa-TTS-Edge | 4,9 | No disponible | Voces fijas |
+| Grabaciones humanas (referencia) | 2,8 | 0,64 | Juez con el mismo criterio |
 
-El paper de JaiTTS reporta errores de lectura de 1,9 % a 3,1 % sobre su propia selección de clips de Common Voice, con modelos de mayor tamaño que requieren GPU. JaiTTS, Qwen3-TTS y Kaitom Voice no fueron evaluados en esta prueba.
-
-Rendimiento medido en un Ryzen 5 3600 sin GPU:
-
-| Metrica | Valor |
-|---|---|
-| RTF (con voz cargada) | 0,29 (1,2 s para 4 s de audio) |
-| RAM en pico | 2,1 GB |
-| Hilos de CPU | 2 suficientes; 4 y 8 no mejoran |
-| Tiempo de carga | 6,5 s |
-| GPU | no necesaria |
+No se probaron JaiTTS, Qwen3-TTS ni Kaitom Voice en esta evaluación; el paper de JaiTTS reporta errores de lectura de 1,9 % a 3,1 % en su propia muestra de Common Voice, con modelos más grandes que requieren GPU.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para CPU. En GPU no se han publicado mediciones.
-- RAM: 2,1 GB en pico durante la síntesis.
-- CPU: 2 hilos suficientes; medido en Ryzen 5 3600. No se probaron otras CPU.
-- GPU recomendadas: ninguna necesaria. ThonburianTTS, el competidor con mejor similitud de voz, sí requiere GPU.
-- Consumer GPU: irrelevante para este modelo; su ventaja es funcionar sin GPU.
-- Despliegue: script `ct.py` incluido, motor `engine/` y front-end `frontend/`. Requiere Python 3.10 o superior y PyTorch en build CPU (`pip install torch --index-url https://download.pytorch.org/whl/cpu`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF 0,29 con voz precargada; carga inicial de 6,5 s. El espacio en disco estimado para el software circundante (PyTorch CPU y front-end) es de aproximadamente 1 GB.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecutarse en CPU sin tarjeta gráfica.
+- RAM: 2,1 GB de pico durante la síntesis, medido en un Ryzen 5 3600.
+- CPU: 2 hilos son suficientes; 4 y 8 hilos no fueron más rápidos en las pruebas del autor.
+- GPU recomendadas: ninguna; no se reportan requisitos de GPU. El modelo base Kyutai Pocket TTS está orientado a CPU.
+- Cabe en hardware de consumo: sí, en cualquier CPU moderna con al menos 2 GB de RAM libre; la versión de 6,6 M de parámetros (13,3 MB a 16 bits) está pensada para móviles y máquinas pequeñas.
+- Opciones de despliegue: el repositorio incluye `ct.py` y el motor `engine/engine.py` con la librería `pocket-tts`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
+- Latencia y throughput: aproximadamente 1,2 s para 4 s de habla (RTF 0,29) con la voz ya cargada; carga del modelo en 6,5 s; archivo del modelo de 424 MB. Estas cifras se midieron en el paso de entrenamiento 147.500; el modelo final tiene el mismo tamaño y forma.
+- Almacenamiento: el repositorio ocupa 0,6 GB; el software circundante (PyTorch para CPU y el front-end) se estima en unos 1 GB, aunque no se midió.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Error de lectura | Similitud de voz | Licencia | Hardware |
+| Modelo | Parámetros | Contexto | Error de lectura (%) | Similitud de voz | Licencia | Hardware |
 |---|---|---|---|---|---|---|
-| MrJMThaiTTS_CT | 105,9M | no disponible | 4,9 % | 0,37 | CC BY-SA 4.0 | CPU |
-| MrJMThaiTTS_CT-7M | 6,6M | no disponible | 4,0–4,4 % | no disponible | CC BY-SA 4.0 | CPU / movil |
-| ThonburianTTS | no disponible | no disponible | 6,1 % | 0,53 | no disponible | GPU |
-| Wayu-Paxa-TTS-Edge | no disponible | no disponible | 4,9 % | no disponible | no disponible | no disponible (voces fijas) |
-| Meta MMS-TTS Thai | no disponible | no disponible | 12,5 % | no disponible | no disponible | no disponible |
-| JaiTTS (paper) | mayor que CT | no disponible | 1,9–3,1 % | no disponible | no disponible | GPU |
+| MrJMThaiTTS_CT | 105,9 M | No disponible | 4,9 | 0,37 | CC BY-SA 4.0 | CPU |
+| MrJMThaiTTS_CT-7M | 6,6 M | No disponible | 4,0-4,4 | No disponible | No disponible en la información | CPU / móvil |
+| ThonburianTTS | No disponible | No disponible | 6,1 | 0,53 | No disponible en la información | GPU |
+| Meta MMS-TTS Thai | No disponible | No disponible | 12,5 | No disponible | No disponible en la información | No disponible |
+| Wayu-Paxa-TTS-Edge | No disponible | No disponible | 4,9 | No disponible | No disponible en la información | Voces fijas |
+| JaiTTS | No disponible (modelos más grandes) | No disponible | 1,9-3,1 (según su paper) | No disponible | No disponible en la información | GPU |
+| Qwen3-TTS | No disponible | No disponible | No probado en esta evaluación | No disponible | No disponible en la información | No disponible |
+| Kaitom Voice | No disponible | No disponible | No probado en esta evaluación | No disponible | No disponible en la información | No disponible |
 
 ## Limitaciones y advertencias
 
-- A veces se detiene antes del final de una línea larga: en una de cada cinco ejecuciones de una línea de 70 caracteres faltó la última frase. `ct.py` divide el texto en frases de hasta 160 caracteres, pero conviene verificar la salida cuando cada palabra importe.
-- La similitud de voz es notablemente inferior a la precisión de lectura (0,37 frente a 0,53 de ThonburianTTS y 0,64 de grabaciones humanas), sobre todo con clips de referencia de pocos segundos de hablantes no vistos en entrenamiento.
+- A veces se detiene antes del final de una línea larga: en una de cada cinco ejecuciones de una línea de 70 caracteres faltó la última frase. `ct.py` divide el texto en frases de hasta 160 caracteres para mitigar el problema, pero conviene revisar la salida cuando cada palabra sea crítica.
+- La similitud de voz es más débil que la precisión de lectura, especialmente con clips de referencia de pocos segundos y de hablantes distintos a los del entrenamiento (0,37 frente a 0,53 de ThonburianTTS y 0,64 de grabaciones humanas).
 - La salida varía ligeramente entre ejecuciones porque el modelo muestrea.
-- Solo tailandés; las palabras en inglés se pronuncian con acento tailandés.
-- Licencia CC BY-SA 4.0 para los pesos: obliga a compartir bajo la misma licencia las obras derivadas y exige atribución. El código de ejecución tiene todos los derechos reservados, lo que puede limitar su uso comercial sin permiso del autor.
-- El repositorio tiene un gate de acceso: es necesario aceptar reglas de uso que prohíben clonar voces sin consentimiento explícito, usar la salida para engañar o para fines ilegales, abusivos o que invadan la privacidad.
-- Riesgo de alucinación acústica: no se documenta explícitamente, pero como modelo generativo muestreado puede producir pronunciaciones erróneas en texto no visto, especialmente con números, siglas o préstamos.
-- Sesgos: no se han publicado análisis de sesgo por género, edad o dialecto. El rendimiento puede degradarse con acentos regionales o voces alejadas de los hablantes de entrenamiento.
-- Solo se probó en una CPU (Ryzen 5 3600); el rendimiento en otros procesadores, especialmente móviles, no está medido.
+- Solo tailandés: las palabras en inglés dentro de texto tailandés se leen con acento tailandés.
+- Licencia CC BY-SA 4.0 para los archivos del modelo, con obligación de compartir bajo la misma licencia las obras derivadas; el código de ejecución tiene todos los derechos reservados, lo que puede restringir su uso en productos comerciales.
+- Acceso restringido: la descarga requiere aceptar unas reglas de uso que prohíben clonar voces sin consentimiento explícito y legal del hablante, usar la salida para engañar y cualquier uso ilegal, abusivo, acosador o invasivo de la privacidad.
+- Riesgo de alucinación en el sentido de errores de pronunciación o de omisión de frases; no es un modelo de razonamiento, por lo que no se aplican riesgos de generación de contenido factual incorrecto más allá de la fidelidad de la lectura.
+- No se han publicado datos sobre sesgos del modelo, ni sobre el número de tokens de entrenamiento, ni sobre el contexto máximo de entrada.
 
 ## Enlaces
 

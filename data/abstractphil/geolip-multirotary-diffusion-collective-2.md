@@ -2,79 +2,104 @@
 
 ## Resumen
 
-`geolip-multirotary-diffusion-collective-2` es un repositorio de resultados experimentales de difusion modular publicado por el usuario AbstractPhil en Hugging Face. No se trata de un modelo entrenado con pesos listos para inferencia en el sentido habitual, sino de una continuacion de un repositorio anterior (`geolip-multirotary-diffusion-collective`) que alcanzo el limite de ficheros permitido por la plataforma. Los nuevos resultados del programa de difusion modular se alojan aqui, manteniendo la misma estructura de carpetas (`modular_diffusion/capture/...`, `modular_diffusion/catalog/...`).
+`geolip-multirotary-diffusion-collective-2` es un repositorio de investigación alojado en Hugging Face por el usuario AbstractPhil, descrito por su propio autor como un registro de experimentos de difusión modular y no como un modelo publicado. Continúa el repositorio `geolip-multirotary-diffusion-collective`, que alcanzó el límite de número de ficheros permitido por el Hub, y almacena páginas de resultados, registros de ejecución, hojas de imágenes y pesos de ejecuciones experimentales.
 
-El codigo que genera cada carpeta esta disponible en el repositorio de GitHub `AbstractEyes/modular-diffusion`. Cada carpeta de ejecucion contiene su resultado (`result.json`, `result.md`), su log y, en el caso de los entrenamientos, sus pesos. El repositorio tiene un tamano de 0.0 GB en el momento de la consulta, lo que sugiere que los artefactos pueden no estar materializados o que la informacion de tamano no refleja el contenido real.
+El contenido técnico gira en torno a la descomposición del U-Net de Stable Diffusion 1.5 en tres partes reducidas, una por cada tramo del rango de ruido (inicio ruidoso, tramo medio y final limpio), así como a experimentos de condicionamiento con motores pequeños que no comparten pesos. El repositorio ocupa 73,6 GB e incluye pesos derivados de Stable Diffusion 1.5, pero no constituye una versión lista para producción ni una distribución con licencia declarada.
 
-No se dispone de informacion sobre arquitectura, parametros, contexto, licencia ni idiomas. La model card no describe un modelo concreto sino un contenedor de resultados de un programa de investigacion sobre difusion modular. Cualquier evaluacion de capacidades, rendimiento o despliegue resulta por tanto especulativa y se marca como no disponible en esta ficha.
+Su relevancia es exclusivamente investigadora: documenta resultados negativos y empates estadísticos sobre recetas de entrenamiento de partes del denoiser, lo que puede resultar útil para quienes estudian factorización de modelos de difusión, flow matching o arquitecturas modulares con mezcla de expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio agrupa resultados de difusion modular, sin arquitectura unica declarada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (la model card menciona pesos en las carpetas de entrenamiento, sin formato declarado) |
+| Arquitectura | Difusión (flow matching) sobre U-Net de Stable Diffusion 1.5, descompuesto en partes modulares; etiquetas del repositorio: mixture-of-experts, rotary-position-embedding |
+| Parametros totales | No disponible (no se declara un modelo único; el repo contiene múltiples ejecuciones y pesos parciales) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelo de difusión de imágenes, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible explícitamente; el repositorio contiene ficheros de pesos de ejecuciones de investigación y derivados del U-Net de Stable Diffusion 1.5 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe una arquitectura de modelo concreta. El repositorio se presenta como continuacion de un programa de "difusion modular" (`modular diffusion`), con resultados organizados en carpetas bajo `modular_diffusion/capture/` y `modular_diffusion/catalog/`. Cada ejecucion incluye un `result.json`, un `result.md`, un log y, cuando corresponde a un entrenamiento, los pesos asociados.
+El repositorio documenta experimentos de "difusión modular" en los que el U-Net de Stable Diffusion 1.5 se descompone en tres partes reducidas, cada una responsable de un tramo del rango de ruido. La carpeta `modular_diffusion/capture/three_band` contiene dos experimentos: entrenar la parte central durante 9.000 pasos en lugar de 3.000, y emplear una parte central más grande (que conserva el 89 % de los parámetros del modelo original frente al 61 % de la versión actual), entrenada 3.000 pasos. La receta de entrenamiento consiste en que la parte aprenda a igualar las respuestas del modelo original sobre imágenes reales con ruido añadido.
 
-No se especifican datos de entrenamiento, numero de tokens, composicion del dataset, ni tecnicas de alineacion como RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, mezcla de expertos, etc.). El codigo generador esta en `github.com/AbstractEyes/modular-diffusion`, que seria la fuente adecuada para conocer los detalles del metodo.
+Los resultados publicados indican que ninguno de los dos cambios mejora de forma significativa respecto a la parte actual: la diferencia en coincidencia de prompt (CLIP) es de -0,09 (error estándar 0,10) para el entrenamiento largo y de -0,18 (0,11) para la parte más grande, ambas dentro del margen de empate (0,196 de dispersión por semilla de ruido). Como techo de referencia, sustituir el tramo medio por el modelo original completo aporta +0,55 (0,11). En realismo de imagen (KID x 1000), las diferencias son +0,24 (0,47) y +0,21 (0,53), también empates. El autor concluye que, con esta receta, la parte central deja de mejorar tras 3.000 pasos y que el error propio de la parte no sirve como guía: en la parte grande el error sobre ejemplos retenidos aumentó (de 0,00091 a 0,00165) mientras las imágenes mejoraban.
+
+Otras carpetas documentan un banco de pruebas de condicionamiento (`addressed_collective`) con diez motores pequeños sin pesos compartidos (uno por cada una de nueve condiciones más una base) y una petición capaz de referenciar otra petición por su dirección, con 128 trabajos completados sin fallos; y una "pantalla de respuesta" (`response_screen`) que captura lo que Stable Diffusion 1.5 responde dentro de su denoiser y a su salida para las mismas imágenes con prompt vacío y con su pie de foto, capturada pero pendiente de análisis.
 
 ## Capacidades
 
-- No se declaran capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declara modo thinking, vision ni audio.
-- El repositorio contiene artefactos de experimentos de difusion modular (resultados, logs y pesos de entrenamiento), no una API de inferencia documentada.
+- Generación de imágenes por difusión, heredada de Stable Diffusion 1.5 en las partes que lo conservan.
+- Experimentos de factorización del denoiser por tramos de ruido (tres bandas).
+- Condicionamiento modular con múltiples motores independientes y direccionamiento entre peticiones.
+- Captura y análisis de respuestas internas del denoiser frente a la salida final.
+- No es un modelo de lenguaje: no hay generación de texto, código, matemáticas ni razonamiento multi-paso.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de pensamiento.
+- Capacidades multilingües: no disponibles (los prompts de imagen dependen del codificador de texto de Stable Diffusion 1.5, no declarado aquí).
 
 ## Casos de uso
 
-- Reproduccion de experimentos: un investigador puede clonar el repositorio de GitHub `AbstractEyes/modular-diffusion` y usar las carpetas de resultados (`result.json`, `result.md`, logs) para reproducir o auditar las ejecuciones del programa de difusion modular.
-- Analisis de trazas de entrenamiento: los logs y pesos de cada carpeta de entrenamiento permiten estudiar la evolucion de las ejecuciones sin necesidad de reentrenar desde cero.
-- Catalogacion de resultados: la estructura `modular_diffusion/catalog/` facilita indexar y comparar ejecuciones dentro de un pipeline de investigacion propio.
-- Extension del programa: al ser una continuacion del repositorio anterior, un equipo puede enlazar resultados antiguos y nuevos para construir un historico completo del proyecto.
-- Docencia y formacion: los ficheros `result.md` sirven como material de estudio de metodologia experimental en difusion, siempre que se acompanen del codigo del repositorio de GitHub.
-- Integracion en herramientas internas: los `result.json` pueden consumirse mediante scripts para generar informes automaticos o dashboards de seguimiento de experimentos.
-
-En ningun caso estos casos implican desplegar el repositorio como un modelo de lenguaje o de difusion listo para produccion, ya que no se documenta una interfaz de inferencia ni pesos utilizables de forma estandar.
+- Investigación sobre factorización de modelos de difusión: el repositorio sirve como referencia reproducible para estudiar si dividir el U-Net por tramos de ruido degrada la calidad y qué tramo concentra la pérdida, con métricas CLIP y KID ya calculadas.
+- Estudio de recetas de entrenamiento de submodelos: los resultados de empate tras 9.000 pasos frente a 3.000 permiten a un investigador evitar repetir barridos de hiperparámetros ya documentados.
+- Análisis de interpretabilidad del denoiser: la pantalla de respuesta captura activaciones internas y salidas para el mismo estímulo con prompt vacío y con pie de foto, útil para estudiar sesgo de condicionamiento textual.
+- Experimentos de condicionamiento multi-motor: el banco `addressed_collective` permite probar composición de condiciones mediante motores sin pesos compartidos y referencias por dirección entre peticiones.
+- Reproducción de experimentos: el código que genera cada carpeta está publicado en el repositorio `AbstractEyes/modular-diffusion` (paquete `geolip.modular_diffusion`), lo que facilita replicar las ejecuciones.
+- Docencia y divulgación sobre métricas de evaluación en difusión: los datos de CLIP prompt match, KID y dispersión por semilla de ruido sirven como ejemplo práctico de cómo interpretar empates estadísticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados son comparativas internas del ensamblaje de tres bandas frente a la versión actual, sobre 500 prompts:
+
+| Configuración del tramo medio | Coincidencia de prompt (CLIP) menos el ensamblaje actual | Realismo (KID x 1000) menos el ensamblaje actual |
+|---|---|---|
+| Parte actual, 3.000 pasos | 0 | 0 |
+| La misma parte, 9.000 pasos | -0,09 (error estándar 0,10): empate | +0,24 (0,47): empate |
+| Parte más grande, 3.000 pasos | -0,18 (0,11): empate | +0,21 (0,53): empate |
+| Modelo original en el tramo medio (techo) | +0,55 (0,11) | No disponible |
+
+Se considera empate una diferencia dentro de la dispersión de una semilla de ruido (0,196) o dentro de dos veces su error estándar. En KID, un valor menor indica mayor realismo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no declararse un modelo concreto ni pesos en formato estandar.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no documenta servidor de inferencia.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 73,6 GB en total, pero contiene múltiples ejecuciones, capturas y pesos parciales, no un único modelo cargable.
+- GPU recomendadas: no disponible. Al derivar de Stable Diffusion 1.5, las partes reducidas del U-Net serían presumiblemente ligeras, pero no se publican requisitos.
+- Cabe en GPU de consumo: no disponible; no se especifica.
+- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de difusión). El código de generación de experimentos está en el repositorio de GitHub `AbstractEyes/modular-diffusion`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no se corresponde con una categoria de modelo estandar (LLM, VLM, difusion de imagenes) con parametros y contexto declarados, por lo que no procede compararlo con alternativas de la misma familia.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| geolip-multirotary-diffusion-collective-2 | Registro de investigación de difusión modular (derivado de SD 1.5) | No disponible | No aplica | No disponible | Hugging Face, 73,6 GB, 0 descargas |
+| Stable Diffusion 1.5 | Difusión de imágenes (U-Net) | Aproximadamente 860 M en el U-Net (dato externo al repositorio) | No aplica | CreativeML OpenRAIL-M (según su propia licencia) | Ampliamente disponible |
+| geolip-multirotary-diffusion-collective | Registro de investigación predecesor | No disponible | No aplica | No disponible | Hugging Face |
+
+La comparación con alternativas de la misma categoría (registros de investigación de difusión modular) no está disponible más allá del repositorio predecesor del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se puede asumir permiso para uso comercial ni redistribucion; es necesario contactar con el autor o consultar el repositorio de GitHub.
-- Ausencia de model card tecnica: no hay informacion sobre sesgos, alucinacion, idiomas ni contexto, por lo que no es evaluable como modelo de produccion.
-- Repositorio de artefactos, no de modelo: contiene resultados, logs y pesos de experimentos, no una API de inferencia documentada.
-- Tamano reportado de 0.0 GB: conviene verificar el contenido real antes de asumir que los pesos estan disponibles.
-- Dependencia del repositorio previo: parte de los resultados se leen desde `geolip-multirotary-diffusion-collective`, por lo que la reproducibilidad completa requiere ambos repositorios.
-- Fecha de creacion futura (2026-11-27): el metadato de fecha resulta anomalo y debe tratarse con cautela al citar el recurso.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso o validacion por parte de la comunidad.
+- El propio autor declara que el repositorio "no es un modelo publicado", sino un registro de investigación; no debe tratarse como un artefacto listo para producción.
+- No se declara licencia, lo que impide determinar si el uso comercial es permisible; además, los pesos derivan de Stable Diffusion 1.5, cuyas condiciones de licencia podrían aplicar.
+- Los resultados publicados son en su mayoría empates estadísticos o resultados negativos; no hay evidencia de mejora sobre el modelo base.
+- El error de la parte entrenada sobre ejemplos retenidos aumentó durante el entrenamiento mientras las imágenes mejoraban, lo que indica que las métricas internas no son fiables como criterio de selección.
+- La pantalla de respuesta está capturada pero no analizada, por lo que sus conclusiones no están disponibles.
+- No hay información sobre sesgos, riesgo de alucinación (no aplica a un modelo de difusión en el sentido habitual), idiomas soportados ni cuantizaciones.
+- El tamaño del repositorio (73,6 GB) y su estructura en carpetas por experimento dificultan su uso directo como modelo único.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2
-- Repositorio previo: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective
-- Codigo del proyecto: https://github.com/AbstractEyes/modular-diffusion
+- Repositorio en Hugging Face: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2
+- Repositorio predecesor: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective
+- Código fuente: https://github.com/AbstractEyes/modular-diffusion
+- Carpeta `three_band`: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/tree/main/modular_diffusion/capture/three_band
+- Página de `three_band`: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/blob/main/modular_diffusion/capture/three_band/README.md
+- Carpeta `addressed_collective`: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/tree/main/modular_diffusion/conditioning/addressed_collective
+- Página de `addressed_collective`: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/blob/main/modular_diffusion/conditioning/addressed_collective/README.md
+- Tablas finales de `addressed_collective`: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/blob/main/modular_diffusion/conditioning/addressed_collective/_verdict/final_tables.md
+- Carpeta `response_screen`: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/tree/main/modular_diffusion/capture/response_screen/sd15_rows1000-2999_levels12_twins250
+- Carpeta `_smoke`: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/tree/main/modular_diffusion/capture/response_screen/_smoke
+- Comprobaciones con datos sintéticos: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/tree/main/modular_diffusion/reads/response_screen/planted_checks_2026-11-29
+- Página de comprobaciones: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective-2/blob/main/modular_diffusion/reads/response_screen/planted_checks_2026-11-29/README.md

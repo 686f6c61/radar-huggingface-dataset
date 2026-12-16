@@ -5,17 +5,18 @@
   "author": "aimlapi",
   "url": "https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored",
   "created_at": "2026-12-14T15:29:58.000Z",
-  "updated_at": "2026-12-14T19:28:55.000Z",
+  "updated_at": "2026-12-15T14:47:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "gguf",
   "languages": [
     "en"
   ],
   "tags": [
     "gguf",
     "deepseek",
+    "llama.cpp",
     "uncensored",
     "abliterated",
     "moe",
@@ -32,13 +33,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 15,
+  "likes": 16,
   "downloads_30d": 640,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",
-  "storage_bytes": 442616991008,
-  "storage_human": "442.6 GB",
+  "storage_bytes": 1223735947620,
+  "storage_human": "1223.7 GB",
   "context_length": 1048576,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "formats": [

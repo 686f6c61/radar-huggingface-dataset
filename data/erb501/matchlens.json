@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "erb501/matchlens",
+  "slug": "erb501-matchlens",
+  "author": "erb501",
+  "url": "https://huggingface.co/erb501/matchlens",
+  "created_at": "2026-12-16T04:38:20.000Z",
+  "updated_at": "2026-12-16T04:54:58.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "scikit-learn",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "scikit-learn",
+    "resume-matching",
+    "job-matching",
+    "ranking",
+    "employment",
+    "sentence-transformers",
+    "text-ranking",
+    "en",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:finetune:sentence-transformers/all-MiniLM-L6-v2",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Resume-job ranking",
+      "dataset": "Job Resume Fit",
+      "metric": "Spearman vs ai_match_score (overall)",
+      "value": 0.706
+    },
+    {
+      "task": "Resume-job ranking",
+      "dataset": "Job Resume Fit",
+      "metric": "Spearman vs ai_match_score (within category)",
+      "value": 0.55
+    },
+    {
+      "task": "Resume-job ranking",
+      "dataset": "Job Resume Fit",
+      "metric": "Spearman vs skill_string_match_score (overall)",
+      "value": 0.569
+    },
+    {
+      "task": "Resume-job ranking",
+      "dataset": "Job Resume Fit",
+      "metric": "Spearman vs skill_string_match_score (within category)",
+      "value": 0.447
+    },
+    {
+      "task": "Resume-job ranking",
+      "dataset": "Job Resume Fit",
+      "metric": "Spearman vs fuzzy_match_score (overall)",
+      "value": 0.682
+    },
+    {
+      "task": "Resume-job ranking",
+      "dataset": "Job Resume Fit",
+      "metric": "Spearman vs fuzzy_match_score (within category)",
+      "value": 0.532
+    }
+  ],
+  "sources": []
+}

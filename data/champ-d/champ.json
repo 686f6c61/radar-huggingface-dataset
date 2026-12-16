@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "CHAMP-D/CHAMP",
+  "slug": "champ-d-champ",
+  "author": "CHAMP-D",
+  "url": "https://huggingface.co/CHAMP-D/CHAMP",
+  "created_at": "2026-12-16T06:21:02.000Z",
+  "updated_at": "2026-12-16T06:44:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "champ",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "champ",
+    "safetensors",
+    "robotics",
+    "humanoid",
+    "vision-language-action",
+    "loco-manipulation",
+    "unitree-g1",
+    "dex3",
+    "wuji",
+    "arxiv:2611.30449",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9105011558,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-BITCOS-Ternary-OpenVINO-A770 es una compilación cuantizada y optimizada del modelo multimodal `google/gemma-4-26B-A4B-it` de Google DeepMind, publicada por el usuario TheSanchezian. Se trata de una arquitectura Mixture-of-Experts (MoE) de 25,2 mil millones de parámetros totales con 3,8 mil millones activos por token, distribuidos en 8 de 128 expertos enrutados más un experto compartido, y un contexto de 262.144 tokens. El autor aplica una cuantización mixta ternaria (BITCOS v5) combinada con capas selectivas en INT4 e INT8, empaquetada para OpenVINO 2026.4.1 con kernels OpenCL personalizados.
+Gemma-4-26B-A4B-BITCOS-Ternary-OpenVINO-A770 es una compilación optimizada del modelo Gemma 4 26B-A4B-it de Google DeepMind, creada por el usuario TheSanchezian y destinada exclusivamente a hardware Intel Arc. El modelo base es un MoE (Mixture of Experts) de 25,2 mil millones de parámetros totales con 3,8 mil millones activos por token, cuantizado aquí mediante una técnica mixta ternaria (BITCOS) que permite ejecutar el modelo completo en una única GPU Intel Arc A770 de 16 GB con contexto completo de 262.144 tokens.
 
-El objetivo del proyecto es ejecutar el modelo completo en una única GPU de consumo Intel Arc A770 de 16 GB, manteniendo el contexto íntegro de 256k tokens con caché KV en FP16 sin cuantizar. Para ello incorpora decodificación especulativa híbrida (Prompt Lookup Decoding más Multi-Token Prediction con Split-K=128) y un pipeline de visión y vídeo INT8. El autor reporta velocidades de decodificación de 104 tok/s en contextos cortos y 47 tok/s a 252k tokens, con una huella de VRAM estable de aproximadamente 12,9 GB.
-
-La relevancia de esta ficha radica en que demuestra una vía práctica para desplegar un MoE multimodal de gran tamaño en hardware de consumo no NVIDIA, algo poco habitual en el ecosistema. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque las optimizaciones concretas dependen del stack OpenVINO y de GPU Intel Arc.
+Esta compilación resuelve un problema concreto: ejecutar un modelo MoE de gran tamaño con contexto ultralargo en hardware de consumo, sin recurrir a spill de memoria a RAM del sistema. Combina cuantización mixta (ternaria, INT4, INT8 y FP32 según la capa), caché KV FP16 sin pérdida y decodificación especulativa híbrida (PLD + MTP) con kernels OpenCL personalizados sobre OpenVINO 2026.4.1. El resultado es una inferencia sostenida de entre 47 y 117 tok/s según el contexto, con fidelidad medida frente al modelo BF16 original (KL entre 0,181 y 0,183) y soporte multimodal de visión y vídeo.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer multimodal, 8/128 expertos enrutados + 1 compartido |
-| Parámetros totales | 25,2 mil millones (26B nominales) |
-| Parámetros activos | 3,8 mil millones por token |
-| Longitud de contexto | 262.144 tokens (256k), caché KV FP16 sin cuantizar |
-| Tipos de cuantización | Ternaria BITCOS v5 (24 capas MoE), INT4 OSV32 (6 capas sensibles), INT8 OSV32 (Q/K/V/O), W4G64 (MLP compartido y lm_head); ViT y proyector en INT8 |
+| Arquitectura | Transformer MoE (8 expertos enrutados de 128 + 1 experto compartido) |
+| Parametros totales | 25,2 B (25.200 millones) |
+| Parametros activos | 3,8 B por token |
+| Longitud de contexto | 262.144 tokens (256k) |
+| Tipos de cuantizacion | BITCOS v5 ternaria mixta (24 capas MoE), INT4 OSV32 (6 capas MoE sensibles), INT8 OSV32 (atención Q/K/V/O), W4G64 (MLP denso y lm_head), FP32 (residuales, routers, RMSNorm, RoPE), INT8 para ViT y proyector de visión, KV cache FP16 sin cuantizar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos empaquetados para OpenVINO (repo de 29,8 GB); no se indica GGUF ni safetensors estándar |
+| Formato de pesos | OpenVINO IR (con kernels OpenCL personalizados), no disponible en safetensors o GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de Google DeepMind con 25,2B parámetros totales y 3,8B activos por token, distribuido en 8 expertos enrutados de 128 más un experto compartido. La pila de atención alterna 25 capas con ventana deslizante de 1.024 tokens (con anillo de 1.280 para verificación M=4) y 5 capas globales de 262.144 tokens. Sobre esta base, el autor aplica una cuantización mixta por sensibilidad: 24 capas MoE en ternaria BITCOS v5 con LoRA de rango 4 sin fusionar, 6 capas sensibles (L10, L12, L13, L22, L27, L29) en INT4 OSV32, atención Q/K/V/O en INT8, MLP compartido y `lm_head` en W4G64, y flujo residual, routers, RMSNorms y RoPE en FP32.
+El modelo base, google/gemma-4-26B-A4B-it, es un transformer de tipo mixture-of-experts con 30 capas, de las cuales 24 son capas MoE con 8 expertos enrutados por token (de un total de 128 expertos) más 1 experto compartido. La compilación de TheSanchezian no reentrena el modelo, sino que aplica una cuantización de precisión mixta extremadamente granular: las 24 capas MoE estándar usan cuantización ternaria BITCOS v5 con LoRA de rango 4 sin fusionar para compensar el error; 6 capas MoE consideradas sensibles (L10, L12, L13, L22, L27 y L29) usan INT4 (OSV32); toda la atención Q/K/V/O de las 30 capas usa INT8 con kernels OpenCL personalizados; y el MLP denso compartido y la cabeza de salida (lm_head) usan W4G64. El stream residual, los routers, las RMSNorm y el RoPE permanecen en FP32.
 
-No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, etapas de RLHF o DPO). La innovación técnica destacable de esta compilación es la decodificación especulativa híbrida: un escáner Prompt Lookup Decoding de coste O(1) combinado con un asistente Multi-Token Prediction de 302,5 MB implementado con tres kernels OpenCL Split-K=128 sin derrame de registros. El autor reporta paridad exacta en decodificación greedy entre el modo puro M=1, el híbrido PLD+MTP y el servidor de visión v1.1, con una divergencia KL de 0,181–0,183 frente al profesor BF16 de 52 GB.
+La caché KV es FP16 sin cuantización en las 262.144 posiciones, con 25 capas deslizantes (ventana de 1.024 tokens) y 5 capas globales (ventana completa). La decodificación especulativa combina Prompt Lookup Decoding (PLD, un escáner O(1) con n-gramas de 5) con un asistente Multi-Token Prediction (MTP) de 302,5 MB ejecutado mediante 3 kernels Split-K=128, logrando paridad exacta con la decodificación greedy pura. No se ha publicado información sobre datos de entrenamiento adicionales ni ajuste fino con RLHF/DPO en esta compilación; el modelo base it de Google fue instruido por Google DeepMind, pero los detalles no están disponibles en la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno con contexto de hasta 262.144 tokens.
-- Procesamiento multimodal de visión: comparación de imágenes y descripción con ViT y proyector en INT8 (235 ms por imagen de 280 tokens).
-- Procesamiento de vídeo: análisis de clips `.mp4` a 1 fps y 70 tokens por fotograma (849 ms para un clip de 5 segundos).
-- Decodificación especulativa con MTP y PLD para acelerar la generación manteniendo paridad greedy.
-- Recuperación en contexto largo verificada mediante prueba NIAH a 252.067 tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el contexto largo y el modo conversacional lo permiten.
+- Generación de texto conversacional con contexto de hasta 262.144 tokens sin pérdida de caché KV
+- Comprensión de imágenes individuales y comparación de múltiples imágenes (2 imágenes) mediante un ViT cuantizado a INT8 con proyector
+- Procesamiento de vídeo .mp4 (clips de 5 segundos a 1 fps, 70 tokens por fotograma)
+- Decodificación especulativa híbrida (PLD + MTP) con paridad greedy exacta respecto a la decodificación estándar
+- Razonamiento y generación de texto en el nivel del modelo base Gemma 4 26B-A4B-it de Google (no se han publicado benchmarks de tareas específicas en esta compilación)
+- Ejecución local completa en una GPU de consumo de 16 GB sin spill a memoria del sistema
+- No se ha documentado soporte de tool calling, function calling ni capacidades de agentes en la model card de esta compilación
 
 ## Casos de uso
 
-- Análisis de documentos extensos: el modelo puede ingerir contratos, informes o expedientes de hasta 256k tokens en una sola pasada, manteniendo la caché KV en FP16 sin cuantizar, lo que resulta adecuado para auditoría legal o revisión técnica.
-- Asistente conversacional local con privacidad: al ejecutarse íntegramente en una GPU Intel Arc A770 de 16 GB, permite desplegar un chatbot multimodal sin enviar datos a la nube, útil en entornos sanitarios o financieros con requisitos de confidencialidad.
-- Descripción y comparación de imágenes en flujos de accesibilidad: con 235 ms por imagen y 318 ms para comparación de dos imágenes, puede generar texto alternativo o descripciones comparativas en pipelines de publicación de contenido.
-- Análisis de vídeo de vigilancia o monitorización: el procesamiento de clips `.mp4` a 1 fps y 70 tokens por fotograma permite resumir secuencias cortas en menos de un segundo, adecuado para alertas automatizadas.
-- Generación de código asistida en estaciones de trabajo con GPU Intel: el contexto largo facilita la comprensión de repositorios completos, y la decodificación a 80–104 tok/s en contextos cortos mantiene una experiencia interactiva.
-- Investigación en cuantización extrema: el modelo sirve como banco de pruebas reproducible para estudiar el impacto de la cuantización ternaria mixta (KL 0,181–0,183) en modelos MoE multimodales, con métricas de VRAM y latencia documentadas.
-- Despliegue en clústeres de GPU de consumo para prototipado: la huella estable de 12,9 GB permite ejecutar el modelo en varias máquinas con Arc A770 sin necesidad de GPUs de datacenter.
+- Análisis de documentos muy largos en local: con 262.144 tokens de contexto y una curva de VRAM plana (12,92 GB en modo texto), se pueden procesar contratos, informes o libros completos en una sola pasada sin dividir el documento.
+- Resumen de grabaciones o vídeos de vigilancia: el soporte de vídeo .mp4 a 1 fps permite describir clips de 5 segundos en 849 ms por pasada, útil para indexación visual de metraje corto.
+- Chat local privado en PC con GPU Intel Arc: la compilación está optimizada específicamente para A770 de 16 GB, alcanzando más de 100 tok/s en contextos cortos, adecuada para asistentes conversacionales sin depender de la nube.
+- Procesamiento por lotes de imágenes con comparación: la capacidad de comparar 2 imágenes en 318 ms facilita tareas de verificación visual, control de calidad o detección de diferencias entre versiones.
+- Búsqueda de aguja en pajar (NIAH) sobre contextos extremos: la compilación ha superado pruebas NIAH a 252.067 tokens, útil para recuperar información puntual en corpus masivos.
+- Prototipado de inferencia en hardware Intel sin NVIDIA: al usar OpenVINO y OpenCL en lugar de CUDA, permite desarrollar aplicaciones de IA en estaciones de trabajo con gráficas Intel Arc.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de velocidad y fidelidad, no benchmarks académicos estándar (MMLU, HumanEval, GSM8K no aparecen en la información disponible).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para esta compilación. La model card sí publica mediciones de rendimiento y fidelidad propias, que se recogen a continuación.
 
-| Contexto | Prompt (tokens) | Prefill (tok/s) | Híbrido PLD+MTP (tok/s) | M=1 puro (tok/s) | VRAM (GB) |
-|---|---:|---:|---:|---:|---:|
-| Corto | 50 | — | 104,43 (pico 182,45) | 80,89 | 12,909 |
-| 32k | 32.811 | 358,4 | 83,10 | 69,32 | 12,919 |
-| 64k | 65.588 | 312,8 | 76,28 | 64,90 | 12,919 |
-| 128k | 131.130 | 248,7 | 62,62 | 57,29 | 12,919 |
-| 192k | 196.665 | 206,2 | 54,72 | — | 12,919 |
-| 252k | 252.067 | 180,2 | 47,58 | 45,97 | 12,919 |
+Rendimiento de decodificación en Intel Arc A770 16 GB (OpenVINO 2026.4.1, temperatura 0):
 
-| Métrica de fidelidad | Valor |
+| Contexto | Prefill (tok/s) | Hybrid PLD+MTP (tok/s) | Pure M=1 (tok/s) | VRAM (GB) | NIAH 256k |
+|---|---:|---:|---:|---:|---|
+| Corto (50 tokens) | — | 104,43 (108,13–117,83 warm, pico 182,45) | 80,89 | 12,909 | — |
+| 32k | 358,4 | 83,10 | 69,32 | 12,919 | — |
+| 64k | 312,8 | 76,28 | 64,90 | 12,919 | — |
+| 128k | 248,7 | 62,62 | 57,29 | 12,919 | — |
+| 192k | 206,2 | 54,72 | — | 12,919 | — |
+| 252k | 180,2 | 47,58 | 45,97 | 12,919 | PASS (252.067 tokens) |
+
+Fidelidad y visión:
+
+| Métrica | Valor |
 |---|---|
-| Divergencia KL vs. profesor BF16 52 GB | 0,181–0,183 |
-| Similitud coseno ViT/Proyector (f32 / f16) | 0,9993 / 0,9959 |
+| KL divergence vs. profesor BF16 (52 GB) | 0,181–0,183 |
+| Paridad greedy exacta (M=1 vs. PLD+MTP vs. Vision) | 100 % |
+| Visión: 1 imagen (280 tokens) | 235 ms |
+| Visión: 2 imágenes | 318 ms |
+| Vídeo: clip 5 s .mp4 (1 fps, 70 tok/frame) | 849 ms |
+| cos_sim visión vs. referencia | 0,9993 (f32) / 0,9959 (f16) |
 | NaNs | 0 |
-| Prueba NIAH a 252.067 tokens | PASS |
-| Precisión MTP (short / 32k / 64k / 128k / 192k / 252k) | 85,2% / 96,3% / 91,0% / 86,8% / 88,6% / 79,9% |
-| Precisión PLD (short / 32k / 64k / 128k / 192k / 252k) | 72,5% / 34,5% / 60,0% / 50,0% / 50,0% / 67,9% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,92 GB para texto a contexto completo de 256k; 13,07 GiB en régimen estable y 13,62 GiB en pico con visión y MTP activos.
-- GPU recomendada: Intel Arc A770 de 16 GB (única configuración validada por el autor).
-- Cabe en GPU de consumo: sí, en Intel Arc A770 16 GB; no se documenta compatibilidad con otras GPU Intel Arc ni con GPU NVIDIA o AMD.
-- Opciones de despliegue: OpenVINO 2026.4.1 con kernels OpenCL personalizados; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 358,4 tok/s a 32k y 180,2 tok/s a 252k; decodificación de 104,43 tok/s en corto y 47,58 tok/s a 252k con híbrido PLD+MTP.
-- Tiempo de arranque: 226,2 s de compilación JIT OpenCL en frío más 56,3 s de warmup M=128; recargas en caliente de 10–15 s.
+- VRAM necesaria: 12,92 GB en modo solo texto con contexto completo de 256k (12,60 GB en modo M=1 puro); 13,07 GiB estables / 13,62 GiB de pico en modo todo en uno (MoE + KV + MTP + visión INT8) en una sola tarjeta
+- GPU objetivo: Intel Arc A770 de 16 GB (compilación exclusiva para Intel; no se garantiza funcionamiento en otras arquitecturas)
+- Cabe en GPU de consumo: sí, específicamente en la Intel Arc A770 de 16 GB, que es el hardware de referencia de esta compilación
+- Pila de software: OpenVINO 2026.4.1 con kernels OpenCL personalizados
+- Tiempo de arranque: primer arranque con compilación JIT de OpenCL de 226,2 s más 56,3 s de warmup (M=128); recargas con caché cálida en 10–15 s
+- Throughput: 47,58 tok/s a contexto de 252k, hasta 117,83 tok/s sostenidos en caliente con contextos cortos; prefill de 180 tok/s a 252k y 358 tok/s a 32k
+- No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI; el despliegue está ligado al runtime OpenVINO con los kernels personalizados del autor
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|
-| Gemma-4-26B-A4B BITCOS (esta ficha) | 25,2B totales / 3,8B activos | 262.144 | Apache 2.0 | Intel Arc A770 16 GB |
-| google/gemma-4-26B-A4B-it (base) | 25,2B totales / 3,8B activos | no disponible | Apache 2.0 | GPU de datacenter (BF16 ~52 GB) |
-| Alternativas de cuantización ternaria para MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Parametros activos | Contexto | Cuantización | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|---|
+| Gemma-4-26B-A4B-BITCOS-Ternary-OpenVINO-A770 | 25,2 B | 3,8 B | 262.144 | Ternaria mixta BITCOS / INT4 / INT8 | Apache 2.0 | Intel Arc A770 16 GB |
+| google/gemma-4-26B-A4B-it (BF16) | 25,2 B | 3,8 B | no disponible | BF16 (pesos completos, ~52 GB) | Apache 2.0 | GPU datacenter (A100/H100) |
+| Qwen3-30B-A3B (referencia de categoría MoE similar) | 30,5 B | 3,3 B | no disponible | BF16 / cuantizaciones comunitarias | Apache 2.0 | Variable |
 
-No se dispone en la información proporcionada de datos de rendimiento de benchmarks académicos de modelos comparables, por lo que la comparación se limita a parámetros, contexto, licencia y hardware.
+Nota: los datos de los modelos alternativos se ofrecen como referencia de categoría; para detalles verificados conviene consultar sus model cards oficiales.
 
 ## Limitaciones y advertencias
 
-- La compilación está validada únicamente en Intel Arc A770 de 16 GB con OpenVINO 2026.4.1 y kernels OpenCL personalizados; no hay garantía de funcionamiento en otras GPU Intel, NVIDIA o AMD.
-- Los pesos empaquetados para OpenVINO no son directamente portables a otros runtimes (llama.cpp, vLLM), lo que limita su reutilización fuera del stack del autor.
-- La cuantización ternaria mixta introduce una divergencia medible (KL 0,181–0,183) frente al modelo BF16; aunque el autor la califica de casi sin pérdida, puede afectar a tareas de razonamiento fino no evaluadas.
-- No se han publicado resultados en benchmarks académicos estándar (MMLU, HumanEval, GSM8K), por lo que el rendimiento en tareas específicas es desconocido.
-- Los idiomas soportados no están documentados; el comportamiento multilingüe no puede verificarse con la información disponible.
-- El arranque en frío requiere compilación JIT de aproximadamente 226 s, lo que penaliza despliegues efímeros o sin caché persistente.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar las condiciones de las herramientas OpenVINO y los kernels personalizados incluidos.
-- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en esta compilación.
-- No se detallan sesgos conocidos del modelo base en la información proporcionada.
+- Compilación exclusiva para Intel: los kernels OpenCL personalizados y la configuración de OpenVINO están diseñados para Intel Arc A770; no hay garantías de funcionamiento en NVIDIA, AMD u otras GPUs Intel.
+- Cuantización agresiva: aunque la divergencia KL frente al profesor BF16 es baja (0,181–0,183), la cuantización ternaria en 24 capas MoE puede degradar la estabilidad del razonamiento en casos límite; la propia model card reconoce que la cuantización uniforme 1,58-bit suele causar bucles y deriva de restricciones, y esta compilación intenta mitigarlo con LoRA sin fusionar y capas sensibles en INT4.
+- Sin benchmarks estándar publicados: no hay datos de MMLU, GSM8K, HumanEval u otras suites para esta compilación concreta, por lo que la calidad de generación debe verificarse caso por caso.
+- Arranque lento en frío: la primera compilación JIT de OpenCL tarda más de 4 minutos, lo que puede ser un obstáculo en despliegues donde se reinicia el proceso con frecuencia.
+- Ventana deslizante en 25 de las 30 capas: solo 5 capas tienen atención global completa; en tareas que exigen razonamiento sobre todo el contexto puede haber limitaciones arquitectónicas heredadas del diseño del modelo base.
+- Riesgo de alucinación: no se ha documentado específicamente para esta compilación; al tratarse de un modelo de lenguaje generativo, debe asumirse el riesgo estándar de alucinaciones y verificarse en producción.
+- Sesgos: hereda los sesgos del modelo base Gemma 4 de Google DeepMind; no se ha publicado auditoría de sesgos para esta compilación.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base de Google (Gemma) por si aplican condiciones adicionales de uso.
+- Dependencia de versiones concretas: el build está verificado con OpenVINO 2026.4.1-63022; actualizaciones del runtime podrían romper la compatibilidad con los kernels personalizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TheSanchezian/Gemma-4-26B-A4B-BITCOS-Ternary-OpenVINO-A770
+- Modelo en Hugging Face: https://huggingface.co/TheSanchezian/Gemma-4-26B-A4B-BITCOS-Ternary-OpenVINO-A770
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- OpenVINO: no disponible en la información proporcionada
-- Paper, blog o repositorio adicional: no disponible en la información proporcionada

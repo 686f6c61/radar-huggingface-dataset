@@ -2,47 +2,47 @@
 
 ## Resumen
 
-raehoshi-illust-xl-12 es un modelo de generación de imágenes publicado en Hugging Face por el usuario LarryAIDraw. Por el identificador y el sufijo "illust-xl" se trata presumiblemente de un checkpoint de Stable Diffusion XL (SDXL) afinado para ilustración, aunque la model card no lo confirma explícitamente. El repositorio ocupa 6,9 GB, un tamaño coherente con los pesos en precisión fp16 de un modelo del linaje SDXL (un UNet de aproximadamente 2.600 millones de parámetros más los codificadores de texto y el VAE).
+raehoshi-illust-xl-12 es un modelo de difusion para generacion de imagenes ilustradas, alojado en Hugging Face por el usuario LarryAIDraw. Por el identificador, el tamano del repositorio (6,9 GB) y la nomenclatura "illust-xl", se trata de un checkpoint derivado de la familia Stable Diffusion XL (SDXL), orientado a la generacion de ilustraciones de estilo anime, aunque la model card no confirma explicitamente la arquitectura base ni los datos de entrenamiento.
 
-La información publicada es mínima: la model card solo contiene la declaración de licencia `creativeml-openrail-m`, sin descripción, sin ejemplos, sin parámetros de muestreo recomendados y sin datos de entrenamiento. El modelo no registra descargas ni likes en el momento de la consulta, y no se ha publicado pipeline en la ficha de Hugging Face.
+La ficha tecnica disponible es minima: la model card se limita a enlazar una pagina de Civitai (modelo 846917, version 3406798) y a declarar la licencia CreativeML OpenRAIL-M. No se publican parametros, resolucion nativa, datasets ni resultados de evaluacion. Su relevancia practica reside en que es un modelo de la comunidad con licencia abierta, distribuido en un unico repositorio de 6,9 GB compatible con los flujos habituales de SDXL (ComfyUI, Automatic1111, Forge, Diffusers), pero con informacion tecnica insuficiente para evaluarlo en produccion sin pruebas propias.
 
-Su relevancia es, por tanto, limitada y de nicho: se trata de un fine-tune comunitario de ilustración cuya evaluación exige probarlo directamente, ya que no hay benchmarks, demos ni documentación técnica que permitan caracterizarlo a priori.
+El modelo se publico el 25 de noviembre de 2026 y se actualizo el 26 de noviembre de 2026, con 0 descargas y 0 "likes" en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente difusión latente tipo SDXL; no confirmado en la model card) |
-| Parametros totales | no disponible (tamaño de repo de 6,9 GB, compatible con un checkpoint SDXL en fp16) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts de SDXL suelen aceptar inglés; no confirmado por el autor) |
-| Licencia | creativeml-openrail-m |
-| Formato de pesos | no disponible (repo de 6,9 GB; presumiblemente safetensors o .ckpt, no confirmado) |
+| Arquitectura | no disponible (inferida SDXL por nombre y tamano, no confirmada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos de difusion; se asume fp16/fp32 estandar) |
+| Idiomas soportados | no disponible |
+| Licencia | CreativeML OpenRAIL-M |
+| Formato de pesos | no disponible (repositorio de 6,9 GB; probable safetensors/ckpt) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El nombre "illust-xl" y el tamaño del repositorio apuntan a un fine-tune de SDXL orientado a ilustración, pero el autor no detalla la arquitectura base, el número de pasos de entrenamiento, la composición del dataset, el uso de técnicas como LoRA, DreamBooth o fine-tuning completo, ni si hubo regularización o captions automáticos.
+No se ha publicado informacion sobre la arquitectura en la model card. Por el nombre del repositorio ("illust-xl") y el tamano de 6,9 GB, es razonable suponer que se trata de un fine-tune de Stable Diffusion XL (UNet + dos encoders de texto CLIP + VAE), pero esto no esta documentado por el autor y debe tratarse como una hipotesis, no como un dato confirmado.
 
-Tampoco hay información sobre hiperparámetros, resolución nativa de entrenamiento, uso de refiner o cualquier innovación técnica. Cualquier afirmación al respecto sería especulativa.
+Tampoco se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos, el metodo (LoRA fusionado, DreamBooth, fine-tune completo), el uso de regularizacion o tecnicas como captions automaticos. El unico enlace de referencia apunta a una pagina de Civitai que, segun la informacion disponible, no ha sido volcada en la model card.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto, asumiendo el comportamiento estándar de un modelo de difusión texto-a-imagen (no verificado por el autor).
-- Orientación presumible a ilustración y estilo anime/manga, deducida únicamente del nombre del repositorio.
-- No hay evidencia publicada de soporte de image-to-image, inpainting, ControlNet, LoRA compatible ni otras capacidades.
-- No hay información sobre soporte multilingüe en los prompts.
-- No dispone de tool calling, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
+- Generacion de imagenes a partir de prompts de texto (text-to-image), presumiblemente en estilo ilustracion/anime por la denominacion "illust-xl".
+- No se documenta soporte de image-to-image, inpainting, controlnet ni otros modos.
+- No se documentan capacidades de generacion de texto, codigo, razonamiento, vision por computador ni tool calling: es un modelo de difusion, no un LLM.
+- No se documentan capacidades multilingues en los prompts.
+- No se documentan modos especiales (thinking, audio, video).
 
 ## Casos de uso
 
-- Prototipado de ilustraciones conceptuales: útil para generar bocetos rápidos de personajes o escenas con estética ilustrada, siempre que se valide la calidad real del checkpoint antes de integrarlo en un flujo de trabajo.
-- Exploración de estilos en proyectos personales: al ser un fine-tune comunitario, puede emplearse para experimentar con variaciones estilísticas dentro de proyectos creativos no comerciales o comerciales según los términos de la licencia.
-- Generación de assets para juegos indie: podría emplearse para producir arte preliminar o placeholders en un pipeline de preproducción, sujeto a revisión humana y a las restricciones de la licencia.
-- Pruebas comparativas de fine-tunes SDXL: sirve como muestra adicional en evaluaciones cualitativas de modelos de ilustración de la comunidad.
-- Investigación sobre sesgos en modelos de difusión: permite analizar qué estilos y temáticas reproduce un checkpoint entrenado presumiblemente con datos de ilustración.
-- Base para nuevos fine-tunes o LoRA: al ser un checkpoint de la familia SDXL, podría servir como punto de partida para adaptaciones posteriores, si bien la falta de documentación dificulta planificar el entrenamiento.
+- Generacion de ilustraciones para proyectos personales o de aficion: el modelo puede utilizarse con prompts descriptivos en ComfyUI o Automatic1111 para producir imagenes de estilo anime, siempre que el usuario valide la calidad con sus propios prompts, dado que no hay evaluaciones publicadas.
+- Prototipado de conceptos visuales en estudios pequenos: permite iterar rapidamente sobre ideas de personajes o escenas antes de encargar arte final, con la ventaja de que la licencia OpenRAIL-M permite uso comercial con restricciones.
+- Creacion de assets para videojuegos indie o proyectos de rol: al ser un checkpoint SDXL, puede generar sprites, retratos o fondos estilizados que se postprocesan en herramientas 2D.
+- Experimentacion en investigacion sobre fine-tuning de difusion: el repositorio de 6,9 GB sirve como base para estudiar tecnicas de adaptacion de dominio en modelos ilustrados, comparando con otros checkpoints de la comunidad.
+- Generacion de material para redes sociales o contenido editorial: util para cuentas que publican ilustraciones periodicas, siempre que se revise la clausula de uso comercial de OpenRAIL-M y se respeten las restricciones de contenido.
+- Integracion en pipelines de Diffusers: al cargarse como pipeline de difusion, puede incrustarse en scripts Python para generacion por lotes con semillas fijas y parametros controlados, aunque la falta de documentacion obliga a inspeccionar el repositorio para conocer la configuracion exacta.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +50,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada por el autor; para un checkpoint de tamaño SDXL en fp16 se suele requerir del orden de 8-10 GB de VRAM, aunque este dato no está verificado para este modelo concreto.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repositorio (6,9 GB) es plausible que quepa en GPUs de consumo con 12 GB o más, pero no hay confirmación del autor.
-- Opciones de despliegue: no disponible (no se especifica compatibilidad con Diffusers, ComfyUI, Automatic1111 u otras herramientas).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia general para checkpoints SDXL de ~6,9 GB, se suele necesitar entre 8 y 12 GB en fp16 con optimizaciones, y mas si se usan pipelines sin cuantizar; estos valores son estimaciones genericas, no datos del autor.
+- GPU recomendadas: no disponible. Por el tamano del checkpoint, cabria esperar funcionamiento en GPUs consumer de gama alta (RTX 3090, RTX 4090) y en GPUs de datacenter (A100, H100) con mayor margen de VRAM.
+- Cabe en GPU consumer: presumiblemente si en RTX 3090/4090 y modelos con 12 GB o mas, pero no confirmado por el autor.
+- Opciones de despliegue: no disponible. Al ser un checkpoint de difusion, los entornos habituales serian ComfyUI, Automatic1111, Forge o la libreria Diffusers, pero el autor no lo especifica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no proporciona información que permita identificar con certeza la arquitectura base ni compararla con alternativas concretas, y no se han publicado métricas de rendimiento.
+No se dispone de datos de rendimiento del modelo ni de una lista de alternativas proporcionada por el autor. Como referencia de categoria, los checkpoints SDXL ilustrados de la comunidad (por ejemplo, variantes de la familia Illustrious o Pony Diffusion) comparten tamano de repositorio (~6-7 GB) y licencia OpenRAIL-M, pero no se han facilitado metricas comparativas.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| raehoshi-illust-xl-12 | no disponible | no disponible | no disponible | CreativeML OpenRAIL-M | Hugging Face (0 descargas) |
+| Alternativas SDXL ilustradas de la comunidad | no disponible | no disponible | no disponible | habitualmente OpenRAIL-M | Hugging Face / Civitai |
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: la model card solo declara la licencia, sin instrucciones de uso ni parámetros de muestreo.
-- Arquitectura base no confirmada: la hipótesis de que es un fine-tune SDXL se deduce del nombre y del tamaño del repositorio, no de una declaración del autor.
-- Sin evidencia de calidad: cero descargas y cero likes en el momento de la consulta; no hay demos ni ejemplos que permitan evaluar el resultado.
-- Riesgo de sesgos: al desconocerse el dataset de entrenamiento, no es posible evaluar sesgos de representación, estéticos o culturales.
-- Riesgo de sobreajuste o colapso estilístico: habitual en fine-tunes comunitarios sin documentación; no verificado.
-- Licencia CreativeML OpenRAIL-M: permite uso comercial con restricciones de uso (prohibición de usos dañinos, obligación de incluir las restricciones en redistribuciones). Conviene revisar el texto completo antes de desplegarlo en producción.
-- Sin garantías de soporte ni mantenimiento por parte del autor.
-- No apto como modelo de lenguaje: no procesa texto de forma generativa ni soporta tool calling.
+- Ausencia total de documentacion tecnica: no hay arquitectura confirmada, dataset, pasos de entrenamiento ni evaluacion, lo que impide estimar su calidad sin pruebas propias.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar artefactos anatomicos, texto ilegible y composiciones incoherentes, especialmente en prompts complejos.
+- Sesgos conocidos: no documentados; los modelos ilustrados de la comunidad suelen heredar sesgos de estilo y de representacion de los datasets de anime.
+- Restricciones de licencia: CreativeML OpenRAIL-M permite uso comercial pero impone restricciones de uso (no generar contenido ilegal, danino o de desinformacion) y obliga a incluir la licencia en redistribuciones; conviene revisar el texto completo antes de integrarlo en productos.
+- Sin garantia de soporte ni mantenimiento: el repositorio tiene 0 descargas y 0 "likes", y el autor no ofrece canal de soporte.
+- El unico enlace de referencia es una pagina de Civitai, lo que sugiere que el modelo puede estar pensado para ese ecosistema y no para uso via Hugging Face directamente.
+- No se especifica el formato de pesos, por lo que la carga en Diffusers puede requerir inspeccion manual del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LarryAIDraw/raehoshi-illust-xl-12
-- Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
+- Civitai (referencia del autor): https://civitai.red/models/846917/raehoshi-illust-xl?modelVersionId=3406798

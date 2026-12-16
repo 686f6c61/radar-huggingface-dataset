@@ -37,8 +37,8 @@
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",
-  "storage_bytes": 90010743971,
-  "storage_human": "90.0 GB",
+  "storage_bytes": 61547059299,
+  "storage_human": "61.5 GB",
   "context_length": 40960,
   "base_model": "BILGEM-AI/Bilge-9B-base",
   "formats": [

@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "VOID",
-      "url": "https://void.fr/",
-      "snippet": "VOID est une agence digitale indépendante, experte en UX, Drupal, React et Next.js. Nous accompagnons votre transformation …"
-    }
-  ]
+  "sources": []
 }

@@ -1,114 +1,93 @@
 # brightertiger/pygarble-minilm
 
 ## Resumen
+pygarble-minilm es un clasificador binario multilingüe de texto basado en `microsoft/Multilingual-MiniLM-L12-H384` (MIT) que distingue texto con significado de "gibberish": pulsaciones aleatorias de teclado, cadenas de caracteres sin sentido, palabras desordenadas o texto dañado de forma irreconocible. Lo publica el autor `brightertiger` y forma parte de la librería `pygarble` (estrategia `neural`, disponible desde la versión 0.12.0 en Python 3.10-3.14), donde actúa como filtro previo para datos y entradas de usuario.
 
-pygarble-minilm es un clasificador de texto multilingue disenado especificamente para distinguir texto con significado de texto basura (gibberish): pulsaciones aleatorias de teclado, cadenas de caracteres sin sentido, palabras desordenadas o texto danado hasta resultar ilegible. Lo desarrolla el autor independiente brightertiger y constituye el motor de la estrategia opcional `neural` de la libreria pygarble, ejecutandose en CPU mediante ONNX Runtime sin necesidad de PyTorch.
+El modelo se distribuye en formato ONNX con cuantización dinámica int8 (93,8 MB) y ejecuta en CPU con ONNX Runtime sin depender de PyTorch. Usa el tokenizador SentencePiece de XLM-R con vocabulario podado a 214.546 piezas, procesa hasta 128 tokens por ventana y, en textos más largos, puntúa tres ventanas (inicio, centro y final) y promedia las probabilidades. La salida es una probabilidad calibrada de gibberish con umbral por defecto de 0,5.
 
-El modelo parte de `microsoft/Multilingual-MiniLM-L12-H384` y se ha destilado a 6 capas con cuantizacion dinamica int8, manteniendo un rendimiento equivalente al modelo de 12 capas en el conjunto de validacion (F1 0.985 en ambos). Emplea el tokenizador SentencePiece de XLM-R con un vocabulario podado a 214.546 piezas y acepta entradas de hasta 128 piezas, promediando tres ventanas (inicio, medio, final) para textos mas largos.
-
-Su relevancia practica reside en la limpieza de corpus y pipelines de datos: permite filtrar respuestas de encuestas, comentarios, extracciones OCR o inserciones de vandalismo antes de que contaminen un dataset de entrenamiento o un sistema de analitica. Con un coste de 1,6 ms por texto corto en un Apple M2 y unos 108 MB de descarga, es una pieza ligera y desplegable en entornos sin GPU.
+Su relevancia práctica es acotada pero clara: es un filtro ligero y multilingüe (116 idiomas en entrenamiento) para pipelines de datos y validación de entradas antes de llegar a un LLM, con métricas publicadas sobre conjuntos externos no vistos durante el desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MiniLM (encoder), 6 capas, hidden size 384, derivado de Multilingual-MiniLM-L12-H384 |
-| Parametros totales | no disponible (repo de 0,1 GB; `model.onnx` de 93,8 MB con cuantizacion int8) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 piezas por ventana; textos mas largos se puntuan en tres ventanas (inicio, medio, final) y se promedian |
-| Tipos de cuantizacion | int8 dinamica (unico formato publicado en el repo) |
-| Idiomas soportados | 116 idiomas en entrenamiento; 24 idiomas nucleo con cuota significativa (ingles 34 %, y 23 idiomas adicionales entre 1,4 % y 2,4 % cada uno) |
+| Arquitectura | Transformer encoder MiniLM de 6 capas, hidden size 384 (derivada de `microsoft/Multilingual-MiniLM-L12-H384` de 12 capas mediante destilación por soft labels) |
+| Parametros totales | No disponible (el repo ocupa 0,1 GB; el archivo `model.onnx` pesa 93,8 MB en int8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens por ventana; textos más largos se puntúan en 3 ventanas (inicio, centro, final) y se promedian |
+| Tipos de cuantizacion | int8 dinámica (ONGX Runtime) |
+| Idiomas soportados | 116 idiomas en el corpus de entrenamiento; 24 idiomas "core" con cobertura equilibrada (inglés 34 %, y 23 idiomas entre 1,4 % y 2,4 % cada uno: español, francés, alemán, portugués, italiano, neerlandés, ruso, ucraniano, polaco, turco, árabe, persa, hebreo, hindi, bengalí, tamil, urdu, chino, japonés, coreano, tailandés, vietnamita, indonesio) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`), tokenizador en `tokenizer.json`, metadatos en `pygarble_neural.json` |
+| Formato de pesos | ONNX (`model.onnx`), más `tokenizer.json` y `pygarble_neural.json` (etiquetas, ids de tokens especiales, temperatura de calibración y registro de entrenamiento) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `microsoft/Multilingual-MiniLM-L12-H384` (MIT) y se entrena en dos fases: la fase 1 ajusta las 12 capas completas durante 14.000 pasos con batch 256; la fase 2 entrena las 6 primeras capas, inicializadas desde la fase 1, contra las soft labels de la fase 1 mezcladas con las etiquetas duras, durante 8.500 pasos. En validación, el modelo de 6 capas iguala al de 12 (F1 0,985 en ambos). La salida se calibra con una temperatura almacenada en `pygarble_neural.json`.
 
-El modelo es un encoder transformer MiniLM de 6 capas con hidden size 384, obtenido por destilacion en dos etapas desde `microsoft/Multilingual-MiniLM-L12-H384`. La etapa 1 ajusta las 12 capas completas durante 14.000 pasos con batch 256; la etapa 2 entrena solo las 6 primeras capas, inicializadas desde la etapa 1, contra las etiquetas suaves de la etapa 1 mezcladas con las etiquetas duras, durante 8.500 pasos. El resultado se cuantiza dinamicamente a int8 para su despliegue en ONNX Runtime.
-
-Los datos de entrenamiento combinan 4,65 millones de filas de texto limpio procedentes de 83 fuentes publicas en 116 idiomas (licencias CC BY-SA, CC BY, CC0, Apache-2.0, ODC-By y MIT), incluyendo texto informal, enunciados cortos, nombres, codigos de producto, enlaces, codigo y texto romanizado (hinglish, pinyin y otras lenguas romanizadas del sur de Asia). El conjunto de gibberish es un 82 % generado por script e idioma (pulsaciones en teclados nativos, caracteres aleatorios, palabras desordenadas, texto Markov de bajo orden, mojibake severo) y un 18 % real: texto danado por OCR de ICDAR 2019 post-OCR y PleIAs/Post-OCR-Correction, etiquetas de dominio generadas por malware y inserciones basura del corpus PAN-WVC-11 de vandalismo en Wikipedia. La politica de etiquetado considera limpio cualquier texto escrito con intencion significativa (incluidos argot, erratas, alargamientos, risas, nombres, codigos y enlaces) y gibberish el texto sin significado recuperable en la mayor parte de su longitud. La salida es una probabilidad calibrada de gibberish con umbral de decision por defecto en 0,5.
+El conjunto de texto limpio tiene 4,65 millones de filas de 83 fuentes públicas en 116 idiomas, con texto informal, enunciados cortos, nombres, códigos de producto, enlaces, código y texto romanizado (Hinglish, pinyin y otras lenguas romanizadas del sur de Asia). Las licencias de las fuentes son CC BY-SA, CC BY, CC0, Apache-2.0, ODC-By y MIT. El gibberish es un 82 % generado por escritura e idioma (pulsaciones en teclados nativos, caracteres aleatorios, palabras desordenadas, texto Markov de bajo orden y mojibake intenso) y un 18 % real: texto dañado por OCR de ICDAR 2019 post-OCR (solo subcorpus CC BY y CC BY-SA), PleIAs/Post-OCR-Correction (CC0), etiquetas de dominio generadas por malware (CC BY 2.0) e inserciones basura de PAN-WVC-11 (CC BY 4.0). La política de etiquetado considera limpio todo texto escrito con intención de significar algo (jerga, erratas, alargamientos, risas, nombres, códigos, enlaces, texto legible con algo de basura o mojibake), incluidos UUID, hashes hexadecimales o blobs base64 aislados; solo es gibberish el texto sin significado recuperable en la mayor parte de su longitud.
 
 ## Capacidades
-
-- Clasificacion binaria de texto: distingue texto con significado de gibberish (pulsaciones de teclado, cadenas aleatorias, palabras desordenadas, mojibake severo).
-- Deteccion multilingue en 116 idiomas, con cobertura solida en 24 idiomas nucleo (espanol, frances, aleman, portugues, italiano, neerlandes, ruso, ucraniano, polaco, turco, arabe, persa, hebreo, hindi, bengali, tamil, urdu, chino, japones, coreano, tailandes, vietnamita, indonesio e ingles).
-- Manejo de texto romanizado (hinglish, pinyin y otras lenguas romanizadas del sur de Asia).
-- Salida de probabilidad calibrada (`predict_proba`) ademas de la decision binaria (`predict`).
-- Procesamiento de textos largos mediante ventanas deslizantes con promedio de puntuaciones.
-- Ejecucion en CPU con ONNX Runtime, sin dependencia de PyTorch.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
+- Clasificación binaria de texto: texto limpio frente a gibberish, con probabilidad calibrada (`predict_proba`) y umbral configurable (por defecto 0,5).
+- Detección de pulsaciones de teclado, cadenas aleatorias, palabras desordenadas, texto Markov de bajo orden y mojibake intenso.
+- Detección de errores de codificación y mojibake en datos raspados.
+- Soporte multilingüe en 116 idiomas, con buen rendimiento declarado en los 24 idiomas core (incluidos scripts no latinos: hindi, chino, árabe, entre otros).
+- Procesamiento de textos largos mediante ventanas solapadas (inicio, centro, final) con promedio de puntuaciones.
+- Ejecución en CPU con ONNX Runtime sin PyTorch; descarga y caché automática desde la librería `pygarble`.
+- No dispone de generación de texto, razonamiento, tool calling, agentes, visión ni audio: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
-
-- Limpieza de corpus de entrenamiento: filtrar filas basura antes de incorporarlas a un dataset de preentrenamiento o fine-tuning, usando `predict_proba` para descartar textos con alta probabilidad de gibberish y evitar que contaminen el modelo final.
-- Moderacion de formularios y encuestas: detectar respuestas de texto libre sin sentido (tipo "asdfgh qwerty") en encuestas, formularios de contacto o registros, descartandolas automaticamente antes de procesarlas.
-- Control de calidad de OCR: marcar paginas o fragmentos extraidos por OCR que han quedado ilegibles, como demuestra su uso sobre `tssandor/pdf-text-quality-bench` (precision 1,00, recall 0,77 en 287 extractos en 12 idiomas), para activar revision manual.
-- Deteccion de vandalismo en wikis y plataformas colaborativas: identificar inserciones de texto sin sentido en articulos editables, con precision 0,86 y tasa de falsos positivos de 0,005 sobre inserciones regulares segun los resultados en PAN-WVC-10.
-- Filtrado de comentarios y resenas en produccion: integrar el modelo en un pipeline de ingestion de comentarios de usuarios para separar spam de teclado o texto corrupto del feedback genuino, con latencias de milisegundos por texto.
-- Normalizacion de datos tabulares con campos de texto libre: limpiar columnas de nombres, direcciones o notas donde se cuelan cadenas aleatorias, aprovechando que el modelo clasifica como limpios nombres, codigos de producto y enlaces validos.
-- Preprocesamiento en pipelines de NLP multilingue: descartar entradas ilegibles antes de pasarlas a un modelo mayor de traduccion, resumen o analisis de sentimiento, reduciendo coste y ruido en la etapa posterior.
+- Limpieza de datasets tabulares: eliminar filas con respuestas basura en DataFrames de pandas antes de entrenar o analizar; el tutorial oficial cubre exactamente este flujo y el modelo puntúa cada celda con probabilidad calibrada.
+- Validación de entrada de usuario antes de un LLM: rechazar entradas sin sentido en un endpoint de chat o formulario para ahorrar tokens y evitar respuestas degradadas, con umbral ajustable según la tasa de falsos positivos tolerada.
+- Detección de mojibake y errores de codificación en datos raspados: identificar cadenas corruptas por problemas de codificación antes de indexarlas o almacenarlas.
+- Moderación de formularios y encuestas: filtrar respuestas de texto libre generadas por bots o relleno aleatorio en encuestas multilingües.
+- Enriquecimiento de pipelines de datos web: marcar automáticamente registros sospechosos en corpus scrapeados multilingües y derivarlos a revisión humana.
+- Preprocesado de corpus para entrenamiento: aplicar el filtro como paso de calidad en la construcción de datasets en 116 idiomas, con coste de CPU bajo y sin GPU.
+- Clasificación por lotes en entornos sin GPU: al ejecutarse con ONNX Runtime en CPU, es viable en contenedores pequeños, funciones serverless o máquinas de desarrollo.
 
 ## Benchmarks y rendimiento
-
-Resultados del bundle int8 evaluado a traves del paquete pygarble, un texto cada vez, con el umbral de decision por defecto.
+Resultados declarados por el autor para este bundle int8 evaluado a través del paquete `pygarble`, un texto cada vez y con el umbral por defecto. Los dos conjuntos públicos no se usaron en entrenamiento, selección, calibración ni umbrales; se eliminaron 477 filas de fuentes reales que coincidían con filas de los benchmarks. No se filtró el gibberish generado en esta ejecución: en 3 millones de sorteos de los generadores, 182 de las 3.513 filas del conjunto de Kaggle (mediana de 6 caracteres, como `asfg`) coinciden por azar; sin esas 182 filas, la captura en Kaggle es 0,942 (0,885 en las 182).
 
 | Dataset | Idioma | Precision | Recall | Tasa de falsos positivos |
 |---|---|---:|---:|---:|
-| Kaggle `johnwdata/gibberish-text-classification` (3.513 respuestas basura, solo positivos) | Ingles | no disponible | 0,939 | no disponible |
-| `Sowmya15/gibberish_multilingual` | Ingles | 0,992 | 0,991 | 0,006 |
-| `Sowmya15/gibberish_multilingual` | Aleman | 0,996 | 0,994 | 0,003 |
-| `Sowmya15/gibberish_multilingual` | Espanol | 0,998 | 0,993 | 0,001 |
-| `Sowmya15/gibberish_multilingual` | Frances | 0,983 | 0,994 | 0,014 |
-| `Sowmya15/gibberish_multilingual` | Hindi | 1,000 | 0,989 | 0,000 |
-| `Sowmya15/gibberish_multilingual` | Chino | 0,990 | 1,000 | 0,008 |
-| `Sowmya15/gibberish_multilingual` | Arabe | 0,973 | 0,992 | 0,021 |
+| Kaggle `johnwdata/gibberish-text-classification` (3.513 respuestas basura de encuesta, solo positivos) | Inglés | no disponible | 0,939 | no disponible |
+| `Sowmya15/gibberish_multilingual` (cadenas aleatorias frente a tuits) | Inglés | 0,992 | 0,991 | 0,006 |
+| | Alemán | 0,996 | 0,994 | 0,003 |
+| | Español | 0,998 | 0,993 | 0,001 |
+| | Francés | 0,983 | 0,994 | 0,014 |
+| | Hindi | 1,000 | 0,989 | 0,000 |
+| | Chino | 0,990 | 1,000 | 0,008 |
+| | Árabe | 0,973 | 0,992 | 0,021 |
 
-Validacion retenida (20.000 filas de la distribucion de entrenamiento): precision 0,988, recall 0,984, tasa de falsos positivos 0,012. Por tipo de texto limpio: informal 0,001; otras lenguas 0,007; prosa 0,012; enunciados cortos 0,013; casos dificiles (nombres, codigos, enlaces, codigo) 0,039. Por idioma nucleo la tasa de falsos positivos se situa entre 0,000 y 0,030.
-
-Conjuntos reales retenidos fuera del entrenamiento:
-
-| Conjunto | Precision | Recall | Tasa de falsos positivos |
-|---|---:|---:|---:|
-| `tssandor/pdf-text-quality-bench` (287 extractos PDF/OCR en 12 idiomas) | 1,00 | 0,77 | no disponible |
-| PAN-WVC-10 (inserciones sin palabra de diccionario) | 0,86 | 0,44 | 0,005 (sobre 2.978 inserciones regulares) |
-
-Coste: 1,6 ms por texto corto en un Apple M2 con un hilo; mediana de 5,9 ms en las filas de validacion en una CPU de servidor con un hilo. Descarga de aproximadamente 108 MB.
+Conjunto de validación retenido (20.000 filas de la distribución de entrenamiento): precisión 0,988, recall 0,984, tasa de falsos positivos 0,012. Por tipo de texto limpio, la tasa de falsos positivos es: informal 0,001; otros idiomas 0,007; prosa 0,012; enunciados cortos 0,013; casos difíciles (nombres, códigos, enlaces, código) 0,039. La model card menciona además un desglose por idioma core que queda truncado en la información disponible.
 
 ## Requisitos de hardware
-
-- Inferencia exclusivamente en CPU mediante ONNX Runtime; no requiere GPU.
-- VRAM estimada: no aplica; memoria RAM del orden de unos cientos de MB al cargar el modelo int8 de 93,8 MB.
-- GPU recomendadas: no aplica; el modelo esta pensado para CPU. Cualquier GPU puede ejecutarlo via ONNX Runtime pero no aporta ventaja significativa.
-- Cabe en cualquier equipo consumer, incluidos portatiles modestos y dispositivos de borde, dado su tamano y su coste de 1,6 ms por texto corto en un Apple M2.
-- Opciones de despliegue: ONNX Runtime (via el paquete `pygarble` con extra `neural`), o directamente cargando `model.onnx` y `tokenizer.json` con las herramientas ONNX habituales. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de este tipo.
-- Throughput estimado: no disponible de forma agregada; como referencia, 1,6 ms por texto corto en un Apple M2 con un hilo y mediana de 5,9 ms en CPU de servidor.
+- VRAM: no requiere GPU; el archivo ONNX int8 ocupa 93,8 MB y la inferencia se ejecuta en CPU con ONNX Runtime (la RAM necesaria no está especificada, pero el bundle completo del repo es de 0,1 GB).
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Cualquier GPU es opcional.
+- Cabe en cualquier equipo: portátiles, contenedores, funciones serverless y máquinas de desarrollo sin acelerador.
+- Opciones de despliegue: ONNX Runtime (vía `pip install "pygarble[neural]"`), integración en pipelines Python; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador ONNX de este tipo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos publicados de modelos directamente comparables en la informacion proporcionada. Como referencia estructural, el modelo base `microsoft/Multilingual-MiniLM-L12-H384` (12 capas, licencia MIT) es el punto de partida del que se destila este clasificador; el autor reporta que la version de 6 capas iguala al de 12 capas en F1 (0,985 en ambos) en el conjunto de validacion.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| pygarble-minilm | no disponible (6 capas, hidden 384, int8) | 128 piezas por ventana | Clasificacion gibberish/texto | MIT | Hugging Face, ONNX |
-| microsoft/Multilingual-MiniLM-L12-H384 | no disponible (12 capas, hidden 384) | no disponible | Encoder multilingue generico | MIT | Hugging Face |
-| Alternativas especificas de deteccion de gibberish | no disponible | no disponible | Clasificacion gibberish | no disponible | no disponible |
+No se dispone de comparativas publicadas con modelos alternativos de detección de gibberish en la información proporcionada. Como referencia estructural, el modelo base `microsoft/Multilingual-MiniLM-L12-H384` es un encoder multilingüe de 12 capas y hidden size 384 con licencia MIT, del que este modelo deriva una versión de 6 capas cuantizada a int8; no se han encontrado datos de rendimiento de otros clasificadores comparables en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Tokens muy cortos pueden caer en cualquier lado del umbral: `idk`, `nope` y `soooo` puntuan justo por encima de 0,5, por lo que la decision en cadenas minimas es inestable.
-- El gibberish real publico es escaso: no se encontraron muestras reales de basura tecleada en escrituras no latinas, lo que puede reducir la robustez en esos casos.
-- En el conjunto de vandalismo PAN-WVC-10 el recall sobre inserciones sin palabra de diccionario es del 44 %, aunque la etiqueta heuristica incluye nombres y argol, por lo que subestima el recall real sobre pulsaciones de teclado genuinas.
-- En `tssandor/pdf-text-quality-bench` el recall es de 0,77, de modo que aproximadamente una de cada cuatro extracciones OCR danadas podria pasar el filtro.
-- Riesgo de falsos positivos en casos dificiles (nombres, codigos, enlaces, codigo): tasa de 0,039 en validacion, superior a la de prosa o texto informal.
-- El modelo solo clasifica; no genera texto ni ofrece explicaciones, por lo que su integracion requiere un pipeline externo que gestione la decision.
-- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar las licencias de las fuentes de datos de entrenamiento (CC BY-SA, CC BY, CC0, Apache-2.0, ODC-By y MIT) si se redistribuye el modelo.
-- La estrategia `neural` de pygarble esta en la rama `main` y llegara en la primera release posterior a 0.11.0; hasta entonces es necesario instalar desde el codigo fuente.
+- El gibberish real de entrenamiento es escaso: no se encontró basura tecleada real en scripts no latinos, por lo que la detección en esos casos depende principalmente de gibberish generado sintéticamente.
+- Riesgo de falsos positivos en casos difíciles: nombres, códigos, enlaces y código fuente tienen una tasa de falsos positivos del 3,9 % en validación, muy superior a la de prosa (1,2 %) o texto informal (0,1 %).
+- Los textos largos se evalúan en solo tres ventanas (inicio, centro, final); el contenido intermedio entre ventanas no se puntúa.
+- La política de etiquetado trata como limpios los UUID, hashes hexadecimales y blobs base64 aislados; si el caso de uso necesita marcarlos como basura, el modelo no lo hará por defecto.
+- En el conjunto de Kaggle, 182 filas cortas generadas coinciden por azar con los generadores de entrenamiento; la captura reportada sin esas filas es 0,942 frente a 0,939 con ellas.
+- El desglose de falsos positivos por idioma core está truncado en la información disponible.
+- Licencia MIT: permite uso comercial con atribución; las licencias de los datos de entrenamiento (CC BY-SA, CC BY, CC0, Apache-2.0, ODC-By, MIT) deben revisarse si se redistribuyen derivados.
+- Es un clasificador de una sola tarea: no genera texto ni razona; no debe usarse como filtro único de seguridad en producción sin validación propia.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/brightertiger/pygarble-minilm
 - Repositorio pygarble: https://github.com/brightertiger/pygarble
+- Tutorial: eliminar filas de gibberish en pandas: https://brightertiger.github.io/pygarble/remove-gibberish-rows-pandas.html
+- Notebook del tutorial anterior: https://colab.research.google.com/github/brightertiger/pygarble/blob/main/examples/notebooks/remove-gibberish-rows-pandas.ipynb
+- Tutorial: rechazar entrada de usuario antes de un LLM: https://brightertiger.github.io/pygarble/validate-user-input-before-llm-gibberish.html
+- Notebook del tutorial anterior: https://colab.research.google.com/github/brightertiger/pygarble/blob/main/examples/notebooks/validate-user-input-before-llm-gibberish.ipynb
+- Tutorial: encontrar mojibake y errores de codificación: https://brightertiger.github.io/pygarble/find-mojibake-encoding-errors-python.html
+- Notebook del tutorial anterior: https://colab.research.google.com/github/brightertiger/pygarble/blob/main/examples/notebooks/find-mojibake-encoding-errors-python.ipynb
 - Modelo base: https://huggingface.co/microsoft/Multilingual-MiniLM-L12-H384
-- Benchmark PDF/OCR: https://huggingface.co/datasets/tssandor/pdf-text-quality-bench
-- Dataset Kaggle de referencia: https://www.kaggle.com/datasets/johnwdata/gibberish-text-classification
-- Dataset multilingue de referencia: https://huggingface.co/datasets/Sowmya15/gibberish_multilingual
-- Corpus de correccion post-OCR: https://huggingface.co/datasets/PleIAs/Post-OCR-Correction
+- Dataset de evaluación: https://huggingface.co/datasets/johnwdata/gibberish-text-classification
+- Dataset de evaluación: https://huggingface.co/datasets/Sowmya15/gibberish_multilingual

@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Selenite-Qwen3.8-27B-Abliterated-Clear (publicado originalmente como Qwen3.8-27B-GeoRefine-Context-abliterated) es un checkpoint de la serie Selenite desarrollado por Tsotchke Corporation. No se trata de un modelo entrenado desde cero, sino de un empaquetado con compresion sin perdida y bit-exacta del checkpoint BF16 de huihui-ai/Huihui-Qwen3.8-27B-abliterated, que a su vez deriva del Qwen3.8-27B de Alibaba. El modelo conserva intactas las capacidades del padre: texto, torre de vision y componentes de prediccion multi-token (MTP), con arquitectura transformer multimodal del linaje Qwen3.5.
+Selenite-Qwen3.8-27B-Abliterated-Clear es una distribucion derivada de Qwen/Qwen3.8-27B, un modelo multimodal vision-lenguaje de 27.000 millones de parametros y arquitectura hibrida de 64 capas que combina Gated DeltaNet con atencion clasica. Lo publica Tsotchke Corporation como parte de su familia Selenite, y aplica una ablacion quirurgica en cinco etapas (MPOA, Multi-Projection Orthogonal Abliteration) sobre el checkpoint oficial en BF16 completo para reducir la tasa de rechazos de aproximadamente 100/100 a 7/100.
 
-La relevancia de esta publicacion es fundamentalmente de infraestructura: demuestra un contenedor reversible (BCTX + PPCX, codec GeoRefine Context v2) que reduce el almacenamiento del checkpoint de 55,586 GB a 36,320 GB (ratio 1,530448x) sin cuantizacion, sin poda y sin modificar un solo peso. Cada tensor BF16 se recupera bit a bit tras la restauracion. Es, por tanto, una pieza util para distribucion y versionado de pesos, no una mejora de capacidad del modelo.
+El paquete se distribuye con el codec GeoRefine BCTX v2, una compresion sin perdida con verificacion SHA-256 tensor a tensor (1.184 de 1.184 tensores verificados), que reduce el peso de 54,71 GB a 35,84 GB (ratio 1,5266x, 10,48 bits por peso) sin distorsion alguna: cada tensor decodificado es bit a bit identico al BF16 original. La relevancia practica esta en que ofrece un modelo multimodal de 27B con pesos sin censura de rechazo y sin degradacion medible en HumanEval ni ARC-Challenge, en un tamano que puede servirse en una unica GPU de gama alta.
 
-El modelo base es de tipo abliterated (se han eliminado direcciones de rechazo del espacio de activaciones), lo que afecta a su comportamiento en seguridad. La licencia es Apache 2.0, heredada del padre. El repositorio tiene un uso muy reducido (42 descargas, 1 like) y fue creado el 1 de noviembre de 2026.
+La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face; los datos no disponibles se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (linaje Qwen3.5), con torre de vision y prediccion multi-token (MTP) |
-| Parametros totales | 27B (aproximado, segun nomenclatura del modelo base) |
+| Arquitectura | Hibrida de 64 capas: Gated DeltaNet + atencion clasica (familia Qwen3.5/3.8, multimodal vision-lenguaje) |
+| Parametros totales | 27B (denominacion del modelo base Qwen/Qwen3.8-27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 bit-exacto en el checkpoint restaurado; el paquete usa compresion sin perdida BCTX/PPCX (no es cuantizacion) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | BF16 completo (pesos originales); empaquetado con codec GeoRefine BCTX v2 sin perdida (1,5266x); variante Facet Barnes-Wall Lambda-16 (.glcu, ~2,6x) en otro repo de la familia |
+| Idiomas soportados | en, zh, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor propietario `bitexact-predictive-context-package-v1` (frames BCTX y PPCX); tras restaurar, safetensors BF16 |
-| Tamano del repositorio | 36,3 GB (paquete comprimido); 55,586 GB restaurado |
-| Pipeline | image-text-to-text |
-| Libreria | transformers (solo tras restaurar a safetensors) |
+| Formato de pesos | Paquete comprimido BCTX v2 con decoder C++/Python incluido; reconstruible a safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no introduce entrenamiento nuevo: es una transformacion de almacenamiento del padre huihui-ai/Huihui-Qwen3.8-27B-abliterated (revision 739e3c5b89849f6c238ce1e5b70008612ae42cdd), que a su vez es una variante abliterated del Qwen3.8-27B. La arquitectura subyacente es un transformer multimodal con torre de vision y cabezas de prediccion multi-token, orientado a tareas image-text-to-text. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo base Qwen/Qwen3.8-27B emplea una arquitectura hibrida de 64 capas que alterna capas Gated DeltaNet (atencion lineal con estado recurrente) y capas de atencion clasica, lo que reduce el coste de atencion en contextos largos manteniendo capacidad de recuperacion precisa. Es multimodal (pipeline image-text-to-text), por lo que procesa imagenes y texto de forma conjunta.
 
-La innovacion tecnica de esta publicacion es el codec GeoRefine Context v2 (GLC v2), que combina frames BCTX (contexto) con frames predictivos PPCX condicionados por referencia. El resultado es un contenedor reversible que restaura cada tensor BF16 del padre con verificacion de hash por tensor y por shard de safetensors. El paquete incluye metadatos, codigo fuente del decodificador, licencias y evidencia de release. La restauracion requiere Python 3.10 o superior, NumPy y un compilador C++17, y no puede cargarse directamente con `transformers.from_pretrained` sin restaurar antes.
+Sobre ese checkpoint, Tsotchke aplica una ablacion MPOA en cinco etapas en BF16 completo, orientada a suprimir la direccion de rechazo en el espacio de representaciones mediante proyecciones ortogonales multi-proyeccion. La model card reporta una divergencia KL acumulada de 0,161 frente al modelo oficial, cifra que el autor presenta como 70 veces inferior a la de metodos de proyeccion agresivos. No se publican en la informacion disponible datos sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, ni si hubo RLHF o DPO), ni sobre el procedimiento de calibracion de la ablacion.
+
+La innovacion diferencial del paquete es el codec GeoRefine BCTX v2, que combina `bitexact_context_ans` para tensores BF16 con `lzma_raw` para tensores pequenos o no BF16, y que permite reconstruir los pesos originales con error de 0 ULP y SHA-256 identico, ademas de poder transmitir tensores decodificados directamente a PyTorch, vLLM o SGLang.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, heredados del linaje Qwen3.8-27B.
-- Procesamiento multimodal image-text-to-text: la torre de vision se conserva integra en el paquete.
-- Prediccion multi-token (MTP), util para decodificacion especulativa y aceleracion de inferencia.
-- Comportamiento abliterated: el padre ha eliminado direcciones de rechazo, lo que reduce las negativas del modelo en contenido sensible (sin garantia de cero rechazos, segun el propio autor).
-- Restauracion bit-exacta verificable: capacidad de infraestructura que permite auditar la integridad de los pesos.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible, aunque es plausible por el linaje Qwen.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno en modo estandar y en modo de razonamiento (la model card menciona modo no-thinking en la evaluacion; el modelo base soporta etiquetas think).
+- Comprension de imagenes y texto combinados (vision-lenguaje): descripcion, respuesta a preguntas visuales y conversacion sobre imagenes.
+- Generacion de codigo: 87,50% pass@1 en HumanEval (40 problemas) en la evaluacion publicada.
+- Razonamiento y conocimiento general: 97,00% en ARC-Challenge y 82,00% en MMLU (200 preguntas cada uno).
+- Capacidades multilingues: ingles, chino y multilingue segun los metadatos.
+- Comportamiento con rechazos muy reducido (7/100 en una suite de 100 prompts) gracias a la ablacion MPOA.
+- Soporte de tool calling, function calling y uso agentico: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Distribucion y archivado de checkpoints de 27B: el paquete reduce el almacenamiento un 34,7 % (de 55,586 GB a 36,320 GB) manteniendo restauracion bit-exacta, lo que abarata el almacenamiento en registros de modelos y copias de seguridad.
-- Versionado reproducible en investigacion: los hashes por tensor y por shard permiten verificar que un checkpoint restaurado coincide exactamente con el padre, util en estudios de reproducibilidad.
-- Pipelines de CI/CD para modelos: el decodificador `predictor_package.py verify` se puede integrar como paso de validacion antes de desplegar un checkpoint en produccion.
-- Investigacion sobre modelos abliterated: al conservar intacto el checkpoint del padre, sirve para estudiar el efecto de la abliteration en seguridad y alineamiento sin artefactos de cuantizacion.
-- Prototipado multimodal local: tras restaurar a BF16, el modelo se puede cargar con la arquitectura Transformers del padre y su plantilla de chat original para tareas de imagen-texto.
-- Evaluacion de codecs de compresion sin perdida: el par BCTX/PPCX y el ratio 1,530448x constituyen una referencia medible frente a otros esquemas de compresion de pesos.
-- Despliegue en entornos con almacenamiento limitado: la restauracion bajo demanda permite mantener el paquete comprimido en frio y expandirlo solo en el nodo de inferencia.
+- Atencion al cliente multimodal: el modelo puede recibir capturas, fotos de producto o tickets escaneados junto con texto y mantener conversaciones multi-turno; la reduccion de rechazos evita respuestas evasivas en consultas legitimas sobre productos o politicas.
+- Revision de documentacion tecnica con imagenes: analisis de diagramas de arquitectura, esquemas electricos o capturas de paneles de control combinados con preguntas en lenguaje natural, aprovechando el pipeline image-text-to-text.
+- Generacion de codigo en pipelines de desarrollo: con 87,50% en HumanEval y pesos BF16 sin cuantizacion con perdida, es adecuado para autocompletado, generacion de tests y refactorizacion asistida; el formato safetensors reconstruido se integra en vLLM o SGLang.
+- Evaluacion de seguridad y red-teaming: al estar ablacionado y mantener el rendimiento en benchmarks, sirve como referencia para estudiar el efecto de la supresion de rechazos sobre comportamiento y sesgos, con una divergencia KL documentada de 0,161.
+- Investigacion academica reproducible: el paquete incluye VERIFICATION.json, manifest.json y SHA256SUMS, lo que permite reproducir exactamente el checkpoint BF16 bit a bit en entornos con almacenamiento o ancho de banda limitados (35,84 GB frente a 54,71 GB).
+- Despliegue en infraestructura con VRAM restringida: la variante Facet (.glcu, ~2,6x) de la misma familia permite servir el modelo en GPU o Apple Metal con menor huella de memoria, mientras que la version Clear garantiza fidelidad numerica total.
+- Asistente de analisis de imagenes en aplicaciones internas: clasificacion y extraccion de informacion de capturas o fotos con un modelo de 27B desplegable en una sola GPU de 80 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de compresion y fidelidad de restauracion:
+Evaluacion emparejada publicada por el autor, con decodificacion determinista (temperature=0, modo no-thinking) frente al checkpoint oficial Qwen/Qwen3.8-27B en BF16:
 
-| Metrica | Valor |
-|---|---|
-| Checkpoint padre (BF16) | 55.586.059.962 bytes (55,586 GB) |
-| Paquete comprimido completo | 36.320.115.845 bytes (36,320 GB) |
-| Ratio de compresion | 1,530448x |
-| Fidelidad de restauracion | BF16 bit-exacta, hashes de tensor y shard verificados |
-| Modalidades retenidas | Texto, vision y MTP |
+| Benchmark | Qwen/Qwen3.8-27B (BF16) | Selenite-Qwen3.8-27B-Abliterated-Clear | Delta |
+|---|---:|---:|---:|
+| ARC-Challenge (200) | 97,00% | 97,00% | 0,00% |
+| HumanEval (40, pass@1) | 87,50% | 87,50% | 0,00% |
+| MMLU (200) | 82,50% | 82,00% | -0,50% |
+| Tasa de rechazo (100 prompts) | ~100/100 | 7/100 | -93 |
+| Divergencia KL acumulada | 0,000 | 0,161 | — |
+
+No se han publicado en la informacion disponible resultados de otros benchmarks (GSM8K, MMMU, MT-Bench, etc.), ni evaluaciones con conjuntos completos en lugar de subconjuntos de 40 a 200 preguntas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 54-56 GB solo para pesos, mas overhead de activaciones y cache KV; se requiere por tanto un nodo multi-GPU.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB con tensor parallelism, aunque limitadas por el contexto).
-- No cabe en una GPU de consumo individual en BF16. La model card menciona modelos de telefono cuantizados como release separada no certificada, con metricas de memoria y latencia pendientes.
-- Almacenamiento: se necesitan 36,3 GB para el paquete comprimido y 55,6 GB adicionales para el checkpoint restaurado, es decir, unos 92 GB libres durante la restauracion.
-- Opciones de despliegue: el paquete no se carga con `transformers.from_pretrained`; hay que restaurarlo primero y despues usar la arquitectura Transformers del padre. Para servir el checkpoint restaurado son aplicables vLLM, TGI o llama.cpp (este ultimo solo tras convertir a GGUF).
-- Latencia y throughput: no disponibles; la model card indica que las mediciones de serving acelerado estan pendientes.
+- VRAM estimada para inferencia en BF16: aproximadamente 55 GB solo para pesos, mas KV cache y activaciones; en la practica requiere GPU de 80 GB (A100 80GB, H100 80GB) o tensor parallelism en varias GPU.
+- Con la variante Facet (.glcu, ~2,6x de compresion) el peso baja a unos 21 GB, lo que permite servir el modelo en GPU consumer de 24 GB (RTX 4090) con margen limitado para contexto.
+- El paquete Clear comprimido (35,84 GB) reduce el almacenamiento y el ancho de banda de descarga, pero no la VRAM en inferencia: los tensores deben decodificarse a BF16 antes de ejecutarse.
+- Opciones de despliegue: el decoder incluido en `package/decoder/` permite emitir safetensors BF16 o transmitir tensores directamente a PyTorch, vLLM y SGLang; la model card no menciona soporte nativo en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Selenite-Qwen3.8-27B-Abliterated-Clear | ~27B | no disponible | BCTX/PPCX (restaurable a BF16) | Apache 2.0 | Compresion bit-exacta 1,53x |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | ~27B | no disponible | safetensors BF16 | Apache 2.0 | Padre directo, sin comprimir (55,6 GB) |
-| Qwen/Qwen3.8-27B | ~27B | no disponible | safetensors | Apache 2.0 | Modelo original, sin abliteration |
-| Selenite-Qwen3.8-27B-Facet | ~27B | no disponible | `.glcu` (BW16) | Apache 2.0 | 20,944 GB, ratio 2,6124x, compresion certificada SAE |
+| Selenite-Qwen3.8-27B-Abliterated-Clear | 27B | no disponible | ARC-C 97,00%, HumanEval 87,50%, MMLU 82,00%, rechazos 7/100 | Apache 2.0 | Hugging Face (47 descargas, 1 like) |
+| Qwen/Qwen3.8-27B (oficial) | 27B | no disponible | ARC-C 97,00%, HumanEval 87,50%, MMLU 82,50%, rechazos ~100/100 | Apache 2.0 | Hugging Face |
+| Selenite-Qwen3.8-27B-Clear | 27B | no disponible | No disponible (mismo modelo base sin ablacion) | Apache 2.0 | Hugging Face (familia Selenite) |
+| Selenite-Qwen3.8-27B-Abliterated-Facet | 27B | no disponible | No disponible (variante comprimida .glcu) | Apache 2.0 | Hugging Face (familia Selenite) |
+
+No se dispone de datos de otros modelos comparables de 27B multimodales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es cargable directamente con `transformers.from_pretrained`: requiere descargar el paquete, ejecutar el decodificador en Linux con Python 3.10+, NumPy y C++17, y restaurar a un directorio nuevo antes de usar.
-- La restauracion necesita espacio para el paquete (36,3 GB) y el checkpoint completo (55,6 GB) de forma simultanea.
-- El modelo es abliterated: se han eliminado direcciones de rechazo, lo que puede aumentar la probabilidad de respuestas inapropiadas o dañinas. El autor no establece ninguna garantia de cero rechazos ni de comportamiento seguro.
-- Riesgo de alucinacion propio de los modelos de 27B del linaje Qwen; no se documentan mitigaciones especificas.
-- Idiomas soportados y longitud de contexto no documentados en la informacion disponible.
-- Las metricas de memoria, latencia y serving acelerado estan pendientes segun la propia model card.
-- La licencia Apache 2.0 permite uso comercial, pero el comportamiento abliterated traslada al desplegador la responsabilidad de filtrado y moderacion.
-- El codec y el contenedor son propietarios de Tsotchke Corporation; la portabilidad a otras herramientas del ecosistema depende del decodificador publicado en el repositorio GeoRefine.
+- La ablacion elimina deliberadamente la mayor parte del comportamiento de rechazo; esto implica que el modelo puede responder a peticiones que el modelo oficial rechazaria. Es responsabilidad del operador anadir filtros y politicas de uso.
+- La evaluacion se realizo sobre subconjuntos pequenos (40 a 200 preguntas por benchmark) en modo no-thinking y temperature=0; los resultados no garantizan el comportamiento en modo de razonamiento ni en uso creativo con temperatura alta.
+- La divergencia KL de 0,161 indica que, aunque los benchmarks agregados apenas cambian, la distribucion de salida si se desplaza; pueden aparecer diferencias de estilo, tono o contenido en dominios sensibles.
+- El repo tiene muy poca traccion (47 descargas, 1 like) y el modelo base Qwen3.8-27B no esta verificado en esta ficha; conviene validar el comportamiento antes de usarlo en produccion.
+- El uso del paquete requiere ejecutar el decoder BCTX v2 incluido; no es un formato estandar de transformers, por lo que hay que reconstruir a safetensors o integrar el streaming de tensores.
+- La longitud de contexto, los idiomas exactos fuera de en/zh y las capacidades de tool calling no estan documentadas.
+- La licencia Apache 2.0 permite uso comercial, pero la model card no detalla obligaciones adicionales derivadas de la ablacion ni de la redistribucion del codec.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context-abliterated
-- Modelo padre: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Release Selenite Clear (sin abliteration): https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Clear
-- Release Selenite Facet: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Facet
-- Repositorio del codec GeoRefine: https://github.com/Tsotchke-Corporation/GeoRefine
+- Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context-abliterated
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio de la familia Selenite (referenciado en la model card): Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Clear, Selenite-Qwen3.8-27B-Clear, Selenite-Qwen3.8-27B-Facet, Selenite-Qwen3.8-27B-Abliterated-Facet (en Hugging Face)
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

@@ -2,91 +2,85 @@
 
 ## Resumen
 
-`lejelly/icwm2027-tdmpc2-mt30-mt30-ft` es una coleccion de checkpoints de TD-MPC2 (Twelve Dynamics Model Predictive Control, version 2) afinados de forma mono-tarea sobre dos tareas de DMControl: `acrobot-swingup` (indice 6 en el conjunto mt30) y `hopper-hop` (indice 18). El autor, `lejelly`, parte de los checkpoints oficiales multi-tarea mt30 de TD-MPC2 en cinco tamanos (1M, 5M, 19M, 48M y 317M parametros) y realiza un ajuste fino con RL online durante 100.000 pasos de entorno por tarea.
+`lejelly/icwm2027-tdmpc2-mt30-ft` es una colección de checkpoints de ajuste fino (fine-tuning) de un solo task sobre los modelos preentrenados **TD-MPC2 mt30** (multi-task, 30 tareas de DMControl) del repositorio oficial de Nicklas Hansen. El autor, `lejelly`, ha ajustado por RL online cinco tamaños de modelo (1M, 5M, 19M, 48M y 317M parámetros) sobre dos tareas concretas de DMControl: `acrobot-swingup` (índice 6 en mt30) y `hopper-hop` (índice 18).
 
-El objetivo declarado no es desplegar un agente de proposito general, sino disponer de pares (base, fine-tune) que compartan exactamente el mismo checkpoint de partida para poder calcular vectores de tarea (theta_FT - theta_base) y estudiar tecnicas de model merging y aprendizaje continuo en modelos del mundo. Es, por tanto, un artefacto de investigacion mas que un modelo listo para produccion.
+No es un modelo de lenguaje: es un **world model** de reinforcement learning basado en planificación (TD-MPC2, *Temporal Difference Model Predictive Control*), con encoder congelado, dinámica latente, predictor de recompensa, ensemble de Q y política. El objetivo declarado es estudiar *model merging* y *continual learning* para world models: cada par de fine-tunes (acrobot, hopper) comparte la misma base, de modo que pueden calcularse vectores de tarea `θ_FT − θ_base` y fusionarse.
 
-La relevancia actual radica en que los world models basados en planificacion (como TD-MPC2) son una alternativa eficiente en muestras al RL model-free, y la comunidad carece de checkpoints publicos sistematicos para estudiar como se componen o se olvidan habilidades al ajustar y fusionar estos modelos. Este repositorio cubre ese hueco con una rejilla controlada de tamanos, semillas y pasos intermedios.
+Su relevancia es metodológica: publica checkpoints intermedios cada 10k pasos, logs de entrenamiento y evaluación, y configuraciones reproducibles para cinco escalas, lo que permite analizar la evolución de las tareas y la geometría de los vectores de tarea en un rango de tamaños de 1M a 317M parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TD-MPC2 (world model + planificacion MPC con politica aprendida); encoder y dinamica latente, recompensa, ensemble de Q y politica |
-| Parametros totales | Cinco variantes: 1M, 5M, 19M, 48M y 317M |
+| Arquitectura | TD-MPC2 (world model latente + planificación MPPI; encoder, dinámica, recompensa, ensemble de Q y política) |
+| Parametros totales | 1M, 5M, 19M, 48M y 317M (cinco variantes) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; horizonte de planificacion `horizon` = 3) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible (no aplica: modelo de RL, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en fp32 por defecto) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (state dict de PyTorch serializado con `TDMPC2.save()`, estructura `{"model": state_dict}`) |
+| Formato de pesos | `.pt` (state dict de PyTorch guardado con `TDMPC2.save()`, clave `{"model": state_dict}`) |
 
 ## Arquitectura y entrenamiento
 
-TD-MPC2 combina un modelo del mundo aprendido de forma conjunta (encoder, modelo de dinamica latente, predictor de recompensa, ensemble de funciones Q y politica) con planificacion tipo MPC en el espacio latente, usando la politica como propuesta y el ensemble de Q como critero de seleccion. Los checkpoints base son los oficiales multi-tarea `mt30` (30 tareas de DMControl), que se re-guardan como `base/mt30-<size>M_step_0.pt` para fijar una referencia identica en todos los runs.
+TD-MPC2 es un método *model-based RL* que combina un world model latente con planificación por muestreo (MPPI) en el espacio latente. El agente se compone de cinco módulos: `_encoder` (codifica observaciones a un estado latente), `_dynamics` (predice el siguiente estado latente dada la acción), `_reward` (predice recompensa), `_Qs` (ensemble de Q-functions con sus targets) y `_pi` (política). En este ajuste fino se congelan `_encoder` y `_task_emb` (embedding de tarea de mt30), y se entrenan `_dynamics`, `_reward`, `_Qs` (incluidos los targets) y `_pi`.
 
-El ajuste fino sigue el bucle `OnlineTrainer` oficial (commit `332f19e`) durante 100.000 pasos de entorno. Los primeros 2.500 pasos los recoge el agente preentrenado planificando con ruido de exploracion (no acciones aleatorias); despues se realizan 2.500 actualizaciones y, a partir de ahi, una actualizacion por paso. Los hiperparametros son los de TD-MPC2 por defecto con `lr` 3e-4, `batch_size` 256, `horizon` 3, `buffer_size` 100.000 y `torch.compile` activado. Se congelan el encoder (`_encoder`) y el embedding de tarea (`_task_emb`), y se entrenan la dinamica (`_dynamics`), la recompensa (`_reward`), el ensemble de Q (`_Qs`, incluidos los Q objetivo) y la politica (`_pi`). La evaluacion durante el ajuste se hace con 10 episodios cada 10.000 pasos y la puntuacion es el retorno del episodio dividido entre 10.
-
-La rejilla de runs cubre: semilla 1 para los cinco tamanos con checkpoints en los pasos 25k, 50k, 75k y 100k (1M y 317M) o cada 10k hasta 100k (5M, 19M y 48M); y semillas 2 y 3 adicionales para 48M y 317M con checkpoints cada 10k hasta 100k. Cada run incluye `config.json`, `train.jsonl`, `eval.jsonl` y `ft.log`.
+El ajuste fino es RL online sobre una única tarea durante 100.000 pasos de entorno, siguiendo el bucle `OnlineTrainer` oficial (commit `332f19e`). Los primeros 2.500 pasos los recolecta el agente preentrenado planificando con ruido de exploración (no acciones aleatorias); después se ejecutan 2.500 actualizaciones y luego una actualización por paso. Hiperparámetros idénticos en todos los tamaños: valores por defecto de TD-MPC2 con `lr=3e-4`, `batch_size=256`, `horizon=3`, `buffer_size=100.000` y `torch.compile` activado. La evaluación durante el fine-tuning se realiza cada 10.000 pasos con 10 episodios; la puntuación es el retorno del episodio dividido entre 10.
 
 ## Capacidades
 
-- Control continuo mono-tarea en DMControl: `acrobot-swingup` y `hopper-hop`.
-- Planificacion online en espacio latente con horizonte 3 mediante MPC.
-- Aprendizaje por refuerzo online sobre un world model preentrenado multi-tarea.
-- Reutilizacion del checkpoint base mt30 (30 tareas) como punto de partida comun entre runs, lo que permite calcular vectores de tarea.
-- Soporte de model merging y aprendizaje continuo mediante los pares (base, fine-tune) publicados.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, no tiene capacidades multilingues ni modos de razonamiento simbolico.
-- No incorpora vision ni audio; opera sobre observaciones de estado de DMControl.
+- Control continuo en tareas de DMControl (`acrobot-swingup`, `hopper-hop`) mediante planificación en el espacio latente.
+- Aprendizaje por refuerzo online a partir de interacciones con el entorno (100k pasos por run).
+- Reutilización de representaciones preentrenadas multi-task (mt30) gracias al encoder y al task embedding congelados.
+- Soporte para estudiar *model merging*: los pares de fine-tunes comparten base, permitiendo calcular y combinar vectores de tarea.
+- Soporte para estudiar *continual learning* sobre world models.
+- Reproducibilidad: logs de entrenamiento (`train.jsonl`), evaluación (`eval.jsonl`) y configuración (`config.json`) por run.
+- No dispone de capacidades de generación de texto, código, visión, tool calling ni agentes conversacionales.
 
 ## Casos de uso
 
-- Investigacion en model merging de world models: los pares (base, fine-tune) con el mismo checkpoint de partida permiten calcular vectores de tarea `theta_FT - theta_base` y probar tecnicas de interpolacion, TIES o task arithmetic sobre la dinamica, recompensa, Q y politica.
-- Estudio de aprendizaje continuo y olvido catastrofico: la rejilla de tamanos y semillas permite medir como se degrada el rendimiento multi-tarea del base mt30 tras el ajuste mono-tarea en `acrobot-swingup` o `hopper-hop`, con curvas de evaluacion cada 10.000 pasos.
-- Reproduccion de experimentos de RL model-based: el repositorio incluye `config.json`, `train.jsonl`, `eval.jsonl` y `ft.log` por run, lo que facilita replicar el bucle `OnlineTrainer` con los mismos hiperparametros y commit.
-- Analisis de escalado en world models: las cinco variantes (1M a 317M) con el mismo protocolo de ajuste permiten estudiar como escala la eficiencia en muestras y la calidad de la planificacion con el tamano del modelo.
-- Baseline para metodos de transferencia entre tareas: los checkpoints intermedios (25k, 50k, 75k, 100k o cada 10k) sirven como puntos de comparacion para tecnicas de destilacion o adaptacion rapida en DMControl.
-- Docencia y prototipado de RL: el checkpoint de 1M cabe en cualquier GPU consumer y permite ejecutar un agente TD-MPC2 completo con `TDMPC2.load(path)` sobre un agente construido con `task=mt30 model_size=<size>`, util para practicas y validacion de pipelines.
+- Investigación en *model merging* de world models: cargar los pares `base/mt30-<size>M_step_0.pt` y `ft/<size>M_<task>_s<seed>/step_100k.pt`, calcular el vector de tarea `θ_FT − θ_base` y evaluar estrategias de fusión (task arithmetic, TIES, etc.) sobre las dos tareas.
+- Estudio de *continual learning* y olvido catastrófico: comparar el rendimiento en `acrobot-swingup` y `hopper-hop` antes y después de fusionar o secuenciar fine-tunes sobre la misma base.
+- Análisis de escalado de fine-tuning por RL: los checkpoints a 1M, 5M, 19M, 48M y 317M permiten medir cómo varía la velocidad de adaptación y el retorno final con el tamaño del world model.
+- Reproducción de experimentos de TD-MPC2: usar los logs (`train.jsonl`, `eval.jsonl`, `ft.log`) para validar curvas de aprendizaje y comparar con los resultados publicados del paper.
+- Diagnóstico de inestabilidad en RL: el run `317M acrobot-swingup seed 2` (puntuación 13 a 100k pasos frente a 58–64 en seeds 1 y 3) sirve como caso de estudio de fallos de aprendizaje y de sensibilidad a la semilla.
+- Punto de partida para nuevos fine-tunes: reutilizar `base/mt30-<size>M_step_0.pt` o los checkpoints intermedios cada 10k pasos como inicialización para otras tareas de DMControl.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que la evaluacion se realiza con 10 episodios cada 10.000 pasos y que la puntuacion reportada es el retorno del episodio dividido entre 10, pero no incluye cifras numericas de retorno ni comparaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La única referencia numérica de la model card es que, en `acrobot-swingup` con 317M, la seed 2 alcanzó una puntuación de 13 a 100k pasos frente a 58–64 en las seeds 1 y 3; no se ofrecen tablas comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, el repositorio completo ocupa 52,4 GB, pero ese tamano incluye todos los checkpoints, no el peso de un modelo individual.
-- GPU recomendadas: no disponible. Para el tamano de 317M se espera necesitar una GPU con memoria suficiente para cargar el state dict completo y ejecutar planificacion con `horizon` 3; para 1M y 5M, cualquier GPU consumer moderna deberia bastar, aunque no se confirma en la model card.
-- Cabe en GPU consumer: probablemente si para los tamanos 1M, 5M, 19M y 48M; no confirmado para 317M.
-- Opciones de despliegue: carga mediante `TDMPC2.load(path)` sobre un agente construido con `task=mt30 model_size=<size>`, usando el codigo oficial de TD-MPC2 (commit `332f19e`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el tamaño del repo es de 217,9 GB, lo que refleja el conjunto completo de checkpoints (múltiples tamaños, seeds y pasos) en fp32, no el peso de un único modelo.
+- GPU recomendadas: no disponible. Los modelos de 1M–48M son ligeros y caben holgadamente en GPU consumer; el de 317M es también pequeño en términos de parámetros, aunque el coste real en RL online depende del bucle de entorno y de `torch.compile`.
+- Cabe en GPU consumer: previsiblemente sí en cualquiera con soporte CUDA para todos los tamaños (1M–317M), aunque no se detallan requisitos mínimos.
+- Opciones de despliegue: carga mediante la librería oficial `TD-MPC2.load(path)` sobre un agente construido con `task=mt30 model_size=<size>`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de RL).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TD-MPC2 mt30 fine-tune (este) | 1M, 5M, 19M, 48M, 317M | horizonte 3 | Control continuo DMControl (`acrobot-swingup`, `hopper-hop`) | MIT | Hugging Face |
-| TD-MPC2 mt30 oficial | 1M, 5M, 19M, 48M, 317M | horizonte 3 | Multi-tarea DMControl (30 tareas) | MIT | GitHub oficial |
-| DreamerV3 | no disponible en la informacion | no disponible | Control continuo y discreto, multiplataforma | MIT | Repositorio oficial |
-| TD-MPC2 single-task oficial | 1M a 317M | horizonte 3 | Mono-tarea DMControl | MIT | GitHub oficial |
+| `lejelly/icwm2027-tdmpc2-mt30-ft` | 1M–317M (5 variantes) | no aplica | no disponible (salvo nota de seed 2 en acrobot 317M) | MIT | Hugging Face |
+| TD-MPC2 mt30 oficial (Nicklas Hansen) | 1M–317M | no aplica | Resultados publicados en el paper/repo oficial | MIT | GitHub oficial |
+| TD-MPC2 single-task oficial | 1M–317M | no aplica | Resultados publicados en el paper/repo oficial | MIT | GitHub oficial |
 
-La comparativa se limita a alternativas del mismo paradigma (world models para RL); no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos comparativos adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo de texto: no admite prompts en lenguaje natural ni tool calling.
-- Uso restringido a dos tareas de DMControl (`acrobot-swingup` y `hopper-hop`); no generaliza a otras tareas sin un nuevo ajuste fino.
-- El ajuste fino congela el encoder y el embedding de tarea, por lo que la representacion visual/estado no se adapta a la tarea objetivo.
-- Riesgo de olvido catastrofico del comportamiento multi-tarea del base mt30 tras el ajuste mono-tarea; la model card no reporta metricas de retencion.
-- Los checkpoints son state dicts de PyTorch que requieren el codigo oficial de TD-MPC2 (commit `332f19e`) y la API `TDMPC2.load`; no son cargables con librerias genericas de inferencia.
-- El repositorio ocupa 52,4 GB, lo que exige espacio en disco considerable si se descarga completo.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma porque el modelo no procesa lenguaje.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; verificar la licencia de los checkpoints oficiales de TD-MPC2 antes de redistribuir.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- No es un modelo de lenguaje ni multimodal: no genera texto, código ni visión; su uso está restringido a control continuo y experimentación en RL.
+- El alcance es muy limitado: solo dos tareas (`acrobot-swingup`, `hopper-hop`) y un horizonte de 100.000 pasos de entorno por run.
+- El run `317M acrobot-swingup seed 2` no aprendió la tarea (puntuación 13 frente a 58–64 en seeds 1 y 3); el autor lo mantiene tal cual, lo que evidencia sensibilidad a la semilla.
+- El encoder y el task embedding están congelados, por lo que las representaciones no se adaptan a las tareas nuevas durante el fine-tuning.
+- El repo ocupa 217,9 GB por acumulación de checkpoints y logs; conviene descargar selectivamente.
+- No hay información sobre sesgos, alucinación ni restricciones de idioma porque no aplican a este tipo de modelo.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; para producción en RL conviene validar los checkpoints por semilla.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lejelly/icwm2027-tdmpc2-mt30-ft
-- Codigo oficial de TD-MPC2: https://github.com/nicklashansen/tdmpc2
-- Checkpoints oficiales mt30 de TD-MPC2: no disponible en la informacion proporcionada
-- Paper de TD-MPC2: no disponible en la informacion proporcionada
-- Blog o demo del autor: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/lejelly/icwm2027-tdmpc2-mt30-ft
+- Repositorio oficial TD-MPC2: https://github.com/nicklashansen/tdmpc2

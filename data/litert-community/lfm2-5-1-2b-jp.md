@@ -2,106 +2,115 @@
 
 ## Resumen
 
-LFM2.5-1.2B-JP es la variante de chat optimizada para japones del modelo insigne de Liquid AI, una arquitectura hibrida convolucional-atencional de 1.200 millones de parametros disenada para ejecucion completamente en dispositivo (on-device). Este repositorio concreto, publicado por la comunidad litert-community, no contiene los pesos originales en PyTorch sino su conversion al formato LiteRT-LM (`.litertlm`), el runtime de inferencia en dispositivo de Google (antes TensorFlow Lite), lo que permite ejecutar el modelo en telefonos Android, Raspberry Pi y portatiles sin conexion de red.
+LFM2.5-1.2B-JP en formato LiteRT-LM es la conversión de LiquidAI/LFM2.5-1.2B-JP, un modelo de 1.2B parámetros de arquitectura híbrida conv-atencion optimizado para conversación en japonés, empaquetado en el formato `.litertlm` de Google para inferencia en dispositivo (on-device) con el runtime LiteRT-LM. Lo publica la comunidad `litert-community`, no Liquid AI, y mantiene la licencia LFM Open License v1.0 del modelo base.
 
-El modelo resuelve el problema de desplegar conversacion natural en japones en hardware de gama baja con latencia aceptable: en una Raspberry Pi 5 con CPU de 4 hilos y cuantizacion int8 alcanza 41,3 tok/s de decodificacion en un Galaxy S26 y 7,0 tok/s en la Pi, con un TTFT de 450 ms en el telefono. La ventana de contexto del KV cache esta limitada a 4096 tokens en este empaquetado, y el modelo soporta plantilla de chat completa con tool calling.
+El modelo resuelve el problema de ejecutar un chat en japonés de calidad aceptable sin conexión a red y sin GPU dedicada: según la model card, funciona íntegramente en la CPU de un portátil a unos 100 tok/s, y en una Raspberry Pi 5 con 4 hilos alcanza 9,2 tok/s de decodificación en la variante int4 y 7,0 tok/s en int8. La longitud de contexto máxima del KV cache es de 4096 tokens.
 
-Su relevancia actual radica en que demuestra que un modelo de 1.2B puede ofrecer calidad conversacional en japones con licencia abierta (LFM Open License v1.0) y ejecucion local verificada en multiples plataformas, incluyendo backend GPU mediante WebGPU en macOS con LiteRT-LM 0.20.0.
+Su relevancia actual radica en que demuestra que una arquitectura híbrida (convoluciones cortas más atención) sobrevive a la cuantización int8 sin pérdida apreciable de precisión (65 % en GSM8K frente al 63 % de la referencia bf16), lo que habilita despliegues en móviles Android, Raspberry Pi y navegadores vía WebGPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida convolucional-atencional (familia LFM2.5, "hybrid conv-attention") |
-| Parametros totales | 1.200 millones (1.2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (maximo del KV cache en este empaquetado) |
-| Tipos de cuantizacion | int8 dinamico (lineales + embedding, convoluciones en float); int4 blockwise-32 + OCTAV en lineales, embedding int8, convoluciones float |
-| Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | LFM Open License v1.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base en PyTorch/bf16 esta en LiquidAI/LFM2.5-1.2B-JP |
+| Arquitectura | Híbrida conv-atencion (familia Liquid; etiquetada como hybrid y liquid) |
+| Parametros totales | 1.2B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (KV cache máximo) |
+| Tipos de cuantizacion | int8 dinámica (linears + embedding, convs en float); int4 blockwise-32 + OCTAV linears con embedding int8 y convs en float |
+| Idiomas soportados | Japonés (ja) e inglés (en) |
+| Licencia | LFM Open License v1.0 (licencia "other" en HF) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia LFM2.5 de Liquid AI, que combina capas convolucionales con capas de atencion en una arquitectura hibrida optimizada para eficiencia en dispositivo. Esta variante JP es un ajuste especifico para conversacion natural en japones, partiendo del modelo LiquidAI/LFM2.5-1.2B-JP. Los detalles sobre el numero exacto de tokens de entrenamiento, la composicion del dataset y las etapas de RLHF/DPO no estan disponibles en la informacion proporcionada.
+La arquitectura es híbrida conv-atencion de la familia Liquid, con capas de convolución corta (ShortConv) combinadas con atención. La model card no detalla el número de capas, la dimensión oculta ni la composición exacta del bloque, y tampoco indica el número de tokens de entrenamiento ni si hubo RLHF o DPO; esos datos no están disponibles en la información proporcionada.
 
-La innovacion tecnica principal de este repositorio es la conversion y cuantizacion para LiteRT-LM mediante `litert-torch` (antes `ai-edge-torch`). La receta int8 aplica cuantizacion dinamica a las capas lineales y al embedding manteniendo las convoluciones en float, lo que preserva la fidelidad numerica: en GSM8K, la version int8 alcanza 65% frente al 63% de la referencia bf16, diferencia dentro del ruido estadistico. La receta int4 emplea cuantizacion blockwise de tamano 32 con OCTAV en las lineales, lo que reduce el tamano a 736 MB a costa de bajar a 55% en GSM8K. Se incluyen exports especificos para GPU (`_gpu` y `_v0200`) con composites de GPU para los canales de estado de ShortConv en formato channels-last.
+La innovación técnica destacable de esta conversión es el pipeline de cuantización: la variante int8 aplica cuantización dinámica a las capas lineales y al embedding dejando las convoluciones en float, mientras que la int4 usa cuantización blockwise de bloque 32 con linears OCTAV. El resultado es que la versión int8 iguala o supera ligeramente a la referencia bf16 en GSM8K (65 % frente a 63 %), lo que indica una fidelidad de cuantización alta. Las exportaciones `_v0200` añaden composites de GPU con canales de estado ShortConv en formato channels-last para LiteRT-LM 0.20.0.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en japones e ingles.
-- Razonamiento matematico basico (GSM8K con chain-of-thought de 0-shot).
-- Tool calling / function calling: la plantilla de chat incluida en el archivo lo soporta explicitamente.
-- Extraccion de informacion estructurada (por ejemplo, extraccion de fechas de una frase, verificado en la model card).
-- Ejecucion completamente offline en dispositivo, sin dependencia de red.
-- Compatibilidad con el formato de content-parts de LiteRT-LM 0.18 ademas del formato de string clasico en la plantilla de chat.
-- Backend CPU en todas las plataformas y backend GPU (WebGPU en macOS) con LiteRT-LM 0.20.0 para los archivos `_v0200`, `_int4_gpu` e `_int8_gpu`.
-- Integracion con AI Edge Gallery para pruebas en telefono mediante importacion directa.
+- Generación de texto conversacional en japonés e inglés, con plantilla de chat incluida en el propio archivo `.litertlm`.
+- Razonamiento matemático básico: 65 % en GSM8K (inglés, greedy, 0-shot CoT, max-tokens 1024, n=100) en la variante int8.
+- Soporte de tool calling / function calling, según la model card ("full chat template, tool-calling supported").
+- Extracción de información estructurada: la model card muestra un ejemplo verificado de extracción de fechas de una frase en inglés.
+- Ejecución en dispositivo sin conexión: CPU, GPU (WebGPU en macOS con LiteRT-LM 0.20.0) y Android/iOS.
+- La plantilla de chat acepta tanto la forma de cadena como la forma content-parts de la versión 0.18.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional japones en telefono Android: el modelo se ejecuta en la CPU del dispositivo con la cuantizacion int8, ofreciendo 41,3 tok/s de decodificacion y 450 ms de TTFT en un Galaxy S26, adecuado para chat sin conexion y sin enviar datos a la nube.
-- Extraccion de entidades en local: tareas como extraer fechas, nombres o importes de texto japones pueden ejecutarse en un portatil con backend GPU WebGPU, manteniendo los datos sensibles en el dispositivo.
-- Automatizacion en Raspberry Pi 5: con 7,0 tok/s en int8 y 4 hilos, sirve para tareas de generacion por lotes no interactivas, como clasificacion o resumen de textos cortos en un dispositivo de bajo consumo.
-- Prototipado de agentes con tool calling: la plantilla de chat soporta function calling, lo que permite construir agentes que invoquen APIs locales o funciones del sistema operativo en un entorno controlado.
-- Educacion y aprendizaje de japones: generacion de respuestas y explicaciones en japones natural en dispositivos sin conectividad, util en aulas o entornos con red restringida.
-- Filtrado y moderacion de contenido en japones: el modelo puede clasificar o reescribir textos cortos dentro de la ventana de 4096 tokens, ejecutandose en el propio servidor perimetral sin coste de API.
-- Demos y pruebas de concepto de IA en dispositivo: la integracion con AI Edge Gallery permite evaluar la calidad del modelo en un telefono real antes de comprometerse con un despliegue mayor.
+- Asistente conversacional offline en japonés en smartphone: el modelo cabe en 736 MB (int4) o 1,24 GB (int8) y corre en CPU de móvil, por lo que puede integrarse en una app Android vía LiteRT sin enviar datos a la nube.
+- Chat local en Raspberry Pi 5: con 4 hilos y la variante int8 obtiene 7,0 tok/s de decodificación y 3,56 s de TTFT, suficiente para un asistente de voz o un bot de consulta en un dispositivo embebido.
+- Extracción de datos en inglés y japonés: el ejemplo de la model card (extraer fechas de una frase) ilustra el uso como extractor de entidades en pipelines locales donde no se puede usar una API externa.
+- Prototipado en navegador con WebGPU: la variante `_v0200` ejecutada con `--backend gpu` en LiteRT-LM 0.20.0 permite probar el modelo en un Mac sin instalar CUDA ni dependencias nativas pesadas.
+- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el dispositivo, es adecuado para procesar texto sensible (notas médicas, mensajes personales) que no debe salir del terminal.
+- Evaluación de cuantización en pipelines de ML: las seis recetas publicadas (int8, int4, variantes GPU y `_v0200`) permiten comparar fidelidad frente a tamaño en un mismo modelo y script de evaluación.
+- Integración en AI Edge Gallery: la model card indica que basta importar el archivo para probarlo en la app de Google, lo que sirve para demos y validación rápida en dispositivo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | bf16 (referencia) | int8 | int4 |
-|---|---|---|---|
-| GSM8K (ingles, greedy, 0-shot CoT, max-tokens 1024, n=100) | 63% | 65% | 55% |
-| Tamano del archivo | no disponible | 1,24 GB | 736 MB |
+GSM8K en inglés (greedy, 0-shot CoT, max-tokens 1024, n=100, mismo script para todas las filas):
 
-| Plataforma | Runtime | Backend | Decodificacion | Prefill | TTFT |
+| Variante | Tamaño | GSM8K |
+|---|---|---|
+| Referencia bf16 (PyTorch) | no disponible | 63 % |
+| `LFM2.5-1.2B-JP_int8.litertlm` | 1,24 GB | 65 % |
+| `LFM2.5-1.2B-JP_int4.litertlm` | 736 MB | 55 % |
+| `LFM2.5-1.2B-JP_int4_gpu.litertlm` | 736 MB | igual que int4 |
+| `LFM2.5-1.2B-JP_int8_gpu.litertlm` | 1,24 GB | 65 % (medido cara a cara) |
+| `LFM2.5-1.2B-JP_int8_v0200.litertlm` | 1,25 GB | no medido |
+| `LFM2.5-1.2B-JP_int4_v0200.litertlm` | 737 MB | no medido |
+
+Mediciones en dispositivo (edge-compat):
+
+| Dispositivo | Variante | Backend | Decode | Prefill | TTFT |
 |---|---|---|---|---|---|
-| Galaxy S26 | LiteRT-LM 0.16.0 | CPU, int8 | 41,3 tok/s | 485 tok/s | 450 ms |
-| Galaxy S26 | LiteRT-LM 0.16.0 | GPU, int4 | no ejecuta (`engine_create_failed`) | no disponible | no disponible |
-| Raspberry Pi 5 | LiteRT-LM 0.16.1 | CPU, 4 hilos, int8 | 7,0 tok/s | 75 tok/s | 3,56 s |
-| Raspberry Pi 5 | LiteRT-LM 0.16.1 | CPU, 4 hilos, int4 | 9,2 tok/s | 54 tok/s | 4,83 s |
+| Raspberry Pi 5, 4 hilos | int4 | CPU | 9,2 tok/s | 54 tok/s | 4,83 s |
+| Raspberry Pi 5, 4 hilos | int8 | CPU | 7,0 tok/s | 75 tok/s | 3,56 s |
+| Galaxy S26 | int8 | CPU | 41,3 tok/s | 485 tok/s | 450 ms |
+| Galaxy S26 | int4 | GPU | no ejecutó (`engine_create_failed`) | no disponible | no disponible |
+| Galaxy S26 | int8 | GPU | no ejecutó (`engine_create_failed`) | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval u otros) en la informacion disponible. El dato de GSM8K se reporta como medida de fidelidad de cuantizacion, no como metrica principal del modelo.
+La model card advierte que el GSM8K en inglés subestima un ajuste optimizado para japonés y que la calidad conversacional en japonés se verificó por inspección, no con una métrica automática.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo int4 ocupa 736 MB y el int8 1,24 GB; en CPU basta con memoria del sistema equivalente al tamano del archivo mas el KV cache de 4096 tokens.
-- GPU recomendadas: no se especifican GPU de datacenter; el modelo esta pensado para GPU integradas y moviles. En macOS, el backend GPU de LiteRT-LM 0.20.0 funciona sobre WebGPU (verificado en Mac M4 Max).
-- Cabe en GPU de consumo: si, en el sentido de que el modelo esta disenado para GPU moviles e integradas; no se han publicado pruebas en RTX 4090, A100 o H100.
-- Opciones de despliegue: LiteRT-LM (CLI `litert-lm`, version 0.20.0 o superior recomendada para GPU; requiere Python 3.10 o superior), AI Edge Gallery en Android, y el runtime LiteRT (`com.google.ai.edge.litert:litert`) para integracion en aplicaciones Android.
-- Latencia y throughput: ver tabla de benchmarks. En iOS es necesario fijar `maxNumTokens` a 1024; un valor distinto rompe la creacion del motor.
-- Almacenamiento: el repositorio completo ocupa 26,2 GB por incluir todas las variantes; solo es necesario descargar el archivo concreto que se vaya a usar.
+- VRAM/RAM: 736-737 MB para las variantes int4 y 1,24-1,25 GB para las int8, más el KV cache para hasta 4096 tokens.
+- GPU recomendadas: no hay lista oficial; la model card solo verifica ejecución en GPU con LiteRT-LM 0.20.0 en macOS (WebGPU) y en Android vía LiteRT-LM.
+- Cabe en GPU de consumo: sí, por tamaño, aunque la ruta de despliegue documentada es LiteRT-LM, no vLLM ni llama.cpp.
+- Opciones de despliegue: LiteRT-LM (CLI `litert-lm run`, librería `com.google.ai.edge.litert:litert` en Android), AI Edge Gallery, y conversión desde PyTorch con `litert-torch` (`litert_torch.convert`).
+- Latencia y throughput: ver tabla de benchmarks (9,2 tok/s en Raspberry Pi 5 int4; 41,3 tok/s en Galaxy S26 int8 CPU; ~100 tok/s en CPU de portátil según la model card).
+- En iOS hay que fijar `maxNumTokens` a 1024; un valor distinto rompe la creación del motor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| litert-community/LFM2.5-1.2B-JP (este) | 1,2B | 4096 | `.litertlm` (int4/int8) | LFM Open License v1.0 | On-device, japones, LiteRT-LM |
-| litert-community/LFM2.5-1.2B-Instruct | 1,2B | no disponible | `.litertlm` | LFM Open License v1.0 | On-device, instrucciones generales, LiteRT-LM |
-| LiquidAI/LFM2.5-1.2B-JP | 1,2B | no disponible | PyTorch (bf16) | LFM Open License v1.0 | Modelo base japones, sin cuantizar |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| litert-community/LFM2.5-1.2B-JP (este) | 1.2B | 4096 | LFM Open License v1.0 | Variante japonesa, formato `.litertlm` |
+| litert-community/LFM2.5-1.2B-Instruct | 1.2B | no disponible | LFM Open License v1.0 (modelo base) | Misma familia, orientada a inglés |
+| LiquidAI/LFM2.5-1.2B-JP | 1.2B | no disponible | LFM Open License v1.0 | Modelo base en PyTorch/safetensors |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto limitada a 4096 tokens en el KV cache de este empaquetado, insuficiente para documentos largos o conversaciones muy extensas.
-- En iOS es obligatorio fijar `maxNumTokens` a 1024; un valor distinto provoca fallo en la creacion del motor.
-- En GPU, los archivos `_v0200` requieren LiteRT-LM 0.20.0; con 0.19.2 generan texto corrupto sin error y con codigo de salida 0, lo que puede pasar desapercibido en produccion.
-- El backend GPU fallo en Galaxy S26 con LiteRT-LM 0.16.0 (`engine_create_failed`); el soporte GPU en Android no esta verificado.
-- El CLI de litert-lm puede conservar descargas incompletas en `~/.litert-lm/cache/huggingface/` y reutilizarlas sin comprobar el tamano, provocando errores como `too large for file size` o un bus error (codigo 138 en macOS); hay que borrar el archivo y repetir la descarga.
-- La cuantizacion int4 reduce GSM8K de 65% a 55%, una perdida de 10 puntos frente a int8.
-- El modelo esta optimizado para japones e ingles; el rendimiento en otros idiomas no esta documentado.
-- La licencia LFM Open License v1.0 impone condiciones especificas para uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en produccion.
-- No se han publicado evaluaciones de sesgos, alucinacion o robustez en la informacion disponible.
-- El modelo es un ajuste conversacional de 1.2B; su capacidad de razonamiento complejo y codigo es limitada en comparacion con modelos de mayor tamano.
+- Contexto limitado a 4096 tokens de KV cache, insuficiente para documentos largos o conversaciones muy extensas.
+- Solo japonés e inglés; no hay soporte documentado de otros idiomas.
+- Riesgo de alucinación no cuantificado: no se publican evaluaciones de fidelidad factual ni de seguridad.
+- La licencia LFM Open License v1.0 es "other": hay que revisar sus términos antes de uso comercial; no es una licencia permisiva estándar.
+- En GPU con LiteRT-LM 0.19.2, los archivos `_v0200` producen texto corrupto sin error y con código de salida 0; hay que usar LiteRT-LM 0.20.0 con esos archivos.
+- Los archivos `_v0200` no se han probado en teléfono con LiteRT-LM 0.20.0 ni en iOS.
+- El CLI de litert-lm puede conservar descargas incompletas en `~/.litert-lm/cache/huggingface/litert-community/LFM2.5-1.2B-JP/` y reutilizarlas sin comprobar el tamaño, lo que provoca fallos (bus error, código 138, o error `too large for file size`); hay que borrar el archivo y reintentar.
+- En Galaxy S26 con LiteRT-LM 0.16.0 el backend GPU falló con `engine_create_failed`; la ruta GPU no es fiable en todas las versiones.
+- El repo ocupa 26,2 GB por incluir seis variantes cuantizadas; hay que descargar solo el archivo necesario.
+- La evaluación publicada se limita a GSM8K en inglés (n=100); no hay benchmarks de japonés ni de tool calling.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2.5-1.2B-JP
+- Hugging Face: https://huggingface.co/litert-community/LFM2.5-1.2B-JP
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-JP
 - Variante Instruct de la misma familia: https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Registro de compatibilidad en dispositivo (int4): https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-jp-int4/CARD.md
-- Registro de compatibilidad en dispositivo (int8): https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-jp-int8/CARD.md
-- Benchmark de runtimes en Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Ficha edge-compat int4: https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-jp-int4/CARD.md
+- Ficha edge-compat int8: https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-jp-int8/CARD.md
+- Benchmark de runtimes en Apple Silicon: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

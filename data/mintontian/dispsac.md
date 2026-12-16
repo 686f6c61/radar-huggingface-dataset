@@ -2,87 +2,76 @@
 
 ## Resumen
 
-DispSAC es un artefacto publicado en Hugging Face por el usuario MintonTian bajo licencia MIT. La model card lo describe como "two promising learned DispSAC policy model" junto con el codigo de inferencia en Python empleado por el autor. No se trata, por tanto, de un modelo de lenguaje generativo, sino de pesos de politica entrenada mediante aprendizaje por refuerzo, presumiblemente dentro de un algoritmo denominado DispSAC (la nomenclatura sugiere una variante de SAC, Soft Actor-Critic, con algun componente de dispersion o distribucional).
+DispSAC es un modelo de aprendizaje por refuerzo profundo (deep reinforcement learning) desarrollado por MintonTian (Mingteng Tian) para la inversión de ondas superficiales sísmicas (surface-wave inversion). No es un modelo de lenguaje: se trata de una política entrenada con el algoritmo Soft Actor-Critic (SAC) off-policy que aprende a predecir perfiles de velocidad de onda S (Vs) a partir de observaciones de curvas de dispersión. El repositorio incluye dos políticas preentrenadas, `template_1` (sin penalización en la recompensa) y `template_2` (con penalización en la recompensa), junto con el código de inferencia en Python.
 
-La informacion disponible es extremadamente escasa: el repositorio ocupa 0.0 GB, no tiene descargas ni likes, no declara pipeline, idiomas ni arquitectura, y la model card se limita a dos frases. No se especifican parametros, contexto, formato de pesos ni datos de entrenamiento. Cualquier uso en produccion requeriria inspeccionar directamente los ficheros del repositorio y el codigo de inferencia incluido.
+El modelo resuelve un problema clásico de la geofísica de exploración: la inversión de dispersión de ondas superficiales es un problema inverso no lineal y mal condicionado, con múltiples mínimos locales. DispSAC lo aborda formulándolo como un proceso de decisión de Markov, donde un agente SAC explora el espacio de modelos y converge hacia perfiles Vs consistentes con las observaciones. Según la model card, con `template_2` la mayoría de inicializaciones aleatorias de Vs convergen en menos de 20 pasos de simulación forward, lo que amplía notablemente la capacidad exploratoria de la política aprendida.
 
-Por su naturaleza (politica de RL para control), el modelo es relevante unicamente para investigadores que trabajen en aprendizaje por refuerzo y quieran reproducir o comparar el algoritmo DispSAC. No es adecuado para tareas de generacion de texto, codigo, vision o razonamiento linguistico.
+El repositorio tiene un tamaño de 0.0 GB según los metadatos de Hugging Face, no registra descargas ni likes, y se publica bajo licencia MIT. La información disponible sobre arquitectura concreta, número de parámetros y datos de entrenamiento es muy limitada en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (politica de aprendizaje por refuerzo, presumiblemente red neuronal; variante de SAC segun la nomenclatura) |
+| Arquitectura | Política de aprendizaje por refuerzo profundo (Soft Actor-Critic, off-policy); arquitectura de red no detallada |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a una politica de RL) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio no declara safetensors, GGUF ni otro formato) |
+| Formato de pesos | no disponible (el repositorio contiene una carpeta `model` con dos modelos preentrenados; formato de fichero no especificado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna. La model card menciona "learned DispSAC policy model", lo que indica que se trata de una politica entrenada con un algoritmo de aprendizaje por refuerzo denominado DispSAC. El nombre sugiere una extension de Soft Actor-Critic (SAC), probablemente con un componente de dispersion (dispersion) en la politica o en la funcion de valor, aunque no se detalla en la informacion proporcionada.
+DispSAC emplea el algoritmo Soft Actor-Critic (SAC), un método de aprendizaje por refuerzo off-policy basado en maximización de entropía. El agente aprende una política estocástica que interactúa con un entorno de simulación de ondas superficiales: en cada paso, la política propone un modelo de velocidad de onda S (Vs) y recibe una recompensa basada en el ajuste (misfit) entre la curva de dispersión observada y la simulada. La model card no detalla la arquitectura exacta de las redes (actor y críticos), el número de parámetros, el número de tokens de entrenamiento (no aplica) ni la composición del dataset de entrenamiento.
 
-Tampoco se especifican los entornos de entrenamiento, el numero de pasos, la composicion del dataset (replay buffer), ni si se emplearon tecnicas adicionales como ensembles de criticos, normalizacion de recompensas o ajuste fino. El repositorio incluye codigo de inferencia en Python, pero no se ha proporcionado su contenido.
+Se proporcionan dos variantes preentrenadas: `template_1`, entrenada sin penalización en la recompensa, y `template_2`, entrenada con penalización. La penalización introduce restricciones adicionales basadas en las observaciones de dispersión, lo que según el autor guía al modelo hacia predicciones más consistentes. En las pruebas del autor, `template_2` muestra un rendimiento más consistente y permite que la mayoría de inicializaciones aleatorias de Vs converjan en menos de 20 pasos de simulación forward. No se incluye un modelo entrenado con regularización de Vs; el autor indica que puede incorporarse un término de regularización a la función de recompensa durante el entrenamiento. El código de entrenamiento está disponible en el repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Ejecucion de una politica entrenada para toma de decisiones secuenciales en entornos de control (segun la descripcion "policy model").
-- Inferencia mediante el codigo Python incluido en el repositorio (no se detalla la interfaz).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
-- No se documentan capacidades multilingues.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- Inversión de ondas superficiales: estima perfiles de velocidad de onda S (Vs) a partir de observaciones de curvas de dispersión.
+- Exploración guiada por política: la política SAC aprendida propone modelos de Vs de forma iterativa, con convergencia en menos de 20 pasos de simulación forward en la mayoría de inicializaciones aleatorias (con `template_2`).
+- Mecanismo de adaptación de covarianza: el código de inferencia incluye un mecanismo que se activa cuando el 50 % de las trayectorias no alcanzan el umbral de misfit, estrechando gradualmente las regiones de búsqueda en el espacio de modelos.
+- Variante con penalización: `template_2` incorpora restricciones basadas en las observaciones de dispersión para mejorar la consistencia.
+- No dispone de capacidades de generación de texto, razonamiento lingüístico, código, visión, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproduccion de experimentos en aprendizaje por refuerzo: el paquete incluye pesos y codigo de inferencia, lo que permite cargar la politica y evaluar su comportamiento en el entorno original si se dispone de el.
-- Comparacion de algoritmos de RL: util para investigadores que quieran contrastar DispSAC frente a SAC estandar u otras variantes en tareas de control continuo.
-- Analisis de politicas aprendidas: inspeccion de las acciones generadas por la politica ante observaciones concretas para estudiar su comportamiento.
-- Punto de partida para ajuste fino en RL: los pesos podrian servir como inicializacion para entrenar en entornos similares, aunque no se documenta el procedimiento.
-- Docencia y divulgacion: ejemplo minimo de publicacion de una politica de RL con su codigo de inferencia asociado.
-- Integracion en pipelines de evaluacion de RL: uso del codigo de inferencia como referencia para validar implementaciones propias del algoritmo.
-
-No se recomienda su uso en atencion al cliente, generacion de codigo, analisis de documentos ni ninguna tarea de procesamiento de lenguaje natural, ya que no es un modelo de lenguaje.
+- Inversión de dispersión en exploración geotécnica: el modelo puede integrarse en flujos de caracterización de subsuelo a partir de curvas de dispersión de ondas superficiales, usando `template_2` para obtener perfiles Vs consistentes en menos de 20 pasos de simulación forward.
+- Caracterización de emplazamientos para ingeniería civil: estimación de perfiles de velocidad de onda S en estudios de respuesta sísmica de emplazamientos, donde la convergencia rápida reduce el coste computacional frente a métodos de inversión iterativa clásicos.
+- Investigación en inversión geofísica: como política de referencia para comparar estrategias de inversión basadas en RL frente a métodos deterministas o estocásticos tradicionales.
+- Exploración de espacio de modelos: el mecanismo de adaptación de covarianza del código de inferencia permite explorar regiones del espacio de modelos cuando las trayectorias iniciales no alcanzan el umbral de misfit.
+- Desarrollo de variantes con regularización: el autor indica que puede añadirse un término de regularización de Vs a la recompensa durante el entrenamiento, lo que permite adaptar el modelo a requisitos específicos de suavidad o restricciones geológicas.
+- Docencia y reproducción de resultados: el repositorio incluye código de inferencia y entrenamiento (GitHub), adecuado para reproducir el experimento del artículo y estudiar la aplicación de SAC a problemas inversos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta que, con `template_2`, la mayoría de inicializaciones aleatorias de Vs convergen en menos de 20 pasos de simulación forward, y que `template_2` muestra un rendimiento más consistente que `template_1` en las pruebas del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano de la red, que no se declara; el repositorio ocupa 0.0 GB, lo que sugiere pesos muy ligeros).
-- GPU recomendadas: no disponible. Por el tamano del repositorio, es probable que la inferencia quepa en CPU o en cualquier GPU consumer, pero no se confirma.
-- Compatibilidad con GPU consumer: no confirmada, aunque el tamano del repositorio no sugiere requisitos elevados.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a una politica de RL). Solo se menciona codigo de inferencia en Python.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamaño de los pesos no se especifica en la model card).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el repositorio ocupa 0.0 GB según los metadatos, pero el tamaño real de los ficheros de modelo no se detalla.
+- Opciones de despliegue: inferencia mediante el código Python incluido en la carpeta `Inference` del repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles; la model card menciona convergencia en menos de 20 pasos de simulación forward con `template_2`, pero no reporta tiempos por paso ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DispSAC (este) | Politica de RL (presunta variante de SAC) | no disponible | no aplica | MIT | Hugging Face |
-| SAC estandar | Politica de RL | no disponible | no aplica | implementaciones varias (MIT en Stable-Baselines3) | Repositorios publicos |
-| TD3 | Politica de RL | no disponible | no aplica | implementaciones varias (MIT en Stable-Baselines3) | Repositorios publicos |
-| PPO | Politica de RL | no disponible | no aplica | implementaciones varias (MIT en Stable-Baselines3) | Repositorios publicos |
-
-La comparacion se limita a la categoria de algoritmos de RL para control continuo. No se dispone de datos de rendimiento de DispSAC que permitan una comparacion cuantitativa con SAC, TD3 o PPO.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (inversión de ondas superficiales mediante aprendizaje por refuerzo) ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Informacion practicamente inexistente: la model card no describe arquitectura, entrenamiento, entornos ni metricas, lo que impide evaluar su calidad.
-- No es un modelo de lenguaje: no debe emplearse para generacion de texto, codigo, vision ni tareas de NLP.
-- Sesgos conocidos: no documentados; en RL, los sesgos dependen del entorno de entrenamiento, que no se especifica.
-- Riesgo de alucinacion: no aplica en el sentido de los LLM, pero la politica puede producir acciones fuera de distribucion si se evalua en entornos distintos a los de entrenamiento.
-- Limitaciones de contexto o idioma: no aplica.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero sin garantias ni soporte del autor.
-- Caveats para produccion: sin documentacion de entornos, observaciones, espacios de acciones ni procedimiento de carga, la integracion en produccion es inviable sin ingenieria inversa del codigo incluido.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje; en cambio, existe riesgo de convergencia a mínimos locales o perfiles Vs inconsistentes cuando las trayectorias no alcanzan el umbral de misfit, motivo por el que se incluye el mecanismo de adaptación de covarianza.
+- Limitaciones de contexto o idioma: no aplica (no es un modelo de lenguaje).
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución y sin garantía.
+- Caveats para producción: el modelo no incluye una variante entrenada con regularización de Vs; si se necesita, debe incorporarse un término de regularización a la recompensa durante el entrenamiento. El autor recomienda `template_2` sobre `template_1` por su mayor consistencia. El mecanismo de adaptación de covarianza solo se activa cuando el 50 % de las trayectorias fallan el umbral de misfit y, según el autor, en la mayoría de casos no es necesario con `template_2`. No se especifican requisitos de hardware ni tiempos de inferencia, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MintonTian/DispSAC
-- DOI asociado: doi:10.57967/hf/11797
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a DispSAC.
+- Preprint (EarthArXiv): https://eartharxiv.org/repository/view/15137/
+- Código de entrenamiento (GitHub): https://github.com/MingtengTian/DispSAC.git
+- DOI del repositorio: doi:10.57967/hf/11797
+- Contacto del autor: 12432250@mail.sustech.edu.cn / 2011581722tmt@gmail.com

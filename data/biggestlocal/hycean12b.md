@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Hycean 12B es un modelo de lenguaje causal de aproximadamente 11.900 millones de parámetros, afinado por el usuario biggestlocal a partir del modelo base `unsloth/gemma-4-12b-it` de Google. Está orientado a generación de código, razonamiento de varios pasos y ejecución autónoma de agentes, y se distribuye bajo licencia Apache 2.0 con pesos en formato GGUF (concretamente la cuantización Q4_K_M como versión principal del repositorio).
+Hycean 12B (v2.2) es un ajuste fino del modelo Gemma 4 12B de Google (`unsloth/gemma-4-12b-it`), desarrollado por el usuario biggestlocal y publicado bajo licencia Apache 2.0. El modelo esta orientado a generacion de codigo, razonamiento estructurado y comportamiento agentico autonomo, con un enfasis explicito en la mitigacion de bucles repetitivos y alucinaciones en entornos de ejecucion de codigo. Cuenta con 11.907.350.576 parametros totales y se distribuye principalmente en formato GGUF cuantizado (Q4_K_M), lo que facilita su despliegue local con Ollama o LM Studio.
 
-El modelo se ha ajustado mediante Fast-GRPO (una variante de optimización de política con recompensas verificables) con diez funciones de recompensa diseñadas para penalizar repeticiones, validar la corrección del código, respetar restricciones de idioma y calibrar la toma de decisiones autónoma. Según la model card, incorpora un ciclo de verificación de código obligatorio mediante la herramienta `execute_code` y declara un contexto nativo de 128K tokens.
+La propuesta tecnica del modelo se apoya en un pipeline de entrenamiento en tres fases: destilacion de trayectorias de razonamiento de modelos frontera, ajuste supervisado con RSLoRA sobre 25.000 muestras agenticas, y refinamiento mediante Fast-GRPO con diez recompensas verificables. Incluye soporte para etiquetas think, llamadas a herramientas en JSON y bloques de verificacion, y esta orientado a flujos de trabajo multi-paso con citas y abstenccion calibrada.
 
-Su relevancia actual radica en que es un modelo de tamaño medio (apto para hardware de consumo en cuantización Q4) con un entrenamiento específico para agentes y código, distribuido con licencia permisiva. No obstante, la información pública es escasa: solo declara soporte para turco e inglés, no publica benchmarks y la model card está redactada íntegramente en turco.
+Su relevancia actual radica en que ofrece un modelo de ~12B con licencia permisiva (Apache 2.0, con las condiciones adicionales de Gemma) y capacidad agentica, ejecutable en hardware de consumo mediante cuantizacion, lo que lo posiciona como alternativa local a modelos de mayor tamano para tareas de codigo y automatizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (derivada de Gemma 4 12B); detalles internos no disponibles |
-| Parametros totales | 11.907.350.576 (~11,9 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128K tokens (declarado en la model card) |
-| Tipos de cuantizacion | GGUF Q4_K_M (versión principal del repo); otras cuantizaciones no disponibles |
-| Idiomas soportados | Turco (tr) e inglés (en) |
-| Licencia | Apache 2.0 (sujeta además a los términos de uso de Gemma 4 de Google) |
-| Formato de pesos | GGUF (repo de 68,7 GB, incluye safetensors según metadatos) |
+| Arquitectura | Transformer causal (LM) basado en Gemma 4 12B |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (Q4_K_M recomendada); el repo incluye pesos en safetensors y GGUF |
+| Idiomas soportados | Turco (tr), Ingles (en) |
+| Licencia | Apache 2.0 (sujeta ademas a los terminos de uso de Google Gemma) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura de Gemma 4 12B, un transformer causal con atención por ventanas deslizantes y atención global alternadas (arquitectura propia de la familia Gemma), aunque la model card no detalla la configuración concreta de capas, cabezas ni dimensiones ocultas. El ajuste se realizó con Fast-GRPO, un esquema de aprendizaje por refuerzo con recompensas verificables, sobre diez funciones de recompensa que cubren penalización de repetición, corrección del código, restricciones de idioma y calibración de decisiones autónomas.
+El modelo parte de la arquitectura de Gemma 4 12B y se ajusta mediante un pipeline de tres fases documentado por el autor. La primera fase consiste en destilacion de trayectorias de razonamiento generadas por modelos frontera (Kimi K3.1 Pro, DeepSeek V4.1 Flash y Qwen 3.8 Max) para alinear estilos de razonamiento estructurado. La segunda fase aplica ajuste supervisado anti-alucinacion con RSLoRA (rango 64, alpha 64, `use_rslora=True`) y `neftune_noise_alpha=5.0` sobre 25.000 muestras agenticas estructuradas. La tercera fase emplea Fast-GRPO (Group Relative Policy Optimization) con un plan de estudios estratificado.
 
-La innovación declarada más destacable es la preservación de la plantilla nativa de Gemma (tokens `<turn|>` y `<end_of_turn>`) en lugar de ChatML, con el objetivo de evitar bucles de generación. También se menciona un ciclo obligatorio de verificación de código mediante la herramienta `execute_code` en tareas de matemáticas y programación. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases adicionales de SFT o DPO.
+Una innovacion destacada es la preservacion de la plantilla nativa de Gemma en lugar de ChatML, mapeando los delimitadores de turno (`<turn|>` y `<end_of_turn>`) como tokens atomicos unicos para evitar que el modelo genere prompts de usuario virtuales y entre en alucinaciones multi-turno. El entrenamiento GRPO utiliza diez recompensas verificables: formato de etiquetas think y llamadas a herramientas, verificacion de ejecucion de codigo Python, verificacion obligatoria de codigo, precision numerica en matematicas, cumplimiento multilingue, citas web validas, calibracion de abstenccion, puerta verificador-critico, alcance estricto de prompt y penalizacion de repeticion de 4-gramas.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco e inglés.
-- Generación de código y razonamiento matemático con verificación mediante la herramienta `execute_code`.
-- Tool calling / function calling (la model card cita explícitamente `execute_code`).
-- Razonamiento de varios pasos y comportamiento orientado a agentes autónomos.
-- Planificación de tareas con decisiones calibradas por las recompensas de GRPO.
-- Contexto largo de hasta 128K tokens para conversaciones y documentos extensos.
-- Mitigación de bucles de repetición mediante plantilla nativa y penalización entrenada.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking).
+- Generacion de texto y razonamiento estructurado con etiquetas think.
+- Generacion de codigo con verificacion de sintaxis Python ejecutable.
+- Soporte de tool calling / function calling mediante bloques JSON `<tool_call>`.
+- Comportamiento agentico multi-paso con bloques de verificacion `<verify>...</verify>`.
+- Razonamiento matematico con verificacion de respuesta exacta.
+- Capacidades multilingues limitadas a turco e ingles, con cumplimiento estricto del idioma solicitado.
+- Citas web con tokens `[1]`, `[2]` cuando se consultan motores de busqueda en tiempo real.
+- Abstenccion calibrada ante consultas fuera de distribucion o sin conocimiento.
+- Mecanismos anti-bucle orientados a evitar repeticiones de 4-gramas y logica duplicada.
+- Plantilla nativa de Gemma 4 con delimitadores de turno atomicos.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para proponer parches y validarlos invocando `execute_code`, reduciendo errores antes de la revisión humana.
-- Agentes autónomos de resolución de incidencias: con contexto de 128K puede mantener el estado de una tarea larga y decidir los siguientes pasos con la calibración entrenada por GRPO.
-- Asistente de programación local: al distribuirse en GGUF Q4_K_M, puede ejecutarse en un portátil o estación de trabajo sin GPU dedicada mediante Ollama o LM Studio.
-- Atención al cliente en turco e inglés: conversaciones multi-turno con contexto largo y baja tendencia a la repetición gracias a la plantilla nativa de Gemma.
-- Análisis de repositorios y documentación extensa: la ventana de 128K permite procesar varios ficheros o manuales en una sola pasada.
-- Automatización de tareas de scripting y administración de sistemas: el modelo puede generar y verificar scripts antes de su ejecución.
-- Prototipado de agentes en entornos con requisitos de licencia permisiva: Apache 2.0 facilita la integración en productos comerciales.
+- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para generar y validar fragmentos de Python, ya que incorpora recompensas de verificacion de ejecucion y sintaxis.
+- Agentes autonomos de ejecucion: adecuado para tareas multi-paso donde el modelo planifica, llama a herramientas mediante `<tool_call>` y verifica resultados en bloques `<verify>`, con penalizacion explicita de bucles.
+- Atencion al cliente automatizada en turco e ingles: gestiona conversaciones multi-turno gracias a la plantilla nativa de Gemma, que evita la generacion de prompts de usuario virtuales.
+- Asistentes de investigacion con citas: el modelo puede emitir citas `[1]`, `[2]` al consultar buscadores en tiempo real, con recompensa especifica de citacion web.
+- Automatizacion de tareas matematicas y analiticas: la recompensa de respuesta numerica exacta lo hace util para calculos verificables en flujos de datos.
+- Despliegue local en estaciones de trabajo: al distribuirse en GGUF Q4_K_M, puede ejecutarse con Ollama o LM Studio en equipos sin GPU de datacenter, con parametros recomendados de temperatura 0.3 y top_p 0.9.
+- Sistemas de abstenccion controlada: en entornos con informacion incompleta, la recompensa de calibracion de abstenccion favorece respuestas "no lo se" en lugar de inventar datos.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: en torno a 7-8 GB para los pesos, más overhead de contexto KV; con 128K de contexto la memoria adicional puede ser considerable.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para contexto largo; A100/H100 para despliegues con concurrencia alta.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más para contexto moderado (RTX 3060 12 GB, RTX 4070, RTX 4080).
-- Opciones de despliegue: Ollama (Modelfile incluido), LM Studio, llama.cpp y servidores compatibles con GGUF; el repo también incluye etiquetas para text-generation-inference.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de ~11,9B en Q4_K_M se situa tipicamente en el rango de 7-9 GB, aunque el autor no publica cifras.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: el formato GGUF Q4_K_M y la integracion con Ollama y LM Studio indican que esta pensado para ejecucion local en hardware de consumo, sin modelos concretos especificados.
+- Opciones de despliegue: Ollama (con Modelfile proporcionado), LM Studio (plantilla nativa Gemma 4 / Jinja), transformers, text-generation-inference y llama.cpp por el formato GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Hycean 12B | ~11,9 B | 128K (declarado) | Apache 2.0 | GGUF en Hugging Face |
-| Gemma 4 12B IT (base) | ~12 B | No disponible | Términos Gemma | Hugging Face |
-| Modelos de código de ~12B | No disponible | No disponible | Variable | No disponible |
+| Hycean 12B (v2.2) | 11,9B | no disponible | Apache 2.0 (+ terminos Gemma) | Hugging Face, GGUF, Ollama |
+| Gemma 4 12B IT (base) | ~12B | no disponible | Terminos Gemma | Hugging Face |
+| Alternativas de ~12B agenticas | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento real frente a alternativas de la misma categoría.
+El modelo base `unsloth/gemma-4-12b-it` es la referencia directa; Hycean 12B anade ajuste agentico, RSLoRA y Fast-GRPO con recompensas verificables. No se dispone de datos de benchmarks comparativos publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte para turco e inglés; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación inherente a los modelos de ~12B, especialmente en tareas de código sin verificación externa.
-- El ciclo de verificación mediante `execute_code` requiere que el entorno de despliegue proporcione dicha herramienta; sin ella, la ventaja declarada desaparece.
-- La licencia Apache 2.0 convive con los términos de uso de Gemma 4 de Google, que pueden imponer restricciones adicionales al uso comercial.
-- No hay benchmarks publicados ni evaluación independiente; las capacidades declaradas en la model card no están verificadas externamente.
-- La model card está en turco, lo que dificulta la adopción por parte de equipos no turcoparlantes.
-- El contexto de 128K declarado puede degradar la calidad en los extremos de la ventana y eleva los requisitos de memoria.
-- El número de descargas (1623) y de likes (2) sugiere una adopción todavía muy limitada y poca validación por la comunidad.
+- Sesgos conocidos: no disponible; al derivar de Gemma 4 hereda los sesgos del modelo base.
+- Riesgo de alucinacion: el autor declara mitigaciones especificas (SFT anti-alucinacion, recompensa de abstenccion), pero no se aportan metricas que cuantifiquen la reduccion.
+- Limitaciones de contexto e idioma: solo se declaran turco e ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0, pero el uso debe cumplir ademas los terminos de uso de Google Gemma, incluidas sus politicas de seguridad y restricciones de redistribucion.
+- Caveats para produccion: el modelo depende de la plantilla nativa de Gemma 4; usar ChatML u otras plantillas puede degradar el comportamiento. Se recomienda temperatura 0.3 y repeat_penalty 1.1 para tareas de codigo estructurado.
+- El repositorio ocupa 68,7 GB e incluye pesos en safetensors y GGUF; conviene seleccionar solo los artefactos necesarios para el despliegue.
+- No hay datos publicados de benchmarks, latencia ni throughput que permitan validar el rendimiento en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/biggestlocal/hycean12B
 - Modelo base: https://huggingface.co/unsloth/gemma-4-12b-it
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Beta Android (Google Play): https://play.google.com/apps/testing/com.biggestlocal.hycean
+- Grupo de testers: mailto:hycean-testers@googlegroups.com
+- Contacto de feedback: mailto:omerercelep381@gmail.com

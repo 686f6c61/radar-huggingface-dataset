@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Qwen3-ASR 1.7B (MLX) es una adaptación del modelo de reconocimiento automático del habla Qwen/Qwen3-ASR-1.7B, desarrollado originalmente por el equipo Qwen (Alibaba Cloud, Tongyi Lab). El repositorio SIXlabdesign/cctype-qwen3-asr-1.7b es un espejo del modelo oficial al que se ha añadido una copia cuantizada a 8 bits en formato MLX, pensada para ejecutarse de forma nativa en Apple Silicon dentro de la aplicación de dictado cctype para macOS.
+cctype-qwen3-asr-1.7b es una réplica (mirror) cuantizada del modelo de reconocimiento automático del habla Qwen3-ASR-1.7B, desarrollado por el equipo Qwen (Alibaba Cloud, Tongyi Lab) y redistribuido por SIXlabdesign para su aplicación de dictado nativa de macOS llamada ccVox. El modelo combina un codificador de audio con un modelo de lenguaje Qwen3 que genera la transcripción con puntuación, y está empaquetado en formato MLX para ejecutarse en Apple Silicon.
 
-El modelo combina un codificador de audio con un modelo de lenguaje Qwen3 que genera la transcripción directamente con puntuación, sin necesidad de un módulo de puntuación separado. Cubre 30 idiomas y 22 dialectos chinos, y admite contexto en texto libre (por ejemplo, listas de nombres propios o terminología) que el modelo utiliza durante la transcripción. El tamaño de 1.7B parámetros lo sitúa en la gama media, apta para ejecución local en equipos de sobremesa y portátiles.
+La relevancia de esta ficha radica en que ofrece dos variantes listas para producción en Mac: una copia sin modificar en bfloat16 (unos 4,7 GB) y una versión cuantizada a 8 bits con grupos de 64 (unos 2,2 GB), con una precisión prácticamente idéntica según las mediciones del autor. El modelo base soporta 30 idiomas y 22 dialectos chinos, y acepta contexto en texto libre (por ejemplo, listas de nombres propios) que utiliza durante la transcripción.
 
-Su relevancia actual radica en que demuestra un flujo de reconocimiento de voz de alta calidad ejecutado íntegramente en local sobre hardware de consumo Apple, con dos variantes de pesos (bfloat16 sin modificar y 8 bits MLX) y unas métricas publicadas por el autor de la adaptación sobre un conjunto reducido de frases de dictado bilingüe chino-inglés.
+Se distribuye bajo licencia Apache 2.0, con pesos en safetensors y tokenizador Qwen2 byte-level BPE. El repositorio ocupa 6,9 GB en total y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio + modelo de lenguaje Qwen3 (transformer); adaptación MLX |
-| Parametros totales | 1.7B (según nombre del modelo; desglose no disponible) |
+| Arquitectura | Codificador de audio + modelo de lenguaje Qwen3 (transformer) |
+| Parametros totales | 1,7 B (según el nombre del modelo; no se detalla desglose) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | bfloat16 sin modificar (`original/`) y 8 bits MLX con grupos de 64 (`8bit/`); se probó 4 bits y se descartó |
-| Idiomas soportados | 30 idiomas y 22 dialectos chinos (según model card); etiquetado del repo: zh, en |
+| Idiomas soportados | 30 idiomas y 22 dialectos chinos según la model card; etiquetado como zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); `original/` con nombres de clave de Qwen y convolución en layout PyTorch, `8bit/` con nombres MLX, convoluciones channels-last y capa de salida atada a los embeddings |
+| Formato de pesos | safetensors (MLX); tokenizador Qwen2 byte-level BPE |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de reconocimiento de voz compuesto por un codificador de audio que alimenta a un modelo de lenguaje Qwen3, el cual escribe directamente la transcripción puntuada. Las características de entrada son de estilo Whisper: 128 bins log-mel, ventana de 25 ms y salto de 10 ms. El prompt sigue la plantilla de chat de Qwen, con el contexto en el turno de sistema y el audio en el turno de usuario; la respuesta tiene el formato `language Chinese<asr_text>…`.
+El modelo sigue un esquema de dos componentes: un codificador de audio que procesa características estilo Whisper (128 bins log-mel, ventana de 25 ms, salto de 10 ms) y un modelo de lenguaje Qwen3 que escribe la transcripción. El prompt utiliza la plantilla de chat de Qwen, con el contexto en el turno de sistema y el audio en el turno de usuario; la respuesta sigue el formato `language Chinese<asr_text>…`.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La adaptación de este repositorio no reentrena el modelo: aplica cuantización afín de MLX sobre todas las capas lineales y de embeddings con grupos de 64, mediante el script `Tools/qwen3-asr/quantize.py` del repositorio cctype. La implementación en Swift del pipeline (paquete `Packages/Qwen3ASR`) se validó contra la implementación de referencia `mlx-qwen3-asr`, obteniendo texto idéntico en las frases de prueba para ambas variantes.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La contribución de SIXlabdesign se limita al mirror y a la cuantización: aplica cuantización afín de MLX a todas las capas lineales y de embedding con grupos de 64, y verifica la implementación en Swift contra la implementación de referencia `mlx-qwen3-asr` con resultados idénticos en las frases de prueba.
 
 ## Capacidades
 
-- Transcripción de voz a texto con puntuación generada directamente por el modelo de lenguaje, sin post-procesado separado.
-- Reconocimiento multilingüe: 30 idiomas y 22 dialectos chinos según la model card.
-- Manejo de habla mixta chino-inglés dentro de una misma frase.
-- Uso de contexto en texto libre: el modelo incorpora listas de nombres y términos para mejorar la transcripción de vocabulario específico.
-- Salida con etiqueta de idioma detectado y texto transcrito en un formato estructurado (`language X<asr_text>…`).
-- Ejecución local en Apple Silicon mediante MLX, con dos variantes de pesos seleccionables.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá del reconocimiento de voz.
+- Transcripción de voz a texto con puntuación automática.
+- Soporte de 30 idiomas y 22 dialectos chinos.
+- Buen rendimiento en habla mixta chino-inglés.
+- Acepta contexto en texto libre (listas de nombres y términos) que el modelo utiliza al transcribir.
+- Salida con etiqueta de idioma detectado en el formato `language <idioma><asr_text>…`.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Dictado nativo en macOS: es el escenario para el que se creó la adaptación; la aplicación cctype ejecuta el modelo con MLX sobre Apple Silicon y ofrece las variantes `original/` y `8bit/` según el equilibrio deseado entre precisión y velocidad.
-- Transcripción de reuniones bilingües chino-inglés: el modelo está entrenado para habla mixta y genera puntuación, lo que reduce el trabajo de post-edición en actas y notas.
-- Subtitulado de contenido en chino con terminología específica: el contexto en texto libre permite inyectar nombres de personas, marcas o jerga técnica para mejorar la exactitud en dominios concretos.
-- Dictado clínico o legal con vocabulario controlado: la posibilidad de pasar un glosario como contexto resulta útil cuando los términos no aparecen en el habla general.
-- Prototipado de asistentes de voz en local: al ejecutarse en hardware Apple de consumo, sirve para validar pipelines de ASR sin depender de servicios en la nube ni enviar audio a terceros.
-- Aplicaciones de accesibilidad: entrada por voz en sistemas macOS para usuarios con movilidad reducida, con latencias del orden de 620 ms a 1.0 s por frase según las mediciones del autor.
-- Investigación en ASR multilingüe: la disponibilidad de pesos en bfloat16 sin modificar y en 8 bits MLX facilita experimentos de cuantización y comparaciones de precisión.
+- Dictado nativo en macOS: la aplicación ccVox integra el modelo con MLX en Apple Silicon para transcribir voz a texto en tiempo real, con la variante de 8 bits reduciendo el tiempo por frase de 1,14 s a 740 ms.
+- Transcripción de reuniones bilingües chino-inglés: el modelo maneja bien el cambio de idioma dentro de una misma frase, lo que lo hace adecuado para entornos empresariales con equipos mixtos.
+- Reconocimiento de nombres propios y jerga técnica: al aceptar una lista de términos como contexto, mejora la transcripción de nombres de personas, productos o acrónimos específicos del dominio.
+- Subtitulado y transcripción de contenido audiovisual en chino: los 22 dialectos soportados permiten cubrir material con acentos regionales.
+- Asistentes de voz para aplicaciones de productividad: la variante de 8 bits (2,2 GB) cabe en memoria unificada de Macs con 8 GB o más y permite ejecución local sin conexión.
+- Procesamiento por lotes de grabaciones: la copia en bfloat16 sin modificar permite reproducir exactamente los resultados del modelo oficial de Qwen en pipelines de evaluación o investigación.
 
 ## Benchmarks y rendimiento
 
-El autor de la adaptación publica métricas propias sobre 16 frases de dictado mixto chino-inglés, un solo hablante, Apple M3, vocabulario como contexto y activaciones float16. No son benchmarks estándar (no hay MMLU, HumanEval ni GSM8K, que además no aplican a un modelo ASR):
+Mediciones del autor en 10 frases dictadas en chino y 10 frases mixtas chino-inglés (un hablante, Apple M3, vocabulario como contexto, activaciones float16):
 
-| Variante | Tasa de error de caracteres | Tiempo por frase (4-6 s de voz) |
-|---|---|---|
-| `original/` (bfloat16) | 3.6% | 1.0 s |
-| `8bit/` (MLX 8 bits) | 4.6% | 620 ms |
+| Variante | CER chino | CER mixto | Tiempo por frase (4-8 s de voz) |
+|---|---|---|---|
+| `original/` (bfloat16) | 0,5 % | 1,6 % | 1,14 s |
+| `8bit/` (MLX 8 bits) | 0,5 % | 2,4 % | 740 ms |
 
-No se han publicado resultados de benchmarks estándar en la información disponible.
+El autor advierte que con solo 10 frases un carácter de error mueve la tasa en torno a 0,8 puntos, por lo que ambas variantes son aproximadamente equivalentes en precisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: unos 4.7 GB para la variante bfloat16 y unos 2.2 GB para la variante de 8 bits, según los tamaños de carpeta indicados en la model card.
-- Plataforma objetivo: Apple Silicon con MLX (las mediciones se hicieron en un Apple M3). No se documenta soporte para GPU NVIDIA ni ROCm en esta adaptación.
-- Cabe en equipos de consumo Apple con memoria unificada de 8 GB o superior, especialmente la variante de 8 bits.
-- Opciones de despliegue: MLX y la implementación Swift incluida en el repositorio cctype (`Packages/Qwen3ASR`); también existe la implementación de referencia `mlx-qwen3-asr`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 1.0 s por frase de 4-6 s de voz con bfloat16 y 620 ms con 8 bits, medidas en Apple M3. Throughput agregado no disponible.
+- VRAM/memoria: aproximadamente 4,7 GB para la variante bfloat16 y 2,2 GB para la variante de 8 bits.
+- Hardware objetivo: Apple Silicon (macOS) con MLX; medido en Apple M3.
+- No se documenta soporte para GPU NVIDIA ni para CUDA en esta réplica.
+- Opciones de despliegue: MLX y la implementación en Swift del repositorio ccVox (`Packages/Qwen3ASR`); también existe la implementación de referencia `mlx-qwen3-asr`.
+- Latencia medida: 1,14 s por frase de 4-8 s de voz en bfloat16 y 740 ms en 8 bits sobre Apple M3.
+- No se documenta throughput agregado ni despliegue con vLLM, llama.cpp, Ollama o TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato/plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SIXlabdesign/cctype-qwen3-asr-1.7b | 1.7B | 30 idiomas + 22 dialectos chinos (según model card) | MLX, Apple Silicon | Apache 2.0 | Adaptación cuantizada del modelo Qwen; métricas propias limitadas a 16 frases |
-| SIXlabdesign/cctype-qwen3-asr-0.6b | 0.6B | No disponible en detalle | MLX, Apple Silicon | Apache 2.0 (presumible, no confirmado) | Variante menor del mismo autor para cctype; menor coste, precisión no disponible |
-| Qwen/Qwen3-ASR-1.7B | 1.7B | 30 idiomas + 22 dialectos chinos | Safetensors (PyTorch) | Apache 2.0 | Modelo original de Tongyi Lab; requiere pila PyTorch/GPU |
-| Whisper (variantes de tamaño medio) | Variable | Multilingüe | Múltiples (PyTorch, GGUF, etc.) | MIT (según versión) | Referencia habitual en ASR; comparación numérica directa no disponible en la información proporcionada |
+| cctype-qwen3-asr-1.7b | 1,7 B | No disponible | 30 idiomas, 22 dialectos chinos | Apache 2.0 | Hugging Face (MLX) |
+| Qwen3-ASR-1.7B (original) | 1,7 B | No disponible | 30 idiomas, 22 dialectos chinos | Apache 2.0 | Hugging Face (formato original) |
+| ccvox-qwen3-asr-0.6b | 0,6 B | No disponible | No disponible | Apache 2.0 (según el modelo base) | Hugging Face (MLX) |
+
+No se dispone de datos de benchmarks comparativos entre estas variantes más allá de las mediciones internas del autor.
 
 ## Limitaciones y advertencias
 
-- Las métricas publicadas proceden de 16 frases de un único hablante y un único equipo (Apple M3); no son representativas de la precisión en poblaciones, acentos o condiciones acústicas diversas.
-- La cuantización a 4 bits se descartó porque el modelo a veces traducía al inglés en lugar de transcribir el chino; no debe asumirse que variantes más agresivas mantengan el comportamiento.
-- El etiquetado del repositorio limita los idiomas a zh y en, aunque la model card menciona 30 idiomas y 22 dialectos; la cobertura real fuera de chino e inglés no está verificada en esta ficha.
-- No hay información sobre sesgos demográficos, acústicos o lingüísticos del modelo original ni de la adaptación.
-- Riesgo de alucinación inherente a los modelos de lenguaje que generan la transcripción: pueden producir texto plausible no presente en el audio, especialmente con ruido o vocabulario fuera de dominio.
-- La adaptación está atada a MLX y Apple Silicon; no es portable directamente a otras pilas de inferencia sin conversión.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo es obra del equipo Qwen y esta adaptación solo lo replica y cuantiza; conviene conservar los avisos de atribución.
-- Longitud de contexto y límites de duración de audio no documentados; para audios largos habrá que segmentar.
+- La cuantización a 4 bits se descartó porque el modelo de 1,7 B a 4 bits a veces respondía en inglés en lugar de transcribir el chino escuchado.
+- Las mediciones de precisión se basan en solo 10 frases por categoría y un único hablante, por lo que la variabilidad estadística es alta (aproximadamente 0,8 puntos de CER por carácter).
+- El modelo está empaquetado exclusivamente para MLX y Apple Silicon; no se documenta compatibilidad con CUDA, ROCm ni otros entornos.
+- Aunque la model card menciona 30 idiomas, las etiquetas del repositorio solo declaran zh y en; no se detalla la lista completa de idiomas soportados.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones de longitud de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo es una réplica de terceros; conviene verificar la licencia y condiciones del modelo base Qwen3-ASR-1.7B antes de producción.
+- El repositorio no registra descargas ni likes, lo que indica que es una publicación reciente y sin validación comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SIXlabdesign/cctype-qwen3-asr-1.7b
-- Modelo original: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Variante 0.6B del mismo autor: https://huggingface.co/SIXlabdesign/cctype-qwen3-asr-0.6b
+- Repositorio en Hugging Face: https://huggingface.co/SIXlabdesign/cctype-qwen3-asr-1.7b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Variante 0.6B: https://huggingface.co/SIXlabdesign/ccvox-qwen3-asr-0.6b

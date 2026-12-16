@@ -2,94 +2,108 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Omni-Platos-Keys es un paquete de pesos publicado por Atlas3D bajo el identificador `Atlas3D/GLM-5.3-Flash-Omni-Platos-Keys`. No se trata de un modelo de lenguaje completo, sino de un conjunto de proyectores lineales en formato safetensors que, según la model card, actúan como puente entre un tronco congelado `GLM-5.3-Flash` y dos cabeceras multimodales: `MiniMax-H3` y `Qwen3-TTS`. El autor denomina a esta técnica "zero-gradient omni-modal grafting", es decir, un injerto multimodal sin entrenamiento por descenso de gradiente, resuelto en forma cerrada (closed-form) y ajustado en FP64 antes de serializarse en FP16.
+GLM-5.3-Flash-Omni-Platos-Keys es un repositorio de artefactos publicado por Atlas3D bajo el identificador `Atlas3D/GLM-5.3-Flash-Omni-Platos-Keys`. No es un modelo de lenguaje completo: contiene siete ficheros `.safetensors` (1,1 GB en total) que actúan como claves de proyección ("Plato's Keys") para injertar las representaciones ocultas del codificador de texto de GLM-5.3-Flash de Zhipu AI en los codificadores de otros modelos multimodales: MiniMax-H3, Qwen-Image-2.1 y Qwen3-TTS. La técnica se etiqueta como `zero-gradient` y `omni-modal grafting`, y se apoya en un documento técnico externo alojado en el repositorio GitHub `Atlas3DSS/atlas-ingine`.
 
-El artefacto resuelve un problema concreto de ingeniería: alinear los espacios latentes de un LLM congelado con los de módulos de generación de vídeo o audio sin reentrenar el tronco ni las cabeceras. El repositorio ocupa 0,8 GB y contiene varios ficheros de proyección con resultados de validación declarados sobre un conjunto sellado denominado "Confirm-160". La relevancia actual es metodológica: propone una vía de adaptación multimodal de bajo coste computacional frente al ajuste fino convencional.
+El problema que aborda es el coste de sustituir el codificador de texto de un modelo generativo multimodal por otro de distinta familia: en lugar de reentrenar el modelo completo, se ajustan matrices de transferencia que alinean el espacio latente del donante (GLM-5.3-Flash) con el del destino. El repositorio incluye métricas de alineación de estados ocultos (`cos`, `R^2`, `MSE`) sobre un conjunto sellado de 160 prompts, junto con controles aleatorizados `B0` para verificar que la transferencia no es trivial.
 
-La información pública es muy limitada. No se declaran parámetros del tronco, longitud de contexto, idiomas soportados ni pipeline de Hugging Face. Las cifras de rendimiento que aparecen en la model card son métricas de reconstrucción de proyección (coseno, R², MSE), no benchmarks de capacidad lingüística o multimodal. Todo dato no presente en la información proporcionada se marca como "no disponible".
+Su relevancia es metodológica más que de producto: el autor documenta explícitamente qué afirmaciones pueden falsarse y cuáles no, y reconoce que la alineación de estados ocultos no demuestra equivalencia de calidad en la generación final de imagen, vídeo o audio. Es, por tanto, un artefacto de investigación reproducible y auditable, no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyectores lineales (ridge / forma cerrada) sobre tronco transformer congelado `GLM-5.3-Flash`; injerto hacia `MiniMax-H3` y `Qwen3-TTS` |
-| Parametros totales | No disponible (el repo pesa 0,8 GB; el mayor fichero declarado es de 449 MiB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos serializados en FP16; ajuste interno en FP64. No se declaran otras cuantizaciones |
+| Arquitectura | Matrices de proyección (claves de transferencia) entre espacios latentes de codificadores de texto; no es un transformer completo |
+| Parametros totales | No disponible (el repo ocupa 1,1 GB en 7 ficheros safetensors; el reparto por fichero no se detalla) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (heredada del modelo donante y del destino; no se especifica) |
+| Tipos de cuantizacion | Pesos serializados mayoritariamente en FP16; el fichero `qwen3_tts_speech/glm53_to_qwen3_tts_speech.safetensors` almacena `b_dig2`, `b_dig3`, `b_inst`, `b_text`, `inst_prefix_emb` y `inst_suffix_emb` en FP32 |
 | Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (con `MANIFEST.sha256.json` para verificación de integridad) |
+| Licencia | MIT (para el repositorio de claves; las licencias de los modelos upstream siguen aplicando) |
+| Formato de pesos | safetensors (7 ficheros), más `MANIFEST.sha256.json` y `.gitattributes` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena un transformer, sino que ajusta proyectores que mapean activaciones intermedias del tronco `GLM-5.3-Flash` al espacio de entrada de `MiniMax-H3` (generación visual) y de `Qwen3-TTS` (síntesis de voz). El método se describe como "closed-form FP64-fitted": se resuelve una regresión ridge en precisión doble sobre pares de activaciones y luego se serializa el resultado en FP16. No hay retropropagación ni descenso de gradiente, de ahí la etiqueta `zero-gradient`. El tronco y las cabeceras permanecen congelados.
+El repositorio no contiene un modelo entrenado de extremo a extremo, sino un conjunto de claves de proyección obtenidas mediante una técnica que el autor denomina `zero-gradient` y `omni-modal grafting`. Cada clave mapea activaciones del codificador de texto de GLM-5.3-Flash hacia el espacio de entrada de un codificador destino concreto. Los destinos documentados son tres: MiniMax-H3 (cuatro ficheros, con variantes `small_single_tap`, `medium_concat2`, `best_concat4` y un control aleatorizado `b0_shuffled_minimax_h3_control`), Qwen-Image-2.1 (una clave más su control `b0_shuffled_qwen_image_2.1_control`) y Qwen3-TTS (una clave de estilo y prosodia).
 
-Se publican cuatro artefactos con distinto punto de extracción. El de un solo punto (`glm53_to_h3_single_tap_platos_key.safetensors`, 40 MiB) toma la media del canal HC en la capa 4. El de dos puntos (`concat2`, 80 MiB) concatena las capas 4 y 38. El de cuatro puntos (`concat4`, 160 MiB) no aplica estandarización por slot, y el propio autor advierte que la dispersión de RMS entre capas de GLM-5.3 (rango 0,03855 a 1,3548) degrada los slots tempranos, por lo que recomienda `single_tap` o `concat2` para uso autónomo. El cuarto fichero (`glm53_packetC_mouth_platos_key.safetensors`, 449 MiB) es el proyector ridge "Mouth" de Packet C para Qwen3-TTS. No se especifican tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO, porque el procedimiento no es de entrenamiento generativo.
+El ajuste se realizó sobre un conjunto de calibración y se evaluó sobre un conjunto sellado "Confirm-160" con `fit_calls = 0`, es decir, sin llamadas de ajuste durante la confirmación, y con digests de protocolo fijados (`protocol_sha256: 36ddfff840f5...`). Para MiniMax-H3, el donante está fijado a `peasantsmith/GLM-5.3-Flash-Maya-GGUF:Maya-XS-IQ1_S@6f6c6a8394c3` y el destino a `qwen3vl_32b_minimax_h3_int8_convrot_layer50`. Para Qwen-Image-2.1, el destino se fija a `Qwen/Qwen-Image-2.1` (commit `d26bb61231c349cf6b7896fa83353113880e1ba3`) y a la variante turbo de `Comfy-Org/Qwen-Image-2.1`. La clave de Qwen3-TTS se ajustó sobre `mouth_fit_256_clips_16_speakers` con `confirm_reserve_touched = 0`, sin métricas Confirm-160 publicadas.
+
+Un detalle relevante de rigor: el propio autor marca como falsificada la afirmación de que la variante `best_concat4` sea la mejor, ya que su `cos = 0.82726` queda por debajo de `small_single_tap` (`0.91936`) y de `medium_concat2` (`0.89603`). También marca como falsificada la afirmación de que todos los tensores estén en FP16.
 
 ## Capacidades
 
-- Adaptación multimodal del tronco `GLM-5.3-Flash` hacia `MiniMax-H3` sin reentrenar el modelo base.
-- Conexión del mismo tronco con la cabecera de síntesis de voz `Qwen3-TTS` mediante el proyector Packet C.
-- Extracción de activaciones en múltiples profundidades (capas 4, 38 y concatenaciones de hasta cuatro puntos).
-- Verificación de integridad de pesos mediante digests SHA-256 en `MANIFEST.sha256.json`.
-- Ajuste determinista en forma cerrada, reproducible sin semillas de entrenamiento.
-- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso, agentes ni soporte multilingüe explícito para este paquete.
+- Transferencia de representaciones entre codificadores de texto de familias distintas (GLM-5.3-Flash hacia MiniMax-H3, Qwen-Image-2.1 y Qwen3-TTS).
+- Alineación de estados ocultos medida con coseno, `R^2` y error cuadrático medio sobre 160 prompts sellados.
+- Control experimental mediante artefactos `B0` aleatorizados que permiten descartar que la alineación se deba a la estructura estadística de los tensores.
+- Integración en el pipeline de generación multimodal de MiniMax-H3 (vídeo y audio) y Qwen-Image-2.1 (imagen) sustituyendo al codificador de texto nativo.
+- Transferencia de estilo y prosodia para Qwen3-TTS, orientada a voz y entonación; los tokens de texto discretos siguen siendo necesarios para las palabras.
+- Verificación de integridad mediante `MANIFEST.sha256.json`, con longitudes en bytes y digests SHA-256 por fichero.
+- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni uso como agente: no es un modelo de lenguaje desplegable.
 
 ## Casos de uso
 
-- Investigación en alineación de espacios latentes: usar los proyectores `single_tap` o `concat2` para estudiar cómo se mapean las representaciones internas de un LLM congelado al espacio de un generador visual, con métricas de reconstrucción reproducibles.
-- Prototipado de pipelines omni-modales de bajo coste: conectar `GLM-5.3-Flash` con `MiniMax-H3` sin GPU de entrenamiento, ya que el ajuste es en forma cerrada y solo requiere inferencia para extraer activaciones.
-- Generación de voz condicionada por texto: emplear el proyector Packet C (449 MiB) como puente hacia `Qwen3-TTS` en experimentos de síntesis de habla guiada por representaciones del LLM.
-- Reproducción de resultados académicos: el conjunto sellado Confirm-160 y los digests SHA-256 permiten replicar las métricas declaradas (cos 0,91936, R² 0,99826 en `single_tap`) en entornos controlados.
-- Auditoría de métodos "zero-gradient": comparar el injerto en forma cerrada frente a alternativas con descenso de gradiente usando el baseline "deranged B0" citado por el autor (MSE 228,80 frente a 3,463).
-- Integración en frameworks de investigación multimodal: cargar los safetensors en un pipeline propio que ya disponga de los troncos `GLM-5.3-Flash`, `MiniMax-H3` y `Qwen3-TTS`, dado que este repo solo distribuye los proyectores.
+- Auditoría de reproducibilidad de transferencias entre codificadores: un equipo puede descargar los siete safetensors, verificar los SHA-256 contra `MANIFEST.sha256.json` y reproducir la evaluación Confirm-160 con los donantes y destinos fijados por commit, lo que permite validar o refutar las métricas publicadas.
+- Investigación en injerto multimodal sin reentrenamiento: sirve como referencia metodológica para quien quiera sustituir el codificador de texto de un modelo generativo por otro de distinta familia sin tocar los pesos del decodificador.
+- Sustitución del codificador de texto en pipelines de generación de imagen con Qwen-Image-2.1: la clave `glm53_to_qwen_image_2.1.safetensors` permite alimentar el modelo de imagen con representaciones de GLM-5.3-Flash, siempre que se use la revisión exacta del destino fijada en el header.
+- Experimentación en generación de vídeo y audio con MiniMax-H3: las cuatro variantes de clave permiten comparar configuraciones de muestreo (`single_tap`, `concat2`, `concat4`) frente al control aleatorizado y medir el efecto en la alineación latente.
+- Control de estilo y prosodia en síntesis de voz con Qwen3-TTS: la clave `glm53_to_qwen3_tts_speech.safetensors` está pensada para transferir estilo y entonación en un conjunto de 16 hablantes y 256 clips, no para generar contenido léxico.
+- Diseño de experimentos con controles negativos: el patrón de incluir un `B0` aleatorizado por cada clave es directamente reutilizable como plantilla para evaluar cualquier técnica de proyección entre espacios latentes.
+- Validación de cabeceras safetensors en pipelines de CI: los headers declaran formas y dtypes de tensor, lo que permite escribir comprobaciones automáticas de integridad antes de cargar los pesos en un entorno de inferencia.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas de reconstrucción de la proyección sobre el conjunto sellado Confirm-160, no benchmarks de capacidad del modelo.
+Las métricas publicadas son de alineación de estados ocultos sobre el conjunto sellado Confirm-160, no de calidad de generación final.
 
-| Artefacto | Tamano | Capas | cos | R² | MSE |
-|---|---|---|---|---|---|
-| `glm53_to_h3_single_tap_platos_key` | 40,0 MiB | 4 (media HC) | 0,91936 | 0,99826 | 3,463 |
-| `glm53_to_h3_concat2_platos_key` | 80,0 MiB | 4 + 38 | 0,89603 | 0,99777 | 4,428 |
-| `glm53_to_h3_concat4_platos_key` | 160,0 MiB | 4 capas (sin normalizar) | 0,82726 | 0,99612 | No disponible |
-| Baseline `B0` (deranged) | No disponible | No disponible | 0,77172 | No disponible | 228,80 |
+| Clave | cos | R^2 | MSE | Comparación con control B0 |
+|---|---|---|---|---|
+| `minimax_h3/glm53_to_minimax_h3_small_single_tap.safetensors` | 0,91936 | 0,99826 | 3,463 | B0: cos 0,77172, MSE 228,80 (66,1 veces menor MSE) |
+| `minimax_h3/glm53_to_minimax_h3_medium_concat2.safetensors` | 0,89603 | No disponible | No disponible | No disponible |
+| `minimax_h3/glm53_to_minimax_h3_best_concat4.safetensors` | 0,82726 | 0,99612 | No disponible | No disponible |
+| `qwen_image_2.1/glm53_to_qwen_image_2.1.safetensors` | 0,9014 | 0,6361 | No disponible | B0: cos 0,7423, R^2 0,0428 |
+| `qwen3_tts_speech/glm53_to_qwen3_tts_speech.safetensors` | No disponible | No disponible | No disponible | No disponible (sin control B0 en el repo) |
 
-El autor indica que `single_tap` reduce el MSE 66,1 veces respecto al baseline `B0`. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks multimodales estándar en la información disponible.
+Condiciones de evaluación: `fit_calls = 0`, `protocol_sha256: 36ddfff840f5...`; para Qwen-Image-2.1, digests fijados `donor_confirm160_pt_sha256: f98e433d3509...` y `teacher_confirm160_bin_sha256: 736deae2f298...`. No hay tablas de MMLU, HumanEval, GSM8K ni métricas de calidad perceptual (MOS, WER, similitud de hablante) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para los proyectores: el mayor fichero es de 449 MiB en FP16, por lo que los proyectores caben holgadamente en cualquier GPU consumer con 4 GB o más.
-- VRAM para el sistema completo: no disponible, ya que depende de los troncos `GLM-5.3-Flash`, `MiniMax-H3` y `Qwen3-TTS`, cuyos requisitos no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible para el conjunto completo; para cargar y aplicar los proyectores basta una GPU con soporte FP16 (RTX 3060 en adelante).
-- Cabe en GPU consumer: sí para los proyectores; el sistema completo depende de los modelos base.
-- Opciones de despliegue: carga directa de safetensors con `safetensors` o `transformers`; no se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma aislada. Las claves son matrices de proyección y su coste en memoria es pequeño frente al del modelo destino; el repo completo ocupa 1,1 GB en disco.
+- El requisito real lo marca el modelo destino: MiniMax-H3 con destino `qwen3vl_32b_minimax_h3_int8_convrot_layer50` (32B en INT8) y Qwen-Image-2.1. No se especifican GPUs mínimas ni recomendadas en la documentación disponible.
+- No cabe en GPU de consumo para el caso MiniMax-H3 de 32B en INT8; para Qwen-Image-2.1 y Qwen3-TTS el requisito depende del destino y no está documentado aquí.
+- Opciones de despliegue: carga directa de safetensors en el pipeline del modelo destino. El donante de referencia se distribuye como GGUF (`Maya-XS-IQ1_S`), lo que sugiere uso con llama.cpp para el lado donante, aunque el repositorio no documenta un loader concreto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash-Omni-Platos-Keys (Atlas3D) | Proyectores de injerto multimodal | No disponible (repo 0,8 GB) | No disponible | MIT | Hugging Face |
-| Alternativas de adaptación multimodal (p. ej. conectores tipo LLaVA o Q-Former) | Proyectores entrenados por gradiente | Variable | Depende del tronco | Variable | Amplia |
-| Modelos omni-modales completos (p. ej. familia Qwen-Omni) | Transformer multimodal extremo a extremo | Miles de millones | Decenas de miles de tokens | Variable | Hugging Face |
+| Aspecto | GLM-5.3-Flash-Omni-Platos-Keys | Adaptadores LoRA / proyecciones entre modalidades | Sustitución completa del codificador de texto |
+|---|---|---|---|
+| Naturaleza | Claves de proyección entre codificadores | Adaptadores de bajo rango sobre un modelo fijo | Reentrenamiento del modelo destino |
+| Tamano | 1,1 GB en 7 safetensors | Típicamente decenas o centenares de MB | Del orden del modelo completo |
+| Necesita reentrenar el destino | No | No | Sí |
+| Cambia de familia de codificador | Sí (GLM-5.3-Flash a MiniMax-H3, Qwen-Image-2.1, Qwen3-TTS) | Normalmente no | Sí |
+| Métricas publicadas | Alineación de estados ocultos sobre 160 prompts con control B0 | Variables según el trabajo | Métricas de tarea final |
+| Licencia | MIT para las claves; licencias upstream aparte | Según el autor | Según el modelo |
+| Disponibilidad | Repositorio público en Hugging Face, 0 descargas, 1 like | No aplica | No aplica |
 
-No se dispone de datos públicos suficientes para comparar rendimiento con alternativas concretas; las métricas del paquete son de reconstrucción de proyección y no son equiparables a benchmarks de capacidad. Se indica "no disponible" para cualquier comparación cuantitativa fiable.
+No se dispone de comparativas publicadas frente a modelos concretos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo autónomo: sin los troncos `GLM-5.3-Flash`, `MiniMax-H3` y `Qwen3-TTS`, los pesos no son utilizables.
-- Cero descargas y cero "likes" en el momento de la consulta: no hay validación independiente de los resultados declarados.
-- Las métricas (cos, R², MSE) miden fidelidad de proyección sobre un conjunto propio (Confirm-160), no calidad generativa ni ausencia de alucinación.
-- El autor advierte que el artefacto `concat4` degrada los slots tempranos por dispersión de RMS entre capas; no se recomienda para uso autónomo.
-- No se declaran idiomas soportados, sesgos conocidos ni evaluaciones de seguridad.
-- La licencia MIT permite uso comercial, pero la responsabilidad sobre los modelos base subyacentes recae en sus respectivas licencias, no detalladas aquí.
-- No hay información sobre latencia, throughput ni comportamiento en producción; cualquier despliegue requiere validación propia.
-- El identificador y la fecha de creación (2026-11-27) sugieren un artefacto experimental de investigación, no un modelo listo para producción.
+- El repositorio no contiene scripts de evaluación, conjuntos de prompts Confirm-160, registros de residuales ni salidas multimedia renderizadas; la verificación independiente requiere reconstruir el protocolo a partir de `PAPER.md`, que en la versión `v0.9.3` de la rama `main` no incluye tabla Confirm-160 para GLM-5.3-Flash.
+- La alineación de estados ocultos no demuestra equivalencia de extremo a extremo: no hay evidencia de fidelidad visual, de vídeo o de audio, ni de adherencia composicional a prompts, ni de preferencia humana frente a los codificadores nativos.
+- Las métricas de MiniMax-H3 solo están establecidas para el donante cuantizado `Maya-XS-IQ1_S@6f6c6a8394c3` y el destino `qwen3vl_32b_minimax_h3_int8_convrot_layer50`; su transferencia a pesos BF16/FP16 sin cuantizar de `zai-org/GLM-5.3-Flash` u otras cuantizaciones está marcada como no probada.
+- La clave de Qwen3-TTS no tiene métricas Confirm-160, ni control B0 emparejado, ni puntuaciones MOS, WER o similitud de hablante; su generalización más allá de 16 hablantes y 256 clips no está establecida y solo cubre estilo y prosodia.
+- La clave de Qwen-Image-2.1 está fijada a `Qwen/Qwen-Image-2.1` y a la variante turbo de `Comfy-Org`; la compatibilidad con `Qwen/Qwen-Image` v1, con prompts fuera de distribución o no ingleses, o con loaders no verificados no está establecida.
+- La afirmación de que `best_concat4` es la mejor variante está explícitamente falsificada por los propios datos del repositorio.
+- La afirmación de que todos los tensores están serializados en FP16 está explícitamente falsificada: la clave de Qwen3-TTS contiene tensores en FP32.
+- No hay datos de sesgos, idiomas soportados ni evaluación de alucinación, porque el artefacto no es un modelo generativo de texto.
+- Riesgo de uso indebido: al ser claves de proyección sin evaluación de calidad final, incorporarlas a un pipeline de producción sin una comparativa pareada de renderizado puede degradar la calidad sin que las métricas latentes lo detecten.
+- Licencia MIT para las claves, pero las licencias de los modelos upstream (GLM-5.3-Flash, MiniMax-H3, Qwen-Image-2.1, Qwen3-TTS) siguen siendo de aplicación y deben revisarse antes de cualquier uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Atlas3D/GLM-5.3-Flash-Omni-Platos-Keys
-- Paper v0.9 (PAPER.md): https://github.com/Atlas3DSS/atlas-ingine/blob/feat/zero-gradient-omni-modal-grafting/modules/zero_gradient_omni_modal_grafting/PAPER.md
-- Colección Omni by Atlas: https://huggingface.co/collections/Atlas3D/omni-by-atlas-6b09daccd0f65e23233163b3
+- Repositorio en Hugging Face: https://huggingface.co/Atlas3D/GLM-5.3-Flash-Omni-Platos-Keys
+- Documento técnico `PAPER.md` del módulo `zero_gradient_omni_modal_grafting`: https://github.com/Atlas3DSS/atlas-ingine/blob/main/modules/zero_gradient_omni_modal_grafting/PAPER.md
+- Repositorio GitHub del proyecto: https://github.com/Atlas3DSS/atlas-ingine
+- Donante de referencia (GGUF): `peasantsmith/GLM-5.3-Flash-Maya-GGUF`, revisión `6f6c6a8394c3`, cuantización `Maya-XS-IQ1_S` (sin URL directa en la información disponible)
+- Destino Qwen-Image-2.1: `Qwen/Qwen-Image-2.1`, commit `d26bb61231c349cf6b7896fa83353113880e1ba3` (sin URL directa en la información disponible)
+- Destino turbo Qwen-Image-2.1: `Comfy-Org/Qwen-Image-2.1`, commit `aacf31a6d48e707f352ecba714cee0680da3479b` (sin URL directa en la información disponible)
+- Modelo donante sin cuantizar: `zai-org/GLM-5.3-Flash` (sin URL directa en la información disponible)

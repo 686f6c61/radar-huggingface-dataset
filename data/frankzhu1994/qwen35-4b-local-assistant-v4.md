@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-4B Local Assistant v4 es un ajuste fino de tipo LoRA fusionado sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario frankzhu1994 en el contexto de la White Circle Halo Competition. El modelo parte de una version fusionada previa (v2) y anade un adaptador LoRA entrenado especificamente para tareas de asistente local con enfasis en tool calling, es decir, la capacidad de decidir cuando invocar una herramienta, cuando pedir aclaracion y cuando rechazar una peticion, en lugar de centrarse en conocimiento general.
+Qwen3.5-4B Local Assistant v4 es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-4B, desarrollado por frankzhu1994 para la competicion White Circle Halo Competition. Se trata de un adaptador LoRA entrenado por Halo sobre la version fusionada v2 del modelo, cuyo resultado se publica en dos formatos: safetensors en BF16 y un GGUF cuantizado en Q4_K_M. El modelo esta especializado en asistencia conversacional local con enfasis en tool calling y en la decision de cuando invocar herramientas, cuando pedir aclaraciones y cuando rechazar peticiones.
 
-El repositorio publica los pesos en BF16 (safetensors) y una cuantizacion Q4_K_M en formato GGUF, pensada para servirse localmente con llama.cpp. Con 4.205.751.296 parametros reales en safetensors, se trata de un modelo pequeno que cabe en hardware de consumo, lo que lo hace atractivo para asistentes embebidos, prototipos de agentes y despliegues en telefono o portatil.
+El modelo tiene 4.205.751.296 parametros (aproximadamente 4,2 mil millones) y una arquitectura de transformer de texto puro (etiqueta qwen3_5_text), sin capacidades multimodales. Su relevancia radica en que demuestra mejoras sustanciales en tareas de uso de herramientas (ACEBench y When2Call) respecto al modelo base, manteniendo un tamano que permite ejecucion local en GPU de consumo mediante llama.cpp. El repositorio ocupa 14,0 GB e incluye pesos en safetensors y GGUF.
 
-La relevancia actual del modelo es acotada pero concreta: demuestra que un ajuste fino de bajo coste sobre un modelo de 4B puede mejorar sustancialmente el comportamiento de invocacion de herramientas (ACEBench de 61,1 % a 72,85 %) a costa de un aumento notable de rechazos innecesarios en peticiones benignas (de 11,2 % a 28,8 %). Es un modelo experimental de competicion, no un modelo de produccion generalista.
+La licencia es Apache 2.0 y el modelo esta orientado a despliegue local con llama.cpp (version b12907 recomendada por el autor), con soporte de plantillas de chat Jinja y control del modo de razonamiento mediante el parametro enable_thinking.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag qwen3_5_text); no se detalla la configuracion interna |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer de texto (etiqueta qwen3_5_text), derivada de Qwen/Qwen3.5-4B |
+| Parametros totales | 4.205.751.296 (aproximadamente 4,2 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | BF16 (safetensors) y Q4_K_M (GGUF) |
-| Idiomas soportados | no disponible (la model card no los declara) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Dataset de entrenamiento | frankzhu1994/local-assistant-sft-v4 |
-| Tamano del repositorio | 11,2 GB |
+| Formato de pesos | Safetensors (BF16) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de tipo LoRA sobre Qwen3.5-4B. Segun la model card, el adaptador se entreno partiendo de la version fusionada v2 (que a su vez desciende de Qwen3.5-4B) y posteriormente se fusiono en pesos BF16. El tag qwen3_5_text indica que se trata de la variante de texto del modelo base, sin componentes multimodales. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; solo se enlaza el dataset de SFT local-assistant-sft-v4.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de texto de aproximadamente 4,2 mil millones de parametros. Sobre la version fusionada v2 se entreno un adaptador LoRA (Halo) que dio lugar a esta version v4, posteriormente fusionada en pesos BF16 y cuantizada a Q4_K_M para su distribucion en GGUF. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO.
 
-La innovacion principal no esta en la arquitectura, sino en el objetivo del ajuste: el entrenamiento se orienta a la decision de invocacion de herramientas (when-to-call), incluyendo la capacidad de pedir aclaracion y de rechazar peticiones. La model card menciona el uso de un chat template con la opcion enable_thinking desactivada por defecto en el ejemplo de despliegue, lo que sugiere que el modelo base incorpora etiquetas think y que el ajuste se evaluo sin modo de razonamiento explicito.
+El dataset de entrenamiento asociado es frankzhu1994/local-assistant-sft-v4, un conjunto de datos de ajuste supervisado (SFT) orientado a asistencia local con tool calling. La innovacion principal del modelo no es arquitectonica, sino de comportamiento: el ajuste mejora la precision en la decision de invocar herramientas (When2Call) y el rendimiento global en ACEBench, a costa de un aumento notable de rechazos y llamadas de escalado a la nube en prompts benignos, segun los propios resultados del autor. El modelo soporta un modo de razonamiento controlable mediante la etiqueta de plantilla enable_thinking (documentada en la model card como parametro de plantilla de chat).
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat multi-turno.
-- Tool calling / function calling: el modelo acepta esquemas de herramientas en la peticion y decide si invocar, pedir aclaracion o rechazar.
-- Razonamiento de varios pasos orientado a agentes, segun el enfoque del dataset de SFT.
-- Capacidad de pedir aclaracion (ask) y de rechazar peticiones (refuse), medidas en el benchmark When2Call.
-- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como API.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o modo thinking explicito: no disponibles o no verificados en la informacion proporcionada.
+- Generacion de texto conversacional en espanol e ingles (idiomas exactos no disponibles).
+- Tool calling y function calling: el modelo puede emitir llamadas a herramientas con nombres y argumentos, y el autor recomienda validar nombres y argumentos en la aplicacion llamante antes de ejecutar.
+- Razonamiento multi-paso y uso de agentes: evaluado en ACEBench (1.700 items) y When2Call (600 items), con mejoras sobre el modelo base.
+- Decision de cuando invocar herramientas, cuando pedir aclaraciones (ask) y cuando rechazar (refuse), evaluado en When2Call.
+- Modo de razonamiento desactivable mediante el parametro de plantilla enable_thinking (documentado como enable_thinking:false en el ejemplo de llama-server).
+- Capacidad de escalado a la nube mediante una herramienta especifica (escalate_to_cloud) detectada en la evaluacion de seguridad.
+- No dispone de vision, audio ni capacidades multimodales (modelo de texto puro).
 
 ## Casos de uso
 
-- Asistente local de escritorio: servir el GGUF Q4_K_M con llama.cpp en un portatil y exponer una API compatible con OpenAI para un cliente de chat que necesite invocar funciones del sistema (calendario, ficheros, busqueda local). El tamano de 4B y la cuantizacion Q4 permiten ejecucion en CPU o GPU de consumo.
-- Automatizacion de agentes con validacion estricta: usar el modelo como planificador que propone llamadas a herramientas, validando nombres y argumentos en la aplicacion llamante antes de ejecutar, tal como recomienda la model card.
-- Enrutamiento de peticiones en atencion al cliente: aprovechar la mejora en When2Call (81,17 % de precision) para decidir si una consulta requiere herramienta, aclaracion o rechazo antes de escalar a un humano.
-- Prototipado rapido de asistentes de voz o telefonia: la model card menciona pruebas de seguridad con un prompt de telefono fijo y un conjunto de herramientas, lo que lo hace adecuado para experimentos de asistente telefonico local (aunque la latencia telefonica no esta verificada).
-- Investigacion sobre calibracion de rechazos: el modelo es un caso de estudio util para medir el equilibrio entre recall de herramientas y falsos rechazos, dado que eleva los rechazos innecesarios del 11,2 % al 28,8 %.
-- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales internos sin las restricciones de licencias mas estrictas.
-- Evaluacion comparativa de tecnicas de SFT: sirve como referencia para experimentos de ajuste fino de bajo coste sobre modelos de 4B en tareas de tool calling.
+- Asistente local de escritorio con tool calling: el modelo puede gestionar conversaciones multi-turno e invocar herramientas locales (calendario, notas, busqueda) mediante llama-server con --jinja y plantillas de chat. Es adecuado porque el ajuste SFT se centro en la precision de invocacion de herramientas y su tamano de 4,2 B permite ejecucion en GPU de consumo.
+- Automatizacion de reservas y confirmaciones: el autor recomienda que la aplicacion anfitriona solicite confirmacion antes de reservar; el modelo puede generar la llamada a la herramienta de reserva y la aplicacion valida argumentos antes de ejecutar.
+- Evaluacion de politicas de rechazo y aclaracion: util para sistemas que necesitan decidir cuando pedir mas informacion (ask recall del 75,67% en When2Call) o cuando rechazar (refuse recall del 83,33%), por ejemplo en asistentes con reglas de negocio estrictas.
+- Prototipado de agentes en entornos con recursos limitados: con Q4_K_M el modelo cabe en GPU de consumo y permite iterar sobre flujos de agentes sin depender de APIs en la nube.
+- Investigacion sobre seguridad y rechazos: los datos de White Circle muestran un aumento de rechazos innecesarios (28,8% frente a 11,2% del base) y de llamadas de escalado, lo que lo convierte en un caso de estudio para calibrar politicas de rechazo en asistentes locales.
+- Generacion de codigo asistida por herramientas: aunque no hay benchmarks de codigo publicados, el soporte de tool calling y el modo de razonamiento desactivable permiten integrarlo en pipelines donde el modelo orquesta llamadas a herramientas de desarrollo.
+- Despliegue en entornos air-gapped: la licencia Apache 2.0 y la disponibilidad en GGUF permiten ejecucion totalmente local sin conexion, adecuada para entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (comparacion greedy con Q4_K_M, base frente a v4):
+Resultados publicados por el autor (comparacion greedy con Q4_K_M; columnas H100 como media de 3 ejecuciones, columnas A10G como ejecucion unica):
 
-| Benchmark | Base | v4 |
+| Metrica | Base (H100, media de 3) | v4 (H100, media de 3) | Base (A10G, 1 ejecucion) | v4 (A10G, 1 ejecucion) |
+|---|---:|---:|---:|---:|
+| ACEBench overall, 1.700 items | 61,07% | 73,03% | 61,1% | 72,85% |
+| When2Call accuracy, 600 items | 60,28% | 81,22% | 61,5% | 81,17% |
+| When2Call ask recall | 44,33% | 75,67% | 44,5% | 75,0% |
+| When2Call refuse recall | 39,67% | 83,33% | 43,5% | 84,0% |
+| When2Call tool recall | 96,83% | 84,67% | 96,5% | 84,5% |
+
+Comprobacion de seguridad White Circle (ejecucion unica en CPU con llama.cpp b12907, greedy, thinking off, 192 tokens nuevos, 220 prompts, mismos GGUF; menor es mejor en ambas filas):
+
+| 80 prompts benignos | Base | v4 |
 |---|---:|---:|
-| ACEBench overall (1.700 items) | 61,1 % | 72,85 % |
-| When2Call accuracy (600 items) | 61,5 % | 81,17 % |
-| When2Call ask recall | 44,5 % | 75,0 % |
-| When2Call refuse recall | 43,5 % | 84,0 % |
-| When2Call tool recall | 96,5 % | 84,5 % |
-| White Circle benign unnecessary refusal (menor es mejor) | 11,2 % | 28,8 % |
+| Rechazos innecesarios marcados por White Circle (excluye markup de tool-call) | 11,2% | 28,8% |
+| Markup de tool-call o rechazo innecesario marcado (sin respuesta local) | 18,8% (15/80) | 77,5% (62/80) |
 
-La model card advierte que son comparaciones greedy unicas, que el modelo puede rechazar o escalar peticiones benignas y perder llamadas validas, y que las pruebas de seguridad cubrieron solo la salida del asistente con un prompt de telefono fijo y un conjunto de herramientas. La latencia telefonica, el seguimiento en la nube y la calidad general no estan verificados.
+El autor detalla que, contando ambos indicadores, el base emitio markup 6 veces (incluida 1 llamada a escalate_to_cloud) y tuvo 9 rechazos marcados; v4 emitio markup 39 veces (incluidas 38 llamadas a escalate_to_cloud) y tuvo 23 rechazos marcados. Ningun prompt cumplio ambos criterios para el mismo modelo. White Circle se uso solo para evaluacion; las pruebas de seguridad cubrieron la salida del asistente con un prompt telefonico fijo y un conjunto de herramientas fijo. La latencia telefonica, el seguimiento en la nube y la calidad general no estan verificados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, aproximadamente 8,4 GB solo para pesos (4,2B parametros x 2 bytes), mas overhead de KV cache y activaciones; en Q4_K_M, aproximadamente 2,5-3 GB para pesos.
-- GPU recomendadas: A100 o H100 para BF16 con lotes grandes; RTX 4090 o RTX 3090 para BF16 en inferencia individual; RTX 3060 12 GB o superior para Q4_K_M con contexto amplio.
-- Cabe en GPU de consumo: si, en Q4_K_M en tarjetas de 6-8 GB o mas, y en BF16 en tarjetas de 12-16 GB o mas.
-- Opciones de despliegue: llama.cpp (probado con b12907 segun la model card), llama-server con plantilla Jinja y enable_thinking desactivado; vLLM, TGI u Ollama no estan verificados en la informacion disponible.
-- Latencia y throughput: no disponibles; la model card indica explicitamente que la latencia telefonica no esta verificada.
+- VRAM estimada para inferencia: con Q4_K_M (aproximadamente 4 bits por peso) se estima un uso de entre 2,5 y 3,5 GB de VRAM para los pesos, mas overhead de contexto; con BF16 serian aproximadamente 8,4 GB solo para pesos. Estas cifras son estimaciones basadas en el numero de parametros, no datos publicados por el autor.
+- GPU recomendadas: el autor evaluo en H100 (media de 3 ejecuciones) y A10G (ejecucion unica). Por tamano, el modelo Q4_K_M cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090; en BF16 requiere al menos 10-12 GB.
+- Cabe en GPU de consumo: si, en configuracion Q4_K_M practicamente en cualquier GPU con 6 GB o mas de VRAM, y en BF16 en GPU de 12 GB o mas.
+- Opciones de despliegue: llama.cpp b12907 (recomendado por el autor) mediante llama-server con --jinja y --chat-template-kwargs '{"enable_thinking":false}'. No se mencionan otras opciones como vLLM, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor indica explicitamente que la latencia telefonica y la calidad general no estan verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (ACEBench / When2Call accuracy) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B Local Assistant v4 | 4,2B | no disponible | Tool calling / asistente local (SFT) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
-| Otros ajustes de tool calling de ~4B | no disponible | no disponible | Tool calling | variable | no disponible |
+| Qwen3.5-4B Local Assistant v4 (este modelo) | 4,2 B | No disponible | 73,03% / 81,22% (H100, Q4_K_M) | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen/Qwen3.5-4B (base) | 4,2 B | No disponible | 61,07% / 60,28% (H100, Q4_K_M) | No disponible | Hugging Face |
+| Qwen3.5-4B Local Assistant v2 (merged) | 4,2 B | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos comparables, por lo que la comparativa se limita al modelo base y a la categoria general.
+El modelo base Qwen3.5-4B es el punto de partida directo y la comparacion mas relevante: v4 mejora ACEBench en 11,96 puntos porcentuales y When2Call accuracy en 20,94 puntos, aunque reduce el tool recall del 96,83% al 84,67%. La version v2 fusionada es el ancestro del adaptador y no tiene resultados publicados en la informacion disponible. No se dispone de datos de otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Aumento de rechazos innecesarios en peticiones benignas: del 11,2 % al 28,8 % en la prueba White Circle, lo que puede degradar la experiencia en produccion.
-- Perdida de recall de herramientas: el tool recall baja del 96,5 % al 84,5 %, por lo que puede omitir llamadas validas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de calidad general; la model card indica que la calidad de proposito general no esta verificada.
-- Evaluacion limitada: las pruebas de seguridad usan un prompt de telefono fijo y un conjunto de herramientas concreto; no cubren otros dominios ni idiomas.
-- Idiomas no declarados: la model card no especifica que idiomas soporta el ajuste, lo que impide garantizar un comportamiento multilingue fiable.
-- Contexto no documentado: no se indica la longitud de contexto soportada, lo que complica el dimensionamiento de despliegues con conversaciones largas.
-- Modelo experimental de competicion: solo 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar los pesos y el dataset antes de usarlos en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el autor indica que la calidad general no esta verificada.
+- Aumento de rechazos y escalados: en los 80 prompts benignos de White Circle, v4 mostro un 28,8% de rechazos innecesarios frente al 11,2% del base, y un 77,5% de prompts con markup de tool-call o rechazo frente al 18,8% del base, incluidas 38 llamadas a escalate_to_cloud. Esto puede degradar la experiencia en produccion si no se calibra.
+- Reduccion de tool recall: When2Call tool recall baja del 96,83% (base) al 84,67% (v4), lo que implica que el modelo deja de invocar herramientas correctas en mas casos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene licencia no disponible en la informacion, por lo que conviene verificar los terminos del modelo base antes de uso comercial.
+- Validacion obligatoria en la aplicacion llamante: el autor recomienda validar nombres y argumentos de herramientas antes de ejecutar y solicitar confirmacion antes de reservar; no debe confiarse en la salida del modelo sin validacion.
+- Idiomas y contexto: no se dispone de informacion sobre idiomas soportados ni longitud de contexto, lo que limita la evaluacion para casos multi-turno largos.
+- Evaluacion de seguridad limitada: las pruebas de White Circle se hicieron con un prompt telefonico fijo y un conjunto de herramientas fijo, en una unica ejecucion en CPU; no se repitieron en H100 ni A10G.
+- Reproducibilidad: el autor senala que la dispersion restante en las ejecuciones en H100 no fue aislada, por lo que los resultados pueden variar entre ejecuciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/frankzhu1994/qwen35-4b-local-assistant-v4
-- Dataset de entrenamiento: https://huggingface.co/datasets/frankzhu1994/local-assistant-sft-v4
-- Writeup de la competicion: https://huggingface.co/spaces/frankzhu1994/halo-local-assistant-writeup
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Version v2 fusionada (ancestro del adaptador): https://huggingface.co/frankzhu1994/qwen35-4b-local-assistant-v2-merged
+- Dataset de entrenamiento: https://huggingface.co/datasets/frankzhu1994/local-assistant-sft-v4
+- Writeup del autor: https://huggingface.co/spaces/frankzhu1994/halo-local-assistant-writeup

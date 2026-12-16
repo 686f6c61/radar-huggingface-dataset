@@ -2,51 +2,56 @@
 
 ## Resumen
 
-Career-agent-gemma4-stage1-7 es un fine-tuning del modelo Gemma 4 26B A4B MoE de Google DeepMind, publicado por el usuario ranadebsaha en Hugging Face. El modelo base pertenece a la familia Gemma 4, una coleccion de modelos multimodales open-weights que procesan texto e imagen (y audio en las variantes E2B, E4B y 12B) y generan texto. Este checkpoint concreto se distribuye con la etiqueta "halo" y el pipeline image-text-to-text, lo que sugiere una especializacion orientada a agentes conversacionales con entrada multimodal.
+Career Agent Gemma 4 Stage 1.7 es un ajuste fino (fine-tuning) del modelo base `google/gemma-4-26B-A4B` de Google DeepMind, desarrollado por el usuario ranadebsaha para la competición White Circle Halo (pista `ft-gemma`). El modelo se ha entrenado con Halo, el framework de post-entrenamiento de código abierto de White Circle, sobre el conjunto de datos `ranadebsaha/career-opportunity-agent-data`, y está orientado a tareas de agente conversacional con entrada de imagen y texto (pipeline `image-text-to-text`).
 
-El modelo hereda la arquitectura Mixture-of-Experts del Gemma 4 26B A4B: 25.200 millones de parametros totales con 3.800 millones activos por token, 30 capas, ventana de contexto de 256K tokens y vocabulario de 262K entradas. Incorpora atencion hibrida que intercala atencion local de ventana deslizante con atencion global, junto con Proportional RoPE (p-RoPE) y claves y valores unificados en las capas globales para reducir el consumo de memoria en contextos largos.
+El modelo hereda la arquitectura Mixture-of-Experts (MoE) de Gemma 4 26B A4B: 25,2B parámetros totales con 3,8B parámetros activos, 30 capas, ventana deslizante de 1024 tokens y una longitud de contexto de hasta 256K tokens. Al estar construido sobre la familia Gemma 4, incorpora soporte multilingüe en más de 140 idiomas, modos de razonamiento configurables y capacidades multimodales de texto e imagen.
 
-El checkpoint pesa 51,7 GB en safetensors (25.805.933.872 parametros reales, ligeramente por encima de los 25,2B del modelo base, probablemente por cabeceras adicionales del fine-tuning). Se publica bajo licencia Apache 2.0 segun la model card, aunque el enlace de licencia apunta a los terminos especificos de Gemma 4 de Google. No registra descargas ni likes en el momento de la consulta.
+Su relevancia radica en que demuestra un flujo de post-entrenamiento reproducible y abierto sobre un modelo MoE de tamaño medio, aplicado a un dominio concreto (agente de oportunidades laborales), con pesos publicados en formato safetensors y compatibles con la librería transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Mixture-of-Experts (MoE) con atencion hibrida (sliding window + global) |
-| Parametros totales | 25.805.933.872 (25,8B); modelo base: 25,2B |
-| Parametros activos | 3,8B (8 expertos activos de 128 totales mas 1 compartido) |
-| Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (formato nativo safetensors en bf16/fp16 presumiblemente) |
-| Idiomas soportados | Mas de 140 idiomas (segun model card del modelo base); no se detalla lista para el fine-tuning |
-| Licencia | Apache 2.0 (con enlace a la licencia especifica de Gemma 4) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) derivado de Gemma 4 26B A4B |
+| Parametros totales | 25,2B |
+| Parametros activos | 3,8B |
+| Longitud de contexto | Hasta 256K tokens |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos safetensors; no se especifican cuantizaciones publicadas) |
+| Idiomas soportados | Más de 140 idiomas (heredado de Gemma 4) |
+| Licencia | Gemma Terms of Use (`license: gemma`) |
+| Formato de pesos | safetensors (librería transformers) |
+| Capas | 30 |
+| Ventana deslizante | 1024 tokens |
+| Modalidades | Texto e imagen (entrada), texto (salida) |
+| Tamaño del repositorio | 51,7 GB |
+| Pipeline | image-text-to-text |
+| Descargas / likes | 146 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma 4 26B A4B emplea una arquitectura Mixture-of-Experts con 30 capas, 128 expertos totales de los que se activan 8 por token mas un experto compartido, resultando en 3,8B parametros activos sobre 25,2B totales. La atencion es hibrida: intercala capas con atencion local de ventana deslizante de 1024 tokens con capas de atencion global, garantizando que la capa final sea siempre global. Las capas globales usan claves y valores unificados y Proportional RoPE (p-RoPE) para optimizar el uso de memoria en contextos largos. El vocabulario es de 262K tokens y el codificador de vision aporta aproximadamente 550M parametros. Soporta texto e imagen como entrada.
+El modelo parte de `google/gemma-4-26B-A4B`, un modelo MoE de la familia Gemma 4 con 25,2B parámetros totales y 3,8B activos por token, distribuidos en 30 capas. Gemma 4 emplea una atención híbrida que intercala atención local de ventana deslizante (1024 tokens en los modelos medios) con atención global completa, garantizando que la capa final sea siempre global. Las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE) para optimizar la memoria en contextos largos.
 
-La model card del modelo base indica que Gemma 4 se distribuye en variantes preentrenada e instruction-tuned, con modos de razonamiento (thinking) configurables y soporte nativo del rol `system`. No se especifica en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el proceso de fine-tuning especifico que produjo este checkpoint "stage1-7", mas alla de la etiqueta "halo" y su orientacion a agentes conversacionales.
+El ajuste fino se realizó con Halo, el framework de post-entrenamiento de código abierto de White Circle, sobre el dataset `ranadebsaha/career-opportunity-agent-data`. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO en esta fase. El modelo está etiquetado con los tags `halo`, `whitecircle-halo-competition`, `conversational` y `endpoints_compatible`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modos de pensamiento (thinking) configurables, heredados de Gemma 4.
-- Comprension de imagen (image-text-to-text) mediante codificador de vision de aproximadamente 550M parametros.
-- Generacion de codigo y capacidades agenticas mejoradas respecto a generaciones anteriores de Gemma, segun la model card del base.
-- Soporte nativo de function calling / tool calling para flujos de agentes.
-- Soporte nativo del rol `system` para conversaciones estructuradas y controlables.
-- Multilingue: mas de 140 idiomas en el modelo base.
-- Capacidad de razonamiento multi-paso orientada a agentes autonomos.
-- Contexto largo de 256K tokens para documentos extensos o historiales de conversacion prolongados.
+- Generación de texto y razonamiento con modos de pensamiento configurables (heredados de Gemma 4).
+- Comprensión de imagen y texto (pipeline `image-text-to-text`), con soporte de relación de aspecto y resolución variables en el modelo base.
+- Capacidades de programación y flujos agénticos, con soporte nativo de function calling en la familia Gemma 4.
+- Conversación multi-turno con soporte nativo del rol `system`.
+- Multilingüe en más de 140 idiomas.
+- Orientado a dominio de agente de oportunidades laborales por el dataset de ajuste fino.
+- No se especifican capacidades de audio para esta variante (el modelo base 26B A4B no incluye audio según la documentación de Gemma 4).
 
 ## Casos de uso
 
-- Agente conversacional de orientacion profesional: el checkpoint, etiquetado como "career-agent", puede gestionar dialogos multi-turno sobre busqueda de empleo, revision de CV o planificacion de carrera, aprovechando el contexto de 256K tokens para mantener historiales largos y el rol `system` para fijar el comportamiento del asistente.
-- Analisis de imagenes en flujos de RRHH: al aceptar entrada image-text-to-text, puede procesar capturas de perfiles, certificados o documentos escaneados junto con instrucciones textuales para extraer y estructurar informacion.
-- Automatizacion con tool calling: integrado en pipelines de agentes que invocan APIs externas (portales de empleo, calendarios, bases de datos de candidatos) mediante function calling nativo.
-- Procesamiento de documentos largos: informes, transcripciones de entrevistas o descripciones de puesto extensas caben en la ventana de 256K tokens sin necesidad de chunking agresivo.
-- Asistencia multilingue: atencion a candidatos en mas de 140 idiomas gracias al soporte multilingue del modelo base.
-- Razonamiento multi-paso para evaluacion de candidatos: el modo thinking permite descomponer criterios de seleccion complejos en pasos intermedios verificables.
-- Prototipado en GPUs de consumo: al activar solo 3,8B parametros por token, el modelo MoE es viable en estaciones de trabajo con menos VRAM que un denso de 25B equivalente.
+- Agente de búsqueda de empleo: el modelo puede mantener conversaciones multi-turno para perfilar al usuario, recomendar oportunidades y hacer seguimiento gracias a su ventana de contexto de hasta 256K tokens y al ajuste fino sobre datos de oportunidades laborales.
+- Asistente de candidatura con imágenes: al aceptar entrada de imagen, puede procesar capturas de ofertas de empleo, currículums escaneados o anuncios y extraer información estructurada para el usuario.
+- Automatización de atención al candidato: integrado vía API compatible con endpoints, puede gestionar consultas frecuentes sobre procesos de selección con el rol `system` para controlar el tono y las reglas de negocio.
+- Generación asistida de documentos de candidatura: puede redactar cartas de presentación y resúmenes de perfil a partir del contexto conversacional y de imágenes aportadas.
+- Enrutamiento y clasificación de ofertas: con function calling nativo, puede invocar herramientas para filtrar, etiquetar o almacenar ofertas laborales en un pipeline de datos.
+- Prototipado de agentes multi-paso: su naturaleza MoE con 3,8B parámetros activos permite desplegar flujos agénticos con coste de cómputo por token reducido en comparación con modelos densos de tamaño similar.
+- Evaluación comparativa en competiciones de post-entrenamiento: sirve como referencia reproducible para investigar técnicas de fine-tuning con Halo sobre modelos Gemma 4.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +59,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 50-52 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 64-80 GB de VRAM para contexto largo.
-- Cuantizacion a 8 bits: en torno a 26-28 GB de VRAM; a 4 bits: en torno a 14-16 GB, aunque no se confirma soporte oficial de GGUF en la informacion disponible.
-- GPUs recomendadas: A100 80GB, H100 80GB o multi-GPU para bf16; RTX 6000 Ada / RTX 4090 (24 GB) solo con cuantizacion agresiva y contexto reducido.
-- Cabe en GPU de consumo (RTX 4090, 3090) unicamente con cuantizacion a 4-8 bits y ventanas de contexto moderadas; la ventana completa de 256K requiere mucha mas memoria por la cache KV.
-- Opciones de despliegue: transformers (libreria declarada), endpoints_compatible segun tags; vLLM, TGI o llama.cpp no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 25,2B parámetros totales en safetensors (repo de 51,7 GB), la inferencia en precisión completa requiere del orden de 50 GB o más de VRAM; con cuantización a 8 bits o 4 bits el requisito se reduce sustancialmente, pero no se publican cifras oficiales para esta variante.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño del modelo base (MoE de 25,2B), cabría esperar despliegues en GPU de centro de datos (A100, H100) o configuraciones multi-GPU consumer, pero no se confirma en la ficha del autor.
+- Cabe en GPU consumer: no disponible; depende de la cuantización elegida y no se especifica.
+- Opciones de despliegue: compatible con transformers y con endpoints (tag `endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| career-agent-gemma4-stage1-7 (este) | 25,8B / 3,8B | 256K | Texto, imagen | Apache 2.0 | Hugging Face, 0 descargas |
-| Gemma 4 26B A4B (base) | 25,2B / 3,8B | 256K | Texto, imagen | Apache 2.0 | Hugging Face, coleccion oficial Google |
-| Gemma 4 31B Dense | 30,7B / denso | 256K | Texto, imagen | Apache 2.0 | Hugging Face |
-| Gemma 4 12B Unified | 11,95B / denso | 256K | Texto, imagen, audio | Apache 2.0 | Hugging Face |
+| Career Agent Gemma 4 Stage 1.7 (este modelo) | 25,2B totales / 3,8B activos (MoE) | Hasta 256K | Texto, imagen | Gemma Terms of Use | Hugging Face (safetensors) |
+| Gemma 4 26B A4B (base) | 25,2B totales / 3,8B activos (MoE) | Hasta 256K | Texto, imagen | Gemma Terms of Use | Hugging Face |
+| Gemma 4 31B Dense | 30,7B | Hasta 256K | Texto, imagen | Gemma Terms of Use | Hugging Face |
+| Gemma 4 12B Unified | 11,95B | Hasta 256K | Texto, imagen, audio | Gemma Terms of Use | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) para este checkpoint en la informacion proporcionada.
+La comparativa se limita a variantes de la misma familia Gemma 4, ya que no se dispone de datos de benchmarks ni de especificaciones de modelos externos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de autor individual (ranadebsaha) sin descargas ni validacion de la comunidad; no es un lanzamiento oficial de Google DeepMind y su calidad no esta contrastada.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de evaluacion publicada del fine-tuning.
-- No se documenta el dataset de fine-tuning ni posibles sesgos introducidos en la especializacion "career-agent".
-- La licencia Apache 2.0 declarada convive con un enlace a la licencia especifica de Gemma 4 de Google; conviene verificar los terminos reales antes de uso comercial.
-- El soporte de audio presente en otras variantes de Gemma 4 (E2B, E4B, 12B) no esta confirmado para este checkpoint MoE de 26B, que en su base solo cubre texto e imagen.
-- La ventana de 256K tokens implica un coste elevado de memoria en cache KV; en produccion puede requerir tecnicas de atencion eficiente no documentadas para este checkpoint.
-- Idiomas exactos soportados por el fine-tuning no disponibles; el multilingue se hereda del base pero no se valida aqui.
-- Ausencia de benchmarks, evaluaciones de seguridad o auditorias publicadas; no recomendable para produccion sin validacion propia.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al heredar el modelo base Gemma 4, arrastra los sesgos del preentrenamiento de Google DeepMind, no detallados aquí.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad para esta variante; el ajuste fino sobre un dataset de dominio concreto puede aumentar el riesgo de respuestas incorrectas fuera de ese dominio.
+- Limitaciones de contexto o idioma: aunque el modelo base soporta más de 140 idiomas, el ajuste fino se ha realizado sobre un dataset específico de oportunidades laborales, por lo que el rendimiento fuera de ese dominio y en idiomas distintos del inglés no está verificado.
+- Restricciones de licencia: la licencia Gemma Terms of Use impone condiciones de uso comercial y de redistribución que deben revisarse antes de desplegar el modelo en producción.
+- Caveats para producción: el modelo se publicó en el contexto de una competición (White Circle Halo), con solo 146 descargas y 1 like; no hay evidencia de validación en producción ni de benchmarks publicados. El tamaño del repositorio (51,7 GB) implica requisitos de almacenamiento y descarga considerables.
+- No se especifican cuantizaciones publicadas, lo que dificulta el despliegue en hardware limitado sin trabajo adicional de conversión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ranadebsaha/career-agent-gemma4-stage1-7
-- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
+- Modelo en Hugging Face: https://huggingface.co/ranadebsaha/career-agent-gemma4-stage1-7
+- Writeup del autor: https://huggingface.co/spaces/ranadebsaha/rds-career-atlas
+- Dataset de entrenamiento: https://huggingface.co/datasets/ranadebsaha/career-opportunity-agent-data
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
+- Colección Gemma 4: https://huggingface.co/collections/google/gemma-4
+- GitHub de Gemma: https://github.com/google-gemma
 - Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Pagina de modelos Gemma de Google DeepMind: https://deepmind.google/models/gemma/
+- Documentación de Gemma: https://ai.google.dev/gemma/docs/core
+- Informe técnico (arXiv): https://arxiv.org/abs/2607.02770
+- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Página de Gemma en Google DeepMind: https://deepmind.google/models/gemma/

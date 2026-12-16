@@ -5,7 +5,7 @@
   "author": "coldblood1",
   "url": "https://huggingface.co/coldblood1/Clairic-Qwen-Conversation-Data-Extractor",
   "created_at": "2026-12-15T12:29:58.000Z",
-  "updated_at": "2026-12-15T12:31:46.000Z",
+  "updated_at": "2026-12-15T23:59:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,6 +17,7 @@
   ],
   "tags": [
     "gguf",
+    "safetensors",
     "llama.cpp",
     "qwen4",
     "mixture-of-experts",
@@ -51,12 +52,13 @@
   "trending_score": 0,
   "parameters": 1266647040,
   "parameters_human": "1.27B",
-  "storage_bytes": 2553335134,
-  "storage_human": "2.6 GB",
+  "storage_bytes": 194102154907,
+  "storage_human": "194.1 GB",
   "context_length": null,
-  "base_model": "Qwen/Qwen4-35B-A3B, unsloth/Qwen4-35B-A3B-GGUF",
+  "base_model": "Qwen/Qwen4-35B-A3B, unsloth/Qwen4-35B-A3B-GGUF, wolledotai/Qwen4-35B-A3B-TableFree, wolledotai/Qwen4-35B-A3B-TableFree-GGUF",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

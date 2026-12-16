@@ -2,51 +2,50 @@
 
 ## Resumen
 
-HLA2Pep es un modelo encoder-decoder especializado en la generacion de peptidos a partir de secuencias pseudo-proteicas de moleculas HLA (antigenos leucocitarios humanos). Lo desarrolla el usuario keiwoo y se distribuye bajo licencia Apache 2.0. El modelo parte de RoBERTpep como base y se ha afinado para la tarea de text-generation aplicada a un dominio biologico muy concreto: dado un fragmento de secuencia HLA, producir peptidos candidatos de union.
+HLA2Pep es un modelo encoder-decoder especializado en la generacion de peptidos presentados por moleculas HLA (antigenos leucocitarios humanos) a partir de pseudo-secuencias de HLA. Lo desarrolla el usuario keiwoo y se publica en Hugging Face con licencia Apache 2.0. El modelo parte de un backbone derivado de RoBERTpep (keiwoo/RoBERTpep) y se ha afinado para la tarea de prediccion de peptidos inmunogenicos, un problema central en el diseno de vacunas y la inmunoterapia contra el cancer.
 
-El modelo resuelve un problema de bioinformatica: la prediccion de peptidos presentados por el complejo mayor de histocompatibilidad (MHC), un paso clave en el diseno de vacunas y en inmunoterapia. En lugar de un clasificador de union, HLA2Pep genera secuencias de peptidos directamente, lo que permite muestrear multiples candidatos por cada HLA de entrada (hasta seis secuencias HLA separadas por el caracter pipe en una sola llamada).
+Con 434.929.376 parametros y un tamano de repositorio de 1,7 GB, el modelo emplea una arquitectura encoder-decoder con soporte nativo para secuencias de la proteina ESMC (ESM Cambrian) en el encoder, lo que permite codificar pseudo-secuencias de HLA como entrada. La salida es una secuencia de peptido de hasta 16 tokens generados de forma autorregresiva, con la posibilidad de generar hasta 1024 secuencias candidatas por invocacion mediante muestreo (top-k, top-p, temperatura).
 
-Con 434,9 millones de parametros y un repositorio de 1,7 GB en formato safetensors, es un modelo de tamano medio pensado para ejecucion en GPU unica. Su relevancia actual radica en que ofrece una via generativa (frente a los enfoques discriminativos habituales) para el muestreo de peptidos, aunque su adopcion es todavia muy limitada (98 descargas y 0 likes en el momento de la consulta).
+Su relevancia actual radica en que combina representaciones de proteinas de ultima generacion (ESMC) con generacion condicionada de peptidos, una tarea que tradicionalmente se aborda con modelos discriminativos. El pipeline declarado en el Hub es text-generation, aunque la aplicacion real es bioinformatica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | encoder-decoder (basado en keiwoo/RoBERTpep) |
+| Arquitectura | Encoder-decoder (transformer) con backbone RoBERTpep y soporte ESMC en el encoder |
 | Parametros totales | 434.929.376 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso trunca la entrada a 256 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo usa float16/bfloat16) |
-| Idiomas soportados | no disponible (dominio biologico, no lenguaje natural) |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (max_length de entrada; max_new_tokens de 16 en generacion) |
+| Tipos de cuantizacion | no disponible (se usa float16 o bfloat16 en inferencia) |
+| Idiomas soportados | no disponible (modelo de dominio biologico, no linguistico) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-HLA2Pep es un modelo encoder-decoder construido sobre el modelo base keiwoo/RoBERTpep, que a su vez se apoya en la familia RoBERTa. El encoder procesa secuencias pseudo-proteicas HLA (representadas con un alfabeto de aminoacidos con prefijo Y, segun el ejemplo de la model card) y el decoder genera peptidos de hasta 16 tokens nuevos (max_new_tokens=16 en el ejemplo), con secuencias de salida tipicas de 9 aminoacidos.
+El modelo es un `EncoderDecoderModel` de Hugging Face construido sobre el backbone `keiwoo/RoBERTpep`, un modelo tipo RoBERTa adaptado a peptidos. El encoder procesa pseudo-secuencias de HLA (cadenas de aminoacidos con separadores `|` para concatenar hasta seis HLA por invocacion) y el decoder genera la secuencia del peptido token a token. La model card indica que el entrenamiento se realizo con una version de `transformers` anterior a la integracion nativa de ESMC (v5.16.0), por lo que se distribuye un wheel especifico (`transformers-4.57.6`) y se requiere `esm==3.4.0` para reproducir el entorno.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO. Tampoco describe innovaciones de decodificacion mas alla del muestreo estocastico configurado (do_sample, top_k=50, top_p=0.9, temperature=0.95, num_return_sequences=1024). Un detalle tecnico relevante es la dependencia de una version concreta de transformers (4.57.6, instalada desde un wheel del repositorio GitHub del autor) y del paquete esm==3.4.0, porque el soporte nativo de ESMC en transformers llego a partir de la v5.16.0, posterior al entrenamiento. Esto sugiere que el pipeline integra modelos de lenguaje de proteinas (ESM) en el flujo de trabajo, aunque la model card no lo explicita.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La generacion se realiza con decodificacion por muestreo (do_sample=True, top_k=50, top_p=0.9, temperature=0.95) y permite `num_return_sequences` de hasta 1024, lo que sugiere un uso orientado a la generacion masiva de candidatos peptidicos para cribado posterior. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de peptidos: dado un fragmento de secuencia HLA, produce peptidos candidatos (tipicamente nonameros) mediante muestreo.
-- Entrada multiple: acepta hasta seis secuencias HLA separadas por el caracter pipe en una sola llamada.
-- Muestreo masivo: configurado para generar hasta 1024 secuencias por llamada con num_return_sequences.
-- Procesamiento de secuencias pseudo-proteicas con alfabeto especifico (prefijo Y).
-- No dispone de tool calling ni function calling.
-- No dispone de modo de razonamiento explicito ni etiquetas think.
-- No es un modelo multimodal: no procesa vision ni audio.
-- Capacidades multilingues: no aplica; el dominio es secuencial biologico, no lenguaje natural.
+- Generacion condicionada de peptidos a partir de pseudo-secuencias de HLA (hasta seis HLA por invocacion, separadas por `|`).
+- Generacion masiva de candidatos: hasta 1024 secuencias por llamada con muestreo estocastico.
+- Codificacion de secuencias de proteina mediante ESMC en el encoder.
+- Salida de secuencias de peptido de hasta 16 tokens.
+- No dispone de soporte de tool calling ni function calling.
+- No dispone de capacidades de agente ni razonamiento multi-paso.
+- No dispone de capacidades multilingues (dominio biologico, no linguistico).
+- No dispone de modo de razonamiento (thinking) ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Prediccion de peptidos presentados por MHC: muestrear peptidos candidatos para un HLA concreto y priorizar los que se validaran experimentalmente en ensayos de union.
-- Diseno de vacunas basadas en epitopos: generar conjuntos de peptidos para antigenos diana y filtrar por afinidad estimada antes de la sintesis.
-- Inmunoterapia personalizada: dado el perfil HLA de un paciente, generar candidatos de neoantigenos a partir de sus mutaciones y priorizar los mas prometedores.
-- Analisis de repertorio: ampliar el espacio de peptidos candidatos para comparar con peptidos eluidos por espectrometria de masas.
-- Investigacion en autoinmunidad: generar peptidos candidatos para alelos HLA asociados a enfermedades autoinmunes y estudiar posibles mimetismos moleculares.
-- Docencia y prototipado bioinformatico: servir como ejemplo reproducible de un pipeline generativo encoder-decoder en dominio biologico, con entorno fijado (esm 3.4.0 y transformers 4.57.6).
-- Filtrado previo en pipelines de descubrimiento: reducir el espacio de busqueda antes de simulaciones de docking o de modelos predictivos mas costosos.
+- Diseno de vacunas basadas en peptidos: el modelo genera candidatos de peptido para un conjunto de alelos HLA del paciente, que despues se criban con modelos de union peptido-MHC y se validan experimentalmente.
+- Inmunoterapia contra el cancer: a partir de las pseudo-secuencias HLA del paciente y de antigenos tumorales, se generan peptidos candidatos para terapias de celulas T o vacunas personalizadas.
+- Cribado masivo de repertorio: la capacidad de generar 1024 secuencias por llamada permite construir librerias de peptidos candidatos para experimentos de binding o de inmunogenicidad.
+- Analisis de presentacion antigenica: integrado en pipelines de prediccion de epitopos, el modelo complementa a predictores discriminativos al proponer secuencias plausibles en lugar de solo puntuar las existentes.
+- Investigacion en inmunologia computacional: generacion de conjuntos sinteticos de peptidos para aumentar datos de entrenamiento de otros modelos o para estudiar sesgos de presentacion por alelo HLA.
+- Priorizacion de neoantigenos: combinado con datos de secuenciacion tumoral, el modelo propone peptidos derivados de mutaciones para su validacion en ensayos de respuesta inmune.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 434,9 millones de parametros, la inferencia en float16 requiere aproximadamente 1 GB para los pesos; en bfloat16, similar. El ejemplo de la model card usa dtype=torch.float16 y cuda:0.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; el ejemplo esta pensado para una GPU unica (device cuda:0).
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, dado el reducido tamano del modelo.
-- Opciones de despliegue: transformers (version 4.57.6 especifica del autor) con EncoderDecoderModel y AutoTokenizer; el paquete esm 3.4.0 es dependencia declarada. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El ejemplo genera hasta 1024 secuencias por llamada, lo que sugiere que el throughput por lote es el factor practico relevante, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 0,9 GB en float16 o bfloat16 para los 434,9 M de parametros, mas el overhead de activaciones y del tokenizer; en la practica se recomienda al menos 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU con soporte de float16 o bfloat16; se menciona explicitamente compatibilidad con arquitecturas NVIDIA Ampere y posteriores para bfloat16 (A100, H100, RTX 30xx/40xx).
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores con al menos 4 GB de VRAM.
+- Opciones de despliegue: inferencia via `transformers` con `EncoderDecoderModel.from_pretrained`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el modelo no es un LLM estandar y requiere el entorno especifico de ESMC).
+- Latencia y throughput estimados: no disponible. La generacion de 1024 secuencias por llamada con `max_new_tokens=16` sugiere un throughput alto en GPU, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones publicadas en la informacion proporcionada. Como referencia estructural, se puede contrastar con su modelo base:
-
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| keiwoo/HLA2Pep | 434,9 M | no disponible | generacion de peptidos desde HLA | apache-2.0 | Hugging Face |
-| keiwoo/RoBERTpep (base) | no disponible | no disponible | modelo base de dominio peptidico | no disponible | Hugging Face |
+| HLA2Pep (keiwoo) | 434,9 M | 256 tokens | Generacion de peptidos desde HLA | Apache 2.0 | Hugging Face |
+| RoBERTpep (keiwoo) | no disponible | no disponible | Modelo base de peptidos | no disponible | Hugging Face |
+| NetMHCpan / NetMHCIIpan | no disponible | no disponible | Prediccion discriminativa de union peptido-MHC | no disponible | Academica |
+| MHCflurry | no disponible | no disponible | Prediccion discriminativa de presentacion | Apache 2.0 | GitHub |
 
-No se identifican en la informacion disponible alternativas comparables de la misma categoria con datos verificables.
+La comparativa con modelos discriminativos como NetMHCpan o MHCflurry no es directa: HLA2Pep genera secuencias mientras que aquellos puntuan secuencias existentes. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre un alfabeto pseudo-proteico concreto, puede no generalizar a formatos de entrada distintos de los del ejemplo.
-- Riesgo de alucinacion: alto en el sentido biologico; los peptidos generados son candidatos sin validacion experimental y no deben interpretarse como predicciones confirmadas de union.
-- Limitaciones de contexto e idioma: la entrada se trunca a 256 tokens en el ejemplo; no hay informacion sobre el maximo real soportado ni sobre el comportamiento con secuencias mas largas.
-- Dependencias fragiles: requiere transformers 4.57.6 instalado desde un wheel especifico y esm 3.4.0; versiones mas recientes pueden romper la compatibilidad (el soporte nativo de ESMC llega en v5.16.0).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base keiwoo/RoBERTpep y de los datos de entrenamiento, no detallados.
-- Adopcion limitada: 98 descargas y 0 likes; no hay evidencia de validacion independiente ni de uso en produccion.
-- Para produccion: fijar el entorno exacto (Python 3.12.x, esm 3.4.0, transformers 4.57.6) y validar experimentalmente cualquier peptido generado antes de su uso.
+- Sesgos conocidos: no disponible; al entrenarse sobre datos de HLA y peptidos, puede reflejar sesgos de representacion de alelos y de composicion de aminoacidos del dataset de entrenamiento.
+- Riesgo de alucinacion: alto en el sentido de que el modelo puede generar peptidos plausibles pero no necesariamente presentados in vivo; toda salida requiere validacion experimental o con predictores discriminativos.
+- Limitaciones de contexto o idioma: el contexto maximo de entrada es de 256 tokens y la salida de 16 tokens; no es un modelo linguistico y no soporta idiomas naturales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `keiwoo/RoBERTpep` tiene licencia no disponible, lo que puede afectar a la redistribucion.
+- Caveats para produccion: requiere un entorno especifico (`python=3.12`, `esm==3.4.0`, wheel `transformers-4.57.6`) que no es compatible con la version estandar actual de `transformers`; la model card advierte de incompatibilidades si no se sigue el setup. El pipeline declarado (text-generation) no refleja la naturaleza biologica del modelo. No se documentan procesos de evaluacion ni validacion experimental.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keiwoo/HLA2Pep
+- Hugging Face: https://huggingface.co/keiwoo/HLA2Pep
+- Repositorio GitHub: https://github.com/keiwoo/HLA2Pep
+- Releases (wheel de transformers): https://github.com/keiwoo/HLA2Pep/releases
 - Modelo base: https://huggingface.co/keiwoo/RoBERTpep
-- Repositorio GitHub del autor: https://github.com/keiwoo/HLA2Pep
-- Releases (wheel de transformers 4.57.6): https://github.com/keiwoo/HLA2Pep/releases

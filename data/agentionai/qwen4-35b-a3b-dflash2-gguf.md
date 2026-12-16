@@ -2,84 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-GGUF es un modelo auxiliar de decodificacion especulativa (drafter) para el modelo Qwen4-35B-A3B, empaquetado en formato GGUF con cuantizacion Q8_0. Lo publica el usuario agentionai a partir de los pesos originales de RadixArk, y su funcion es generar varios tokens por adelantado para que el modelo grande los verifique en una sola pasada, acelerando la inferencia sin alterar la salida final. No es un modelo conversacional autonomo: requiere emparejarse con un GGUF del modelo objetivo Qwen4-35B-A3B.
+`agentionai/Qwen4-35B-A3B-DFlash2-GGUF` es una conversión a GGUF del drafter DFlash2 de RadixArk para el modelo Qwen4-35B-A3B, junto con una variante "Agent" afinada por AgentionAI para trabajo de agente de código. No es un modelo de chat autónomo: es un modelo auxiliar de decodificación especulativa que propone varios tokens por adelantado para que el modelo objetivo (Qwen4-35B-A3B) los verifique en una sola pasada, acelerando así la inferencia sin alterar la salida.
 
-El repositorio pesa aproximadamente 0,4 GB y contiene un unico archivo de 431 MB. La licencia es Apache-2.0, heredada del drafter original de RadixArk, y la conversion se realizo con el script `convert_hf_to_gguf.py` de llama.cpp. Es relevante para desarrolladores que despliegan Qwen4-35B-A3B en local y quieren reducir la latencia de decodificacion con runtimes que soporten DFlash2.
+El repositorio contiene dos ficheros: el drafter original de RadixArk en cuantización Q8_0 (431 MB) y una versión Agent en Q4_K_M (337 MB) afinada por AgentionAI sobre llamadas a herramientas, ediciones, código y turnos de agente. La arquitectura y los nombres de tensores son idénticos al original; el afinado solo modifica los pesos. La licencia es Apache-2.0, heredada del drafter de RadixArk.
 
-Las especificaciones de arquitectura, contexto y parametros del modelo objetivo no se detallan en la informacion disponible; la ficha se limita a los datos del drafter y su integracion.
+Su relevancia práctica radica en que permite acelerar la decodificación de Qwen4-35B-A3B en runtimes compatibles con DFlash2 (llama.cpp b10658 o superior) con un coste de memoria adicional de apenas unos cientos de megabytes, manteniendo la salida idéntica a la decodificación sin drafter según las pruebas del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | drafter de decodificacion especulativa DFlash2 (modelo auxiliar, no generativo autonomo) |
-| Parametros totales | 395.158.784 (dato de safetensors del repo) |
+| Arquitectura | Drafter de decodificación especulativa (DFlash2) sobre Qwen4-35B-A3B; arquitectura concreta no disponible |
+| Parametros totales | 395.158.784 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de uso configura 32768 tokens en llama-server) |
-| Tipos de cuantizacion | Q8_0 (unica publicada) |
+| Longitud de contexto | no disponible (depende del modelo objetivo; el ejemplo de uso emplea `-c 32768`) |
+| Tipos de cuantizacion | Q8_0 (drafter original), Q4_K_M (versión Agent) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter DFlash2, un componente de decodificacion especulativa que propone varios tokens candidatos por paso de generacion. El modelo objetivo verifica esos candidatos en una sola pasada, de modo que la decodificacion efectiva avanza varios tokens por ciclo cuando las propuestas son aceptadas. Segun la model card, en las pruebas del autor la salida con drafter fue identica a la decodificacion sin el, por lo que el efecto es exclusivamente de velocidad.
+El modelo es un drafter de decodificación especulativa DFlash2: un modelo pequeño que predice varios tokens futuros que el modelo objetivo Qwen4-35B-A3B valida en una única pasada de verificación. Los pesos del drafter original provienen de RadixArk/Qwen4-35B-A3B-Dflash2 (revisión `162f0a55`), convertidos a GGUF con `convert_hf_to_gguf.py` de llama.cpp sin modificar los pesos más allá de la conversión. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La conversion a GGUF se realizo con `convert_hf_to_gguf.py` de llama.cpp sobre la revision `162f0a55` del repositorio RadixArk/Qwen4-35B-A3B-Dflash2, sin modificar los pesos mas alla de la conversion. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del drafter.
+La variante Agent fue afinada por AgentionAI sobre el drafter de RadixArk para trabajo de agente de código (llamadas a herramientas, ediciones, código y turnos de agente). Según el autor, adivina más tokens del objetivo en llamadas a herramientas y respuestas cortas de agente, y es aproximadamente igual de rápida que el original en texto general y razonamiento largo. Mantiene la misma arquitectura y nombres de tensores, pero el autor indica que aún no la ha medido en llama.cpp y que la ganancia allí podría ser menor.
 
 ## Capacidades
 
-- Generacion de borradores de tokens (drafting) para acelerar la decodificacion del modelo objetivo Qwen4-35B-A3B.
-- Integracion con runtimes que soportan DFlash2, como builds de llama.cpp b10658 o posteriores, mediante `--spec-type draft-dflash2`.
-- Preservacion exacta de la salida del modelo objetivo: el drafting cambia la velocidad, no la respuesta.
-- No es un modelo de chat ni de instrucciones por si mismo; no genera respuestas completas de forma autonoma.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni multilingues en la informacion disponible.
+- Decodificación especulativa: propone varios tokens por adelantado para que el modelo objetivo los verifique en una pasada.
+- No es un modelo de chat autónomo; requiere emparejarse con un GGUF de Qwen4-35B-A3B.
+- Variante Agent orientada a llamadas a herramientas, ediciones de código y turnos de agente.
+- Compatible con runtimes que soportan drafters DFlash2 (llama.cpp b10658 o posterior).
+- La decodificación con drafter produce, según el autor, salida idéntica a la decodificación sin drafter en sus ficheros AP y Gyro de Qwen4.
+- Capacidades multilingües: no disponibles.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local de Qwen4-35B-A3B: emparejar el drafter con un GGUF del modelo objetivo en llama-server para reducir la latencia por token en entornos de escritorio o estacion de trabajo.
-- Servicio de chat de baja latencia: con `llama-server -m ... -md ... --spec-type draft-dflash2 --jinja -ngl 999 -fa on -c 32768`, se obtiene una ventana de 32768 tokens y decodificacion especulativa para respuestas interactivas.
-- Evaluacion comparativa de tecnicas de aceleracion: medir throughput con y sin drafter sobre el mismo modelo objetivo, aprovechando que la salida es identica.
-- Despliegue en pipelines de generacion por lotes: reducir el coste por token en tareas de resumen o extraccion donde la latencia agregada importa.
-- Prototipado de asistentes conversacionales sobre Qwen4-35B-A3B en hardware consumer, donde el ahorro de tiempo de decodificacion es critico.
-- Pruebas de integracion de DFlash2 en herramientas propias: validar el soporte del runtime y el formato GGUF del drafter antes de adoptarlo en produccion.
+- Aceleración de inferencia de Qwen4-35B-A3B en local: emparejar el drafter Q8_0 con un GGUF del modelo objetivo en llama-server con `--spec-type draft-dflash2` para reducir la latencia de decodificación manteniendo la salida idéntica.
+- Agente de código en producción: usar la variante Agent Q4_K_M junto a Qwen4-35B-A3B en pipelines de edición de código y llamadas a herramientas, donde el drafter acierta más tokens en turnos cortos de agente.
+- Asistentes de programación interactivos: reducir el tiempo por token en sesiones multi-turno con contexto de hasta 32k tokens (según el ejemplo de configuración del autor).
+- Despliegue en estaciones de trabajo con GPU consumer: el drafter añade solo 337-431 MB de memoria, por lo que cabe junto al modelo objetivo en GPUs con VRAM limitada.
+- Evaluación de decodificación especulativa: comparar el drafter original frente a la variante Agent en tareas de agente para medir la tasa de aceptación de tokens.
+- Servidores de inferencia con `llama-server`: integración directa mediante los flags `-md`, `--spec-type draft-dflash2`, `--jinja`, `-ngl 999`, `-fa on` y `-c 32768` documentados por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que la salida con drafter fue identica a la decodificacion sin el en las pruebas del autor sobre los archivos AP y Gyro de Qwen4, sin cifras de speedup.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta cualitativamente que la variante Agent acierta más tokens en llamadas a herramientas y respuestas cortas de agente, y que es aproximadamente igual de rápida que el original en texto general y razonamiento largo; no se han medido métricas en llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: aproximadamente 0,43 GB en Q8_0, adicional a la del modelo objetivo.
-- El requisito dominante es el del modelo objetivo Qwen4-35B-A3B, cuyas necesidades de VRAM no se detallan en la informacion disponible.
-- GPU recomendadas: no disponibles para el modelo objetivo; el drafter en si es ligero y no condiciona la eleccion de GPU.
-- Opciones de despliegue: llama.cpp (builds b10658 o posteriores) con soporte DFlash2; el ejemplo de la model card usa `llama-server` con `-ngl 999` y `-fa on`.
-- Latencia y throughput: no disponibles; el beneficio depende del modelo objetivo, del hardware y de la tasa de aceptacion del drafter.
+- VRAM del drafter: 431 MB (Q8_0) o 337 MB (Agent Q4_K_M), adicionales a la VRAM del modelo objetivo Qwen4-35B-A3B.
+- GPU recomendadas: no disponibles de forma específica; el ejemplo del autor usa `-ngl 999` (todas las capas en GPU) y `-fa on` (flash attention).
+- Cabe en GPU consumer: sí, el drafter por sí solo ocupa menos de 0,5 GB; el requisito real lo marca el modelo objetivo.
+- Opciones de despliegue: llama.cpp / llama-server con soporte DFlash2 (b10658 o posterior). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| agentionai/Qwen4-35B-A3B-DFlash2-GGUF | drafter DFlash2 (GGUF) | 395.158.784 | no disponible | apache-2.0 | GGUF Q8_0 |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter DFlash2 (original) | no disponible | no disponible | apache-2.0 | safetensors |
-| Qwen/Qwen4-35B-A3B | modelo objetivo | no disponible | no disponible | no disponible | no disponible |
+| agentionai/Qwen4-35B-A3B-DFlash2-GGUF (Q8_0) | 395.158.784 | no disponible | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| agentionai/Qwen4-35B-A3B-DFlash2-GGUF (Agent Q4_K_M) | 395.158.784 | no disponible | no disponible (mejor tasa de aceptación en agente según el autor) | Apache-2.0 | GGUF en Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | Apache-2.0 | Pesos originales en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre drafters alternativos en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros drafters comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin un GGUF compatible de Qwen4-35B-A3B no produce respuestas utiles.
-- Requiere un runtime con soporte DFlash2 (llama.cpp b10658 o posterior); en versiones anteriores no funcionara.
-- Solo se publica cuantizacion Q8_0; no hay variantes de menor precision.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma del drafter; estos dependen del modelo objetivo.
-- La licencia Apache-2.0 permite uso comercial, pero debe conservarse el archivo `LICENSE` incluido y respetarse los terminos del modelo objetivo.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad sobre su comportamiento en produccion.
-- No se especifican los requisitos de hardware del modelo objetivo, lo que impide estimar el coste total del despliegue.
+- No es un modelo de chat: no debe usarse de forma autónoma, solo como drafter emparejado a Qwen4-35B-A3B.
+- Requiere un runtime con soporte DFlash2 (llama.cpp b10658 o posterior); en versiones anteriores no funcionará.
+- La variante Agent no se ha medido en llama.cpp; la ganancia real allí podría ser menor que la reportada en las pruebas del autor.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica de forma directa, ya que el modelo objetivo verifica los tokens propuestos; el autor afirma que la salida es idéntica a la decodificación sin drafter.
+- Idiomas soportados: no disponibles.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- El repositorio ocupa 0,8 GB y tiene 365 descargas y 0 likes en el momento de la consulta; es un proyecto reciente (creado el 2026-12-12).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/agentionai/Qwen4-35B-A3B-DFlash2-GGUF
-- Drafter original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Revision del drafter usada: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8
+- Modelo base (drafter original): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Revisión concreta del drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF del modelo objetivo (AP): https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF
+- Ficheros AP de Qwen4-35B-A3B de AgentionAI: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF

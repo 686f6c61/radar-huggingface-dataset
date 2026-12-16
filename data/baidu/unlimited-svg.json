@@ -5,7 +5,7 @@
   "author": "baidu",
   "url": "https://huggingface.co/baidu/Unlimited-SVG",
   "created_at": "2026-11-25T03:40:42.000Z",
-  "updated_at": "2026-12-14T12:09:13.000Z",
+  "updated_at": "2026-12-16T07:41:30.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -20,15 +20,16 @@
     "vision-language",
     "image-text-to-text",
     "custom_code",
+    "arxiv:2612.24780",
     "license:mit",
     "region:us"
   ],
-  "likes": 3379,
+  "likes": 3400,
   "downloads_30d": 44080,
-  "trending_score": 236,
+  "trending_score": 227,
   "parameters": 3336106240,
   "parameters_human": "3.34B",
-  "storage_bytes": 13352923005,
+  "storage_bytes": 13357741436,
   "storage_human": "13.4 GB",
   "context_length": null,
   "base_model": null,
@@ -48,7 +49,12 @@
     {
       "title": "Baidu",
       "url": "https://www.baidu.com/",
-      "snippet": "全球领先的中文搜索引擎、致力于让网民更便捷地获取信息，找到所求。百度超过千亿的中文网页数据库，可以瞬间找到相关 ..."
+      "snippet": "百度是全球领先的中文搜索引擎，致力于让用户便捷获取信息，找到所需。"
+    },
+    {
+      "title": "百度一下，你就知道 - Baidu",
+      "url": "https://www.baidu.com/home?a=1",
+      "snippet": "关于百度 About Baidu 使用百度前必读 帮助中心 京公网安备11000002000001号 京ICP证030173号 ©2026 Baidu 互联网药品信息服务 …Read more"
     },
     {
       "title": "Baidu - 百度一下，你就知道",
@@ -57,18 +63,13 @@
     },
     {
       "title": "百度一下",
-      "url": "https://wap.baidu.com/",
-      "snippet": "全球最大的中文搜索引擎、致力于让网民更便捷地获取信息，找到所求。百度超过千亿的中文网页数据库，可以瞬间找到相关 ..."
+      "url": "https://m.baidu.com/index.htm",
+      "snippet": "全球最大的中文搜索引擎、致力于让网民更便捷地获取信息，找到所求。百度超过千亿的中文网页数据库，可以瞬间找到相关 ...Read more"
     },
     {
-      "title": "Baidu — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Baidu",
-      "snippet": "En mai 2006, Baidu a lancé une encyclopédie collaborative en ligne inspirée de Wikipédia, la version chinoise faisant à l'époque …"
-    },
-    {
-      "title": "baidu（Moteur de recherche en chinois de premier plan au niveau …",
-      "url": "https://baike.baidu.com/fr/item/baidu/1544311",
-      "snippet": "Le 13 novembre, Baidu a annoncé refondre son système de recherche et a officiellement lancé le moteur d'IA « Baidu Orion », …"
+      "title": "百度翻译_领先的AI大模型翻译_支持文本/文档/图片翻译",
+      "url": "https://fanyi.baidu.com/",
+      "snippet": "百度新一代AI大模型翻译平台，提供外文阅读和专业翻译解决方案，实现中、英、日、韩、德等203种语言翻译，支持文本翻译、文档 …Read more"
     }
   ]
 }

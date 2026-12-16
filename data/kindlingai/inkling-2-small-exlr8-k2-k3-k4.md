@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Inkling-2-Small EXLR8 (K2/K3/K4, mul1) es una cuantización multiancho del modelo multimodal thinkingmachines/Inkling-2-Small-MXFP8, publicada por kindlingai en el formato propietario de trellis EXLR8. El modelo base es un Mixture-of-Experts multimodal no bucleado de 48 capas que acepta entradas de imagen y texto y genera texto, con atención híbrida (40 capas locales de ventana deslizante de 1024 tokens y 8 capas globales) y routing top-8 sobre 384 expertos por capa.
+Inkling-2-Small EXLR8 (K2/K3/K4, mul1) es una cuantizacion multi-ancho del modelo multimodal thinkingmachines/Inkling-2-Small-MXFP8, publicada por kindlingai en el formato de trellis EXLR8. El modelo base es un Mixture-of-Experts multimodal de 48 capas con 384 expertos enrutados por capa (18.432 slots de experto en total), atencion hibrida 5:1 local/global con ventana deslizante de 1024 tokens y una torre de vision de 23 capas. Esta version cuantizada conserva los pesos no expertos en MXFP8/BF16/FP32 y almacena cada experto enrutado en tres anchos de trellis (K2, K3 y K4) para que el ancho de servicio se seleccione en tiempo de carga mediante manifiesto.
 
-La relevancia de esta ficha concreta no está en el modelo base, sino en el trabajo de compresión: los 18.432 slots de experto (48 capas x 384 expertos) se almacenan en tres anchos de trellis (K2, K3 y K4), de modo que el ancho de servicio se selecciona en tiempo de carga mediante un manifiesto. Cada ancho ofrece un compromiso distinto entre fidelidad de pesos y tamaño, con errores de Frobenius relativos verificados de 0,26 (K2), 0,13 (K3) y 0,067 (K4).
-
-El repositorio ocupa 691,1 GB e incluye pesos densos no-expertos prepackados en MXFP8, la torre de visión en BF16/FP32 exacta, un drafter MTP de 5 capas y ficheros de índice pre-sliced para tensor-parallel de 1, 2, 3, 4 y 8 rangos. La licencia es Apache 2.0, heredada del modelo base.
+La relevancia de esta ficha radica en que permite desplegar un MoE multimodal de gran tamano con distintos niveles de fidelidad y coste de memoria sin reentrenar ni recuantizar, algo especialmente util en inferencia con tensor-parallel (TP 1, 2, 3, 4 y 8). El repositorio ocupa 691,1 GB e incluye un drafter MTP de 5 capas para decodificacion especulativa, lo que apunta a un caso de uso orientado a servidores con GPU de alta capacidad mas que a equipos de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal no bucleado (Inkling2ForConditionalGeneration), atención híbrida 5:1 local/global con AttnRes |
-| Parametros totales | no disponible (repo de 691,1 GB; 18.432 slots de experto en 48 capas) |
-| Parametros activos | top-8 de 384 expertos enrutados por capa, 0 expertos compartidos; total efectivo no disponible |
-| Longitud de contexto | ventana deslizante local de 1024 tokens en 40 capas; contexto global no disponible |
-| Tipos de cuantizacion | EXLR8 trellis K2, K3 y K4 (codebook mul1, redondeo FP8 E4M3); expertos no-expertos en MXFP8; resto en BF16/FP32 |
+| Arquitectura | Mixture-of-Experts multimodal no enlazado (model_type: inkling2), 48 capas, atencion hibrida 5:1 local/global, AttnRes |
+| Parametros totales | no disponible (el repo pesa 691,1 GB en cuantizacion multi-ancho) |
+| Parametros activos | no disponible (top-8 routing sobre 384 expertos por capa) |
+| Longitud de contexto | no disponible (ventana deslizante local de 1024 tokens en 40 capas; 8 capas de atencion global) |
+| Tipos de cuantizacion | EXLR8 trellis en anchos K2, K3 y K4 (codebook mul1, redondeo FP8 E4M3); pesos no expertos en MXFP8; resto en BF16/FP32 |
 | Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (trellis EXLR8 con sufijo .mul1, densos MXFP8, visión BF16/FP32, drafter MTP) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (trellis EXLR8, dense MXFP8, MTP drafter) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de 48 capas, todas ellas capas MoE enrutadas (hidden_size 4608, intermediate_size 2304, 384 expertos enrutados por capa, top-8, sin expertos compartidos, 18 unidades de 128 canales por proyección y 36 bloques hidden-side). La atención es híbrida: 40 capas locales con sliding_window_size de 1024 y 8 capas globales en L5, L11, L17, L23, L29, L35, L41 y L47, con consultas de residuo de atención por profundidad (AttnRes) conservadas en FP32.
+El modelo base es un transformer MoE multimodal de 48 capas con hidden_size 4608 e intermediate_size 2304. Todas las capas (L0-L47) son MoE enrutadas con 384 expertos por capa, routing top-8 y cero expertos compartidos; cada proyeccion tiene 18 unidades de 128 canales y 36 bloques del lado oculto. La atencion es hibrida: 40 capas usan ventana deslizante local de 1024 tokens y 8 capas (L5, L11, L17, L23, L29, L35, L41 y L47) son de atencion global. Se incluyen consultas de residual de atencion por profundidad (AttnRes) preservadas en FP32, y una torre de vision de 23 capas con 422 tensores. El checkpoint incluye ademas un drafter MTP de 5 capas (3,42 GB) copiado tal cual del upstream, pensado para decodificacion especulativa.
 
-La cuantización la realiza la herramienta exlr8enc con codebook mul1 (0x83DCD12D), rotación Hadamard por bloques de 128, shrinkage hessiano tau = 8000 y shrink_min_erank = 200. Los pesos trellis deben decodificarse con el codebook mul1 y redondearse a FP8 E4M3 (round-to-nearest-even, saturante) antes de aplicar la transformada Hadamard y los vectores laterales. Los 241 tensores no-expertos (wq_du, wo_ud, wk_dv, wv_dv, gate_attn y unembed) están prepackados en MXFP8 nativo; routers, convoluciones cortas, normas, embedding, attention sinks y AttnRes se conservan en BF16/FP32. La torre de visión de 23 capas (422 tensores) se mantiene exacta en BF16/FP32 y el drafter MTP de 5 capas (3,42 GB) se copia literal del checkpoint upstream. No se especifican en la información disponible los datos de entrenamiento del modelo base ni si hubo RLHF/DPO.
+La cuantizacion se realizo con exlr8enc usando el codebook mul1 (0x83DCD12D), rotacion Hadamard en bloques de 128, shrinkage de Hessiano tau = 8000 y shrink_min_erank = 200. Los 18.432 slots de experto fueron auditados matematicamente antes de publicar: 0 fallos duros, 0 inversiones de monotonicidad (K4 < K3 < K2) y verificacion independiente de decodificacion frente a los pesos MXFP8 upstream. El error relativo de Frobenius medio (mediana) es de 0,2618 en K2, 0,1320 en K3 y 0,0670 en K4, lo que da una guia clara del compromiso fidelidad/memoria. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto e imagen-texto a texto (pipeline image-text-to-text), con torre de visión de 23 capas preservada en precisión completa.
-- Razonamiento multi-paso mediante el drafter MTP de 5 capas incluido, que permite decodificación especulativa.
-- Routing MoE top-8 sobre 384 expertos por capa, con tres anchos de trellis seleccionables en carga para ajustar calidad y huella.
-- Capacidades multilingües limitadas al inglés según la model card.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno (pipeline image-text-to-text).
+- Procesamiento de imagen y texto combinados mediante la torre de vision de 23 capas.
+- Razonamiento multi-paso y modo de pensamiento (el modelo base incluye etiquetas think en su plantilla de chat).
+- Soporte de tool calling y function calling segun la plantilla de chat heredada del modelo base.
+- Capacidades de agente y razonamiento encadenado con el drafter MTP para decodificacion especulativa.
+- Multilingue limitado: la model card declara unicamente ingles (en).
+- Seleccion de ancho de cuantizacion en tiempo de carga (K2/K3/K4) via manifiesto, lo que permite ajustar precision y memoria por despliegue.
+- Compatibilidad con tensor-parallel en grados 1, 2, 3, 4 y 8 mediante indices pre-sliced.
 
 ## Casos de uso
 
-- Despliegue multimodal en producción con presupuesto de VRAM ajustado: cargar el manifiesto K2 reduce el tamaño de los expertos a costa de mayor error de pesos (Frobenius relativo 0,26), adecuado para tareas de clasificación o resumen donde la fidelidad exacta no es crítica.
-- Servicio de alta fidelidad en clústeres con tensor-parallel: usar los índices pre-sliced tp2, tp4 u tp8 con el manifiesto K4 (error 0,067) para repartir los 18.432 slots de experto entre GPUs y mantener calidad cercana al modelo base.
-- Evaluación comparativa de cuantizaciones: los tres anchos K2/K3/K4 con auditoría matemática de 18.432/18.432 expertos permiten medir el impacto del ancho de trellis en benchmarks sin reentrenar.
-- Procesamiento de documentos con imagen y texto: la torre de visión en BF16/FP32 exacta y la ventana local de 1024 tokens permiten extraer información de capturas, formularios o diagramas en flujos por lotes.
-- Decodificación especulativa de baja latencia: el drafter MTP de 5 capas incluido en el repo permite acelerar la generación en entornos donde la latencia por token es crítica.
-- Investigación en compresión de MoE: el formato EXLR8 con codebook mul1, rotación Hadamard y shrinkage hessiano sirve como referencia reproducible para estudiar la relación entre ancho de trellis y error de pesos en modelos multimodales.
+- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos de producto junto con texto y mantener conversaciones multi-turno, aprovechando la torre de vision y la ventana deslizante de 1024 tokens para contexto reciente.
+- Analisis de documentos con imagenes: extraccion de informacion de facturas, tickets o formularios escaneados combinando OCR implicito en la torre de vision con generacion de texto estructurado.
+- Asistentes de codigo con entrada visual: el modelo puede interpretar diagramas de arquitectura o capturas de errores y generar codigo o explicaciones, con tool calling para ejecutar comandos en pipelines de CI/CD.
+- Despliegue en servidores con tensor-parallel: los indices pre-sliced para TP 1/2/3/4/8 permiten repartir los 18.432 slots de experto entre varias GPU, adecuado para clusters con A100 u H100.
+- Servicio de inferencia de bajo coste con K2: seleccionando el ancho K2 en el manifiesto se reduce la memoria a costa de un error de Frobenius medio de 0,2618, util para prototipado y entornos de staging.
+- Servicio de alta fidelidad con K4: para produccion donde la precision importa, K4 ofrece un error de Frobenius medio de 0,0670 con el mismo codigo de carga, cambiando solo el manifiesto.
+- Decodificacion especulativa en produccion: el drafter MTP de 5 capas incluido en el repo permite acelerar la generacion en servidores vLLM o TGI sin entrenamiento adicional.
+- Evaluacion de investigacion sobre cuantizacion trellis: el repo publica hashes SHA256, auditorias por experto y verificacion de monotonicidad, lo que lo convierte en un caso de estudio reproducible para investigacion en compresion de MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye métricas de fidelidad de pesos:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de fidelidad de pesos (error relativo de Frobenius y `herr` por capa) para los tres anchos de cuantizacion:
 
-| Ancho | Error Frobenius relativo (min / p50 / p95 / max) | Mediana herr por capa (mediana / max-p95 / max global) |
-|---:|---|---|
+| Ancho | Error Frobenius relativo (min / p50 / p95 / max) | `herr` mediano por capa (mediana / max-p95 / max global) |
+|---|---|---|
 | K2 | 0,2617 / 0,2618 / 0,3234 / 0,3606 | 0,02961 / 0,04393 / 0,04741 |
 | K3 | 0,1320 / 0,1320 / 0,1642 / 0,1829 | 0,00734 / 0,01104 / 0,01192 |
 | K4 | 0,0669 / 0,0670 / 0,0834 / 0,0929 | 0,00188 / 0,00283 / 0,00306 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo completo ocupa 691,1 GB, pero el ancho de trellis seleccionado y el tensor-parallel reducen la huella efectiva.
-- GPU recomendadas: no disponible en la información proporcionada; el soporte de tensor-parallel 1, 2, 3, 4 y 8 sugiere despliegue multi-GPU en entornos de datacenter.
-- Cabe en GPU de consumo: no disponible; el tamaño del repo y la presencia de 384 expertos por capa hacen improbable el despliegue en una sola GPU consumer sin cuantización adicional.
-- Opciones de despliegue: el formato EXLR8 requiere un loader compatible que decodifique trellis con el codebook mul1 y redondee a FP8 E4M3; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma exacta; el repositorio completo pesa 691,1 GB, por lo que la inferencia requiere repartir los pesos entre varias GPU. Con tensor-parallel de grado 8 el peso por GPU rondaria decenas de GB, aunque no se publica el desglose por ancho.
+- GPU recomendadas: A100 (40/80 GB) u H100 (80 GB) en configuraciones multi-GPU con TP 2, 4 u 8; el modelo no cabe en una unica GPU de consumo.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs consumer similares, dado el tamano del checkpoint y el numero de expertos.
+- Opciones de despliegue: el formato EXLR8 requiere un loader especifico que decodifique trellis con codebook mul1 y redondee a FP8 E4M3 antes de la transformada Hadamard; no se indica soporte nativo en vLLM, llama.cpp, Ollama o TGI en la informacion disponible. La libreria declarada es `trellis`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kindlingai/inkling-2-small-exlr8-k2-k3-k4 | no disponible (MoE 48 capas, 384 expertos/capa) | local 1024, global no disponible | EXLR8 K2/K3/K4 + MXFP8 | apache-2.0 | Hugging Face, 92.882 descargas |
-| thinkingmachines/Inkling-2-Small-MXFP8 | no disponible | no disponible | MXFP8 | no disponible en la información proporcionada | Hugging Face (modelo base) |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, esta variante se compara con su propio modelo base y con los otros anchos de la misma publicacion:
 
-No se dispone de información sobre modelos alternativos de la misma categoría para una comparativa más amplia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| thinkingmachines/Inkling-2-Small-MXFP8 | no disponible (48 capas, 384 expertos/capa) | no disponible | Apache 2.0 | MXFP8 | Modelo base sin cuantizacion trellis |
+| kindlingai/inkling-2-small-exlr8-k2-k3-k4 | no disponible | no disponible | Apache 2.0 | EXLR8 trellis K2/K3/K4 | Tres anchos seleccionables en carga |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card; no se garantiza calidad en castellano ni en otros idiomas.
-- El formato EXLR8 es propietario y requiere un loader específico que implemente la decodificación trellis con codebook mul1 y el redondeo FP8 E4M3; no es compatible con runtimes estándar sin adaptación.
-- El ancho K2 introduce un error de Frobenius relativo medio de 0,26, lo que puede degradar tareas que exigen fidelidad numérica alta.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de factualidad en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene revisar el LICENSE del repositorio para condiciones adicionales.
-- El repositorio de 691,1 GB exige almacenamiento considerable y planificación de descarga por capas y anchos.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información proporcionada.
-- La fecha de creación (2026-12-08) y el pipeline image-text-to-text sugieren un modelo reciente; la ausencia de benchmarks publicados limita la evaluación objetiva en producción.
+- Sesgos: no se documentan sesgos conocidos en la model card; al ser un modelo entrenado solo en ingles, el sesgo cultural y linguistico sera anglocentrico.
+- Alucinacion: no hay evaluaciones publicadas de tasas de alucinacion; el uso en produccion requiere validacion propia.
+- Idioma: solo se declara soporte de ingles (en); el rendimiento en castellano no esta garantizado.
+- Contexto: la ventana global no se especifica; 40 de las 48 capas usan ventana deslizante de 1024 tokens, lo que limita el contexto efectivo en esas capas.
+- Licencia: Apache 2.0 heredada del modelo base, permisiva para uso comercial, pero el formato EXLR8 exige un loader compatible con el codebook mul1 (0x83DCD12D) y redondeo FP8 E4M3; sin ese loader los pesos no son utilizables.
+- Integridad: el repo incluye hashes SHA256 y checksums xxhash64 por unidad; es recomendable ejecutar `sha256sum -c hashes/SHA256SUMS` antes de desplegar.
+- Compatibilidad de herramientas: no se confirma soporte en frameworks de inferencia estandar (vLLM, TGI, llama.cpp); el despliegue depende de la libreria trellis y de un loader propio.
+- Coste de infraestructura: 691,1 GB de checkpoint y necesidad de tensor-parallel implican un coste de almacenamiento y de GPU elevado.
+- Fecha de publicacion: el repositorio fue creado el 2026-12-08 y actualizado el 2026-12-16; con 94.251 descargas y 0 likes, la adopcion comunitaria es aun limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kindlingai/inkling-2-small-exlr8-k2-k3-k4
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small-MXFP8
-- Especificación del formato EXLR8: https://github.com/kindlingai/exlr8/blob/main/FORMAT.md
+- Especificacion del formato EXLR8: https://github.com/kindlingai/exlr8/blob/main/FORMAT.md
+- Plataforma de codificacion Campfire: https://campfire.kindlingai.dev
 - Repositorio EXLR8: https://github.com/kindlingai/exlr8

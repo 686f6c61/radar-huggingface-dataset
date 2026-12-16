@@ -2,54 +2,48 @@
 
 ## Resumen
 
-PathMarker es un modelo de segmentación semántica de imágenes especializado en histopatología, publicado por el usuario Casperhhh en Hugging Face bajo una licencia derivada de la licencia SAM (Segment Anything Model). El modelo está diseñado para la tarea de image-segmentation dentro del pipeline de Hugging Face, con aplicación directa en el análisis de imágenes de tejidos patológicos.
+PathMarker es un modelo de segmentación de imágenes publicado por el usuario Casperhhh en Hugging Face bajo el identificador `Casperhhh/PathMarker`. El pipeline declarado es `image-segmentation`, lo que indica que su propósito es generar máscaras de segmentación a partir de imágenes de entrada, presumiblemente orientado a la detección y delimitación de trayectorias o caminos (path marking), aunque la model card no detalla el dominio de aplicación concreto.
 
-El repositorio tiene un tamaño de 3,3 GB y el acceso está restringido (gated), por lo que es necesario aceptar las condiciones de uso en Hugging Face antes de poder descargar los pesos. La fecha de creación indicada es 2026-11-26 y la última actualización 2026-11-26, lo que sugiere un lanzamiento muy reciente.
+El repositorio ocupa 3,3 GB, un tamaño compatible con arquitecturas de segmentación basadas en transformers de visión o en modelos tipo SAM (Segment Anything Model). De hecho, la licencia declarada es `sam-license`, lo que sugiere fuertemente que el modelo deriva de la familia Segment Anything de Meta o reutiliza sus pesos y su marco legal.
 
-No se dispone de información pública sobre la arquitectura interna, el número de parámetros, la longitud de contexto (no aplica a un modelo de segmentación de imagen), los datos de entrenamiento ni los resultados de benchmarks en la información proporcionada. La ficha se completa con los datos disponibles y se marcan explícitamente como "no disponible" aquellos campos que no han sido publicados.
+La relevancia actual del modelo es limitada: cuenta con 0 descargas y 0 likes, el acceso está restringido (gated) y no se ha publicado información sobre arquitectura, datos de entrenamiento ni benchmarks. Se trata, por tanto, de un modelo recién creado y sin validación comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de segmentación de imagen; posible base SAM por la licencia, no confirmado) |
+| Arquitectura | no disponible (pipeline declarado: image-segmentation) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | sam-license (licencia del Segment Anything Model) |
-| Formato de pesos | no disponible |
-| Tarea (pipeline) | image-segmentation |
-| Dominio | pathology, histopathology, semantic-segmentation |
-| Tamano del repositorio | 3,3 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Descargas / likes | 0 / 0 |
+| Licencia | sam-license |
+| Formato de pesos | no disponible (tamaño del repo: 3,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. Por la etiqueta de licencia (sam-license) y la tarea declarada (semantic-segmentation sobre imágenes de histopatología), es plausible que se trate de un modelo derivado o inspirado en la familia Segment Anything, pero este extremo no está confirmado en los metadatos del repositorio.
+No se ha publicado información sobre la arquitectura interna del modelo. El pipeline de Hugging Face declarado es `image-segmentation` y el tamaño del repositorio es de 3,3 GB, lo que es consistente con un modelo de segmentación de imágenes basado en vision transformer, posiblemente derivado o ajustado a partir de SAM (Segment Anything Model), dado que la licencia es `sam-license`.
 
-Tampoco se dispone de datos sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el uso de técnicas de ajuste fino supervisado, RLHF/DPO (no aplicables a segmentación) ni innovaciones técnicas destacables como decodificación especulativa o atención lineal. Toda esta sección queda marcada como no disponible.
+Tampoco hay datos disponibles sobre el conjunto de entrenamiento, el número de imágenes o máscaras utilizadas, ni sobre si se aplicó fine-tuning desde un modelo base preexistente o entrenamiento desde cero. No se dispone de información sobre innovaciones técnicas como decodificación especulativa, atención lineal u otras optimizaciones.
 
 ## Capacidades
 
-- Segmentación semántica de imágenes de histopatología (tejidos patológicos).
-- Segmentación de imágenes en general según la tarea declarada en el pipeline de Hugging Face (image-segmentation).
-- Etiquetas específicas de dominio: pathology, histopathology, semantic-segmentation, image-segmentation.
-- No se ha documentado soporte de tool calling, function calling ni capacidades de agente.
-- No se ha documentado capacidad multilingüe (no aplica a un modelo de visión).
-- No se ha documentado modo "thinking", visión multimodal conversacional, audio ni otras capacidades especiales más allá de la segmentación.
+- Segmentación de imágenes: el pipeline declarado es `image-segmentation`, por lo que la capacidad principal es generar máscaras de segmentación a partir de imágenes de entrada.
+- Dominio específico presumiblemente orientado a marcado de caminos o trayectorias (path marking), inferido del nombre del modelo, aunque no confirmado en la documentación.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no aplica (modelo de visión).
+- Capacidades especiales (modo thinking, visión, audio): visión como modalidad de entrada; no se documentan otras.
 
 ## Casos de uso
 
-- Análisis de biopsias digitalizadas: el modelo puede segmentar regiones de tejido en imágenes de portaobjetos completos (whole-slide images) para delimitar áreas de interés antes de un análisis morfométrico.
-- Asistencia en patología computacional: integración en pipelines de preprocesado para separar tejido de fondo, artefactos o regiones necróticas en muestras histológicas.
-- Investigación en histología cuantitativa: cálculo de áreas y proporciones de tejido segmentado para estudios morfométricos reproducibles.
-- Preetiquetado para anotación humana: generar máscaras iniciales que un patólogo revise y corrija, reduciendo el coste de anotación en conjuntos de datos de patología.
-- Control de calidad de preparaciones: detección de regiones mal teñidas, pliegues o artefactos mediante la comparación de la segmentación esperada frente a la obtenida.
-- Docencia y formación: visualización de segmentaciones sobre imágenes histológicas para explicar estructuras y regiones tisulares.
-- Integración en visores de patología digital: superponer máscaras de segmentación en herramientas de visualización para facilitar la inspección de muestras.
+- Segmentación de trayectorias en imágenes: el modelo podría utilizarse para delimitar caminos, rutas o marcas de sendero en fotografías aéreas o de terreno, generando máscaras binarias o multiclase de las zonas marcadas.
+- Análisis de infraestructura viaria: en pipelines de visión por computador para detectar y segmentar marcas viales, carriles o señalización horizontal en imágenes de cámaras de tráfico.
+- Preprocesado para robótica y navegación: segmentar el camino transitable en imágenes de cámaras a bordo para alimentar módulos de planificación de rutas en robots móviles o vehículos autónomos.
+- Anotación asistida de datasets: usar el modelo como generador de máscaras preliminares que luego revisan anotadores humanos, acelerando la creación de datasets de segmentación de caminos.
+- Procesado de imágenes satelitales o de dron: extracción de redes de caminos y senderos en ortofotos para aplicaciones de cartografía o planificación territorial.
+- Integración en aplicaciones de realidad aumentada: segmentar superficies o trayectorias en tiempo real para superponer elementos virtuales sobre el terreno detectado.
 
 ## Benchmarks y rendimiento
 
@@ -57,35 +51,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 3,3 GB, por lo que se puede inferir que los pesos en precisión original rondan ese orden de magnitud, pero no se confirma el número de parámetros ni la precisión de almacenamiento.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio, es plausible que quepa en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 3090/4090 con 24 GB), pero este extremo no está confirmado.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la arquitectura real y de los requisitos del pipeline de segmentación.
-- Opciones de despliegue: no se han documentado; al ser un modelo de segmentación de imagen, no aplican vLLM, llama.cpp ni Ollama. Podría integrarse mediante la librería `transformers` si el modelo expone una clase compatible, pero no está confirmado.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 3,3 GB, por lo que en precisión completa se requerirían al menos ~4 GB de VRAM solo para los pesos, más memoria adicional para activaciones y la imagen de entrada.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, cabría esperar ejecución viable en GPUs consumer de gama media-alta (por ejemplo, RTX 3060 12 GB o superiores) y en GPUs de datacenter (A100, H100) para mayor throughput.
+- Compatibilidad con GPU consumer: probablemente sí en GPUs con 8 GB o más de VRAM, aunque no está confirmado en la documentación.
+- Opciones de despliegue: no disponible. Al ser un pipeline de `image-segmentation` de Hugging Face, sería desplegable mediante la librería `transformers` y potencialmente mediante `optimum` o servidores de inferencia compatibles, pero no se documenta.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PathMarker (Casperhhh) | Segmentación semántica en histopatología | no disponible | no aplica | sam-license | Gated |
-| Segment Anything (SAM) | Segmentación de imágenes general | no disponible en esta ficha | no aplica | SAM license | Abierto |
-| Otros modelos de segmentación histopatológica | Segmentación en patología | no disponible | no aplica | variable | variable |
+| PathMarker (Casperhhh) | no disponible | no aplica (visión) | sin benchmarks publicados | sam-license | gated, 0 descargas |
+| Segment Anything (SAM, Meta) | ~600M (ViT-H) / ~90M (ViT-B) | no aplica (visión) | benchmarks públicos en SA-1B y otros datasets | Apache 2.0 (SAM) / licencia propia (SAM 2) | público, ampliamente adoptado |
+| SAM 2 (Meta) | ~224M (Hiera-B+) a ~2,2B (Hiera-L) | no aplica (visión) | benchmarks públicos en SA-V y vídeo | licencia propia de Meta | público |
+| MobileSAM | ~10M | no aplica (visión) | benchmarks públicos en SA-1B | Apache 2.0 | público |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas. Los datos de rendimiento, parámetros y disponibilidad de los modelos comparables no están incluidos en la información proporcionada.
+La comparativa se basa en la afinidad de tarea (segmentación de imágenes) y en la licencia declarada (`sam-license`), que sugiere relación con la familia SAM. No hay datos suficientes para comparar rendimiento numérico de PathMarker frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
-- Licencia sam-license: es una licencia específica del ecosistema SAM; conviene revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones adicionales a las de una licencia permisiva estándar.
-- Dominio muy específico (histopatología): su comportamiento fuera de imágenes de tejidos patológicos no está documentado y probablemente sea deficiente.
-- Sin datos de entrenamiento ni evaluación publicados: no es posible valorar su precisión, robustez ante distintas tinciones, escáneres o resoluciones.
-- Riesgo de sesgo por dominio: si el conjunto de entrenamiento está sesgado hacia ciertos tipos de tejido, tinción o fabricante de escáner, el rendimiento puede degradarse en muestras diferentes.
-- Riesgo de alucinación de máscaras: como todo modelo de segmentación, puede producir segmentaciones plausibles pero incorrectas; requiere validación humana en contextos clínicos.
-- Sin métricas de benchmarks: no se puede comparar objetivamente con alternativas.
-- Uso clínico: no debe emplearse como herramienta diagnóstica sin validación regulatoria y supervisión profesional.
-- Idiomas: no aplica, pero la documentación del modelo no está disponible en castellano ni en otros idiomas.
+- Ausencia total de documentación: no hay model card con detalles de arquitectura, entrenamiento, dominio de aplicación ni evaluación.
+- Sin benchmarks publicados: no es posible verificar la calidad de la segmentación frente a alternativas consolidadas como SAM o MobileSAM.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de poder descargar el modelo, lo que limita su uso inmediato y su reproducibilidad.
+- Licencia `sam-license`: las condiciones de la licencia de SAM pueden imponer restricciones al uso comercial o a la redistribución; es necesario revisar el texto completo antes de integrarlo en productos.
+- Cero adopción comunitaria (0 descargas, 0 likes): no hay evidencia de uso en producción ni de validación independiente.
+- Riesgo de alucinación en segmentación: como todo modelo de visión, puede generar máscaras incorrectas o incompletas en escenas fuera de su dominio de entrenamiento, que no se ha documentado.
+- Idiomas y sesgos: no aplica idioma, pero no se documentan sesgos potenciales en la segmentación según tipo de imagen, iluminación o geografía.
+- Fecha de creación muy reciente (2026-11-26): el modelo acaba de publicarse, por lo que su ecosistema y soporte son inexistentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Casperhhh/PathMarker
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos asociados al modelo.

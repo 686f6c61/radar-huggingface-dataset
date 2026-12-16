@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "wikimind/WikiMind-4-5B-E2B-Math-GGUF",
+  "renamed_at": "2026-12-16T07:03:31.154Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Ministral-3-3B-Instruct-2512 (LiteRT-LM) es la conversión al formato `.litertlm` del modelo `mistralai/Ministral-3-3B-Instruct-2512` de Mistral AI, publicada por la comunidad `litert-community`. El objetivo no es ofrecer un modelo nuevo, sino empaquetar los pesos del transformer de 3B parámetros de Mistral en un bundle optimizado para inferencia on-device con el runtime LiteRT-LM de Google (el sucesor de TensorFlow Lite), de modo que el modelo pueda ejecutarse íntegramente en teléfonos Android, iPhone, Macs con Apple Silicon y placas como Raspberry Pi 5.
+Ministral-3-3B-Instruct-2512 es un modelo de lenguaje de 3.000 millones de parámetros desarrollado por Mistral AI, aquí redistribuido por la comunidad litert-community en formato LiteRT-LM (`.litertlm`) para inferencia en dispositivo (*on-device*) con el runtime LiteRT de Google. La conversión es solo de texto: se conserva el decodificador de Ministral-3 y se descarta la torre de visión Pixtral del modelo original.
 
-La conversión es exclusivamente de texto: se conserva el decoder de Ministral-3 y se descarta la torre de visión Pixtral del modelo original. Los pesos se cuantizan a int4 por bloques de 32 con clipping OCTAV y embeddings atados en INT8, lo que reduce el bundle a unos 2,34 GB. La ventana de contexto efectiva en esta conversión es de 4096 tokens (KV cache), no la del modelo base.
+El objetivo de esta ficha es ofrecer una versión cuantizada a int4 (bloques de 32, simétrica, con recorte OCTAV y embeddings atados en INT8) que ocupe unos 2,3 GB y pueda ejecutarse íntegramente en móviles Android, iPhone, Raspberry Pi o Mac con GPU, sin depender de la nube. El bundle incluye tokenizador y plantilla de prompt nativa de Mistral (`[INST] … [/INST]`, token de parada `</s>`), y está pensado para respuestas directas sin bloque de razonamiento.
 
-El interés actual reside en que demuestra que un instruct model de 3B con calidad razonable puede correr a 22 tok/s de decode en un Galaxy S26 y a 129 tok/s en un M4 Max, con licencia Apache-2.0 y sin dependencia de la nube. Es una pieza relevante para quienes construyen asistentes locales, aplicaciones móviles con privacidad estricta o prototipos de agentes en el borde.
+Su relevancia actual radica en que demuestra que un modelo instruct de 3B puede correr a velocidades interactivas (hasta 129,5 tok/s de decodificación en un Apple M4 Max y 22,1 tok/s en un Galaxy S26) con una ventana de contexto de 4.096 tokens, todo bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Mistral; sin vision tower en esta conversion) |
-| Parametros totales | 3B (aproximado, segun nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (KV cache del bundle) |
-| Tipos de cuantizacion | int4 blockwise (bloque 32), simetrica, OCTAV clipping; embedding/lm_head atados en INT8; compute entero |
-| Idiomas soportados | no disponible (la model card no los enumera; el modelo base Mistral es multilingue) |
+| Arquitectura | Transformer decoder-only (decodificador de texto de Ministral-3; torre de visión Pixtral descartada en esta conversión) |
+| Parametros totales | 3B (según nombre del modelo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (KV cache `ekv4096`) |
+| Tipos de cuantizacion | int4 blockwise (bloque 32), simétrica, con recorte OCTAV; embedding/lm_head atados en INT8; cómputo entero |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM, ~2,34 GB); no se distribuyen safetensors ni GGUF en este repo |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM, ~2,34 GB, sha256 `13c47bcbaf305e4337f280b27c991168b0c624a6d60e00df10f0f23ebd28ad83`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only de Mistral AI con aproximadamente 3B parámetros, en su variante Instruct (ajustada para seguir instrucciones y responder directamente, sin bloque `<think>`). Esta publicación concreta no entrena nada: es una conversión de pesos. El proceso aplica cuantización int4 por bloques de 32 con clipping OCTAV y mantiene el embedding y el `lm_head` atados en INT8, con cómputo entero en el runtime.
+La conversión mantiene el decodificador de texto de Ministral-3-3B-Instruct-2512, un transformer decoder-only de 3.000 millones de parámetros. No se incluye la torre de visión Pixtral del modelo base, por lo que esta variante es estrictamente de texto. Los pesos se cuantizan a int4 por bloques de 32 con simetría y recorte OCTAV, mientras que el embedding y la cabeza de salida (`lm_head`) se mantienen atados en INT8. El cómputo es entero en toda la red.
 
-La innovación técnica relevante está en el grafo exportado. La versión del 6 de octubre de 2026 reescribe el grafo GPU usando `--apply_gpu_composites` de litert-torch: una operación `odml.cache_update` compuesta por capa para escribir la KV cache, composites `odml.runtime_bmm` para las atenciones, y una firma adicional de prefill de 16 tokens que comparte buffers de pesos con `prefill_128`. Según la model card, esta reescritura mejora el decode GPU en ×1,401 (92,4 → 129,5 tok/s) y reduce el TTFT de 16 tokens de 0,121 s a 0,038 s en M4 Max, sin cambios en los pesos. No se documentan en la información disponible detalles sobre tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO del modelo base.
+La versión de 2026-10-06 introdujo una reescritura del grafo para GPU: cada capa usa un compuesto `odml.cache_update` para escribir la caché KV (en lugar de dos `DYNAMIC_UPDATE_SLICE`), los productos de atención se calculan con `odml.runtime_bmm`, y se añadió una firma de prefill de 16 tokens que comparte los búferes de pesos con `prefill_128`. La máscara de atención permanece en FLOAT32 y se suma a los logits por broadcast. Los pesos no cambiaron byte a byte respecto a la versión anterior. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en modo directo (instruct, sin cadena de pensamiento explícita).
-- Conversación multi-turno mediante la plantilla nativa Mistral `[INST] … [/INST]` con stop token `</s>`.
-- Razonamiento básico y resolución de problemas aritméticos de nivel escolar (se reportan 26/30 en GSM8K con decodificación greedy).
-- Generación de código y texto técnico, heredada del modelo base de 3B.
-- Capacidades multilingües del modelo base Mistral (no se detallan idiomas concretos en la información disponible).
-- Ejecución on-device con backend GPU o CPU en LiteRT-LM; soporte WebGPU en navegador.
-- No incluye visión en esta conversión (la torre Pixtral se elimina).
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la model card.
+- Generación de texto en modo instruct con respuestas directas (sin bloque de razonamiento; termina en `</s>`).
+- Razonamiento y matemáticas básicas: en 30 preguntas de GSM8K (greedy, hasta 2.048 tokens) acierta 26.
+- Conversación multi-turno dentro de la ventana de 4.096 tokens.
+- Ejecución completamente local en dispositivo con WebGPU, GPU móvil o CPU.
+- Soporte de plantilla nativa Mistral `[INST] … [/INST]` y tokenizador embebido en el bundle.
+- No soporta visión en esta conversión (torre Pixtral descartada).
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistentes locales en Android: integrado en la Google AI Edge Gallery o en una app propia con `com.google.ai.edge.litert`, el modelo responde sin conexión y sin enviar datos a la nube, lo que encaja en aplicaciones de salud, finanzas personales o notas privadas.
-- Chat en navegador con WebGPU: el demo oficial carga el bundle de 2,34 GB y ejecuta inferencia en el cliente, útil para demos interactivas o entornos donde no se quiere desplegar backend.
-- Autocompletado y reescritura de texto en aplicaciones de escritorio para macOS con Apple Silicon: los 129 tok/s de decode en M4 Max permiten experiencias de escritura asistida casi en tiempo real.
-- Clasificación y extracción de información en pipelines de borde: con 4K de contexto se pueden procesar correos, tickets o fragmentos de documentos y devolver JSON estructurado desde un dispositivo sin GPU dedicada.
-- Prototipado de razonamiento matemático ligero: los 26/30 en GSM8K lo hacen apto para tutores educativos offline o verificación de cálculos simples en apps de finanzas.
-- Evaluación de modelos en hardware heterogéneo: sirve como referencia reproducible para medir latencia y throughput (Pixel 8a, Galaxy S26, Raspberry Pi 5, iPhone 17 Pro) en proyectos de benchmarking edge.
-- Sustituto de LLM en entornos air-gapped: al ser Apache-2.0 y ejecutarse con un runtime open source, puede desplegarse en dispositivos industriales o de campo sin dependencia de proveedores cloud.
+- Asistente de chat offline en móvil: integrar el bundle `.litertlm` en una app Android (Google AI Edge Gallery o LiteRT-LM) para respuestas locales sin conexión, aprovechando los 22,1 tok/s de decodificación en un Galaxy S26 y los 4.096 tokens de contexto.
+- Demo web en navegador: cargar `Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm` (2,34 GB) con WebGPU en la demo oficial de LiteRT-LM para prototipado sin backend.
+- Automatización en Raspberry Pi 5 o dispositivos edge: desplegar un asistente de texto en hardware de bajo consumo usando la firma de prefill de 16 tokens para reducir latencia de arranque.
+- Clasificación y resumen de textos cortos en local: usar el modelo para resumir notas o correos en un portátil con GPU (por ejemplo, Mac M4 Max a 129,5 tok/s) sin enviar datos a la nube.
+- Tutor de matemáticas básicas: aprovechar el 86,7 % de acierto en GSM8K (26/30) para explicar problemas aritméticos paso a paso en aplicaciones educativas offline.
+- Generación de texto en entornos con privacidad estricta: procesar documentos sensibles en iPhone o Android con el bundle embebido, dado que toda la inferencia ocurre en el dispositivo.
+- Evaluación de modelos on-device: usar el modelo como referencia para comparar runtimes (LiteRT-LM, MediaPipe, etc.) en benchmarks de decodificación y TTFT.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (no son benchmarks académicos estándar, sino métricas de inferencia y una evaluación cualitativa):
+Rendimiento medido en dispositivo (LiteRT-LM, archivo nuevo de 2026-10-06 salvo indicación):
 
-| Plataforma | Runtime / backend | Decode | Prefill | TTFT | Notas |
-|---|---|---:|---:|---:|---|
-| Galaxy S26 | LiteRT-LM prebuilt-adac974b, GPU | 22,1 tok/s | 338 tok/s | 3,07 s | 1210 ops delegadas |
-| Pixel 8a | LiteRT-LM 0.16.0, GPU | 6,8 tok/s | 8 tok/s | 1,68 s | 1187 ops delegadas |
-| Mac Studio M4 Max | LiteRT-LM 0.17.1, GPU | 129,5 tok/s | 1340 tok/s | 201 ms | 1210 ops delegadas |
-| Mac Studio M4 Max | LiteRT-LM 0.17.1, CPU | 22,5 tok/s | no disponible | 0,589 s (16 tok) | init 3,1 s |
+| Plataforma | Backend | Decode (tok/s) | Prefill (tok/s) | TTFT | Notas |
+|---|---|---|---|---|---|
+| Galaxy S26 | GPU | 22,1 | 338 | 3,07 s | 1.210 ops delegadas (2026-10-05) |
+| Pixel 8a | GPU | 6,8 | 8 | 1,68 s | 1.187 ops delegadas (2026-08-17, archivo anterior) |
+| Mac Studio M4 Max | GPU | 129,5 | 1.340 | 0,201 s | 1.210 ops delegadas (2026-10-05) |
 
-Calidad: 26/30 correctas en GSM8K (greedy, hasta 2048 tokens), según la model card.
+Comparativa de la reescritura de grafo en Apple M4 Max (litert-lm 0.17.1, `benchmark --cache no`):
+
+| Métrica | Archivo anterior | Archivo nuevo | Ratio |
+|---|---:|---:|---:|
+| GPU decode, 256 tokens | 92,4 tok/s | 129,5 tok/s | ×1,401 |
+| GPU prefill, 256 tokens | 1.215 tok/s | 1.340 tok/s | ×1,103 |
+| GPU TTFT, prefill 16 tokens | 0,121 s | 0,038 s | ×0,310 |
+| CPU decode, 256 tokens | 22,1 tok/s | 22,5 tok/s | ×1,014 |
+| CPU TTFT, prefill 16 tokens | 1,478 s | 0,589 s | ×0,398 |
+| CPU init | 2,2 s | 3,1 s | ×1,416 |
+
+Calidad: 26/30 aciertos en GSM8K (greedy, hasta 2.048 tokens), idéntico al archivo anterior. No se han publicado resultados de MMLU, HumanEval u otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: ~2,34 GB para el bundle `.litertlm` (2.342.866.928 bytes).
-- VRAM/RAM: no se publica un mínimo explícito; el modelo cabe en dispositivos móviles de gama alta (Galaxy S26, iPhone 17 Pro) y en placas como Raspberry Pi 5, lo que sugiere un presupuesto de memoria en el rango de 2-3 GB.
-- GPU recomendadas: GPU integrada de Apple Silicon (M4 Max medido), GPU móvil Adreno/Mali recientes, y cualquier GPU con soporte WebGPU para el demo de navegador.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con ≥4 GB de VRAM si se usa un runtime alternativo; en el formato nativo no se distribuyen pesos para vLLM, llama.cpp u Ollama.
-- Opciones de despliegue: LiteRT-LM (`litert_lm_main`), Google AI Edge Gallery en Android, WebGPU en navegador. No hay GGUF ni safetensors en este repo, por lo que no es directamente compatible con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia/throughput: ver tabla de benchmarks; el TTFT de 16 tokens en M4 Max GPU es de 38 ms y en CPU de 589 ms.
+- VRAM/RAM estimada: ~2,34 GB para el archivo `.litertlm` cuantizado a int4; el embedding está externalizado para que cada sección sea inferior a 2 GiB y cargue en iOS.
+- GPU recomendadas: Apple M4 Max (129,5 tok/s GPU), Galaxy S26 (22,1 tok/s GPU), Pixel 8a (6,8 tok/s GPU), iPhone 17 Pro (medido en archivo anterior, sin cifra detallada), Raspberry Pi 5 (medido en archivo anterior).
+- Cabe en GPU de consumo: sí, en móviles de gama alta y Mac con GPU; no se documentan cifras para RTX 4090, A100 o H100.
+- Opciones de despliegue: LiteRT-LM (`litert_lm_main --backend gpu`), Google AI Edge Gallery en Android, demo web con WebGPU, y conversión desde PyTorch con `litert-torch`.
+- Latencia y throughput: TTFT de 0,201 s en Mac M4 Max (GPU) y 3,07 s en Galaxy S26; prefill de 1.340 tok/s y 338 tok/s respectivamente; decode de 129,5 y 22,1 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ministral-3-3B-Instruct-2512 (LiteRT-LM) | 3B | 4096 | `.litertlm` / LiteRT-LM | Apache-2.0 | Conversion on-device, solo texto |
-| mistralai/Ministral-3-3B-Instruct-2512 | 3B | no disponible en la informacion | safetensors / transformers | Apache-2.0 | Modelo base, incluye vision (Pixtral) |
-| Otros modelos edge de ~3B | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos en la informacion disponible |
+| Ministral-3-3B-Instruct-2512 (litert-community) | 3B | 4.096 | `.litertlm` int4 | Apache-2.0 | Solo texto, on-device, 129,5 tok/s en M4 Max |
+| mistralai/Ministral-3-3B-Instruct-2512 (original) | 3B | no disponible | safetensors (presumible) | Apache-2.0 | Incluye torre de visión Pixtral; requiere runtime estándar |
+| Otros modelos on-device de 3B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La conversión elimina la torre de visión: no admite entradas de imagen aunque el modelo base sí.
-- Contexto limitado a 4096 tokens en esta conversión; prompts largos se truncan o degradan.
-- No es un modelo de razonamiento con cadena de pensamiento; responde directamente y puede fallar en tareas que requieran planificación multi-paso.
-- Riesgo de alucinación inherente a un modelo de 3B, especialmente en dominios especializados y preguntas factuales.
-- No se documentan sesgos específicos en la model card; al heredar el modelo base de Mistral, arrastra los sesgos de sus datos de entrenamiento.
-- No hay pesos en safetensors ni GGUF en este repositorio: el uso queda atado al runtime LiteRT-LM y a sus plataformas soportadas.
-- El soporte de tool calling y agentes no está documentado; no debe asumirse en producción.
-- Las cifras de rendimiento en Raspberry Pi 5, Pixel 8a e iPhone 17 Pro corresponden al fichero anterior y no se han re-medido tras la reescritura del grafo.
-- Aunque la licencia es Apache-2.0, conviene revisar los términos del modelo base y del runtime LiteRT-LM antes de un despliegue comercial.
+- Es una conversión solo de texto: no conserva la torre de visión Pixtral del modelo base, por lo que no procesa imágenes.
+- Ventana de contexto limitada a 4.096 tokens mediante KV cache `ekv4096`; no sirve para documentos largos.
+- Modelo de 3B: riesgo de alucinación y menor precisión en razonamiento complejo frente a modelos mayores; en GSM8K acierta 26/30.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines que requieran llamadas a funciones.
+- Idiomas soportados no disponibles en la información; no se garantiza cobertura multilingüe.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Mistral AI.
+- Las cifras de Raspberry Pi 5, Pixel 8a e iPhone 17 Pro se midieron con el archivo anterior y no se han re-medido tras la reescritura del grafo.
+- La cuantización int4 puede degradar ligeramente la calidad respecto al modelo en precisión completa; no se han publicado comparativas de perplejidad.
+- El archivo pesa ~2,34 GB y requiere un runtime específico (LiteRT-LM); no es directamente compatible con llama.cpp, vLLM u Ollama.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web (WebGPU): https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Ministral-3-3B-Instruct-2512
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Ministral-3-3B-Instruct-2512
 - Google AI Edge Gallery: https://github.com/google-ai-edge/gallery
 - Releases de Gallery: https://github.com/google-ai-edge/gallery/releases
-- Ficha de benchmarks edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/ministral3-3b/CARD.md
-- Resultados de conversión litert-torch: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Ficha edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/ministral3-3b/CARD.md
+- Benchmark Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

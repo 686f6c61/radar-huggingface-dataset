@@ -2,88 +2,91 @@
 
 ## Resumen
 
-BAAR4-crypto-unified-v11 es un modelo de clasificación tabular publicado por el usuario aixk en Hugging Face, orientado a la clasificación de señales en el ámbito de criptomonedas. No es un modelo de lenguaje: se distribuye como un modelo ONNX con pesos también en safetensors, con un total de 44.272 parámetros, lo que lo sitúa en la categoría de modelos ligeros para inferencia tabular. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+BAAR4-crypto-unified-v11 es un modelo de clasificación tabular publicado por el usuario aixk en Hugging Face, orientado a datos financieros o de criptoactivos según se desprende de su nombre y de las métricas de trading incluidas en la model card. No es un modelo de lenguaje: se distribuye con la etiqueta de pipeline `tabular-classification` y librería `onnx`, con pesos en formato ONNX y safetensors, y un total de 44.272 parámetros según los metadatos del Hub.
 
-La model card describe un artefacto ONNX "Unified-3m5m15m" de 1,05 MB con una entrada de tipo `N x 249` y un conjunto de 678 árboles, lo que sugiere un ensamblado de árboles de decisión (probablemente gradient boosting) exportado a ONNX. También incluye métricas de una estrategia de trading asociada ("Unified Limit"): 76 operaciones, 44,7 % de acierto, retorno de +9,12 %, factor de beneficio 1,25 y máxima caída del -13,44 %.
+El modelo se presenta como una variante "Unified-3m5m15m" exportada a ONNX con un tamaño de 1,05 MB, una entrada de dimensión `N x 249` y 678 árboles, lo que apunta a un conjunto de árboles de decisión (posiblemente gradient boosting) empaquetado para inferencia. La model card reporta resultados de una configuración "Unified Limit" con 32 operaciones, tasa de acierto del 53,1 %, retorno del +10,64 %, factor de beneficio de 1,72 y caída máxima del -4,79 %.
 
-Es relevante para desarrolladores que buscan un clasificador tabular pequeño, desplegable en CPU y con licencia MIT, aunque la documentación es extremadamente escasa y las métricas proceden de una única configuración de backtest, sin información sobre el conjunto de datos ni el proceso de entrenamiento.
+Su relevancia es limitada y muy específica: se trata de un artefacto de nicho, con cero descargas y cero likes en el momento de la consulta, sin documentación técnica detallada ni idiomas declarados. Resulta útil únicamente como referencia para pipelines de clasificación tabular en el dominio cripto, no como modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado de árboles de decisión exportado a ONNX (678 árboles; tipo exacto no disponible) |
+| Arquitectura | Conjunto de árboles de decisión (678 árboles) exportado a ONNX; arquitectura exacta no disponible |
 | Parametros totales | 44.272 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo tabular, entrada de 249 características) |
+| Longitud de contexto | No aplica (modelo tabular, entrada de `N x 249` características) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo es un ensamblado de 678 árboles exportado a ONNX, con una entrada tabular de `N x 249` características. El nombre "Unified-3m5m15m" sugiere la unificación de tres horizontes temporales (3, 5 y 15 minutos), aunque el autor no detalla cómo se combinan. No se especifica el algoritmo concreto de boosting, la profundidad de los árboles, la función de pérdida ni el número de parámetros por árbol.
+La información disponible indica que el modelo es un clasificador tabular con 678 árboles y una entrada de 249 características por muestra (`N x 249`), empaquetado como grafo ONNX de 1,05 MB. El nombre "Unified-3m5m15m" sugiere la unificación de tres horizontes temporales (3 minutos, 5 minutos y 15 minutos), aunque el autor no detalla qué representa cada componente ni cómo se combinan.
 
-No hay información sobre el conjunto de datos de entrenamiento (número de muestras, periodo temporal, activos cubiertos, ingeniería de características), ni sobre validación, regularización o calibración. Tampoco se documenta si hubo ajuste fino o técnicas de selección de características. Todo ello impide evaluar la robustez del modelo fuera del backtest reportado.
+No se han publicado datos sobre el conjunto de entrenamiento, el número de muestras, el método de optimización, la función de pérdida ni si hubo validación cruzada o ajuste de hiperparámetros. Tampoco se documenta el proceso de exportación a ONNX ni la equivalencia entre los pesos safetensors y el grafo ONNX. La única información de rendimiento proviene de la configuración "Unified Limit" reportada en la model card.
 
 ## Capacidades
 
-- Clasificación tabular binaria o multiclase sobre vectores de 249 características (el número de clases no está documentado).
-- Inferencia mediante ONNX Runtime, apta para CPU y entornos embebidos.
-- Generación de señales de trading de criptomonedas según la model card (estrategia "Unified Limit").
-- No soporta generación de texto, razonamiento, código ni matemáticas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Sin capacidades multilingües (no procesa lenguaje natural).
-- Sin modo thinking, visión ni audio.
+- Clasificación tabular sobre vectores de 249 características.
+- Inferencia mediante ONNX Runtime, lo que permite despliegue en entornos con o sin GPU.
+- Exportación en safetensors para carga en frameworks compatibles.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión ni audio.
+- No se documenta soporte de tool calling, function calling ni comportamiento agente.
+- No se documenta capacidad multilingüe (no aplica a un modelo tabular).
+- No se documenta modo de razonamiento (thinking) ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Señalización de entrada y salida en estrategias de trading de criptomonedas: el modelo clasifica vectores de 249 características y puede integrarse en un motor de ejecución que consulte la predicción en cada vela de 3, 5 o 15 minutos.
-- Filtro de operaciones en sistemas de trading algorítmico: usar la probabilidad de salida como condición adicional antes de abrir posiciones, aprovechando su bajo coste computacional.
-- Backtesting y validación de estrategias: el modelo ONNX de 1,05 MB puede ejecutarse dentro de frameworks de backtest en Python sin GPU, facilitando la reevaluación sobre distintos periodos.
-- Despliegue en entornos de baja latencia: al ser un ensamblado de árboles exportado a ONNX, la inferencia es determinista y rápida en CPU, adecuada para servicios donde no hay GPU disponible.
-- Prototipado de clasificadores tabulares financieros: sirve como referencia para comparar pipelines de features de 249 dimensiones antes de escalar a modelos mayores.
-- Investigación sobre generalización de ensembles de árboles en series temporales financieras: permite estudiar la estabilidad de las métricas reportadas (WR 44,7 %, PF 1,25) en distintos regímenes de mercado.
+- Señales de trading a corto plazo: el modelo puede generar clasificaciones sobre ventanas de 3, 5 y 15 minutos a partir de 249 características por muestra, integrándose en un motor de ejecución que filtre operaciones según la probabilidad de acierto.
+- Filtrado de operaciones en sistemas de gestión de riesgo: con una tasa de acierto reportada del 53,1 % y un factor de beneficio de 1,72, puede usarse como capa de confirmación antes de abrir posiciones, siempre con validación fuera de muestra.
+- Backtesting de estrategias: al ser un grafo ONNX pequeño (1,05 MB), permite evaluar rápidamente el modelo sobre series históricas sin requerir GPU.
+- Despliegue en edge o entornos de baja latencia: la inferencia ONNX de un conjunto de 678 árboles es ligera y puede ejecutarse en CPU, lo que facilita su inclusión en servicios de ejecución en tiempo real.
+- Investigación académica sobre clasificación tabular financiera: sirve como referencia reproducible de un pipeline de árboles exportado a ONNX con métricas de trading declaradas.
+- Comparación de horizontes temporales: la nomenclatura "3m5m15m" sugiere que el modelo unifica predicciones en tres marcos temporales, útil para estudiar consistencia entre horizontes en un mismo artefacto.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta métricas de una estrategia de trading asociada, no benchmarks estándar de clasificación tabular:
+Los únicos resultados publicados en la model card corresponden a la configuración "Unified Limit":
 
 | Metrica | Valor |
 |---|---|
-| Operaciones (Trades) | 76 |
-| Tasa de acierto (WR) | 44,7 % |
-| Retorno (Ret) | +9,12 % |
-| Factor de beneficio (PF) | 1,25 |
-| Maxima caida (MDD) | -13,44 % |
+| Operaciones (Trades) | 32 |
+| Tasa de acierto (WR) | 53,1 % |
+| Retorno (Ret) | +10,64 % |
+| Factor de beneficio (PF) | 1,72 |
+| Caida maxima (MDD) | -4,79 % |
 
-No se han publicado resultados de benchmarks estándar (accuracy, F1, AUC) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las métricas anteriores proceden exclusivamente de la model card y no incluyen periodo de evaluación, conjunto de datos ni condiciones de mercado, por lo que no son directamente comparables con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo es de 1,05 MB y se ejecuta en CPU sin GPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente.
-- Cabe en cualquier GPU consumer, aunque no es necesario usarla.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), integración en servicios web con FastAPI o similares, y carga de los pesos safetensors si el pipeline lo requiere.
-- Latencia y throughput: no disponibles; por el tamaño del ensamblado (678 árboles) se espera una latencia de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 100 MB; el grafo ONNX ocupa 1,05 MB y el conjunto de 678 árboles es muy ligero.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. En caso de usar GPU, cualquier modelo consumer (GTX 1050, RTX 3060, RTX 4090) es sobrado.
+- Cabe en cualquier GPU consumer y también en entornos sin GPU.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), y carga de pesos safetensors en frameworks compatibles con el formato. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo tabular.
+- Latencia y throughput estimados: no disponibles; para un conjunto de 678 árboles sobre vectores de 249 características se espera latencia de microsegundos a milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (clasificadores tabulares de criptomonedas exportados a ONNX) con los que establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un artefacto de nicho sin benchmarks públicos ni alternativas identificadas en la búsqueda web realizada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BAAR4-crypto-unified-v11 | 44.272 | No aplica (tabular) | WR 53,1 %, PF 1,72 (config. Unified Limit) | MIT | Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: no se describe el dataset, el algoritmo de entrenamiento ni el significado de las 249 características, lo que impide reproducir o auditar el modelo.
-- Métricas basadas en solo 76 operaciones: la muestra es muy pequeña y el retorno de +9,12 % con una caída máxima de -13,44 % no permite concluir robustez estadística.
-- Riesgo de sobreajuste: sin información sobre validación out-of-sample, las métricas podrían reflejar ajuste al periodo de backtest.
-- Sesgos desconocidos: al no documentarse los activos ni el periodo, no puede evaluarse el sesgo hacia determinados mercados o regímenes.
-- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de predicciones poco fiables fuera de la distribución de entrenamiento.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías; el autor no ofrece soporte ni mantenimiento.
-- Advertencia financiera: las métricas de trading no constituyen asesoramiento financiero ni garantía de resultados futuros.
-- Sin idiomas ni contexto: no es un modelo de lenguaje, por lo que no debe evaluarse con criterios de NLP.
+- Sesgos conocidos: no documentados; al tratarse de un modelo financiero, puede heredar sesgos del periodo y del mercado con el que se entrenó.
+- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de sobreajuste a regímenes de mercado concretos; las métricas reportadas (32 operaciones) tienen una muestra muy pequeña y alta varianza.
+- Limitaciones de contexto o idioma: no aplica a un modelo tabular; no se declaran idiomas.
+- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución; no obstante, el uso en trading conlleva riesgos financieros que la licencia no cubre.
+- Caveats para producción: no hay documentación sobre el periodo de entrenamiento, la fuente de datos, el esquema de las 249 características ni el procedimiento de validación; el retorno del +10,64 % sobre 32 operaciones no es estadísticamente significativo. Se recomienda validación independiente antes de cualquier uso real.
+- El repositorio tiene un tamaño declarado de 0,0 GB y cero descargas, lo que sugiere un artefacto recién publicado y sin validación por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aixk/BAAR4-crypto-unified-v11
+- Resultado de búsqueda web (no relacionado directamente con el modelo): https://www.gobankingrates.com/investing/crypto/best-nft-marketplaces/

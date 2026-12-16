@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hyu-nlp-eva4/20261116_static-grpo_lr1e-6_prbench-legal450_qwen3-4b_s42_0to188",
+  "renamed_at": "2026-12-16T11:08:04.192Z",
   "benchmarks": [],
   "sources": []
 }

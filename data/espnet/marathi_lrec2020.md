@@ -1,100 +1,102 @@
 # espnet/marathi_lrec2020
 
 ## Resumen
-El modelo `espnet/marathi_lrec2020` es un sistema de reconocimiento automático del habla (ASR) para marathi, una lengua indoaria hablada principalmente en el estado indio de Maharashtra y con más de 80 millones de hablantes. Lo desarrolla Aniket Tathe dentro del ecosistema ESPnet, la toolkit de código abierto mantenida por la comunidad ESPnet para procesamiento de voz de extremo a extremo. El modelo se publica como un checkpoint listo para inferencia con la librería `espnet2`, lo que permite transcribir audio a texto con unas pocas líneas de Python.
 
-La relevancia del modelo radica en su carácter de recurso para una lengua de bajos recursos: el corpus de entrenamiento es el `marathi_lrec2020`, un conjunto de habla leída con micromecenazgo descrito por Abraham et al. (LREC 2020), y el modelo se distribuye con licencia CC-BY-4.0, lo que facilita su reutilización tanto académica como comercial. No es un modelo de lenguaje generativo ni un LLM: es un modelo acústico ASR de tipo Conformer con decodificación híbrida CTC/atención, acompañado de un modelo de lenguaje de caracteres.
+`espnet/marathi_lrec2020` es un modelo de reconocimiento automático del habla (ASR) para marathi, entrenado con la receta `marathi_lrec2020/asr1` del kit ESPnet2 por Aniket Tathe. Se trata de un modelo acústico de tipo Character Conformer con decodificación híbrida CTC/atención, acompañado de un modelo de lenguaje LSTM a nivel de carácter que se carga junto con el modelo principal. El repositorio ocupa 0,3 GB e incluye tanto los pesos del ASR como los del LM.
 
-Arquitectónicamente es compacto: un encoder Conformer de 3 bloques y 256 dimensiones, un decoder Transformer de 3 bloques y un LM LSTM de caracteres de 4 capas con 650 unidades. El repositorio ocupa unos 0,2 GB y el modelo reporta un WER de 24,9 % en test con LM y 28,5 % sin LM, sobre una partición aleatoria propia del recipe (no oficial), lo que condiciona la comparabilidad de los resultados.
+El modelo resuelve la transcripción de voz leída en marathi procedente del corpus crowdsourced de Abraham et al. (LREC 2020), con 74.174 enunciados de entrenamiento y 9.108 de test. Su relevancia radica en que ofrece una línea base reproducible y abierta para una lengua con recursos limitados, con resultados de WER claramente documentados (26,3 % en test con LM, 30,3 % sin LM) y un pipeline de inferencia directo mediante `espnet2.bin.asr_inference.Speech2Text`.
+
+La licencia es CC BY-NC 4.0, heredada del corpus de entrenamiento, por lo que el uso comercial está restringido. El modelo se actualizó en diciembre de 2026 con un nuevo split por transcripción que evita la fuga de datos presente en revisiones anteriores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder de 3 bloques, 256-dim) + decoder Transformer de 3 bloques; hibrido CTC/atencion |
+| Arquitectura | Character Conformer (3 bloques de encoder, dimensión 256, decoder Transformer de 3 bloques) con decodificación híbrida CTC/atención |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (utterances de entrenamiento de hasta 12 s) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch `.pth` en fp32) |
-| Idiomas soportados | marathi (`mr`) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch `.pth` (checkpoint ESPnet2); no se distribuye GGUF ni safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de entrenamiento: enunciados de hasta 12 s) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | marathi (código `mr`) |
+| Licencia | CC BY-NC 4.0 (solo uso no comercial) |
+| Formato de pesos | checkpoints PyTorch de ESPnet2 (`.pth`); repo de 0,3 GB |
 
 ## Arquitectura y entrenamiento
-El modelo sigue la receta `egs2/marathi_lrec2020/asr1` de ESPnet. El encoder es un Conformer de 3 bloques con dimensión 256, y el decoder es un Transformer de 3 bloques; la decodificación es híbrida CTC/atención con `ctc_weight: 0.3` en entrenamiento y `0.5` en decodificación. Se aplicó label smoothing de 0,1, optimizador Adam con `lr: 0.0005` y 5000 pasos de warmup, SpecAugment, perturbación de velocidad 0.9/1.0/1.1 y utterances de hasta 12 s. El checkpoint publicado es la media de los 10 mejores epochs por precisión de validación (epochs 21 a 30 de 30).
 
-El modelo de lenguaje auxiliar es un LSTM de caracteres de 4 capas, 650 unidades, embeddings atados y dropout 0.3, entrenado sobre las 73.893 transcripciones de entrenamiento. Los datos provienen del corpus `marathi_lrec2020` (habla leída con micromecenazgo, grabaciones originales a 8 kHz que la receta remuestrea a 16 kHz), con una partición aleatoria 80/10/10 por ID de frase generada por el recipe; no es una partición oficial y los 31 hablantes aparecen en los tres conjuntos, por lo que los resultados no son comparables con trabajos previos. La decodificación usa beam 20, `ctc_weight: 0.5` y `lm_weight: 0.3`.
+El modelo ASR es un Character Conformer con 3 bloques de encoder de dimensión 256 y un decoder Transformer de 3 bloques, entrenado con pérdida híbrida CTC/atención (`ctc_weight: 0.3` en entrenamiento, 0.5 en decodificación), label smoothing de 0,1, optimizador Adam con `lr: 0.0005` y 5000 pasos de warmup. Se aplicaron SpecAugment, perturbación de velocidad (0,9/1,0/1,1) y se limitaron los enunciados de entrenamiento a 12 s. El checkpoint publicado es la media de las 10 mejores épocas por precisión de validación (épocas 21 a 30 de 30).
+
+El modelo de lenguaje asociado es un LSTM a nivel de carácter de 4 capas y 650 unidades, con embeddings atados y dropout de 0,3, entrenado sobre las transcripciones de los 74.174 enunciados de entrenamiento. La decodificación usa beam 20, `ctc_weight: 0.5` y `lm_weight: 0.3`. Los datos provienen del corpus de voz leída en marathi de Abraham et al. (LREC 2020), con un split por transcripción (10 % dev, 10 % test, 80 % train) que garantiza que las transcripciones de dev y test no aparecen en entrenamiento, aunque los 31 hablantes sí están presentes en todos los conjuntos. Este split no es oficial, por lo que los resultados no son comparables con trabajos previos.
 
 ## Capacidades
-- Reconocimiento automático del habla en marathi a partir de audio mono a 16 kHz.
-- Transcripción a nivel de carácter con modelo de lenguaje de caracteres integrado.
-- Decodificación híbrida CTC/atención con beam search configurable.
-- Funcionamiento sin LM (`lm_weight=0.0`) para escenarios con restricciones de memoria o latencia.
-- No soporta tool calling, function calling, agentes, visión, audio generativo ni razonamiento multi-paso: es un modelo ASR puro.
-- Monolingüe: únicamente marathi.
+
+- Reconocimiento automático del habla en marathi a partir de audio mono a 16 kHz (las grabaciones originales de 8 kHz se re-muestrean).
+- Decodificación híbrida CTC/atención con beam search configurable (beam 20 por defecto).
+- Integración de modelo de lenguaje a nivel de carácter para mejorar la precisión (reduce el WER de 30,3 % a 26,3 % en test).
+- Inferencia directa mediante `Speech2Text.from_pretrained` de ESPnet2.
+- No soporta tool calling, agentes, visión, audio generativo ni otras modalidades.
+- Capacidad multilingüe: no; únicamente marathi.
 
 ## Casos de uso
-- Transcripción de audio para subtitulado en marathi: el modelo convierte grabaciones de habla leída en texto con un WER de referencia del 24,9 % en test, adecuado para generar subtítulos preliminares que luego se revisan manualmente.
-- Digitalización de archivos orales: permite indexar y buscar por texto en colecciones de audio en marathi, usando la transcripción como capa de búsqueda.
-- Asistentes de voz para marathi: integrado en un pipeline de ASR + NLU, sirve como primer eslabón para comandos de voz en aplicaciones de dominio acotado.
-- Herramientas de accesibilidad: transcripción en tiempo casi real de clases o reuniones en marathi para personas con discapacidad auditiva, asumiendo la latencia del beam search.
-- Investigación en lenguas de bajos recursos: punto de partida reproducible para fine-tuning con datos propios, gracias a la receta ESPnet publicada y a la licencia permisiva.
-- Anotación asistida de corpus: pretranscripción automática de nuevos audios en marathi para acelerar el etiquetado humano en proyectos de datos.
-- Evaluación comparativa de ASR en lenguas indoarias: referencia con métricas WER/CER publicadas y checkpoint accesible.
+
+- Transcripción de voz leída en marathi para corpus y archivos: el modelo convierte grabaciones de 16 kHz en texto con un WER del 26,3 %, adecuado para digitalizar material de lectura en marathi.
+- Subtitulado y accesibilidad de contenido en marathi: integrable en pipelines de transcripción por lotes con ESPnet2, procesando enunciados de hasta 12 s.
+- Investigación en ASR de lenguas con recursos limitados: línea base reproducible con receta y checkpoints públicos para comparar técnicas de aumento de datos o decodificación.
+- Evaluación de modelos de lenguaje para marathi: las transcripciones generadas sirven para medir perplexity o entrenar LM de dominio.
+- Sistemas de búsqueda sobre audio en marathi: indexación de grabaciones mediante transcripción previa fuera de línea.
+- Análisis de corpus lingüísticos: extracción de estadísticas y anotaciones sobre voz leída en marathi con CER del 11,7 % en test.
+- Prototipado de asistentes de voz en marathi: componente ASR en demos de investigación, siempre que el uso sea no comercial.
 
 ## Benchmarks y rendimiento
-Resultados reportados en la model card sobre la partición de test del recipe (9.301 frases, 63.548 palabras; partición aleatoria no oficial):
 
-| Metrica | Con LM | Sin LM |
-|---|---|---|
-| WER test | 24,9 % | 28,5 % |
-| CER test | 10,6 % | 11,1 % |
-| S.Err test | 76,3 % | 81,5 % |
+Resultados publicados en la model card (split por transcripción, test con 9.108 enunciados y 64.994 palabras):
 
-Resultados en dev (9.277 frases, 66.369 palabras):
+| Dataset | Decodificación | WER (%) | CER (%) | S.Err (%) |
+|---|---|---|---|---|
+| marathi_test | Con LM (`lm_weight=0.3`) | 26,3 | 11,7 | 78,7 |
+| marathi_test | Sin LM (`lm_weight=0.0`) | 30,3 | 12,5 | 84,4 |
+| marathi_dev | Con LM | 24,8 | 10,3 | 73,7 |
+| marathi_dev | Sin LM | 28,2 | 10,8 | 79,5 |
 
-| Metrica | Con LM | Sin LM |
-|---|---|---|
-| WER dev | 22,5 % | 25,7 % |
-| CER dev | 9,7 % | 10,3 % |
-
-No se han publicado comparaciones con otros modelos ASR en marathi en la información disponible. El S.Err elevado (76,3 %) indica que una gran proporción de frases contiene al menos un error, un dato relevante para producción.
+Desglose de errores en test con LM: sustitución 21,1 %, borrado 2,2 %, inserción 3,1 % (WER); sustitución 5,4 %, borrado 3,9 %, inserción 2,4 % (CER). No se han publicado resultados de benchmarks en la información disponible más allá de estos.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible con precisión; por el tamaño del repo (0,2 GB) y la arquitectura compacta (encoder de 3 bloques, 256-dim), la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; una RTX 3060, RTX 4090 o T4 cubren el caso sin problemas. Para lotes grandes, A100 o H100 aportan throughput, no necesidad de memoria.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de modelos actuales.
-- Opciones de despliegue: `espnet2.bin.asr_inference.Speech2Text` (vía Python), receta `run.sh` de ESPnet y servicio HTTP de ESPnet. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del beam size (20 por defecto) y de si se usa LM.
+
+- VRAM estimada para inferencia: no disponible explícitamente; el repo ocupa 0,3 GB y la arquitectura es pequeña (encoder de 256 dimensiones), por lo que cabe en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; no se especifican modelos concretos.
+- Cabe en consumer GPU: sí, por el tamaño reducido del checkpoint (0,3 GB en disco), aunque no se detallan modelos concretos.
+- Opciones de despliegue: ESPnet2 (`espnet2.bin.asr_inference.Speech2Text`), con dependencias de PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone en la información proporcionada de resultados de otros modelos ASR en marathi (por ejemplo, variantes de Whisper o MMS) sobre esta misma partición, por lo que la comparación numérica no es posible. A nivel cualitativo:
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto/audio | Disponibilidad |
+No se han proporcionado datos de modelos comparables en la información disponible. La model card advierte que los resultados no son comparables con trabajos previos porque el split no es oficial, y que las revisiones anteriores del propio repositorio (`2469f97` y `c5268ee`) usaban splits distintos con resultados no equiparables (24,9 % y 27,3-28,5 % de WER).
+
+| Modelo | Parametros | Contexto | WER test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| espnet/marathi_lrec2020 | Conformer CTC/atención + LM de caracteres | marathi | CC-BY-4.0 | utterances cortas (entrenado hasta 12 s) | Hugging Face, ecosistema ESPnet |
-| Whisper (OpenAI) | Transformer encoder-decoder | multilingüe (incluye marathi) | MIT | audio de hasta 30 s | Hugging Face, múltiples runtimes |
-| MMS (Meta) | wav2vec2 / CTC | multilingüe | CC-BY-NC | audio variable | Hugging Face |
-
-La comparación de rendimiento entre estos modelos en marathi no está disponible en la información consultada y requeriría una evaluación propia sobre la misma partición.
+| espnet/marathi_lrec2020 (rev. actual) | no disponible | no disponible | 26,3 % (con LM) | CC BY-NC 4.0 | Hugging Face |
+| espnet/marathi_lrec2020 rev. `2469f97` | no disponible | no disponible | 24,9 % (con LM, split antiguo con fuga) | CC BY-NC 4.0 | Hugging Face |
+| espnet/marathi_lrec2020 rev. `c5268ee` | no disponible | no disponible | 24,9 % (con LM, split antiguo) | CC BY-NC 4.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-- La partición train/dev/test es aleatoria por frase y no oficial: los 31 hablantes aparecen en los tres conjuntos, de modo que los WER publicados no son comparables con trabajos previos ni con particiones estándar.
-- S.Err del 76,3 % en test: la mayoría de frases contienen al menos un error, lo que limita su uso directo en producción sin revisión humana.
-- Entrenado sobre habla leída con micromecenazgo y remuestreada de 8 kHz a 16 kHz; el rendimiento puede degradarse con habla espontánea, ruido ambiental, acentos no representados o audio de mayor calidad.
-- Monolingüe (solo marathi); no realiza detección de idioma ni traducción.
-- Riesgo de alucinación y errores de sustitución en nombres propios, números y terminología técnica, habitual en ASR de bajos recursos.
-- Sesgos potenciales derivados del corpus: 31 hablantes, condiciones de grabación concretas y sesgo demográfico de la recolección por micromecenazgo.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar a los autores del modelo y del corpus (Abraham et al., LREC 2020).
-- Dependencia de la versión de ESPnet y del commit del PR #6939 para reproducir el entrenamiento; la API puede cambiar entre versiones.
-- Sin soporte de cuantización documentada ni formatos de despliegue ligeros (GGUF); el despliegue requiere el stack Python de ESPnet.
+
+- Licencia CC BY-NC 4.0: prohibido el uso comercial, heredado del corpus de entrenamiento (Abraham et al., LREC 2020).
+- El split de datos no es oficial, por lo que los resultados no son comparables con la literatura previa.
+- Todos los hablantes (31) aparecen en train, dev y test; solo las transcripciones son nuevas en dev y test.
+- Tasa de error de frase (S.Err) alta: 78,7 % en test con LM, lo que indica que la mayoría de enunciados contienen al menos un error.
+- Entrenado solo con voz leída y crowdsourced; el rendimiento en voz espontánea, ruido o acentos no está documentado.
+- Audio de entrada limitado a 16 kHz mono; las grabaciones originales de 8 kHz se re-muestrean.
+- Enunciados de entrenamiento de hasta 12 s; no se especifica comportamiento con audios más largos.
+- Solo marathi; no hay soporte multilingüe ni de otras modalidades.
+- Riesgo de alucinación y errores de sustitución elevados (21,1 % en test), especialmente en nombres propios y términos fuera del dominio del corpus.
+- No se han publicado datos de parámetros totales, cuantización ni latencia.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/espnet/marathi_lrec2020
-- Revisión anterior del checkpoint: https://huggingface.co/espnet/marathi_lrec2020/tree/c5268ee31f668dfbd76bc2d3552efcf3159faee5
 - Repositorio ESPnet: https://github.com/espnet/espnet/
-- Pull request del recipe: https://github.com/espnet/espnet/pull/6939
+- Pull request de la receta: https://github.com/espnet/espnet/pull/6939
 - Instrucciones de instalación de ESPnet: https://espnet.github.io/espnet/installation.html
-- Página de IndicCorpora (IIT Bombay): https://www.cse.iitb.ac.in/~pjyothi/indiccorpora/#marathi
-- Paper del corpus (Abraham et al., LREC 2020): https://aclanthology.org/2020.lrec-1.343
-- Perfil del autor: https://github.com/Aniket-Tathe
+- Corpus IndicCorpora (IIT Bombay): https://www.cse.iitb.ac.in/~pjyothi/indiccorpora/#marathi
+- Paper de referencia (arXiv): https://arxiv.org/abs/1804.00015
+- Revisión anterior `2469f97`: https://huggingface.co/espnet/marathi_lrec2020/tree/2469f97efcf4b4f38695d215fcd11573b8f81c1a
+- Revisión anterior `c5268ee`: https://huggingface.co/espnet/marathi_lrec2020/tree/c5268ee31f668dfbd76bc2d3552efcf3159faee5

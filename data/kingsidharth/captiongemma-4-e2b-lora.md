@@ -2,112 +2,112 @@
 
 ## Resumen
 
-CaptionGemma-4-E2B es un ajuste fino mediante LoRA sobre el modelo multimodal `google/gemma-4-E2B-it` de Google, orientado especificamente a la generacion de descripciones de imagenes (image captioning) con estructura pseudo-YAML de 11 campos. Lo desarrolla el usuario independiente `kingsidharth` y se distribuye como adaptadores PEFT, no como pesos completos. El repositorio incluye dos etapas de entrenamiento (SFT con juez de rubrica y DPO posterior), los logs de entrenamiento, los conjuntos de evaluacion retenidos y los artefactos de smoke testing.
+CaptionGemma-4-E2B-LoRA es un conjunto de adaptadores PEFT LoRA (r=64, alpha=64, bf16) especializados en generacion de descripciones de imagen (image captioning) estructuradas, desarrollados por el usuario kingsidharth sobre el modelo multimodal google/gemma-4-E2B-it. El adaptador ha sido entrenado en dos fases: una primera etapa de SFT (supervised fine-tuning) combinada con "Judge SFT", y una segunda etapa de DPO (Direct Preference Optimization) para refinar la calidad de las descripciones.
 
-El modelo resuelve un problema concreto: producir captions densos, verificables y estructurados que sirvan tanto para alimentar generadores de imagen como para tareas de grounding visual, evitando el estilo narrativo tipico de los VLM generalistas. La innovacion principal no esta en la arquitectura (heredada integramente de Gemma 4 E2B) sino en el pipeline de datos y el prompt de 11 campos, junto con un adaptador de proyeccion visual (`embed_vision`) que se guarda como modulo completo.
+El modelo resuelve el problema de generar captions tecnicas y estructuradas en pseudo-YAML con 11 campos (global, subject, people, foreground, background, text, lighting, colour_mode, style, viewpoint y simple), disenadas para servir como prompts de generacion de imagenes. Es relevante porque demuestra un flujo completo de fine-tuning multimodal reproducible, con evaluaciones held-out publicadas, logs de entrenamiento y artefactos derivados en multiples formatos (merged BF16, GGUF, MLX 8-bit).
 
-Es relevante ahora porque demuestra un flujo reproducible de especializacion de un VLM pequeno (categoria E2B, eficiente) mediante LoRA de rango 64 y DPO, con artefactos de evaluacion publicados y variantes GGUF para despliegue local. La licencia es la Gemma Terms of Use, lo que condiciona su uso comercial.
+La arquitectura subyacente es la del modelo base Gemma 4 E2B instruct (vision-language model), sobre el que se aplican adaptadores LoRA que incluyen `modules_to_save: ["embed_vision"]` para adaptar tambien el proyector de vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision + lenguaje), base Gemma 4 E2B; adaptadores LoRA sobre atencion y `embed_vision` |
-| Parametros totales | no disponible (heredados de `google/gemma-4-E2B-it`; el adaptador LoRA ocupa 1,7 GB en el repo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (en el repo GGUF asociado) |
-| Idiomas soportados | no disponible (no declarados en la model card) |
-| Licencia | Gemma Terms of Use (`license: gemma`) |
-| Formato de pesos | PEFT LoRA en `safetensors` (bf16); GGUF + `mmproj` en repo separado; BF16 fusionado en repo separado |
+| Arquitectura | Vision-language model (Gemma 4 E2B) con adaptadores LoRA sobre transformer multimodal |
+| Parametros totales | No disponible (adaptador LoRA r=64; modelo base google/gemma-4-E2B-it) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (merged), GGUF (BF16, Q8_0, Q4_K_M), MLX 8-bit (group-64) |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma Terms of Use (licencia "gemma") |
+| Formato de pesos | PEFT LoRA (safetensors); versiones derivadas en safetensors merged, GGUF y MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it` (revision de pesos y plantilla `4adf1574`) y aplica adaptadores LoRA con `r=64`, `alpha=64`, precision `bf16` y `modules_to_save: ["embed_vision"]`, lo que implica que el proyector visual se reentrena por completo y se guarda como modulo independiente en lugar de como delta de bajo rango. El entrenamiento se realizo sobre la variante `unsloth/gemma-4-E2B-it` usando Unsloth `2026.11.12`, Transformers `5.5.0`, PEFT `0.21.2` y TRL `1.19.0`.
+El modelo parte de google/gemma-4-E2B-it, un modelo vision-language de la familia Gemma 4. Sobre el se aplican adaptadores LoRA con rango 64, alpha 64 y precision bf16, configurados con `modules_to_save: ["embed_vision"]`, lo que permite adaptar tanto las capas del transformer como el proyector de vision que conecta el encoder visual con el modelo de lenguaje.
 
-El pipeline consta de dos etapas: primero un SFT combinado con "Judge SFT" (el modelo aprende a actuar como juez de rubrica ademas de generar captions), con un mejor F1 de juez de rubrica de `0.686`; despues un DPO sobre el checkpoint resultante, cuyo adaptador es el que ocupa la raiz del repositorio. El repositorio publica las curvas de perdida de ambas etapas, metricas de sonda VQA, evaluaciones con dos jueces externos y artefactos de smoke test (40 pasos de SFT y 16 de DPO). El sampling recomendado sigue el estandar del modelo base: `temperature=1.0`, `top_p=0.95`, `top_k=64`, `eos_token_id=[1, 106, 50]` y modo thinking desactivado (`enable_thinking=False`).
+El entrenamiento se estructura en dos etapas: Stage 1 (SFT + Judge SFT), cuyo adaptador se encuentra en la subcarpeta `sft_adapter/` y alcanza un F1 de 0.686 en la tarea de rubric-judge puro; y Stage 2 (DPO), que constituye el checkpoint final en la raiz del repositorio y se ha fusionado en kingsidharth/CaptionGemma-4-E2B. El stack de entrenamiento emplea Unsloth (2026.11.12), Transformers 5.5.0, PEFT 0.21.2 y TRL 1.19.0. Los logs completos de perdidas SFT y DPO, metricas de sonda VQA y puntuaciones externas de dos jueces estan publicados en `logs/training_metrics.json` y `eval/external_2judge_summary.json`.
 
 ## Capacidades
 
-- Generacion de captions estructurados en pseudo-YAML con 11 campos fijos (global, subject, people, foreground, background, text, lighting, colour_mode, style, viewpoint, simple) y claves adaptativas opcionales.
-- Descripcion visual con grounding: conteo de personas (0-5, agrupado como "group"/"crowd" para 6 o mas), lectura de texto visible entre comillas dobles, identificacion de materiales y colores por objeto.
-- Actuacion como juez de rubrica (capacidad entrenada explicitamente en la etapa SFT, con F1 de `0.686`).
-- Manejo de imagenes de baja calidad o borrosas mediante descripciones abreviadas sin relleno.
-- Deteccion y notificacion explicita de contenido sensible: desnudez o contenido sexual se nombra de forma llana; si aparece un menor en contexto sexual, se emite una advertencia CSAM y se omiten los detalles.
-- Capacidad conversacional multimodal (pipeline `image-text-to-text`), heredada del modelo base.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada (no se menciona).
-- Capacidades multilingues: no disponible (no declaradas).
+- Generacion de descripciones de imagen estructuradas en pseudo-YAML con 11 campos configurables.
+- Comprension de imagen y texto (pipeline image-text-to-text).
+- Generacion de captions simples a partir del bloque estructurado.
+- Lectura y transcripcion de texto visible en imagenes (campo `text` entre comillas dobles).
+- Identificacion de estilo visual, iluminacion, modo de color y punto de vista.
+- Deteccion y descripcion explicita de contenido sensible (nudismo, contenido sexual) con reglas especificas para menores.
+- Modo conversacional segun el pipeline declarado (conversational).
+- No se documenta soporte explicito de tool calling, agentes o razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion de prompts para modelos texto-a-imagen: el modelo produce un bloque pseudo-YAML con sujeto, fondo, iluminacion, estilo y punto de vista que se puede mapear directamente a parametros de un generador de imagenes, evitando el estilo narrativo ambiguo.
-- Enriquecimiento de datasets de vision: dado un corpus de imagenes sin anotar, el modelo genera captions estructurados y consistentes que sirven como etiquetas de preentrenamiento o para busqueda semantica.
-- Accesibilidad: generar descripciones alternativas de imagenes para lectores de pantalla, con la ventaja de que el campo `simple` ofrece una version breve y el bloque completo permite profundizar.
-- Moderacion de contenido visual: el prompt exige nombrar explicitamente desnudez y contenido sexual, y activa una advertencia CSAM ante menores en contexto sexual, lo que lo hace util como primera pasada en pipelines de revision.
-- Extraccion de texto en imagenes (OCR ligero): el campo `text` recoge el texto legible entre comillas dobles, util para capturas de pantalla, carteles o interfaces.
-- Evaluacion automatizada de otros VLM: la capacidad de juez de rubrica entrenada en la etapa SFT permite usarlo como evaluador de captions generados por otros modelos, con F1 reportado de `0.686`.
-- Analisis de documentos visuales o UI: las claves adaptativas (`panels`, `grid`, `ui`, `layers`) permiten describir capturas de interfaz o diagramas de forma estructurada.
+- Generacion de prompts para modelos texto-a-imagen: el modelo produce bloques pseudo-YAML con campos (global, subject, people, foreground, background, lighting, style, viewpoint) que pueden convertirse directamente en prompts para generadores de imagenes, garantizando consistencia estructural entre captions.
+- Etiquetado y catalogacion de imagenes a escala: el campo `style`, `colour_mode` y `viewpoint` permite clasificar automaticamente grandes volumenes de imagenes para busqueda o filtrado en bases de datos visuales.
+- Accesibilidad y descripcion automatica: el campo `simple` ofrece una o dos frases concretas que pueden usarse como texto alternativo para personas con discapacidad visual.
+- Moderacion y auditoria de contenido visual: las reglas del prompt exigen nombrar explicitamente contenido sensible y marcar con "CSAM WARNING:" los casos de menores en contextos sexuales, lo que facilita pipelines de revision.
+- Extraccion de texto en imagenes (OCR ligero): el campo `text` copia literalmente el texto legible entre comillas dobles, util para indexar capturas de pantalla, carteles o interfaces.
+- Generacion de datasets de captioning: al ser un adaptador con evaluaciones held-out y logs publicados, sirve como base para generar captions etiquetadas que alimenten otros entrenamientos de modelos de vision.
+- Analisis de composicion fotografica: los campos `foreground`, `background` y `viewpoint` permiten estudiar patrones de encuadre en colecciones de imagenes.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Notas |
-|---|---|---|
-| Juez de rubrica (F1, SFT) | 0.686 | Mejor checkpoint de la etapa 1 |
-| Sonda VQA (`vqa-probe-v1` + `POPE`) | no disponible en el texto proporcionado | La model card menciona la evaluacion pero los valores numericos no se incluyen en el extracto |
-| Evaluacion con dos jueces externos | publicada en `eval/external_2judge_summary.json` | Valores no incluidos en el extracto |
-| Conjuntos retenidos | 400 filas de juez + 200 de caption | Splits `base`, `sft` y `dpo` |
+| Metrica | Valor |
+|---|---|
+| Rubric-judge F1 (Stage 1 SFT, mejor) | 0.686 |
+| Evaluacion held-out | 400 filas judge + 200 filas caption (base, sft, dpo) |
+| Evaluacion externa | 2 jueces externos (`external_2judge_summary.json`) |
+| POPE | Referenciado como dataset de evaluacion (lmms-lab/POPE); resultados no disponibles en la informacion proporcionada |
+| MMLU, HumanEval, GSM8K | No disponible |
 
-No se han publicado resultados numericos completos de benchmarks en la informacion disponible; los valores estan en los ficheros de evaluacion del repositorio.
+No se han publicado resultados numericos detallados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas publicadas se limitan al F1 de rubric-judge y las evaluaciones held-out mencionadas.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA completo ocupa 1,7 GB en el repositorio, pero requiere cargar el modelo base `google/gemma-4-E2B-it` en BF16 para inferencia.
-- VRAM estimada: no disponible de forma exacta; al ser un modelo de categoria E2B (eficiente) y con adaptador de 1,7 GB, es plausible su ejecucion en GPUs de consumo, pero no se aportan cifras oficiales.
-- Variantes GGUF (`BF16`, `Q8_0`, `Q4_K_M`) con proyector visual `mmproj` en el repositorio `kingsidharth/CaptionGemma-4-E2B-GGUF`, pensadas para `llama.cpp` (build `b12853`) y LM Studio; la Q4_K_M es la opcion mas ligera para hardware limitado.
-- Despliegue: vLLM y vllm-jax (Cloud TPU) con el modelo fusionado en BF16; llama.cpp con GGUF; mlx-vlm para Apple Silicon; Transformers + PEFT para carga directa de adaptadores.
-- GPUs recomendadas: no disponible (no se especifican). El modelo fusionado en BF16 y las variantes GGUF cubren tanto servidores como equipos locales.
+- VRAM estimada: no disponible de forma explicita. El repositorio del adaptador ocupa 1.7 GB; el modelo base google/gemma-4-E2B-it en bf16 requiere VRAM adicional no especificada en la informacion.
+- GPU recomendadas: no disponible. El modelo base esta pensado para Cloud TPU (vllm-jax), vLLM, llama.cpp y mlx-vlm.
+- Compatibilidad con GPU de consumo: existe una version GGUF (Q4_K_M, Q8_0, BF16) con proyector multimodal (`mmproj`) para llama.cpp y LM Studio, y una version MLX 8-bit (group-64) para Apple Silicon, lo que sugiere viabilidad en hardware de consumo, aunque no se concretan modelos de GPU.
+- Opciones de despliegue: vLLM, vllm-jax (Cloud TPU), llama.cpp (build b12853), mlx-vlm, LM Studio, Transformers + PEFT.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| CaptionGemma-4-E2B | no disponible (base E2B) | no disponible | Captioning estructurado + juez | Gemma Terms of Use | PEFT, GGUF, BF16 fusionado |
-| google/gemma-4-E2B-it | no disponible (E2B) | no disponible | VLM generalista conversacional | Gemma Terms of Use | Pesos oficiales |
-| Alternativas de captioning especializado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CaptionGemma-4-E2B-LoRA | No disponible (LoRA r=64 sobre Gemma 4 E2B) | No disponible | Gemma Terms of Use | PEFT LoRA, GGUF, MLX, safetensors | Especializado en captioning estructurado en pseudo-YAML |
+| google/gemma-4-E2B-it | No disponible | No disponible | Gemma Terms of Use | safetensors | Modelo base generalista vision-language |
+| CaptionGemma-4-E2B (merged) | No disponible | No disponible | Gemma Terms of Use | safetensors bf16 | Version fusionada del adaptador DPO |
+| CaptionGemma-4-E2B-GGUF | No disponible | No disponible | Gemma Terms of Use | GGUF (BF16, Q8_0, Q4_K_M) + mmproj | Version cuantizada para llama.cpp / LM Studio |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de captioning en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de captioning en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: requiere cargar `google/gemma-4-E2B-it` y aplicar el adaptador; el `embed_vision` debe fusionarse con `merge_and_unload()` sobre la base oficial.
-- Licencia Gemma Terms of Use: el uso comercial esta sujeto a las condiciones de Google, que incluyen obligaciones de atribucion y restricciones de uso aceptable.
-- Riesgo de alucinacion visual: el prompt mitiga parcialmente el problema (instruye a omitir detalles dudosos y a no adivinar conteos, genero, pose, especie o marcas), pero no lo elimina.
-- El conteo de personas esta limitado a 0-5; para 6 o mas solo produce "group" o "crowd", lo que impide usos que requieran conteo preciso.
-- El genero aparente solo se indica si es claramente visible; no debe usarse para inferencia de identidad.
-- Idiomas soportados no declarados: el comportamiento fuera del ingles (idioma del prompt) no esta garantizado.
-- Longitud de contexto no disponible: no se puede planificar su uso en conversaciones largas o documentos extensos con garantias.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria independiente.
-- La evaluacion se basa en jueces automaticos (rubrica y dos jueces externos), no en evaluacion humana exhaustiva.
-- El tratamiento de contenido sensible (desnudez, CSAM) sigue reglas fijas en el prompt; en produccion conviene acompanarlo de un filtro adicional.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Gemma 4 E2B hereda los sesgos del modelo base.
+- Riesgo de alucinacion: el prompt de entrenamiento exige explicitamente "Only what is clearly visible" y penaliza adivinar conteos, genero, pose, especie o marcas, lo que indica que el modelo base tiende a inventar detalles si no se le restringe.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan documentados; el prompt de captioning esta en ingles.
+- Restricciones de licencia: sujeto a Gemma Terms of Use (https://ai.google.dev/gemma/terms), con condiciones especificas para uso comercial que deben revisarse antes de desplegar.
+- Caveat de produccion: el adaptador incluye `modules_to_save: ["embed_vision"]`, por lo que la fusion debe hacerse sobre el modelo base oficial google/gemma-4-E2B-it (rev `4adf1574`) y no sobre otras variantes; usar `model.merge_and_unload()`.
+- El modelo incluye reglas para contenido sensible (nudismo, contenido sexual, CSAM) que deben respetarse en el pipeline de inferencia.
+- Se recomienda `enable_thinking=False` y los parametros de muestreo del modelo base (`temperature=1.0`, `top_p=0.95`, `top_k=64`, `eos_token_id=[1, 106, 50]`).
+- El numero de descargas (25) y likes (0) indica un modelo poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio LoRA: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA
+- Hugging Face (adaptador LoRA): https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA
 - Modelo fusionado BF16: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B
-- Variantes GGUF: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-GGUF
+- Version GGUF: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-GGUF
+- Version MLX 8-bit: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-MLX-8bit
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Base de entrenamiento Unsloth: https://huggingface.co/unsloth/gemma-4-E2B-it
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Base de entrenamiento (Unsloth): https://huggingface.co/unsloth/gemma-4-E2B-it
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
 - Unsloth: https://github.com/unslothai/unsloth
 - Transformers: https://github.com/huggingface/transformers
 - PEFT: https://github.com/huggingface/peft
 - TRL: https://github.com/huggingface/trl
 - vLLM: https://github.com/vllm-project/vllm
 - vllm-jax: https://github.com/vllm-project/vllm-jax
-- llama.cpp (build b12853): https://github.com/ggml-org/llama.cpp/releases/tag/b12853
+- llama.cpp (b12853): https://github.com/ggml-org/llama.cpp/releases/tag/b12853
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Run de W&B: https://wandb.ai/gs-test/deed-captioner/runs/nxq0kdn3
-- Metricas de entrenamiento: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA/blob/main/logs/training_metrics.json
-- Resumen de evaluacion con dos jueces: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA/blob/main/eval/external_2judge_summary.json
+- W&B Training Run: https://wandb.ai/gs-test/deed-captioner/runs/nxq0kdn3
+- Logs de entrenamiento: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA/blob/main/logs/training_metrics.json
+- Evaluacion externa 2 jueces: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA/blob/main/eval/external_2judge_summary.json
 - Dataset POPE: https://huggingface.co/datasets/lmms-lab/POPE

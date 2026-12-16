@@ -2,98 +2,86 @@
 
 ## Resumen
 
-Chiaki es un banco de voces cantadas (voicebank) de sintesis de voz por difusion (DiffSinger) para su uso en OpenUtau, el editor de sintesis vocal abierto. Lo desarrolla chiakic a partir de la voz de la personaje Suzukaze Chiaki, y su proposito es ofrecer una voz cantada multilingue de calidad utilizable en produccion musical, doblaje cantado y prototipado de canciones sin coste de licencia. Se distribuye como un paquete `Chiaki.zip` de aproximadamente 0,5 GB que contiene los modelos acustico, de pitch, de varianza y de duracion, junto con un vocoder NSF-HiFiGAN propio (`chiaki_vocoder 2026.11`, Apache-2.0).
+CHiAKi es un voicebank de síntesis de voz cantada basado en DiffSinger, distribuido como paquete para OpenUtau y construido a partir de la voz de Suzukaze Chiaki. Lo desarrolla chiakic y se publica en Hugging Face bajo la licencia propia chiaki-voicebank-terms. No es un modelo de lenguaje ni un transformer de texto: es un sistema de síntesis de canto que combina un modelo acústico DiffSinger (OpenVPI), un modelo de varianza y tono, y un vocoder NSF-HiFiGAN entrenado desde cero (chiaki_vocoder 2026.12.1, Apache-2.0).
 
-Tecnicamente no es un modelo de lenguaje: es un sistema de sintesis de canto condicionado por partitura (letra, nota, duracion y pitch), con fonemizadores especificos por idioma. La version actual es la v1.5 (23 de noviembre de 2026), que sustituye el vocoder por uno entrenado desde cero bajo licencia Apache-2.0 y mantiene sin cambios los modelos acustico, de pitch, de varianza y de duracion respecto a v1.4-beta.10. El interes actual reside en que cubre 28 idiomas (13 entrenados, 2 con fonemizadores dedicados y 13 derivados de fonemas existentes) y permite uso comercial de las obras generadas con atribucion.
+Su relevancia radica en la cobertura multilingüe: 28 idiomas declarados, de los cuales 13 están entrenados (japonés, chino, inglés, coreano, francés, español, italiano, portugués, alemán, ruso, polaco, ucraniano y tailandés), 2 dependen de fonemizadores dedicados (finés y latín eclesiástico) y 13 se construyen a partir de fonemas existentes con acento más marcado. El paquete completo ocupa 2,7 GB en el repositorio y la versión más reciente es la v1.8.1 (10 de diciembre de 2026).
 
-La licencia es propia (`chiaki-voicebank-terms`), no abierta en el sentido OSI: el voicebank no puede redistribuirse por separado ni modificarse, aunque las obras creadas con el si pueden publicarse y venderse. Esta distincion es critica para equipos que evaluen su integracion en productos.
+El modelo está pensado para uso práctico en producción musical y de contenido: permite uso comercial de las obras generadas con atribución, e incluye funciones integradas como voice blending, onsets limpios en vocales iniciales de frase, silencio en silencios de partitura y corrección espectral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiffSinger (version mantenida por OpenVPI): modelo acustico de difusion + modelos de pitch, varianza y duracion; vocoder NSF-HiFiGAN (`chiaki_vocoder 2026.11`) |
+| Arquitectura | DiffSinger (OpenVPI) con modelo acústico, modelo de varianza y vocoder NSF-HiFiGAN |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada por partitura, no por secuencia de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; síntesis por frase/nota) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 28: ja, zh, en, ko, fr, es, it, pt, de, ru, pl, uk, th (entrenados); fi, la (fonemizadores dedicados); be, bg, mk, hbs, lo, ca, gl, id, ms, eo, sw, haw, mi (derivados de fonemas existentes) |
-| Licencia | `chiaki-voicebank-terms` (licencia propia; vocoder aparte bajo Apache-2.0) |
-| Formato de pesos | paquete `Chiaki.zip` para OpenUtau; pesos individuales en formato nativo de DiffSinger (no se detalla) |
-| Tamano del repositorio | 0,5 GB |
-| Version actual | v1.5 (2026-11-23) |
-| Entrada | Letra + nota + duracion + pitch (partitura USTX/OpenUtau) |
+| Idiomas soportados | 28: ja, zh, en, ko, fr, es, it, pt, de, ru, pl, uk, th, fi, la, be, bg, mk, hbs, lo, ca, gl, id, ms, eo, sw, haw, mi |
+| Licencia | chiaki-voicebank-terms (vocoder bajo Apache-2.0) |
+| Formato de pesos | Paquete `Chiaki.zip` para OpenUtau (no se detalla el formato interno de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El sistema sigue la arquitectura DiffSinger en su rama mantenida por OpenVPI: un modelo acustico generativo de difusion que produce mel-espectrogramas a partir de la partitura y de caracteristicas linguisticas, acompanado de modelos auxiliares de pitch, varianza (duracion y energia) y duracion que condicionan la generacion. La salida del modelo acustico se convierte en audio mediante el vocoder NSF-HiFiGAN `chiaki_vocoder 2026.11`, entrenado desde cero por Chiaki.C sobre VocalSet (CC BY 4.0), NIT SONG070 F001 (CC BY 3.0) y grabaciones propias del creador.
+CHiAKi se apoya en el motor DiffSinger de OpenVPI, un sistema de síntesis de canto basado en difusión que genera la señal acústica a partir de la partitura (notas, letras y curva de tono). El paquete incluye un modelo acústico, un modelo de varianza y el vocoder chiaki_vocoder 2026.12.1, un NSF-HiFiGAN entrenado desde cero y licenciado aparte bajo Apache-2.0. La voz base es la de Suzukaze Chiaki.
 
-Los datos de entrenamiento del voicebank incluyen la base de datos de canto Nitech Japanese Speech Database "NIT SONG070 F001" del Instituto de Tecnologia de Nagoya (CC BY 3.0) y grabaciones de la voz de Suzukaze Chiaki. No se especifica el volumen total de audio, el numero de pasos de entrenamiento ni si se aplicaron tecnicas de ajuste fino perceptual o de estilo. El sistema incorpora de serie funciones de post-proceso habitualmente externas: mezcla de voces (voice blending), ataques limpios en vocales iniciales de frase, silencio en silencios de partitura, y correccion espectral y de claridad, sin necesidad de configuracion adicional. Los pasos de render recomendados son Acustico 20, Varianza 40 y Pitch 10, y el desplazamiento de tono (SHFC) funciona pero debe mantenerse por encima de -7 semitonos.
+No se han publicado en la información disponible datos sobre el número de horas de audio de entrenamiento, la composición del dataset, el número de pasos de difusión ni si hubo etapas de ajuste fino o refuerzo. Sí se documentan parámetros de render recomendados: Acoustic 20, Variance 40 y Pitch 10, además de la advertencia de mantener el tone shift (SHFC) por encima de −7 semitonos. La curva de género (GENC) permite desplazar la voz hacia un timbre masculino, con valores alrededor de +42 para una voz de chico ligera y hasta +100 para una más grave. El rango recomendado de interpretación es C3–G5, con G#2–B2 y G#5 usables y por encima de G#5 no recomendado.
 
 ## Capacidades
 
-- Sintesis de voz cantada multilingue a partir de partitura (letra, nota, duracion, pitch) en 28 idiomas.
-- Mayor calidad declarada en japones, ingles y chino, que son los idiomas con entrenamiento principal.
-- Fonemizadores dedicados para fines y latin eclesiastico, incluidos en la distribucion OpenUtau-Chiaki.
-- Fonemizadores adicionales (un DLL por idioma) para los 13 idiomas derivados: belaruso, bulgaro, macedonio, serbocroata, lao, catalan, gallego, indonesio, malayo, esperanto, suajili, hawaiano y maori.
-- Control de expresion mediante los modelos de varianza y pitch: duracion de notas, energia y curva de tono.
-- Voice blending integrado para combinar timbres.
-- Ataques limpios en vocales iniciales de frase y silencio automatico en silencios de partitura.
-- Correccion espectral y de claridad integradas, sin post-proceso externo.
-- Desplazamiento de tono (SHFC) para transposicion dentro de un rango seguro (por encima de -7 semitonos).
-- No dispone de tool calling, function calling, razonamiento multi-paso ni modo de pensamiento: no es un modelo de lenguaje.
+- Síntesis de voz cantada en 28 idiomas, con mejor calidad en japonés, inglés y chino.
+- Fonemizadores dedicados para finés y latín eclesiástico mediante plugins de DiffSinger.
+- Fonemizadores adicionales (un DLL por idioma) para bielorruso, búlgaro, macedonio, serbocroata, lao, catalán, gallego, indonesio, malayo, esperanto, suajili, hawaiano y maorí.
+- Voice blending integrado para mezclar timbres.
+- Onsets limpios en vocales al inicio de frase y silencio automático en silencios de partitura.
+- Corrección espectral y claridad integradas, sin postprocesado adicional.
+- Control de género mediante curva GENC y de tono mediante SHFC.
+- Compatibilidad con OpenUtau como editor y con el build OpenUtau-Chiaki, que incluye el voicebank y todos los fonemizadores.
+- No es un modelo de texto: no ofrece generación de lenguaje, razonamiento, código, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Produccion musical independiente: un compositor puede generar las pistas vocales de una maqueta o de un tema final en OpenUtau seleccionando a Chiaki como cantante y el fonemizador correspondiente al idioma de la letra, con uso comercial permitido y atribucion "Vocal: Chiaki".
-- Doblaje cantado de canciones: para adaptar un tema a otro idioma, se reescribe la letra y se selecciona el fonemizador del idioma destino; los 13 idiomas entrenados ofrecen la calidad mas alta, mientras que los derivados sirven para pruebas o versiones con acento marcado.
-- Videojuegos y aplicaciones con voz cantada embebida: la licencia permite incrustar el voicebank en juegos y apps siempre que los usuarios no puedan extraer sus archivos, lo que encaja en menus musicales, cinemáticas o minijuegos de ritmo.
-- Prototipado rapido de canciones para encargos: permite entregar demos cantadas antes de contratar una voz humana, con pasos de render documentados (Acustico 20, Varianza 40, Pitch 10) y sin necesidad de post-proceso.
-- Investigacion en sintesis de canto: al ser un sistema DiffSinger con vocoder Apache-2.0, sirve como referencia reproducible para experimentos de sintesis condicionada por partitura y evaluacion multilingue, con la restriccion de que los modelos derivados entrenados sobre su audio son solo para investigacion y uso no comercial.
-- Contenido para creadores y plataformas: covers, canciones originales y videos musicales con la ilustracion oficial de shONe permitida en portadas y MV, con atribucion y sin uso del retrato fuera del ambito del voicebank.
-- Localizacion de contenido musical educativo: generacion de ejemplos cantados en multiples idiomas para ensenanza de pronunciacion o de prosodia, aprovechando los fonemizadores por idioma.
+- Producción musical independiente: el voicebank se instala en OpenUtau y se usa como cantante en una pista; permite publicar y vender canciones con atribución, incluidos encargos, videojuegos y publicidad.
+- Guía vocal para conversión de voz: se genera una pista con CHiAKi y se convierte a otra voz con RVC u otro modelo de conversión, publicando el resultado con la mención de guía vocal.
+- Doblaje y locuciones cantadas multilingües: con 13 idiomas entrenados y fonemizadores adicionales, se pueden producir versiones de una misma canción en japonés, inglés, chino, español, francés, etc.
+- Integración en videojuegos y aplicaciones: la licencia permite incrustar el voicebank en juegos, apps y editores de canto y distribuirlo con ellos, cobrando por la obra pero no por el voicebank en sí.
+- Creación de contenido para streaming y redes: las obras generadas pueden monetizarse por publicidad y se sugiere registrar el artista como "千亞紀 CHiAKi" para evitar colisiones de nombre.
+- Investigación en síntesis de canto: la licencia permite entrenar nuevos modelos con audio generado y publicarlos gratis, con uso derivado restringido a investigación y no comercial.
+- Merchandising doujin: particulares y círculos doujin pueden fabricar y vender merchandising derivado del personaje; las empresas y la venta a gran escala requieren contacto previo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, MCD, F0 RMSE) ni comparaciones cuantitativas con otros voicebanks.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el paquete completo ocupa 0,5 GB, por lo que la inferencia es viable en GPU de gama baja y en CPU, aunque no se documentan cifras.
-- GPU recomendadas: no disponible. Por el tamano del paquete, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, pero no hay confirmacion del autor.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del repositorio; sin datos oficiales de consumo en inferencia.
-- Opciones de despliegue: OpenUtau (version estandar con instalacion manual del zip, o la build OpenUtau-Chiaki con el voicebank y los fonemizadores integrados). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. Los pasos de render recomendados (Acustico 20, Varianza 40, Pitch 10) influyen directamente en el tiempo de sintesis, pero no se publican tiempos por minuto de audio.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del paquete (2,7 GB) sugiere que puede ejecutarse en equipos de consumo, pero no se confirma en la documentación.
+- Opciones de despliegue: OpenUtau (instalación arrastrando `Chiaki.zip` o mediante Tools → Install Singer) y el build OpenUtau-Chiaki con el voicebank y los fonemizadores integrados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Uso comercial de obras | Disponibilidad |
-|---|---|---|---|---|---|
-| Chiaki v1.5 | DiffSinger para OpenUtau | 28 (13 entrenados) | `chiaki-voicebank-terms` (propia) | Si, con atribucion | Hugging Face y GitHub |
-| Voicebanks UTAU genericos | UTAU (concatenativo) | Variable, habitualmente 1-2 | Variable por autor | Variable | Repositorios de la comunidad |
-| Voicebanks DiffSinger de OpenVPI | DiffSinger | Variable | Variable | Variable | GitHub de OpenVPI |
-| Vocoder `chiaki_vocoder 2026.11` | NSF-HiFiGAN | no aplica | Apache-2.0 | Si, sin restricciones | Incluido en el paquete |
-
-No se dispone de datos de rendimiento comparativo entre Chiaki y otros voicebanks en la informacion proporcionada, por lo que la comparacion se limita a parametros estructurales y licencia.
+No se dispone de datos comparativos con otros voicebanks DiffSinger o UTAU en la información proporcionada. Como referencia cualitativa, la propuesta de CHiAKi destaca por cubrir 28 idiomas y por permitir uso comercial gratuito con atribución, pero no hay cifras de parámetros, contexto ni rendimiento para comparar con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La licencia es propia y restrictiva: prohibe la ingenieria inversa de los archivos del modelo y la extraccion o modificacion de sus pesos.
-- No se permite vender ni distribuir el voicebank por separado; hay que enlazar a la pagina oficial de descarga.
-- El uso comercial de obras esta permitido con atribucion ("Vocal: Chiaki"), pero los modelos derivados entrenados sobre audio generado con Chiaki quedan limitados a investigacion y uso no comercial, con contacto previo al creador para cualquier uso comercial.
-- Prohibido suplantar a Chiaki o al creador y usar el voicebank para danar su reputacion.
-- El retrato de shONe solo puede usarse en contextos relacionados con el voicebank; no se permite extraer ni reutilizar el icono.
-- Los 13 idiomas derivados (belaruso, bulgaro, macedonio, serbocroata, lao, catalan, gallego, indonesio, malayo, esperanto, suajili, hawaiano y maori) presentan un acento mas marcado al construirse a partir de fonemas existentes, no de entrenamiento especifico.
-- El desplazamiento de tono (SHFC) por debajo de -7 semitonos degrada la calidad segun las indicaciones del autor.
-- No hay datos publicados sobre sesgos, tasas de alucinacion (concepto no aplicable a sintesis de canto) ni evaluacion perceptual objetiva.
-- En caso de discrepancia entre traducciones de los terminos, prevalece la version en chino.
-- El modelo esta fechado en 2026 y su version es la v1.5; las versiones anteriores pueden seguir descargandose por tag, pero no se garantiza su soporte.
+- Riesgo de alucinación no aplica como tal, pero la calidad de pronunciación en los 13 idiomas construidos a partir de fonemas existentes es inferior y presenta un acento más marcado.
+- Rango vocal limitado: por encima de G#5 no se recomienda; el tone shift debe mantenerse por encima de −7 semitonos.
+- La licencia no es estándar: prohíbe extraer los pesos para entrenar, ajustar, fusionar o portar a otros modelos, y prohíbe vender o distribuir el voicebank por separado.
+- Los modelos derivados entrenados con audio generado solo pueden publicarse para uso gratuito, de investigación y no comercial; cualquier uso comercial requiere contacto previo.
+- El retrato e icono tienen copyright de shONe y no pueden usarse en merchandising ni para expresar apoyo a posiciones políticas o religiosas.
+- Si las traducciones de los términos difieren, prevalece la versión en chino.
+- El uso comercial de obras generadas exige atribución a CHiAKi (千亞紀) en cualquier formato.
+- Para incrustar el voicebank en productos que cobren a sus usuarios hay que notificarlo a voice@chiaki.ch.
+- No hay información pública sobre sesgos, datos de entrenamiento ni evaluación objetiva de calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chiakic/chiaki-diffsinger
-- Pagina oficial, demos y terminos: https://chiaki.ch/character/chiaki
-- Terminos de licencia: https://chiaki.ch/character/chiaki#chiaki-terms
+- Página oficial, demos y términos completos: https://chiaki.ch/en/character/chiaki
+- Términos de uso: https://chiaki.ch/en/character/chiaki#chiaki-terms
 - Build OpenUtau-Chiaki: https://github.com/chiakich/OpenUtau-chiaki/releases/latest
-- Fonemizadores de idiomas adicionales: https://github.com/chiakich/OpenUtau-chiaki/releases/download/phonemizers-v2/ChiakiPhonemizers.zip
-- DiffSinger (OpenVPI): https://github.com/OpenVPI/DiffSinger
+- Fonemizadores de idiomas extra: https://github.com/chiakich/OpenUtau-chiaki/releases/download/phonemizers-v2/ChiakiPhonemizers.zip
+- Contacto para licencias comerciales: voice@chiaki.ch

@@ -2,111 +2,123 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Lean-NVFP4 es un checkpoint derivado del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario sojufx. Se trata de un merge experimental de tres modelos Apache-2.0 (el base Qwen, la cuantización NVFP4 de RadixArk y el fine-tune Swift de UkisAI) recuantizado específicamente para una única NVIDIA DGX Spark con GPU GB10. El objetivo declarado es reducir la longitud del razonamiento del modelo en aproximadamente un 35% manteniendo la precisión en tareas de agentes, código y matemáticas.
+Qwen4-35B-A3B-Lean-NVFP4 es un checkpoint derivado del modelo Qwen4-35B-A3B de Qwen, publicado por el usuario sojufx en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) con capacidades de imagen-texto, requantizado y fusionado específicamente para ejecutarse en un único NVIDIA DGX Spark (GB10). El objetivo del autor es reducir el número de tokens de razonamiento del modelo base (aproximadamente un 49% menos) sin degradar la precisión en tareas de código, aritmética, llamadas a herramientas y prompts largos.
 
-La receta técnica consiste en sustituir únicamente las 130 tensores de atención (90 de linear-attention y 40 de full-attention) del fine-tune Swift, convertidos a MXFP8, sobre una base NVFP4 de los expertos enrutados y MXFP8 de las capas densas y la cabeza de salida. Los pesos de los expertos se mantienen en NVFP4 de RadixArk, byte-idénticos, para preservar el rendimiento del formato de 4 bits en hardware Blackwell.
+El modelo combina los expertos enrutados de la cuantización oficial NVFP4 de NVIDIA con tensores de atención modificados derivados del fine-tune Swift de UkisAI, a los que se aplica un factor de 1,15× sobre la diferencia respecto al modelo base. El resto de capas densas, cabezales de salida y componentes auxiliares se mantienen en MXFP8 o en su formato original. Está diseñado para ejecutarse con SGLang y decodificación especulativa DFlash en hardware GB10.
 
-Es relevante ahora porque propone una estrategia de "poda de pensamiento" vía merge selectivo de capas de atención, sin reentrenar, y porque está optimizado para un nodo de escritorio con memoria unificada (DGX Spark), un escenario de despliegue local de modelos MoE grandes que gana interés con el hardware GB10. El modelo tiene 56.823 millones de parámetros totales y pipeline image-text-to-text, por lo que conserva capacidades multimodales.
+La relevancia del modelo radica en su enfoque de optimización para despliegue en un solo dispositivo: reduce el coste de inferencia en razonamiento manteniendo el rendimiento en tareas verificables, con licencia Apache 2.0 y pesos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (linear-attention + full-attention); familia qwen4_moe |
-| Parametros totales | 56.823.261.843 (~56,8 mil millones) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3 mil millones activos, dato no confirmado en la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP8 (tensores de atención, capas densas y cabeza de salida); repo etiquetado como 8-bit |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería sglang) |
-| Tamano del repo | 45,1 GB |
-| Hardware objetivo | NVIDIA DGX Spark (GB10), memoria unificada |
-| Decodificacion especulativa | compatible con drafter RadixArk/Qwen4-35B-A3B-Dflash2 |
-| Servidor recomendado | SGLang con parches de la receta del autor |
+| Arquitectura | MoE (mezcla de expertos) con atención lineal y atención completa, más torre de visión; etiquetado como qwen4_moe |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no se infiere del tamaño de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (en los benchmarks se mencionan prompts de ~16K tokens y tiempos de primer token a 8K y 32K) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP8 (tensores de atención y capas densas), FP8 (tablas N-gram), BF16 (resto) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con atención híbrida que combina capas de linear-attention y capas de full-attention. Este checkpoint no entrena desde cero: parte de la cuantización NVFP4 de RadixArk (expertos enrutados en FP4, byte-idénticos al original) y de las capas densas y cabeza de salida en MXFP8. Sobre esa base, el autor sustituye 130 tensores de atención provenientes del fine-tune Swift-Qwen4-35B-A3B de UkisAI, previamente convertidos de BF16 a MXFP8 con su propio conversor.
+El modelo es un merge de varios checkpoints Apache 2.0 seguido de una requantización para GB10. Los expertos enrutados (la mayor parte de los pesos) provienen de la cuantización NVFP4 oficial de NVIDIA sobre Qwen4-35B-A3B y se mantienen byte a byte idénticos. Los 130 tensores de atención (90 de atención lineal y 40 de atención completa) se construyen como `base + 1.15 × (Swift − base)`, calculado en FP32 a partir de los originales BF16 y cuantizado una vez a MXFP8. Las demás capas densas y el cabezal de salida proceden de Qwen vía RadixArk/NVIDIA y se convierten a MXFP8. Las tablas N-gram (engram), la torre de visión, los expertos compartidos y el router se mantienen sin cambios (tablas FP8 y resto BF16).
 
-La innovación no está en el entrenamiento sino en la construcción por merge selectivo: el autor comparó tensor a tensor el fine-tune Swift contra el base para localizar dónde reside la reducción de razonamiento y concluyó que los cambios relevantes para agentes están en las capas de atención. Al conservar los expertos originales en NVFP4 y sustituir solo la atención, mantiene el formato rápido de 4 bits en la mayor parte de los pesos. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO.
+El autor estudió el fine-tune Swift de UkisAI tensor a tensor y encontró que solo 130 tensores de atención difieren del base; los expertos son byte a byte idénticos. La versión v1 aplicó esos tensores con un factor de 1,0× (reducción de ~35% en tokens de razonamiento). La v2 aplicó 1,15× (reducción de ~42%); probó 1,30×, que acortaba más pero empezaba a fallar en razonamiento. La v3, aquí descrita, sustituye los 122.880 tensores de expertos enrutados por los bytes de NVIDIA, que presentan un error relativo medio contra BF16 de 8,14% frente a 8,59% de RadixArk en las muestras analizadas. No se detallan datos de entrenamiento (número de tokens, composición del dataset) ni métodos de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento (thinking mode), con un modo "efficient-thinking" que reduce la longitud del razonamiento.
-- Generación de código: evaluado con funciones Python ejecutadas contra tests (48/48 en la eval del autor).
-- Razonamiento aritmético y matemático, con y sin thinking.
-- Tool calling / function calling: 60/60 en la eval del autor.
-- Capacidades multimodales image-text-to-text (pipeline declarado), con soporte de prompts largos (~16K tokens en la eval).
-- Uso en agentes multi-paso, con la advertencia de reenviar el `reasoning_content` previo en cada turno para que el modelo no deje de razonar.
-- Decodificación especulativa compatible con el drafter Dflash2 para acelerar la inferencia.
-- Capacidades multilingües: no disponible.
+- Generación de texto con modo de razonamiento configurable (thinking on/off), con tokens de razonamiento reducidos aproximadamente un 49% respecto al base.
+- Comprensión de imagen y texto (pipeline image-text-to-text), con torre de visión integrada.
+- Generación de código: funciones Python verificadas contra tests y tareas de agente con tests ocultos.
+- Aritmética y razonamiento numérico, con y sin modo de razonamiento.
+- Llamadas a herramientas (tool calling / function calling), con 60/60 en la evaluación del autor.
+- Razonamiento multi-paso y tareas de agente de codificación.
+- Manejo de prompts largos (evaluado con código oculto en prompts de ~16K tokens).
+- Decodificación especulativa compatible con DFlash (el autor usa el drafter de RadixArk).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes autónomos en local sobre DGX Spark: el modelo está pensado para ejecutarse en un único nodo GB10 con SGLang y decodificación especulativa, lo que permite desplegar un agente con tool calling (60/60 en la eval) sin depender de la nube.
-- Automatización de código en pipelines: dado su rendimiento en funciones Python verificadas contra tests, puede integrarse en flujos de generación y validación de código donde la latencia importa.
-- Asistentes con contexto largo: la eval incluye prompts de ~16K tokens con código oculto, lo que lo hace adecuado para tareas de búsqueda y extracción sobre documentos extensos.
-- Razonamiento con coste controlado: el modo efficient-thinking reduce el número medio de tokens de razonamiento de 294 a 192, lo que abarata tareas de razonamiento aritmético en producción.
-- Procesamiento de imágenes y texto: al ser image-text-to-text, sirve para tareas de descripción, extracción o respuesta sobre capturas y documentos escaneados.
-- Prototipado e investigación de técnicas de merge: el checkpoint y su receta sirven como referencia reproducible para estudiar cómo afecta la sustitución selectiva de capas de atención al comportamiento de razonamiento.
-- Despliegue con múltiples usuarios concurrentes: el autor reporta throughput con 1, 2 y 4 usuarios simultáneos y `--max-running-requests 4`, útil para pequeños equipos internos.
+- Despliegue en un único DGX Spark: el modelo está requantizado para GB10 y se ejecuta en producción con SGLang y decodificación especulativa DFlash, con tiempos de primer token de 1,89 s a 8K y 7,3 s a 32K.
+- Asistente de código en producción: soporta tool calling (60/60) y generación de funciones Python verificadas contra tests (48/48), lo que permite integrarlo en pipelines de CI/CD para generación y validación de código.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con prompts largos (evaluado con ~16K tokens) y llamadas a herramientas para consultar sistemas externos.
+- Tareas de agente de codificación: el autor reporta un parser de rangos semver que pasó 58/58 comprobaciones y 92.000 casos aleatorios, incluyendo casos límite con números de más de 4.300 dígitos.
+- Evaluación de imágenes con texto: al ser un modelo image-text-to-text, puede usarse para descripción, extracción de información y preguntas sobre imágenes en flujos de trabajo con SGLang.
+- Razonamiento aritmético con coste reducido: el modo de razonamiento recorta los tokens de pensamiento (~150 tokens medios frente a 294 del base) manteniendo 59/60 en aritmética con razonamiento activado, adecuado para entornos con presupuesto de latencia ajustado.
+- Servicio multi-usuario: el autor reporta 694,6 tokens/s en código y 245,5 tokens/s en prosa con 4 usuarios concurrentes en un DGX Spark.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en una única DGX Spark, mismo servidor y solo cambiando el checkpoint. No son benchmarks estándar publicados de forma independiente.
+Resultados reportados por el autor en un único DGX Spark, con el mismo servidor y solo cambiando el checkpoint.
 
-| Prueba | Base (RadixArk NVFP4 + MXFP8) | Este modelo |
+Velocidad (tokens/s con 1 / 2 / 4 usuarios, sparkDash, media de 2 ejecuciones):
+
+| Carga | v2 | v3 (este modelo) |
 |---|---|---|
-| Velocidad código (tokens/s, 1/2/4 usuarios) | 249,5 / 426,4 / 658,0 | 256,9 / 444,2 / 659,6 |
-| Velocidad prosa (tokens/s, 1/2/4 usuarios) | 115,0 / 168,0 / 234,7 | 114,9 / 169,0 / 253,6 |
-| Tokens de razonamiento medios (10 problemas) | 294 | 192 (−35%) |
-| Aritmética sin thinking | 128/300 | 128/300 |
-| Aritmética con thinking | 57/60 | 59/60 |
-| Funciones Python contra tests | 48/48 | 48/48 |
-| Tool calls | 60/60 | 60/60 |
-| Código oculto en prompts ~16K | 20/20 | 19/20 |
-| Total eval (488 prompts) | 313 | 314 |
+| Código | 259,1 / 431,5 / 709,4 | 259,5 / 445,8 / 694,6 |
+| Prosa | 121,8 / 169,7 / 246,5 | 112,0 / 175,6 / 245,5 |
+| Tokens de draft aceptados por paso | 4,71 | 4,64 |
 
-El único fallo adicional (19/20) se atribuye a que el código correcto venía envuelto en negrita y el evaluador lo rechazó. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Longitud de razonamiento (media de tokens de razonamiento en 10 problemas, tres ejecuciones):
+
+| Métrica | Base | v1 | v2 | v3 (este modelo) |
+|---|---|---|---|---|
+| Tokens de razonamiento medios | 294 | 192 (−35%) | ~171 (−42%) | ~150 (−49%) |
+| Respuestas correctas | 10/10 | 10/10 | 29/30 | 29/30 |
+
+Evaluación calificada (488 prompts, semillas fijas, temperatura 0, corrección por código):
+
+| Conjunto | Base | v1 | v2 | v3 (este modelo) |
+|---|---|---|---|---|
+| Aritmética, sin razonamiento | 128/300 | 128/300 | 127/300 | 128/300 |
+| Aritmética, con razonamiento | 57/60 | 59/60 | 59/60 | 59/60 |
+| Funciones Python contra tests | 48/48 | 48/48 | 48/48 | 48/48 |
+| Llamadas a herramientas | 60/60 | 60/60 | 60/60 | 60/60 |
+| Código oculto en prompts de ~16K | 20/20 | 19/20 | 19/20 | 20/20 |
+| Total | 313 | 314 | 313 | 315 |
+
+El autor indica que los totales varían entre 305 y 318 en ejecuciones previas del mismo modelo, por lo que deben considerarse equivalentes dentro del ruido. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repo ocupa 45,1 GB; está diseñado para la memoria unificada de una DGX Spark (GB10), no para GPU discretas convencionales.
-- GPU recomendadas: NVIDIA DGX Spark (GB10) como objetivo principal. Para otras GPU Blackwell con soporte NVFP4 podría adaptarse, pero no está documentado.
-- GPU de consumo: no se indica compatibilidad con RTX 4090 u otras consumer; el formato NVFP4 y la librería SGLang con parches limitan el despliegue.
-- Opciones de despliegue: SGLang con los parches de la receta del autor, más el drafter RadixArk/Qwen4-35B-A3B-Dflash2 para decodificación especulativa. No se mencionan llama.cpp, Ollama ni TGI.
-- Throughput: hasta ~659,6 tokens/s en código con 4 usuarios concurrentes y ~253,6 tokens/s en prosa con 4 usuarios, según el autor.
-- Configuración: `--max-running-requests 4` en SGLang.
+- Hardware objetivo: un único NVIDIA DGX Spark (GB10), según el autor.
+- VRAM estimada: no disponible (el tamaño del repo es de 90,9 GB, pero no se infiere VRAM a partir de él).
+- GPU recomendadas: GB10 (DGX Spark); no se proporcionan recomendaciones para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: SGLang (librería declarada) con decodificación especulativa DFlash; el autor recomienda el drafter de RadixArk.
+- Latencia: tiempo de primer token de 1,89 s a 8K y 7,3 s a 32K.
+- Throughput: 259,5 / 445,8 / 694,6 tokens/s en código y 112,0 / 175,6 / 245,5 tokens/s en prosa con 1 / 2 / 4 usuarios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Lean-NVFP4 (este) | ~56,8 mil M | no disponible | NVFP4 + MXFP8 | Apache-2.0 | Merge de atención, orientado a DGX Spark |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | BF16 | Apache-2.0 | Modelo original de Qwen |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | no disponible | no disponible | NVFP4 | Apache-2.0 | Cuantización de referencia usada como base |
-| ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | BF16 | Apache-2.0 | Fine-tune con razonamiento más corto; origen de los tensores de atención |
+| sojufx/Qwen4-35B-A3B-Lean-NVFP4 (este) | No disponible | No disponible | 315/488 en eval del autor; ~150 tokens de razonamiento | Apache 2.0 | Hugging Face, 89 descargas |
+| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | 313/488 en eval del autor; 294 tokens de razonamiento | Apache 2.0 | Hugging Face |
+| ukisai/Swift-Qwen4-35B-A3B | No disponible | No disponible | Base del ajuste de atención; reducción de ~35% en razonamiento según el autor | Apache 2.0 (según merge) | Hugging Face |
+| nvidia/Qwen4-35B-A3B-NVFP4 | No disponible | No disponible | Error relativo medio de 8,14% frente a BF16 en expertos muestreados | Apache 2.0 (según merge) | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+No se dispone de datos de benchmarks estándar ni de parámetros verificados para una comparación más detallada.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado y experimental: es un merge de tres checkpoints, no un modelo entrenado de forma independiente; los resultados provienen de la eval propia del autor (488 prompts) y no de una evaluación externa.
-- Requiere infraestructura específica: SGLang con parches propios y el drafter Dflash2; no es un checkpoint plug-and-play en otros servidores.
-- Dependencia del formato NVFP4/MXFP8: fuera de hardware Blackwell (GB10) el soporte puede ser limitado o inexistente.
-- Comportamiento en agentes: si el cliente no reenvía el `reasoning_content` previo en cada turno, el modelo deja de razonar tras unos pasos; es un requisito de integración crítico.
-- Riesgo de alucinación: no se documenta ninguna mitigación específica; como todo modelo generativo, puede producir contenido incorrecto, especialmente en prompts largos.
-- Idiomas soportados: no disponible; no se puede garantizar calidad multilingüe.
-- Sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Licencia Apache-2.0 permite uso comercial, pero el autor remite a `LICENSE` y `NOTICE` del repo; conviene revisar los términos de los modelos base y del fine-tune Swift.
-- Sin datos de benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan comparación objetiva con otras familias.
+- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño del modelo a partir de él.
+- Los benchmarks presentados son evaluaciones propias del autor (488 prompts, 10 problemas de razonamiento), no benchmarks estándar de la comunidad.
+- El autor señala que los totales de la evaluación varían entre 305 y 318 en ejecuciones repetidas, por lo que las diferencias entre versiones son ruido.
+- El factor de 1,15× se eligió porque 1,30× empezaba a producir errores de razonamiento; no se garantiza que el equilibrio sea óptimo para otros dominios.
+- En la evaluación de razonamiento, v2 y v3 obtuvieron 29/30 frente a 10/10 del base; el autor verificó manualmente las respuestas y atribuye el fallo a un problema de formato del calificador, pero el dato debe tratarse con cautela.
+- La velocidad en prosa de un solo usuario fue inferior en v3 en todas las ejecuciones (111–113 tokens/s), con una diferencia real estimada entre 0 y 8% respecto a v2.
+- El autor probó cuatro drafters DFlash2; el de RadixArk fue el mejor en conjunto, y el de dymoo a bloque 16 era ~40% más rápido en código pero mucho más lento en prosa y a bloque 8 bajaba la evaluación 4–6 puntos.
+- No se dispone de información sobre sesgos, idiomas soportados ni restricciones adicionales de licencia más allá de Apache 2.0.
+- El modelo está optimizado para GB10; su comportamiento en otras GPU no está documentado.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/sojufx/Qwen4-35B-A3B-Lean-NVFP4
-- Receta de despliegue del autor: https://github.com/sojufx/Qwen4-35B-A3B-NVFP4-DGX-Spark-Recipe
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/sojufx/Qwen4-35B-A3B-Lean-NVFP4
+- Receta de despliegue: https://github.com/sojufx/Qwen4-35B-A3B-NVFP4-DGX-Spark-Recipe
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen4-35B-NVFP4
+- Fine-tune Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Cuantización NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Fine-tune Swift de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Drafter de decodificación especulativa: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

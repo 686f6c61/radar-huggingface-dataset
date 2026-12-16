@@ -2,93 +2,94 @@
 
 ## Resumen
 
-animalmind-cat-classifier es un modelo de clasificación de imágenes basado en la arquitectura Vision Transformer (ViT) y ajustado por el autor firstoff para identificar razas de gato dentro del ecosistema PeloNaRoupa. Con 85,8 millones de parámetros, se distribuye a través de Hugging Face con la librería transformers y pesos en formato safetensors, y está pensado para integrarse como un pipeline de image-classification de uso directo.
+AnimalMind cat classifier es un modelo de clasificacion de imagenes basado en Vision Transformer (ViT) desarrollado por el usuario firstoff, afinado para identificar razas de gato dentro del ecosistema PeloNaRoupa. Se publica en Hugging Face con el identificador `firstoff/animalmind-cat-classifier` y la libreria `transformers`, y resuelve una tarea acotada: clasificar imagenes de gatos entre las 12 razas presentes en el dataset Oxford-IIIT Pet.
 
-El modelo parte de un backbone ViT y se ha ajustado sobre el dataset Oxford-IIIT Pet, restringido a 12 razas felinas. Su relevancia actual es limitada: la propia model card advierte de que el modelo está en retreino y que la versión publicada corresponde a una única época de entrenamiento, con una precisión de validación medida del 17,08 % frente a un azar del 8,33 % en 12 clases. La precisión del 95,00 % que se había publicado anteriormente fue retirada por el autor al no estar respaldada por el registro de entrenamiento.
+El modelo cuenta con unos 85,8 millones de parametros, un tamano de repositorio de 8,6 GB y una licencia MIT permisiva. Su relevancia es limitada pero clara para proyectos de vision aplicada de nicho: ofrece un punto de partida ligero y reutilizable para tareas de clasificacion de razas felinas, con soporte directo mediante `pipeline("image-classification")`.
 
-Por tanto, nos encontramos ante un modelo experimental y no fiable para producción, cuyo interés es principalmente documental: ilustra los riesgos de publicar métricas no trazables y la importancia de separar conjuntos de validación y test. El autor anuncia un retreino con 40 épocas y evaluación sobre un conjunto de test separado, cuyos resultados se publicarán cuando estén disponibles.
+La model card advierte de que los pesos publicados corresponden a la version v1.0 de junio de 2026, entrenada sobre 12 razas de gato, y matiza las metricas publicadas anteriormente, que contenian errores de documentacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Vision Transformer (ViT) |
-| Parámetros totales | 85.807.884 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, sin contexto textual) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | portugués (etiqueta de idioma del repositorio; las etiquetas de clase son razas de gato) |
+| Parametros totales | 85.807.884 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | pt (etiqueta de idioma declarada; la tarea es de vision) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers, PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer (ViT) de 85,8 millones de parámetros, una arquitectura basada en atención sobre parches de imagen que sustituye las convoluciones por bloques de self-attention. Se ha ajustado (fine-tuning) sobre el dataset Oxford-IIIT Pet, limitado a 12 razas de gato, y se expone mediante la pipeline `image-classification` de transformers.
+El modelo emplea una arquitectura Vision Transformer (ViT) orientada a clasificacion de imagenes, con 85.807.884 parametros totales. Se ha afinado (fine-tuning) sobre el dataset Oxford-IIIT Pet, un conjunto publico de imagenes de mascotas con anotaciones de raza, restringido a 12 clases de gato.
 
-El entrenamiento documentado es muy limitado: la versión publicada corresponde a una sola época, con una precisión de validación del 17,08 % (azar en 12 clases: 8,33 %) y un ECE del 3,98 %. El autor reconoce inconsistencias en la calibración: la temperatura del fichero de métricas es 1,4852, mientras que la model card indica 1,5437 y el fichero usado por el Space asociado emplea 1,8345; las tres ejecuciones se unificarán en el retreino. No se documentan número de tokens de entrenamiento, composición del dataset más allá del nombre, ni fases de RLHF o DPO, que no aplican a un clasificador de imágenes. El siguiente paso anunciado es un retreino con 40 épocas y evaluación sobre un conjunto de test separado.
+La model card no detalla el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o regularizacion. Tampoco se documenta el uso de RLHF/DPO, algo esperable en un modelo de vision. Las metricas declaradas en la card son accuracy y ECE (expected calibration error), lo que indica que el autor presta atencion a la calibracion de las probabilidades, aunque los valores de ECE no se proporcionan.
+
+Un punto destacable es la transparencia del autor sobre la trazabilidad de los pesos: la card aclara que los valores de 17,08% y 95,00% publicados en versiones anteriores no correspondian a los pesos finalmente publicados, y que la metrica de validacion de referencia es 94,17% (junio de 2026). Un test en vivo con 10 imagenes publicas dio 7/10 aciertos, muestra demasiado pequena para extraer conclusiones.
 
 ## Capacidades
 
-- Clasificación de imágenes de gatos en 12 razas presentes en el dataset de entrenamiento.
-- Integración directa con la pipeline `image-classification` de transformers.
-- Inferencia sobre imágenes cargadas por URL o ruta local mediante la API de pipeline.
-- Capacidad multilingüe: no aplica; el modelo no procesa texto.
-- Tool calling / function calling: no soportado.
-- Razonamiento multi-paso o comportamiento de agente: no soportado.
-- Modo thinking, visión generativa, audio o vídeo: no disponible.
-- Calibración de probabilidades documentada (ECE del 3,98 %), aunque con inconsistencias entre ficheros de temperatura.
+- Clasificacion de imagenes de gatos en 12 razas del dataset Oxford-IIIT Pet.
+- Salida de probabilidades por clase mediante el pipeline de `image-classification` de `transformers`.
+- Integracion directa con PyTorch y safetensors.
+- Uso como componente dentro de aplicaciones mayores (por ejemplo, el ecosistema PeloNaRoupa).
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multimodales de texto.
+- No dispone de modo de razonamiento (thinking mode) ni de capacidades de audio.
 
 ## Casos de uso
 
-- Prototipado de clasificadores de razas felinas: útil para validar la integración de un pipeline de image-classification en una aplicación antes de sustituir el modelo por una versión entrenada de verdad; el coste de integración es bajo gracias a la API estándar de transformers.
-- Docencia y demostración de fine-tuning de ViT: sirve como ejemplo de ajuste sobre Oxford-IIIT Pet y de los problemas de publicar métricas sin trazabilidad, incluida la retirada de una precisión no respaldada.
-- Etiquetado asistido con revisión humana: dado el 17,08 % de precisión, solo tendría sentido como generador de sugerencias en un flujo con validación manual obligatoria, nunca como clasificador autónomo.
-- Pruebas de calibración y temperatura: el modelo permite experimentar con escalado de temperatura y medir ECE, aunque las tres temperaturas documentadas están desalineadas y deben unificarse.
-- Integración en el ecosistema PeloNaRoupa: la aplicación de destino podría usar el modelo como componente de demostración, siempre que se etiquete claramente como no fiable.
-- Investigación sobre evaluación de modelos: caso de estudio de cómo separar validación y test y de por qué una única época no es suficiente para un clasificador de 12 clases.
+- Clasificacion de razas en una app de mascotas: el modelo puede recibir la foto subida por el usuario y devolver la raza probable entre las 12 clases entrenadas, integrándose en el flujo de una aplicacion como PeloNaRoupa.
+- Etiquetado automatico de imagenes en un catalogo o base de datos: permite preclasificar fotos de gatos para organizar contenido antes de una revision humana.
+- Filtrado y moderacion de contenido: combinado con un detector previo de "es un gato", puede enrutar imagenes a la categoria correcta dentro de un pipeline de vision.
+- Prototipado rapido de modelos de vision: al cargarse con una linea de `pipeline`, sirve como linea base para comparar con otros clasificadores antes de invertir en entrenamiento propio.
+- Investigacion educativa en fine-tuning de ViT: su tamano moderado (85,8 M de parametros) y licencia MIT lo hacen util como ejemplo reproducible de ajuste sobre Oxford-IIIT Pet.
+- Componente de un sistema de recomendacion de productos para gatos: la raza estimada puede alimentar reglas de negocio (por ejemplo, recomendaciones de alimentacion o cuidado) con la advertencia de que no sustituye evaluacion veterinaria.
+- Analisis de imagenes en estudios de biologia o bienestar animal a pequena escala, siempre que se limite a las 12 razas cubiertas y se trate como estimacion, no como diagnostico.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Notas |
+| Metrica | Valor | Fuente |
 |---|---|---|
-| Precisión de validación | 17,08 % | 1 época; azar en 12 clases: 8,33 % |
-| ECE | 3,98 % | Calibración de probabilidades |
-| Temperatura (fichero de métricas) | 1,4852 | Inconsistente con la model card (1,5437) y con el Space (1,8345) |
-| Precisión de 95,00 % | retirada | No respaldada por el registro de entrenamiento |
+| Accuracy (validacion, junio 2026) | 94,17% | Model card |
+| ECE | no disponible | Model card (metrica declarada, sin valor) |
+| Test en vivo (10 imagenes publicas, 2026-12-11) | 7/10 | Model card |
 
-No se han publicado resultados de benchmarks estándar (ImageNet, Oxford-IIIT Pet completo) en la información disponible.
+No se han publicado resultados de benchmarks estandar (por ejemplo, ImageNet, MMLU o HumanEval) en la informacion disponible. Los valores de 17,08% y 95,00% que aparecieron en versiones previas de la card no corresponden a los pesos publicados, segun el propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp32 (85,8 M de parámetros), más el espacio de activaciones, que depende de la resolución de entrada; en la práctica, menos de 1 GB para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: pipeline de transformers, TorchServe, endpoints de Hugging Face (el repositorio está marcado como endpoints_compatible) y exportación a ONNX si se necesita optimización.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, la latencia debería ser de milisegundos en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 85,8 M de parametros en precision FP32 el modelo ronda los 340 MB de pesos, y en FP16 aproximadamente 170 MB, mas el overhead de activaciones y del pipeline.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente en la practica; modelos como RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta sobredimensionado para estas ultimas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1060 6 GB en adelante) e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: `transformers` con `pipeline("image-classification")`, exportacion a ONNX o TorchScript para servir con FastAPI/Triton; no se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| firstoff/animalmind-cat-classifier | 85,8 M | no aplica | Clasificación de 12 razas de gato | MIT | Hugging Face |
-| ViT-base (google/vit-base-patch16-224) | ~86 M | no aplica | Clasificación de imágenes genérica (ImageNet) | Apache 2.0 | Hugging Face |
-| ResNet-50 | ~25 M | no aplica | Clasificación de imágenes genérica | BSD-3 | Hugging Face / torchvision |
+| firstoff/animalmind-cat-classifier | 85,8 M | no aplica (vision) | Clasificacion de 12 razas de gato | MIT | Hugging Face |
+| ViT-base-patch16-224 (google) | ~86 M | no aplica (vision) | Clasificacion ImageNet (1000 clases) | Apache 2.0 | Hugging Face |
+| ResNet-50 (torchvision) | ~25,6 M | no aplica (vision) | Clasificacion ImageNet | BSD-3 | torchvision |
+| ConvNeXt-Tiny | ~28 M | no aplica (vision) | Clasificacion ImageNet | MIT | Hugging Face / torchvision |
 
-No se dispone de resultados de benchmarks comparativos publicados para este modelo frente a las alternativas, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+La comparativa es aproximada: los modelos genericos de vision no estan afinados para razas de gato y no son intercambiables directamente. El valor diferencial de animalmind-cat-classifier es su especializacion en 12 razas felinas y su licencia MIT, frente a modelos genericos con mas clases pero sin ajuste especifico. No se dispone de datos de rendimiento comparativos directos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está en retreino y el autor indica explícitamente que no debe usarse como fiable; la versión publicada proviene de una sola época.
-- Precisión de validación del 17,08 %, muy por debajo de lo necesario para uso real; la precisión del 95,00 % publicada anteriormente fue retirada.
-- Solo reconoce las 12 razas presentes en el dataset de entrenamiento; cualquier otra raza o imagen fuera de distribución producirá predicciones poco fiables.
-- Inconsistencias de calibración: tres valores de temperatura distintos en model card, fichero de métricas y Space.
-- Riesgo de alucinación de clase: al ser un clasificador, siempre devuelve una de las 12 etiquetas, incluso ante imágenes que no son gatos.
-- No sustituye la evaluación veterinaria profesional; los resultados son estimaciones, no diagnósticos médicos.
-- Licencia MIT: permite uso comercial, pero la falta de fiabilidad del modelo desaconseja su uso en producción sin un retreino y una evaluación rigurosa.
-- El tamaño del repositorio (8,6 GB) es desproporcionado para 85,8 M de parámetros, lo que sugiere artefactos de entrenamiento u otros ficheros incluidos; conviene revisar el contenido antes de descargarlo.
+- Solo reconoce las razas presentes en el dataset de entrenamiento (12 razas de gato de Oxford-IIIT Pet); cualquier otra raza o especie sera mal clasificada.
+- No sustituye evaluacion veterinaria profesional; los resultados son estimaciones y no diagnosticos medicos.
+- Riesgo de alucinacion en el sentido de asignar una clase con alta confianza a imagenes que no corresponden a ninguna de las 12 razas.
+- La model card reconoce inconsistencias historicas en las metricas publicadas (17,08% y 95,00% no respaldados); conviene tratar el 94,17% como valor de validacion del Trainer y no como garantia en produccion.
+- El test en vivo con 10 imagenes dio 7/10 aciertos, lo que sugiere que el rendimiento real puede ser inferior al de validacion; la muestra es demasiado pequena para concluir.
+- La etiqueta de idioma `pt` es informativa y no implica capacidades de procesamiento de lenguaje.
+- Licencia MIT: permite uso comercial, pero conviene revisar la procedencia del dataset Oxford-IIIT Pet y sus propios terminos.
+- No se documentan sesgos demograficos ni de otro tipo; al ser un modelo de vision de nicho, el riesgo principal es la confusion entre razas visualmente similares.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/firstoff/animalmind-cat-classifier
-- Aplicación PeloNaRoupa: https://pelonaroupa.app
-- Dataset Oxford-IIIT Pet: https://www.robots.ox.ac.uk/~vgg/data/pets/
+- Hugging Face: https://huggingface.co/firstoff/animalmind-cat-classifier
+- Aplicacion PeloNaRoupa: https://pelonaroupa.app
+- Dataset Oxford-IIIT Pet (referenciado en la card, sin enlace directo en la informacion disponible)

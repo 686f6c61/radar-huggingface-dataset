@@ -5,7 +5,7 @@
   "author": "magicsoftio",
   "url": "https://huggingface.co/magicsoftio/InModel-03-MLX-8bit",
   "created_at": "2026-12-15T18:54:38.000Z",
-  "updated_at": "2026-12-15T18:55:40.000Z",
+  "updated_at": "2026-12-15T19:11:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

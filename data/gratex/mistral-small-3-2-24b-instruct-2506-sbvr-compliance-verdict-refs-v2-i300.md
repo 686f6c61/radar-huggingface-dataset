@@ -2,56 +2,80 @@
 
 ## Resumen
 
-Este modelo es un fine-tune de Mistral-Small-3.2-24B-Instruct-2506 orientado a la evaluacion de reglas de cumplimiento expresadas en SBVR (Semantics of Business Vocabulary and Business Rules). Lo desarrolla el usuario gratex y resuelve un problema muy concreto: dado un contexto documental y una regla, el modelo debe emitir un veredicto entre PASSED, FAILED o UNRESOLVABLE, exigiendo prueba positiva para declarar un incumplimiento y derivando a UNRESOLVABLE cualquier evidencia ambigua, incompleta o con lenguaje hedged. Es relevante porque introduce una disciplina de "silencio no es incumplimiento" que reduce falsos positivos en auditoria automatizada.
+Este modelo es un ajuste fino (fine-tune) de Mistral-Small-3.2-24B-Instruct-2506, desarrollado por el usuario de Hugging Face gratex, especializado en la evaluación de reglas de cumplimiento expresadas en SBVR (Semantics of Business Vocabulary and Business Rules). El modelo resuelve un problema concreto de automatización del cumplimiento normativo: decidir si una regla se cumple (PASSED), se incumple (FAILED) o no puede resolverse con la evidencia disponible (UNRESOLVABLE), evitando el error típico de dar por válida una regla ante la ausencia de evidencia.
 
-El artefacto es un modelo fusionado (merged-hf) de 24.011.361.280 parametros, construido sobre la arquitectura Mistral3 (multimodal texto-imagen en el modelo base). Se distribuye como safetensors con licencia Apache 2.0 y un repositorio de 48 GB. No es un modelo de proposito general: es un especialista de dominio entrenado con LoRA sobre todas las proyecciones del language model y fusionado posteriormente.
+La arquitectura subyacente es la de Mistral-Small-3.2-24B-Instruct-2506, un transformer de 24.011.361.280 parámetros (aproximadamente 24B) con capacidades multimodales, sobre el que se ha aplicado un segundo ajuste fino partiendo de una versión v1 ya publicada. La relevancia actual radica en que introduce un patrón de razonamiento auditable: el modelo debe citar los documentos fuente y las citas textuales que sustentan su veredicto, lo que lo hace apto para flujos de cumplimiento donde la trazabilidad es un requisito.
 
-La version v2 es sucesora de un v1 ya publicado (sbvr-compliance-unresolvable-pattern-finetune-v1), que se uso como checkpoint de partida en lugar de partir del modelo fundacional. El entrenamiento se realizo sobre un corpus de 1.647 registros con referencias documentales reparadas (refs-v2). La model card reporta 91,4% de exactitud de veredicto en el test congelado de la campana.
+El checkpoint publica métricas de campaña (91,4% de precisión de veredicto y 0 referencias documentales alucinadas) y una evaluación HELM comparativa frente al modelo base, lo que permite evaluar el impacto del ajuste fino en capacidades generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mistral3 (modelo base multimodal texto-imagen), fine-tune con LoRA fusionado |
+| Arquitectura | transformer multimodal (Mistral3ForConditionalGeneration) |
 | Parametros totales | 24.011.361.280 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
-| Idiomas soportados | no disponibles (la model card no los declara; el corpus de entrenamiento es en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (merged-hf) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repo | 48,0 GB |
+| Modelo base | gratex/Mistral-Small-3.2-24B-Instruct-2506-sbvr-compliance-unresolvable-pattern-finetune-v1 |
+| Descargas | 42 |
+| Likes | 0 |
+| Region | eu |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Mistral-Small-3.2-24B-Instruct-2506, un transformer denso de 24B parametros de la familia Mistral3, que en su version original incorpora capacidades multimodales texto-imagen. Sobre ese checkpoint se aplico un fine-tune con LoRA dirigido a todas las proyecciones del language model (q/k/v/o y gate/up/down), con rango y alpha 64 y dropout 0,05, segun el alias interno `LR3e6_LR32_LA64_LD0.05`. Los adaptadores se fusionaron en los pesos finales, de ahi la etiqueta merged-hf. El checkpoint de partida no fue el modelo fundacional sino el v1 ya publicado, entrenado a su vez con LoRA attention-only r16/alpha16 durante 180 iteraciones y LR 5e-6 sobre un corpus previo de 600 registros de patrones unresolvable.
+El modelo parte de Mistral-Small-3.2-24B-Instruct-2506, un transformer multimodal de ~24B parámetros, y se obtiene mediante un ajuste fino en dos etapas: primero un LoRA sobre atención (r16/α16, 180 iteraciones, LR 5e-6) sobre un corpus de 600 registros de patrón "unresolvable", que se fusionó y publicó como v1; después, este segundo checkpoint se entrena partiendo del modelo v1 ya fusionado, con el alias interno `mistral-24b-merged-refs-v2-i300_LR3e6_LR32_LA64_LD0.05-hf` (LR 3e-6, rango 32, alpha 64, LoRA dropout 0,05). El artefacto publicado es un modelo fusionado en formato Hugging Face (merged-hf).
 
-El corpus de entrenamiento, `compliance-mixed-1647-refs-v2`, contiene 1.647 registros con estructura `{id, context, rule, status, reasoning}`. La revision refs-v2 ajusta las citas a subcadenas reales del texto fuente, corrige atribuciones y nombres de documentos y reetiqueta 13 conflictos materiales, logrando fidelidad de cita gold de 1.000 y cero documentos fantasma en el gold. El split de test de 163 registros permanecio congelado durante toda la campana. El prompt de sistema y el contrato de salida se inyectan en tiempo de ejecucion, no forman parte de los registros crudos. No se documenta en la informacion disponible el uso de RLHF o DPO; el entrenamiento parece ser supervisionado sobre el corpus descrito.
+El corpus de entrenamiento es `compliance-mixed-1647-refs-v2`, una revisión de 1.647 registros de cumplimiento con etiquetas PASSED/FAILED/UNRESOLVABLE. La revisión refs-v2 ajusta las citas a subcadenas reales de los documentos fuente, corrige atribuciones y nombres de documento y reetiqueta 13 conflictos materiales, logrando una fidelidad de cita del 1,000 en el gold y cero documentos fantasma. Los registros tienen el esquema `{id, context, rule, status, reasoning}`, con el prompt de sistema y el contrato de salida inyectados en tiempo de ejecución. El split de test de 163 registros permaneció congelado durante toda la campaña. No se indica en la información disponible si hubo RLHF, DPO u otras etapas de alineación adicionales.
 
 ## Capacidades
 
-- Clasificacion de reglas de cumplimiento en tres estados: PASSED, FAILED y UNRESOLVABLE, con criterio conservador (FAILED exige prueba positiva de violacion).
-- Razonamiento grounded: el modelo debe nombrar los documentos fuente en los que se apoya y citar los hechos decisivos de forma verbatim.
-- Manejo explicito de evidencia insuficiente, ambigua, conflictiva o con lenguaje hedged, derivando a UNRESOLVABLE en lugar de forzar un veredicto binario.
-- Cobertura de patrones de irresolubilidad: ambiguedad de unidades, prerrequisitos condicionales, evidencia conflictiva, datos cuantitativos insuficientes, identidad ausente, atributo especifico ausente, timing ausente, desajuste cualitativo/cuantitativo, ambiguedad de ordenacion y hedging.
-- Razonamiento multi-paso sobre contexto documental (la evaluacion domain con 1.432 items alcanza 88,55% global).
-- Capacidades generales del modelo base preservadas y ligeramente mejoradas en varias suites HELM (truthful_qa +4,8%, mmlu_pro quimica +4,2%, ingenieria +3,7%).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (no se documenta para este fine-tune).
-- Capacidades multimodales (vision): el modelo base las soporta, pero este fine-tune no las declara ni las evalua.
-- Capacidades multilingues: no disponibles; el corpus y la evaluacion son en ingles.
+- Evaluación de reglas de cumplimiento SBVR con tres estados de salida: PASSED, FAILED y UNRESOLVABLE.
+- Razonamiento con citas documentales: el modelo nombra los documentos fuente y cita textualmente los hechos decisivos.
+- Gestión explícita de evidencia insuficiente: FAILED exige prueba positiva de infracción; la ausencia de evidencia o la evidencia ambigua se envía a UNRESOLVABLE.
+- Capacidades generales heredadas del modelo base: generación de texto, razonamiento, matemáticas y conocimiento multidisciplinar (verificables en la tabla HELM).
+- Capacidades multimodales del modelo base (clase Mistral3ForConditionalGeneration); el uso multimodal específico no está documentado en la información disponible.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card no detalla idiomas.
 
 ## Casos de uso
 
-- Auditoria de cumplimiento normativo automatizada: el modelo recibe un contexto documental (politicas, contratos, registros) y una regla SBVR, y emite un veredicto con justificacion citada. Es adecuado porque su criterio conservador evita declarar incumplimientos sin prueba positiva, lo que reduce falsos positivos en auditoria.
-- Revision de expedientes KYC/AML: dado un conjunto de documentos de identidad y transacciones, evalua reglas como "el cliente debe tener identificacion vigente" y deriva a UNRESOLVABLE cuando falta un atributo o el timing no esta claro, en lugar de fallar automaticamente.
-- Verificacion de contratos y clausulas: comprueba si un contrato cumple reglas de negocio (plazos, condiciones, prerrequisitos) y cita la clausula concreta que decide el veredicto, lo que facilita la revision humana posterior.
-- Control de calidad documental en pipelines regulatorios: integrado como paso de validacion sobre lotes de documentos, marca los casos irresolubles para escalado humano y deja trazabilidad de las fuentes citadas.
-- Compliance en procesos de compras y proveedores: evalua si un proveedor cumple requisitos documentales (certificaciones, plazos, atributos especificos) y distingue entre incumplimiento probado y evidencia insuficiente.
-- Deteccion de evidencia conflictiva en expedientes: cuando dos documentos se contradicen, el modelo lo identifica y deriva a UNRESOLVABLE, util en due diligence y en resolucion de disputas internas.
-- Generacion de informes de cumplimiento con citas verificables: el modelo produce razonamientos que nombran documentos y citan hechos, lo que permite construir informes auditables con fidelidad de cita del 83,1% en el test de campana.
+- Auditoría de cumplimiento normativo automatizada: el modelo recibe el contexto documental y la regla SBVR y devuelve un veredicto con citas verificables, lo que permite a un auditor humano revisar la cadena de evidencia en lugar de confiar en una salida opaca.
+- Gestión de expedientes con evidencia incompleta: en flujos donde faltan documentos o datos (plazos, atributos, identidades), el modelo clasifica como UNRESOLVABLE en lugar de aprobar por silencio, reduciendo falsos positivos de cumplimiento.
+- Detección de conflictos documentales: ante evidencia contradictoria entre fuentes, el modelo devuelve UNRESOLVABLE con las citas en conflicto, útil en revisiones de contratos o expedientes regulatorios.
+- Generación de informes de cumplimiento trazables: el requisito de citar documentos y citas textuales permite producir borradores de informe con referencias listas para revisión legal.
+- Verificación de reglas con ambigüedad lingüística: patrones como "Uncertainty/Hedging Language" o "Ambiguity with OR Condition" se resuelven con un 95,56% y un 76,74% de acierto respectivamente, adecuados para triaje de reglas mal formuladas.
+- Evaluación de calidad de corpus de cumplimiento: el modelo puede usarse como juez para validar etiquetas de un conjunto de datos antes de entrenar otros sistemas, apoyándose en la evaluación de patrones de 1.432 ítems (88,55% global).
+- Integración en pipelines de revisión previa a publicación de documentos: con el formato safetensors y la licencia Apache 2.0, puede desplegarse en infraestructura propia para revisiones internas sin exposición de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados HELM comparando el modelo entrenado con el base (Mistral-Small-3.2-24B-Instruct-2506), ordenados por delta:
+Evaluación de campaña (test congelado): 91,4% de precisión de veredicto (92,6% frente al gold corregido), recall balanceado 90,8, fidelidad de cita 83,1% y cero referencias documentales alucinadas.
+
+Evaluación de patrones "unresolvable" (dominio, 1.432 ítems): 88,55% global (1.268/1.432).
+
+| Patron | Correctos | Total | % |
+|---|---|---|---|
+| Qualitative vs Quantitative Mismatch | 62 | 64 | 96,88% |
+| Ambiguity with OR Condition | 86 | 90 | 95,56% |
+| Insufficient Quantitative Data | 150 | 164 | 91,46% |
+| Sequence/Ordering Ambiguity | 115 | 126 | 91,27% |
+| Missing Specific Attribute | 120 | 134 | 89,55% |
+| Missing Action Completion | 161 | 181 | 88,95% |
+| Missing Timing | 231 | 263 | 87,83% |
+| Conditional Prerequisite Ambiguity | 77 | 88 | 87,50% |
+| Missing Content Completeness | 98 | 112 | 87,50% |
+| Ambiguous Units | 22 | 26 | 84,62% |
+| Conflicting Evidence | 88 | 107 | 82,24% |
+| Uncertainty/Hedging Language | 33 | 43 | 76,74% |
+| Missing Identity | 25 | 34 | 73,53% |
+| Overall | 1268 | 1432 | 88,55% |
+
+Evaluación HELM frente al modelo base (ordenada por delta):
 
 | Suite | Base | Entrenado | Delta | Cambio |
 |---|---|---|---|---|
@@ -75,64 +99,35 @@ Resultados HELM comparando el modelo entrenado con el base (Mistral-Small-3.2-24
 | boolq | 0,8690 | 0,8640 | -0,0050 | -0,6% |
 | mmlu_pro:law | 0,4300 | 0,4240 | -0,0060 | -1,4% |
 | mmlu_pro:philosophy | 0,5271 | 0,5190 | -0,0081 | -1,5% |
-| damaged_items_mc | no disponible | 1,0000 | no disponible | no disponible |
-
-Evaluacion de patrones unresolvable (dominio, 1.432 items): 88,55% global (1.268/1.432).
-
-| Patron | Correctos | Total | % |
-|---|---|---|---|
-| Ambiguity with OR Condition | 86 | 90 | 95,56% |
-| Ambiguous Units | 22 | 26 | 84,62% |
-| Conditional Prerequisite Ambiguity | 77 | 88 | 87,50% |
-| Conflicting Evidence | 88 | 107 | 82,24% |
-| Insufficient Quantitative Data | 150 | 164 | 91,46% |
-| Missing Action Completion | 161 | 181 | 88,95% |
-| Missing Content Completeness | 98 | 112 | 87,50% |
-| Missing Identity | 25 | 34 | 73,53% |
-| Missing Specific Attribute | 120 | 134 | 89,55% |
-| Missing Timing | 231 | 263 | 87,83% |
-| Qualitative vs Quantitative Mismatch | 62 | 64 | 96,88% |
-| Sequence/Ordering Ambiguity | 115 | 126 | 91,27% |
-| Uncertainty/Hedging Language | 33 | 43 | 76,74% |
-| Overall | 1.268 | 1.432 | 88,55% |
-
-En el test congelado de la campana el checkpoint alcanza 91,4% de exactitud de veredicto (92,6% frente al gold corregido), recall balanceado 90,8, fidelidad de cita 83,1% y cero referencias documentales alucinadas.
+| damaged_items_mc | — | 1,0000 | — | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16/fp16, los 24B parametros requieren aproximadamente 48 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se necesitan 50-60 GB para contexto moderado.
-- Cuantizacion: no se publican pesos cuantizados en el repositorio, pero al estar basado en Mistral-Small-3.2 puede cuantizarse a 8 bits (unos 24 GB) o 4 bits (unos 13-14 GB) con herramientas estandar, aunque este fine-tune no ha sido validado en esos formatos.
-- GPU recomendadas: A100 80 GB o H100 80 GB para bf16 sin cuantizar; 2x A100 40 GB o 2x RTX 4090 24 GB con tensor parallelism para bf16; una sola RTX 4090 24 GB solo con cuantizacion 4/8 bits.
-- Cabe en GPU consumer: si, en RTX 3090/4090 24 GB con cuantizacion 4 bits (no validado oficialmente para este fine-tune).
-- Opciones de despliegue: transformers con `Mistral3ForConditionalGeneration` (metodo documentado en la model card); vLLM, TGI, llama.cpp u Ollama no estan documentados para este artefacto concreto y requeririan conversion previa a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo de ~24B parámetros en safetensors, el repo ocupa 48,0 GB, por lo que la inferencia en fp16/bf16 requiere del orden de 48 GB de VRAM, y en cuantizaciones de 8 bits o 4 bits bajaría aproximadamente a 24 GB y 12-14 GB respectivamente (estimaciones, no datos publicados por el autor).
+- GPU recomendadas: no especificadas por el autor. Por tamaño, encajaría en A100 80GB, H100 80GB o configuraciones multi-GPU; en consumer, una RTX 4090 (24 GB) solo admitiría cuantización de 8 bits o inferior.
+- Opciones de despliegue: el autor solo documenta carga con `transformers` (`Mistral3ForConditionalGeneration` y `AutoTokenizer`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; la compatibilidad con ellos no está confirmada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (sbvr-compliance-verdict-refs-v2-i300) | 24B | no disponible | Veredictos SBVR PASSED/FAILED/UNRESOLVABLE con citas | Apache 2.0 | Hugging Face, 24 descargas |
-| mistralai/Mistral-Small-3.2-24B-Instruct-2506 (base) | 24B | no disponible | Proposito general, instruct, multimodal | Apache 2.0 | Hugging Face, ampliamente usado |
-| gratex/...-unresolvable-pattern-finetune-v1 (predecesor) | 24B | no disponible | Patrones unresolvable, sin refs-v2 | Apache 2.0 | Hugging Face |
-| Modelos de compliance genericos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este modelo (sbvr-compliance-verdict-refs-v2-i300) | 24,0B | no disponible | 91,4% veredicto en test de campaña; 88,55% en patrones unresolvable | Apache 2.0 | Hugging Face, 42 descargas |
+| Mistral-Small-3.2-24B-Instruct-2506 (base) | 24,0B | no disponible | Valores HELM base en la tabla anterior | Apache 2.0 | Hugging Face (mistralai) |
+| gratex/...sbvr-compliance-unresolvable-pattern-finetune-v1 | 24,0B | no disponible | No disponible en la información proporcionada | Apache 2.0 | Hugging Face |
 
-Frente al base, este fine-tune mejora truthful_qa (+4,8%) y varias materias de mmlu_pro, pero retrocede ligeramente en law (-1,4%) y philosophy (-1,5%), lo que sugiere una especializacion que no penaliza gravemente el rendimiento general. El predecesor v1 carecia de la revision refs-v2 con citas reparadas y de la evaluacion de fidelidad de cita documentada.
+No se dispone de datos de benchmarks de otros modelos de cumplimiento SBVR para una comparación más amplia.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el modelo esta entrenado para un contrato de salida concreto (veredicto mas razonamiento con citas); fuera de ese formato su comportamiento no esta garantizado.
-- Riesgo de alucinacion: aunque la model card reporta cero referencias documentales alucinadas en el test de campana, la fidelidad de cita es del 83,1%, por lo que aproximadamente una de cada seis citas puede no coincidir exactamente con el texto fuente. Requiere verificacion en produccion.
-- Sesgos conocidos: no documentados en la informacion disponible. El corpus es en ingles y de dominio de compliance, lo que puede introducir sesgos de dominio y de idioma.
-- Limitaciones de contexto e idioma: la longitud de contexto no se declara y los idiomas soportados no se especifican; el entrenamiento y la evaluacion son en ingles.
-- Rendimiento en derecho: mmlu_pro:law baja un 1,4% respecto al base (0,4240 frente a 0,4300), lo que aconseja cautela en tareas legales generales.
-- Patrones mas debiles: Missing Identity (73,53%) y Uncertainty/Hedging Language (76,74%) son los puntos de menor rendimiento en la evaluacion de irresolubilidad.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Mistral-Small-3.2 conviene revisar los terminos del modelo base y las obligaciones de atribucion.
-- Trazabilidad del linaje: el modelo parte del v1 publicado, no del fundacional, por lo que los sesgos y caracteristicas de v1 se heredan.
-- Adopcion muy baja: 24 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de terceros.
-- No se documentan pesos cuantizados ni integracion con vLLM, llama.cpp u Ollama; el despliegue en produccion requiere trabajo adicional de conversion y validacion.
+- Sesgos conocidos: no documentados por el autor; al ser un ajuste fino sobre Mistral-Small-3.2, hereda los sesgos del modelo base.
+- Riesgo de alucinación: el autor reporta cero referencias documentales alucinadas en el test de campaña y una fidelidad de cita del 83,1%, pero no hay garantía fuera de la distribución de entrenamiento; conviene validar las citas en producción.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en la información disponible; el corpus de entrenamiento es de 1.647 registros, un volumen pequeño que puede limitar la generalización a dominios o formatos de regla distintos.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribución y aviso de cambios.
+- Caveats para producción: el prompt de sistema y el contrato de salida se inyectan en tiempo de ejecución y no están incluidos en el repositorio según la model card; es necesario reproducirlos para obtener el comportamiento esperado. El modelo tiene 42 descargas y 0 likes, por lo que su validación externa es muy limitada. El rendimiento en patrones como "Missing Identity" (73,53%) y "Uncertainty/Hedging Language" (76,74%) es notablemente inferior a la media.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gratex/Mistral-Small-3.2-24B-Instruct-2506-sbvr-compliance-verdict-refs-v2-i300
-- Predecesor v1: https://huggingface.co/gratex/Mistral-Small-3.2-24B-Instruct-2506-sbvr-compliance-unresolvable-pattern-finetune-v1
-- Modelo base: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506
+- Modelo v1 (modelo base del fine-tune): https://huggingface.co/gratex/Mistral-Small-3.2-24B-Instruct-2506-sbvr-compliance-unresolvable-pattern-finetune-v1
+- Modelo fundacional: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506

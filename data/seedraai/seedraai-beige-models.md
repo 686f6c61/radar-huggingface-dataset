@@ -2,107 +2,93 @@
 
 ## Resumen
 
-SEEDRAAI Beige Models no es un modelo generativo único, sino una biblioteca de pesos empaquetada por el usuario SEEDRAAI para su uso con el conjunto de flujos de trabajo "SEEDRAAI Beige" en ComfyUI. El repositorio agrupa ficheros de terceros orientados a generación de imágenes, edición, generación de vídeo y reescalado (upscaling), organizados en carpetas que deben copiarse bajo `ComfyUI/models/`. Su función es servir de dependencia reproducible para dichos flujos, no de modelo entrenado por el autor del repo.
+SEEDRAAI/SEEDRAAI-Beige-Models no es un modelo individual, sino un repositorio agregador de ficheros de modelos para el paquete de workflows de ComfyUI denominado SEEDRAAI Beige. El autor, SEEDRAAI, recopila en un único lugar los pesos necesarios para sus flujos de generación de imagen y vídeo (modelos de difusión, text encoders, VAE, LoRAs, CLIP vision y modelos de interpolación de fotogramas), renombra algunos ficheros y los organiza en las carpetas exactas que ComfyUI espera. El propio autor declara que no reclama la autoría de los modelos: cada fichero conserva su licencia original y procede de terceros acreditados.
 
-El contenido es heterogéneo: incluye familias como Krea 2 Turbo, MOSS-Image, MiniMax H3 (y su variante Singularity), SeedVR2, SCAIL-2 y componentes de Wan 2.1 (VAE y codificador de texto UMT5). Cada familia conserva la autoría y licencia de su origen, y el repositorio incluye conversiones de Comfy-Org y adaptadores LoRA de distintos distribuidores. El tamaño del repositorio, 142,6 GB, refleja la acumulación de pesos en múltiples formatos y cuantizaciones.
+El repositorio tiene un tamaño de 183,0 GB y está etiquetado con `comfyui`, `image-generation`, `video-generation`, `lora` y `seedraai`. La licencia se declara como "mixed" (otra), dado que conviven pesos con licencias distintas. No se publican parámetros totales, longitud de contexto ni idiomas soportados, porque el contenido son pesos de modelos de difusión y sus componentes auxiliares, no un modelo de lenguaje con una ficha técnica unificada.
 
-Es relevante ahora porque simplifica el despliegue de pipelines multimodales de imagen y vídeo en ComfyUI, pero conviene tratarlo como un agregador: la evaluación técnica debe hacerse sobre cada modelo constituyente, no sobre el paquete en su conjunto. La información pública del repo no detalla arquitecturas, parámetros ni contextos de cada componente.
+Su relevancia es práctica: agrupa en un solo sitio los ficheros que exigen más de una docena de workflows (Lumen, Nocturne, Verdigris, Palimpsest, Visage, Drape, Selvedge, Parallax, Afterdark, Silvergrain, Axiom/Cadence/Contour/Filament/Kinetic/Volute, Chimera, Metamorph y Counterpart), evitando que el usuario tenga que perseguir veinte enlaces distintos. El repositorio se creó el 12 de noviembre de 2026 y se actualizó el 10 de diciembre de 2026, con 0 descargas y 2 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (agregado de múltiples familias: difusión para imagen/vídeo, VAE, codificadores de texto) |
-| Parámetros totales | no disponible (varía por fichero; el repo pesa 142,6 GB) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (agregado de modelos de difusion, text encoders, VAE y LoRAs para ComfyUI) |
+| Parametros totales | no disponible (depende de cada fichero incluido) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repo incluye conversiones y cuantizaciones de terceros, sin detallar) |
+| Tipos de cuantizacion | fp8 (scaled, e4m3fn), int8 (convrot), int8 GPTQ, w4a8, nvfp4 AWQ, bf16, fp16, fp32 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible a nivel de repo; licencias individuales por fichero (Krea 2 Community License, MiniMax H3 Community License, Apache-2.0, MIT) |
-| Formato de pesos | no disponible (ficheros para ComfyUI, presumiblemente safetensors y GGUF, sin confirmar) |
+| Licencia | mixed (other); cada fichero mantiene su licencia original |
+| Formato de pesos | safetensors (mayoria); tambien ficheros .pth de terceros referenciados fuera del repo |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta una arquitectura propia ni un proceso de entrenamiento. Se trata de una colección curada de pesos de terceros: modelos de difusión para generación y edición de imagen (Krea 2 Turbo, MOSS-Image), modelos de vídeo (MiniMax H3, SCAIL-2), un modelo de reescalado (SeedVR2-3B) y componentes auxiliares (VAE y codificador UMT5 de Wan 2.1). Las conversiones proceden mayoritariamente de Comfy-Org, y los adaptadores LoRA de distribuidores como WarmBloodAban, Alissonerdx, Danrisi, Pika-Labs, akatz-ai, fal y lightx2v.
+El repositorio no documenta una arquitectura propia ni un proceso de entrenamiento. Lo que contiene es un conjunto de artefactos de inferencia para ComfyUI, organizados por tipo: `diffusion_models/` (modelos de difusión como `krea2_turbo_fp8_scaled.safetensors`, `moss_image_base_int8_convrot.safetensors`, `seedvr2_ema_3b_fp8_e4m3fn.safetensors` y `Minimax-h3_Singularity_ref2va_v2_int8.safetensors`), `text_encoders/` (por ejemplo `qwen3vl_4b_fp8_scaled.safetensors`, `qwen3.5_9b_w4a8_gptq.safetensors` y `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`), `vae/` (`qwen_image_vae.safetensors`, `flux2-vae_small.safetensors`, `wan_2.1_vae.safetensors`, `minimax_h3_video_vae_int8_convrot.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, `ema_vae_fp16.safetensors`), `loras/` (adaptadores propios renombrados como `seedraai_snapshot_v2.safetensors`, `seedraai_dermis.safetensors`, `seedraai_vérité.safetensors`, `seedraai_muse.safetensors`, `seedraai_facesync_q2.safetensors`, `seedraai_facesync_k2.safetensors`, `seedraai_raw_v2.safetensors`) y `frame_interpolation/` (`rife_v4.26.safetensors`).
 
-No hay información sobre número de tokens de entrenamiento, composición del dataset, ni técnicas de alineación (RLHF/DPO) para los componentes. Cualquier innovación técnica (decodificación especulativa, atención lineal, etc.) debe consultarse en las model cards originales enlazadas en el README, no en este repositorio.
+No se aportan datos sobre número de tokens de entrenamiento, composición del dataset ni técnicas de ajuste como RLHF o DPO. Las únicas innovaciones técnicas observables son de despliegue: el uso de cuantizaciones mixtas (fp8 escalado, int8 con rotación de convolución, GPTQ w4a8, nvfp4 AWQ) para reducir huella de memoria en GPUs de consumo, y el empleo de LoRAs apilados sobre un modelo base para especializar estilos y tareas (edición de foto, intercambio de cabeza, try-on virtual, vistas de prenda, carrusel de poses, intercambio de personaje en vídeo).
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto mediante los flujos de Krea 2 Turbo y MOSS-Image.
-- Edición de imágenes, según la descripción del paquete de flujos.
-- Generación de vídeo con MiniMax H3 y SCAIL-2.
-- Reescalado de imagen y vídeo con SeedVR2-3B.
-- Intercambio de caras y personajes mediante LoRA (FaceSync, H3 Character Swap).
-- Estilización y realismo mediante LoRA (Muse, H3 Realism, H3 Flex Turbo, H3 Turbo).
-- Integración con ComfyUI como entorno de ejecución de los grafos de trabajo.
-- Tool calling, agentes, razonamiento multi-paso y capacidades multilingües: no disponible (no es un modelo de lenguaje).
+- Generación de imagen texto-a-imagen mediante los workflows Lumen, Nocturne (18+) y Verdigris, con modelos de difusión y LoRAs de estilo.
+- Edición de fotografía (workflow Palimpsest) apoyada en LoRAs de edición e identidad.
+- Intercambio de cabeza (Visage) y sustitución de personaje en vídeo (Metamorph, Counterpart).
+- Try-on virtual de prendas (Drape) y generación de vistas de prenda (Selvedge).
+- Carrusel de poses (Parallax, Afterdark 18+).
+- Escalado y mejora de imagen (Silvergrain) con SeedVR2 y VAE EMA.
+- Generación de vídeo referencia-a-vídeo (Chimera) con modelo Minimax H3, VAE de vídeo y de audio, e interpolación de fotogramas RIFE v4.26.
+- Creación de datasets de personaje (Axiom, Cadence, Contour, Filament, Kinetic, Volute) con LoRAs de raw, facesync y dermis.
+- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling ni agentes: el repositorio no contiene un modelo de lenguaje conversacional.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Producción de ilustraciones para contenido editorial: los flujos con Krea 2 Turbo y MOSS-Image permiten generar imágenes coherentes con un estilo definido, cargando los pesos desde `ComfyUI/models/` y encadenando el VAE y el codificador UMT5 de Wan 2.1.
-- Edición fotográfica asistida: el paquete incluye flujos de edición que combinan modelos de imagen con LoRA de realismo (H3 Realism) para retocar retratos manteniendo identidad y textura de piel.
-- Generación de clips para redes sociales: MiniMax H3 y SCAIL-2 permiten text-to-video y image-to-video en ComfyUI, con adaptadores Turbo para reducir pasos de muestreo.
-- Sustitución de personajes en vídeo: el LoRA H3 Character Swap y FaceSync facilitan el reemplazo de rostros en secuencias existentes, útil en prototipado de anuncios.
-- Restauración y reescalado de material audiovisual antiguo: SeedVR2-3B aplicado sobre fotogramas o vídeo de baja resolución para obtener versiones de mayor calidad antes de montaje.
-- Creación de assets para videojuegos: generación de texturas, concept art y sprites mediante los flujos de imagen, con variantes estilizadas vía LoRA Muse.
-- Reproducibilidad de pipelines: al fijar versiones de pesos y LoRA, el repositorio sirve como referencia para reconstruir entornos de inferencia en equipos distintos.
+- Generación de ilustraciones para producción editorial: el workflow Lumen combina `krea2_turbo_fp8_scaled` con el text encoder `qwen3vl_4b_fp8_scaled` y el LoRA `seedraai_snapshot_v2` para producir imágenes consistentes en estilo; el uso de fp8 escalado reduce la VRAM necesaria frente al modelo en bf16.
+- Edición fotográfica profesional: Palimpsest aplica `seedraai_vérité` sobre el mismo modelo base para retoques que preservan identidad; al reutilizar el mismo backbone que Lumen, permite alternar entre generación y edición sin recargar pesos.
+- Comercio electrónico y moda virtual: Drape y Selvedge permiten probar prendas sobre modelos y generar vistas adicionales de la prenda; el repositorio aporta los LoRAs de estilo y el VAE de Wan 2.1 para coherencia de detalle.
+- Creación de personajes consistentes para narrativa visual: los workflows Axiom, Cadence, Contour, Filament, Kinetic y Volute usan `seedraai_raw_v2` y `seedraai_facesync_k2` para construir datasets de personaje reutilizables en otras generaciones.
+- Producción de vídeo con referencia: Chimera emplea `Minimax-h3_Singularity_ref2va_v2_int8`, el text encoder `qwen3vl_32b_minimax_h3_nvfp4_awq` y RIFE v4.26 para generar clips a partir de una imagen de referencia, con VAE de audio y vídeo separados.
+- Sustitución de personaje en material audiovisual: Metamorph aplica `h3_character_swap_v1.5` sobre el mismo modelo base de vídeo para reemplazar la identidad del sujeto manteniendo movimiento y escena.
+- Restauración y reescalado de archivo fotográfico: Silvergrain usa `seedvr2_ema_3b_fp8_e4m3fn` y `ema_vae_fp16` para ampliar imágenes con detalle fino.
+- Prototipado de carruseles de pose para redes sociales: Parallax y Afterdark generan variaciones de pose a partir de una sola referencia usando `krea2_identity_edit_v2_r128` y los LoRAs de identidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada. Cada familia tiene requisitos propios; el repositorio de 142,6 GB no cabe íntegro en una GPU consumer.
-- GPU recomendadas: no disponible. Para modelos de vídeo de la escala de MiniMax H3 se requiere habitualmente hardware de datacenter (A100, H100), pero no se confirma en la información disponible.
-- Compatibilidad con GPU consumer: no confirmada; depende del componente concreto y de su cuantización.
-- Opciones de despliegue: ComfyUI es el entorno previsto. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de difusión).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma agregada. El repositorio pesa 183,0 GB, pero cada workflow carga solo un subconjunto. Los ficheros en fp8 o int8 reducen la huella frente a bf16; el text encoder `qwen3vl_32b_minimax_h3_nvfp4_awq` y el modelo de vídeo Minimax H3 int8 son los componentes más exigentes y, por su tamaño, apuntan a GPUs de 24 GB o superiores en configuraciones cuantizadas.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tipo de cuantizaciones (fp8 escalado, int8 convrot, nvfp4 AWQ) el conjunto está pensado para GPUs con soporte de fp8 e int8, como las series RTX 40/50, A100, H100 y L40S.
+- Cabe en GPU de consumo: los workflows de imagen con `krea2_turbo_fp8_scaled` y `qwen3vl_4b_fp8_scaled` son los candidatos más ligeros; los de vídeo con Minimax H3 y text encoder de 32B requieren GPUs de gama alta o cuantización agresiva.
+- Opciones de despliegue: ComfyUI (requisito del autor); los ficheros se colocan en `ComfyUI/models/` respetando la estructura de carpetas. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SEEDRAAI Beige Models | no disponible (agregado, 142,6 GB) | no disponible | no disponible | por fichero | Hugging Face, repo público |
-| Krea 2 Turbo (origen) | no disponible | no disponible | no disponible | Krea 2 Community License | Hugging Face |
-| MiniMax H3 (origen) | no disponible | no disponible | no disponible | MiniMax H3 Community License | Hugging Face |
-| SeedVR2-3B (origen) | 3B (según nombre) | no disponible | no disponible | no disponible | Hugging Face |
+| Aspecto | SEEDRAAI Beige Models | Repositorio oficial de ComfyUI (Comfy-Org) | Repositorio de un modelo base individual (p. ej. Krea2) |
+|---|---|---|---|
+| Tipo | Agregador de pesos para workflows | Agregador de pesos oficiales | Pesos de un único modelo |
+| Tamano | 183,0 GB | no disponible | no disponible |
+| Contenido | Difusión, text encoders, VAE, LoRAs, CLIP vision, interpolación | Difusión, text encoders, VAE | Un modelo y sus variantes |
+| Licencia | mixed (other) | según fichero | según modelo |
+| Mantenimiento | Autor comunitario (SEEDRAAI) | Organización oficial | Autor original del modelo |
+| Disponibilidad | Hugging Face, 0 descargas | Hugging Face | Hugging Face |
 
-La comparativa directa no es significativa porque el repositorio agrega varios modelos; para evaluar alternativas conviene comparar cada familia por separado con sus equivalentes (por ejemplo, otros modelos de vídeo o de upscaling).
+No se dispone de datos de benchmarks ni de parámetros comparables para establecer una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por SEEDRAAI: la calidad, sesgos y comportamiento dependen de cada modelo de origen.
-- Licencias heterogéneas: Krea 2 Community License y MiniMax H3 Community License imponen condiciones específicas; los componentes Apache-2.0 y MIT son más permisivos. Verificar cada fichero antes de uso comercial o redistribución.
-- El repositorio está "en construcción" según el README; los ficheros disponibles pueden cambiar sin aviso.
-- Riesgo de alucinación visual (artefactos, incoherencias anatómicas o temporales) inherente a los modelos generativos de imagen y vídeo.
-- No hay información sobre sesgos demográficos ni sobre el tratamiento de contenido sensible.
-- El tamaño de 142,6 GB dificulta la descarga y el almacenamiento; conviene descargar solo las carpetas necesarias.
-- No se documentan requisitos mínimos de hardware ni versiones de ComfyUI compatibles.
-- La fecha de creación del repo (2026-11-12) y la ausencia de descargas o likes no permiten validar su madurez ni su mantenimiento.
+- El repositorio no es un modelo entrenado por SEEDRAAI: el autor declara explícitamente que no reclama autoría y que cada fichero conserva su licencia original. La licencia "mixed" obliga a revisar fichero por fichero antes de uso comercial.
+- Varios workflows están marcados como 18+ (Nocturne, Afterdark), lo que implica restricciones de uso y de distribución según jurisdicción.
+- Algunos ficheros necesarios para los workflows no están en el repositorio y se referencian fuera (por ejemplo `4x_foolhardy_Remacri.pth`, `krea2_general_edit_v2_r128.safetensors`, `qwen_image_2.1_*`, `Krea2_TextFusion_Refusal_Reduction.safetensors`), por lo que la instalación no es autocontenida.
+- Los nombres de fichero han sido renombrados por el autor para sus workflows; esto puede dificultar la trazabilidad hacia el modelo original y la verificación de licencias.
+- No hay información sobre sesgos, alucinación, idiomas ni contexto, al no tratarse de un modelo de lenguaje.
+- El tamaño total de 183,0 GB exige espacio en disco considerable y descargas selectivas por workflow.
+- No se documentan requisitos mínimos de hardware ni tiempos de inferencia, lo que complica la planificación en producción.
+- La fecha de creación (noviembre de 2026) y la ausencia de descargas en el momento de la consulta indican un repositorio reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SEEDRAAI/SEEDRAAI-Beige-Models
-- Krea 2 Turbo: https://huggingface.co/krea/Krea-2-Turbo
-- Conversión Comfy-Org de Krea 2: https://huggingface.co/Comfy-Org/Krea-2
-- MOSS-Image Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Conversión Comfy-Org de MOSS-Image: https://huggingface.co/Comfy-Org/MOSS-Image
-- MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Conversión Comfy-Org de MiniMax H3: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Codificador Qwen3-VL-32B-Instruct-NVFP4 (cybermotaz): https://huggingface.co/cybermotaz/Qwen3-VL-32B-Instruct-NVFP4
-- MiniMax H3 Singularity (WarmBloodAban): https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
-- SeedVR2-3B: https://huggingface.co/ByteDance-Seed/SeedVR2-3B
-- Ficheros ComfyUI de SeedVR2 (numz): https://huggingface.co/numz/SeedVR2_comfyUI
-- SCAIL-2: https://huggingface.co/zai-org/SCAIL-2
-- Conversión Comfy-Org de SCAIL-2: https://huggingface.co/Comfy-Org/SCAIL-2
-- Wan 2.1 T2V 14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B
-- Repack ComfyUI de Wan 2.1: https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged
-- LoRA FaceSync: https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap
-- LoRA Muse: https://huggingface.co/Danrisi/nicegirls_v2_moss
-- LoRA H3 Flex Turbo: https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA
-- LoRA H3 Character Swap: https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA
-- LoRA H3 Realism: https://huggingface.co/fal/MiniMax-H3-Realism-People-LoRA
-- LoRA H3 Turbo: https://huggingface.co/lightx2v/Minimax-h3-Turbo
-- Licencia MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Workflows y nodos: https://seedraai.com/atlas/
+- Comunidad y ayuda (Discord): https://discord.gg/Wg8TpZSBeZ

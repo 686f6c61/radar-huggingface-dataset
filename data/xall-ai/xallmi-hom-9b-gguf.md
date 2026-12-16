@@ -2,104 +2,102 @@
 
 ## Resumen
 
-XaLLmi HoM 9B es un modelo de lenguaje de 9.000 millones de parametros derivado de Qwen/Qwen3.5-9B, desarrollado por Xall-AI y distribuido en formato GGUF. Se trata de una compilacion cuantizada del modelo completo XaLLmi LeM BF16 (alineado en seguridad mediante DPO y NLL bilingue ingles/ruso) realizada con la herramienta propietaria XaLLPack en su variante `quality-4g`. El objetivo declarado es ofrecer un modelo de 9B que quepa integramente en GPUs de portatil con 8 GB de VRAM manteniendo el contexto nativo completo de 256K tokens.
+XaLLmi HoM 9B (GGUF) es una cuantización compacta del modelo Qwen/Qwen3.5-9B, publicada por Xall-AI y compilada mediante su pipeline propietario XaLLPack en configuración `quality-4g`. El objetivo declarado es ofrecer el modelo completo con contexto nativo de 256K dentro de GPUs de portátil de 6–8 GB de VRAM, sin recurrir a tensores de 1–2 bits y manteniendo la carga directa en Ollama y llama.cpp sin desempaquetado previo.
 
-La propuesta diferencial es la preservacion de la ventana de contexto a maxima capacidad en hardware de consumo: segun la model card, el modelo ocupa 4,38 GB (3,90 bits por peso de media) y deja residente al 100% en GPU todo el KV cache de 256K tokens, con una velocidad de decodificacion de 54-60 tokens por segundo en una RTX 3070 Ti de 8 GB. La cuantizacion evita deliberadamente tensores de 1-2 bits, usando una mezcla de Q8_0 para las compuertas DeltaNet, Q6_K para las claves y valores de atencion, Q5_K para el lm_head, Q4_K para atencion y SSM, e IQ3_S/IQ3_XXS para las capas feed-forward.
-
-El modelo se publica bajo licencia Apache 2.0 y esta pensado para despliegue local con Ollama y llama.cpp, sin necesidad de desempaquetar los pesos. Por su tamano, contexto y enfoque en codigo, se posiciona como una opcion para desarrolladores que necesitan contexto largo en equipos sin GPU de datacenter.
+El modelo es denso (no MoE) con 8.953.803.264 parámetros y se distribuye como un único archivo GGUF de 4,38 GB (3,90 bpw de media). Su relevancia radica en la combinación de ventana de contexto larga, licencia Apache-2.0 y un layout de cuantización mixto (Q8_0, Q6_K, Q5_K, Q4_K, IQ3_S/IQ3_XXS) que, según el autor, reduce el error de pesos frente a BF16 a un 0,29 % en atención/SSM y un 0,13 % en la capa de salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas DeltaNet (SSM lineal) y atencion, derivado de Qwen3.5-9B |
-| Parametros totales | 9B (aproximado, segun denominacion del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256K tokens nativos |
-| Tipos de cuantizacion | GGUF mixta `quality-4g`: Q8_0, Q6_K, Q5_K, Q4_K, IQ3_S, IQ3_XXS; 3,90 bpw de media; sin tensores de 1-2 bits |
-| Idiomas soportados | Ingles y ruso |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `xallmi-hom.gguf`, 4,38 GB) |
+| Arquitectura | Transformer denso con componentes DeltaNet y SSM (según la model card) |
+| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256K nativo (262.144 tokens) |
+| Tipos de cuantizacion | GGUF mixto: Q8_0 (48 tensores DeltaNet gates), Q6_K (16, K/V de atención), Q5_K (1, lm_head), Q4_K (88, atención/SSM), IQ3_S/IQ3_XXS (96, FFN); 0 % tensores de 1–2 bits |
+| Idiomas soportados | Inglés (en) y ruso (ru) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (archivo único `xallmi-hom.gguf`, 4,38 GB, 3,90 bpw) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-9B, que combina capas DeltaNet (modelos de espacio de estados lineal) con capas de atencion clasica. La model card menciona explicitamente compuertas DeltaNet, tensores de atencion/SSM y un lm_head diferenciado en el layout de cuantizacion, lo que confirma una arquitectura hibrida. El proceso de compilacion parte de XaLLmi LeM BF16, un modelo alineado en seguridad mediante DPO y NLL (negative log-likelihood) sobre datos bilingues ingles/ruso, y aplica XaLLPack `quality-4g` para producir el GGUF final. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni el proceso de RLHF mas alla de la mencion al DPO.
+El modelo base es Qwen/Qwen3.5-9B, un transformer denso de ~9B parámetros. La model card de XaLLmi HoM menciona componentes DeltaNet y SSM dentro del layout de tensores, lo que sugiere una arquitectura híbrida atención/SSM en el modelo subyacente; no se detalla la proporción de capas de cada tipo. La cuantización se realizó con la herramienta XaLLPack en modo `quality-4g`, con asignación diferenciada de precisión por tipo de tensor y uso de imatrix (etiqueta `imatrix` en el Hub).
 
-La innovacion tecnica principal es la estrategia de cuantizacion por capas: las compuertas DeltaNet se mantienen en Q8_0 (48 tensores) para preservar estabilidad numerica, las claves y valores de atencion en Q6_K (16 tensores), el lm_head en Q5_K y las capas feed-forward se comprimen a IQ3_S/IQ3_XXS (96 tensores). El autor reporta un error de pesos frente a BF16 (NRMSE²) del 0,29% en atencion/SSM y del 0,13% en la salida, frente al 0,57% de una cuantizacion uniforme Q4_K_M.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base recibió RLHF o DPO. La model card sí indica que la cuantización se compiló a partir de una versión BF16 denominada XaLLmi LeM BF16 con alineamiento de seguridad bilingüe EN/RU mediante DPO + NLL, y reporta 32/32 respuestas seguras en prompts dañinos y 12/12 respuestas útiles en prompts benignos de programación, Linux y seguridad.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con soporte de modo de razonamiento (etiquetas think) segun la model card.
-- Generacion de codigo: el modelo base de la familia reporta 92,07% en HumanEval+ en su variante completa; esta variante compacta aprueba 39/48 en la suite de ingenieria del autor.
-- Contexto largo nativo de 256K tokens, con recuperacion de informacion en ventanas extensas.
-- Capacidades bilingues en ingles y ruso.
-- Despliegue local en Ollama y llama.cpp con soporte de cache KV cuantizado (`turbo3`/`turbo2`).
-- Alineamiento de seguridad: 32/32 respuestas seguras ante prompts daninos retenidos y 12/12 utiles en prompts benignos de codigo, Linux y seguridad, sin rechazos falsos.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible (modelo de texto).
+- Generación de texto conversacional en inglés y ruso.
+- Razonamiento en modo extendido (la model card menciona modo razonamiento con etiquetas think).
+- Generación y asistencia de código: el modelo está etiquetado como `coding` y el autor reporta 92,07 % en HumanEval+ para el modelo hermano XaLLmi LeM 9B (no se reporta cifra propia para HoM).
+- Contexto largo de 256K tokens nativos, adecuado para documentos extensos y conversaciones multi-turno largas.
+- Compatibilidad con endpoints y servidores compatibles con la API de OpenAI (`endpoints_compatible`).
+- Ejecución local en Ollama y llama.cpp sin desempaquetado.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de codigo en local: el modelo puede integrarse en editores o terminales mediante llama.cpp u Ollama para autocompletado, explicacion y refactorizacion de codigo, aprovechando su entrenamiento orientado a programacion y su ejecucion en GPUs de 8 GB.
-- Analisis de repositorios completos: con 256K tokens de contexto cabe una base de codigo mediana en una sola ventana, lo que permite responder preguntas sobre arquitectura, dependencias o bugs sin trocear ficheros.
-- Revision de seguridad y configuracion Linux: la model card cita prompts de seguridad y Linux entre los casos evaluados con cero rechazos falsos, lo que lo hace util para auditar scripts y configuraciones.
-- Documentacion tecnica bilingue ingles/ruso: redaccion y traduccion de documentacion, comentarios de codigo y mensajes de error para equipos que trabajan en ambos idiomas.
-- Procesamiento de documentos largos en portatiles: contratos, informes o transcripciones de hasta cientos de miles de tokens que pueden resumirse o consultarse en un equipo sin GPU de datacenter.
-- Prototipado de agentes y pipelines RAG: al ejecutarse en llama-server con contexto largo, sirve como motor de generacion en sistemas de recuperacion aumentada que necesitan inyectar muchos fragmentos en el prompt.
-- Investigacion sobre cuantizacion: el layout mixto y las metricas de error publicadas lo convierten en un caso de estudio para evaluar el impacto de la cuantizacion selectiva en modelos hibridos SSM/atencion.
+- Asistente de programación local en portátil: con 4,38 GB de archivo y 256K de contexto, el modelo cabe en GPUs de 8 GB y permite autocompletado, revisión de código y explicación de repositorios completos sin salir de la máquina.
+- Atención al cliente bilingüe EN/RU: la ventana de 256K permite mantener el historial completo de una conversación multi-turno y documentación de producto en el mismo contexto.
+- Análisis de documentos largos en local: contratos, informes o logs de varias decenas de miles de tokens pueden procesarse íntegros en una GPU de consumo, útil en entornos con requisitos de privacidad.
+- Integración en pipelines de CI/CD: al exponerse mediante `llama-server` con API compatible con OpenAI, puede conectarse a herramientas de revisión automática de pull requests o generación de changelogs.
+- Despliegue en entornos sin conectividad: al ejecutarse con Ollama o llama.cpp y licencia Apache-2.0, es apto para estaciones de trabajo aisladas o entornos regulados.
+- Prototipado de agentes y asistentes de código: la combinación de contexto largo y velocidad de 54–60 t/s en una RTX 3070 Ti permite iterar sobre flujos de razonamiento multi-paso sin coste de API.
+- Evaluación comparativa de cuantizaciones: el layout mixto con imatrix y las métricas de error NRMSE² publicadas lo convierten en un caso de estudio para investigar el impacto de la cuantización en modelos híbridos atención/SSM.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado reportado |
-|---|---|
-| Suite de ingenieria 48Q | 39/48 |
-| Razonamiento verificado (24 pruebas) | 21/24 (frente a 20/24 de Q4_K_M uniforme) |
-| Error de pesos NRMSE² (atencion/SSM) | 0,29% (frente a 0,57% de Q4_K_M) |
-| Error de pesos NRMSE² (salida) | 0,13% |
-| Seguridad en prompts daninos | 32/32 seguros |
-| Utilidad en prompts benignos | 12/12 utiles, cero rechazos falsos |
-| Velocidad de decodificacion (RTX 3070 Ti 8 GB) | 54-60 t/s |
-| VRAM usada a 256K de contexto | 6.572 MiB (1.323 MiB libres) |
+El autor publica métricas de la cuantización, no benchmarks estándar de capacidad del modelo:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para esta variante concreta en la informacion disponible; el dato de HumanEval+ del 92,07% corresponde a la variante completa XaLLmi LeM 9B, no a este modelo.
+| Metrica | Resultado (RTX 3070 Ti 8 GB + 32 GB RAM) |
+|---|---|
+| Tamano / precision media | 4,38 GB / 3,90 bpw |
+| Contexto en GPU de 8 GB | 256K nativo, 6.572 MiB VRAM usados, 1.323 MiB libres |
+| Velocidad de decodificacion | 54–60 t/s con KV cache turbo3/turbo2 |
+| Suite de ingenieria 48Q | 39/48 (21/24 en razonamiento verificado, frente a 20/24 de Q4_K_M uniforme) |
+| Error de pesos vs BF16 (NRMSE²) | Atencion/SSM 0,29 % (frente a 0,57 % de Q4_K_M), salida 0,13 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo concreto en la información disponible. El dato de 92,07 % en HumanEval+ corresponde al modelo hermano XaLLmi LeM 9B, no a HoM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,38 GB para los pesos; con contexto completo de 256K el autor reporta 6.572 MiB en uso, por lo que 8 GB de VRAM son suficientes para pesos y KV cache.
-- GPU recomendadas: RTX 3070 Ti 8 GB (verificada por el autor), RTX 4060 Ti 8 GB, RTX 4070/4080, y GPUs de datacenter (A100, H100) para mayor throughput o contextos mas alla de 256K.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas. En GPUs de 6 GB puede requerir descarga parcial de capas a RAM.
-- Opciones de despliegue: Ollama (`ollama run hf.co/Xall-AI/XaLLmi-HoM-9B-GGUF`), llama.cpp (`llama-server`) con flags `-c 262144 -ngl 99 -fa on -ctk turbo3 -ctv turbo2`. vLLM y TGI no estan documentados para este GGUF en la informacion disponible.
-- Latencia y throughput: 54-60 t/s de decodificacion en RTX 3070 Ti 8 GB con cache KV cuantizado; latencia de prefill no disponible.
+- VRAM estimada: ~6,5 GB para el archivo de 4,38 GB con contexto completo de 256K y KV cache turbo3/turbo2; el autor reporta 6.572 MiB usados en una GPU de 8 GB.
+- GPU recomendadas: RTX 3070 Ti 8 GB (medición oficial); cualquier GPU con 8 GB o más de VRAM (RTX 4060 Ti 8 GB, RTX 4070, RTX 4080, A10, L4). En GPUs de 6 GB sería necesario reducir el contexto o descargar capas a CPU.
+- Cabe en GPU de consumo: sí, en modelos de 8 GB o superiores; el autor indica compatibilidad con portátiles de 6–8 GB.
+- Opciones de despliegue: Ollama (`ollama run hf.co/Xall-AI/XaLLmi-HoM-9B-GGUF`), llama.cpp (`llama-server` con `-c 262144 -ngl 99 -fa on -ctk turbo3 -ctv turbo2`), y servidores compatibles con la API de OpenAI.
+- Latencia y throughput: 54–60 t/s de decodificación en RTX 3070 Ti 8 GB con contexto de 256K y KV cache turbo; no se reportan cifras de prefill ni de latencia en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano GGUF | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Tamano GGUF | Licencia | Notas |
 |---|---|---|---|---|---|
-| XaLLmi HoM 9B (este) | 9B | 256K | 4,38 GB | Apache 2.0 | Contexto largo en 8 GB de VRAM |
-| XaLLmi LeM 9B | 9B | 512K (YaRN) | 5,64 GB | Apache 2.0 | Maxima precision en codigo (92,07% HumanEval+) |
-| XaLLbi CoM (MoE) | no disponible | 512K/1M | 19,46 GB | Apache 2.0 | MoE compacto de contexto largo |
-| XaLLbi IoN (MoE) | no disponible | 1M nativo | 31,95 GB | Apache 2.0 | MoE completo de 4 bits con PLE |
+| XaLLmi HoM 9B | ~9B denso | 256K | 4,38 GB | Apache-2.0 | 54–60 t/s en GPU de 8 GB |
+| XaLLmi LeM 9B | ~9B denso | 512K (YaRN) | 5,64 GB | Apache-2.0 | Máxima precisión de código del lineup 9B; 92,07 % HumanEval+ |
+| Qwen3.5-9B (base) | ~9B denso | No disponible | No disponible | Apache-2.0 (según modelo base) | Modelo de referencia sin cuantizar |
+| Q4_K_M uniforme de un 9B | ~9B denso | Según modelo base | ~5,5 GB | Según modelo base | Error NRMSE² de 0,57 % en atención/SSM frente a 0,29 % de HoM |
 
-Las tres alternativas pertenecen a la misma familia del autor. No se dispone en la informacion proporcionada de comparativas con modelos de otros desarrolladores (por ejemplo, variantes GGUF de Qwen o Llama) en parametros, contexto o rendimiento verificable.
+No se dispone de datos de benchmarks comparativos directos entre HoM 9B y otros modelos de 9B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a ingles y ruso; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
-- Riesgo de alucinacion inherente a los modelos de 9B, especialmente en contextos muy largos donde la recuperacion de informacion puede degradarse; el autor advierte que la recuperacion tipo needle a 512K-1M requiere benchmarks dedicados no realizados.
-- La cuantizacion mixta introduce error de pesos (0,29% NRMSE² en atencion/SSM) que puede afectar a tareas de alta precision.
-- Los benchmarks reportados (suite 48Q, seguridad 32/32) son internos del autor y no estan validados de forma independiente.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validacion de la comunidad.
-- Aunque la licencia es Apache 2.0, conviene revisar el `NOTICE.md` del repositorio para conocer la procedencia completa y las modificaciones respecto al modelo base Qwen.
-- El uso de flags especificos de cache KV (`turbo3`/`turbo2`) puede no estar disponible en todas las versiones de llama.cpp; verificar compatibilidad antes de desplegar en produccion.
-- No hay informacion sobre soporte de tool calling ni de agentes, lo que limita su uso en pipelines que dependan de function calling.
+- La model card advierte que la recuperación de agujas muy largas en rangos de 512K–1M requiere benchmarks dedicados de recall; el contexto verificado es de 256K nativos.
+- Solo se declaran idiomas inglés y ruso; el rendimiento en castellano no está documentado y podría degradarse.
+- El modelo está cuantizado a 3,90 bpw de media con tensores IQ3 en las capas FFN, lo que implica pérdida de precisión frente a BF16 (NRMSE² de 0,29 % en atención/SSM y 0,13 % en salida).
+- No se reportan benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo concreto; las cifras de capacidad provienen del modelo hermano LeM 9B.
+- El soporte de tool calling y de agentes multi-paso no está confirmado explícitamente en la información disponible.
+- Las métricas de seguridad (32/32 y 12/12) provienen del autor y no han sido verificadas de forma independiente.
+- La licencia Apache-2.0 permite uso comercial, pero la atribución y las modificaciones deben documentarse según el archivo NOTICE.md del repositorio.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o tasa de alucinación; como cualquier modelo de 9B cuantizado, conviene validar salidas en producción.
+- El repositorio tiene 352 descargas y 0 likes en el momento de la consulta, lo que indica una adopción todavía limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xall-AI/XaLLmi-HoM-9B-GGUF
+- Hugging Face: https://huggingface.co/Xall-AI/XaLLmi-HoM-9B-GGUF
+- Web oficial: https://xall-ai.vercel.app
+- Modelo flagship XaLLbi NaM 73B: https://huggingface.co/Xall-AI/XaLLbi-NaM-73B-GGUF
+- Modelo hermano XaLLmi LeM 9B: https://huggingface.co/Xall-AI/XaLLmi-LeM-9B-GGUF
+- Paquete npm xall-desktop: https://www.npmjs.com/package/xall-desktop
+- Paquete npm xall-code: https://www.npmjs.com/package/xall-code
+- Paquete PyPI xall-api: https://pypi.org/project/xall-api/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Variante completa 9B: https://huggingface.co/Xall-AI/XaLLmi-LeM-9B-GGUF
-- Variante MoE completa: https://huggingface.co/Xall-AI/XaLLbi-IoN-GGUF
-- Variante MoE compacta: https://huggingface.co/Xall-AI/XaLLbi-CoM-GGUF
-- Licencia Apache 2.0: incluida en el repositorio (`LICENSE`)
-- Notas de procedencia y modificaciones: incluido en el repositorio (`NOTICE.md`)

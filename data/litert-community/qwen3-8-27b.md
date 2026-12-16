@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-27B es un modelo de lenguaje denso de 27B parámetros desarrollado por Alibaba (familia Qwen), construido sobre la base arquitectónica de Qwen3.5. Se trata de un modelo nativo visión-lenguaje con control flexible de modo "thinking", presentado por el autor como la generación más capaz de la familia de modelos abiertos Qwen hasta la fecha. El repositorio analizado aquí no es el checkpoint original, sino una conversión comunitaria al formato `.litertlm` para el runtime LiteRT-LM de Google, orientada a ejecución on-device y en máquinas de clase desktop.
+Qwen3.8-27B es un modelo denso de 27.000 millones de parametros desarrollado por Qwen (Alibaba) como parte de la generacion Qwen3.8, construida sobre la base arquitectonica de Qwen3.5. Se presenta como un modelo nativo de vision-lenguaje con control flexible del modo de razonamiento (thinking), orientado a despliegue en entornos con recursos contenidos. La arquitectura es hibrida: combina capas de atencion lineal GatedDeltaNet con capas de atencion completa, lo que reduce drasticamente el coste de cache KV en contextos largos.
 
-La conversión, mantenida por el colectivo `litert-community`, exporta únicamente el decodificador de texto (26,9B parámetros); la entrada de imagen/vídeo y la cabeza de predicción multi-token no están incluidas en el export. Esto convierte al modelo en un generador de texto puro dentro del ecosistema LiteRT, pero conserva la arquitectura híbrida original de Qwen3.5, que combina capas de atención lineal GatedDeltaNet con capas de atención completa.
+El repositorio analizado, `litert-community/Qwen3.8-27B`, es una conversion comunitaria del checkpoint original al formato LiteRT-LM (`.litertlm`) para el runtime LiteRT-LM de Google, orientado a ejecucion on-device y en equipos de escritorio. Contiene unicamente el decodificador de texto (26.900 millones de parametros): no se exportan la entrada de imagen/video ni la cabeza de prediccion multi-token. El archivo recomendado, `Qwen3.8-27B_wi4b32_32k.litertlm`, ocupa 15,17 GB con cuantizacion INT4 por bloques de 32 y ventana de contexto dinamica de 32.768 tokens.
 
-La relevancia actual radica en su formato: un modelo de 27B cuantizado a INT4 con contexto dinámico de 32K que corre en GPU de Apple Silicon y CPU Linux mediante LiteRT-LM, con velocidades reportadas de ~940–970 tok/s en prefill y ~33–34 tok/s en decode sobre Metal en un Apple M5 Max. Es, por tanto, una pieza clave para despliegues locales de modelos de gran tamaño en hardware de consumo profesional.
+Su relevancia actual radica en que demuestra que un modelo de 27B con arquitectura hibrida de atencion lineal puede ejecutarse en GPU de consumo (Apple Silicon, WebGPU) con velocidades de decodificacion de 33-34 tok/s en Metal, manteniendo capacidades de razonamiento, tool calling y contexto de 32K.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 64 capas en 16 grupos de 3 capas GatedDeltaNet (atención lineal) + 1 capa de atención completa con puerta; FFN denso en cada capa |
-| Parámetros totales | 26,9B (solo decodificador de texto exportado); modelo base Qwen3.8-27B |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens dinámicos (archivo `wi4b32_32k`); 4.096 tokens en archivos antiguos |
-| Tipos de cuantización | INT4 blockwise-32 simétrico (`dynamic_wi4b32_afp32`); INT4 blockwise-128 min-max + INT8 en lm_head/embedding + FP32 en proyecciones GatedDeltaNet (archivo mixed_int4) |
+| Arquitectura | Transformer hibrido: 64 capas en 16 grupos de 3 capas GatedDeltaNet (atencion lineal) + 1 capa de atencion completa con compuerta, cada una con FFN densa |
+| Parametros totales | 26.900 millones (solo decodificador de texto exportado; el modelo base Qwen3.8-27B es multimodal) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens dinamicos en `Qwen3.8-27B_wi4b32_32k.litertlm`; 4.096 tokens en los archivos anteriores |
+| Tipos de cuantizacion | INT4 simetrico blockwise-32 (`dynamic_wi4b32_afp32`) en el archivo recomendado; INT4 blockwise-128 (min-max) con INT8 en lm_head y embedding en los archivos mixed_int4 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); no se distribuyen safetensors ni GGUF en este repo |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
-Detalles arquitectónicos adicionales: hidden size 5120, FFN de 17.408, 24 cabezas de atención con 4 KV heads de 256 dimensiones (rotary position en 64 de las 256 dimensiones), atención lineal con 16 cabezas query/key y 48 cabezas value de 128 dimensiones, vocabulario de 248.320 tokens con embeddings no atados (untied).
+Detalles arquitectonicos adicionales: hidden size 5120, tamano de FFN 17.408, 24 cabezas de atencion con 4 cabezas KV de 256 dimensiones (rotary position en 64 de las 256 dimensiones), atencion lineal con 16 cabezas query/key y 48 cabezas value de 128, vocabulario de 248.320 tokens con embeddings no atados.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la híbrida de Qwen3.5 a escala 27B: 16 grupos de cuatro capas, donde tres son GatedDeltaNet (atención lineal con estado recurrente de tamaño constante) y una es atención completa con puerta. Solo las 16 capas de atención completa mantienen una caché KV creciente (hasta 32.768 tokens en el export `wi4b32_32k`); las 48 capas lineales portan un estado convolucional y recurrente de tamaño fijo, lo que reduce drásticamente el coste de memoria de contexto largo frente a un transformer denso equivalente.
+La arquitectura sigue el diseno hibrido de Qwen3.5 a escala 27B. De las 64 capas, 48 son capas de atencion lineal GatedDeltaNet que mantienen un estado recurrente y de convolucion de tamano constante, mientras que solo las 16 capas de atencion completa conservan una cache KV creciente. Esta proporcion 3:1 permite manejar contextos de 32.768 tokens con un coste de memoria muy inferior al de un transformer denso equivalente. Cada capa incorpora una FFN densa.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF/DPO en el modelo base Qwen3.8-27B. El export a LiteRT-LM se realizó con el Converter V2 de `litert-torch`, con composites completos de GPU, embedder y pesos externalizados, y grafos `prefill_128`, `prefill_1024` y `decode`. La innovación técnica destacable del export es la combinación de cuantización INT4 blockwise-32 con contexto dinámico de 32K y soporte simultáneo de thinking y tool calling en el runtime LiteRT-LM ≥ 0.20.0.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El modelo base Qwen3.8-27B es multimodal (entiende imagenes y videos) y dispone de una cabeza de prediccion multi-token, pero ninguna de estas dos capacidades se incluye en la conversion LiteRT-LM. La cuantizacion emplea pesos INT4 simetricos por bloques de 32 con activaciones FP32 y composites completos de GPU, con embedder y pesos externalizados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" activable y desactivable (el archivo `wi4b32_32k` habilita ambos; los archivos mixed_int4 solo soportan thinking off).
-- Tool calling / function calling estructurado, con `tool_call_config` y `supports_function_calling: true` en los metadatos del modelo (verificado con 3/3 prompts en LiteRT-LM 0.19.0 sobre CPU de Mac).
-- Razonamiento multi-paso y uso como agente, gracias al contexto de 32K y al soporte de llamadas a herramientas.
-- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base Qwen suele ser multilingüe, pero no se confirma aquí).
-- Capacidades de visión y vídeo: presentes en el modelo base Qwen3.8-27B, pero **no exportadas** en este repositorio (solo decodificador de texto).
-- Recuperación de información en contexto largo (needle retrieval verificado con 2.7K tokens en Apple Silicon GPU).
-- Conversación multi-turno.
+- Generacion de texto autoregresiva con decodificacion especulativa no confirmada; prefill y decode optimizados para GPU.
+- Razonamiento con modo thinking activable y desactivable (el archivo recomendado habilita thinking y tool calling; los archivos mixed_int4 solo soportan thinking desactivado).
+- Tool calling y function calling estructurado (`supports_function_calling: true` en los metadatos `qwen3_5`).
+- Razonamiento multi-paso y uso en agentes, con contexto de hasta 32K tokens.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision y video: el modelo base los soporta, pero no estan exportados en esta conversion.
+- Recuperacion de aguja en pajar verificada con 2.700 tokens en Apple Silicon.
 
 ## Casos de uso
 
-- **Asistente local en portátil o estación de trabajo Apple Silicon**: el archivo `wi4b32_32k` corre en GPU Metal con ~33–34 tok/s de decode, lo que permite un asistente conversacional interactivo sin conexión a la nube, con contexto de hasta 32K tokens para conversaciones largas o documentos extensos.
-- **Atención al cliente automatizada con contexto largo**: los 32.768 tokens de ventana dinámica permiten mantener historiales multi-turno extensos y adjuntar documentación de producto, con tool calling para consultar sistemas internos (estado de pedidos, CRM) mediante function calling estructurado.
-- **Agentes de automatización de tareas**: el soporte de tool calling y razonamiento multi-paso permite construir agentes que encadenen llamadas a APIs, consultas a bases de datos y acciones sobre ficheros, ejecutándose íntegramente en local para cumplir requisitos de privacidad.
-- **Procesamiento de documentos en el borde (edge)**: resumen, extracción de entidades y Q&A sobre contratos o informes de hasta decenas de miles de tokens, desplegado en equipos de sobremesa sin GPU dedicada de datacenter (verificado en CPU Linux con `--cache disk`).
-- **Generación de código en entornos air-gapped**: al ejecutarse con LiteRT-LM en local, puede integrarse en estaciones de desarrollo sin acceso a internet para autocompletado, explicación de código y generación de tests, manteniendo el código fuente dentro del perímetro de la organización.
-- **Prototipado e investigación en runtime LiteRT-LM**: sirve como banco de pruebas para medir latencia y throughput de modelos de 27B cuantizados en hardware de consumo, con métricas publicadas (prefill ~940–970 tok/s, decode ~33–34 tok/s en M5 Max; ~293 / 29,7 tok/s en WebGPU) que permiten comparar backends Metal frente a WebGPU.
-- **Despliegue en dispositivos con recursos limitados de memoria**: el peso de 15,17 GB en INT4 permite cargar el modelo en equipos con 24–32 GB de memoria unificada, algo inviable con el checkpoint en FP16/BF16.
+- Asistentes locales en equipos de escritorio: el modelo se ejecuta en GPU de Apple Silicon o via WebGPU con 15,17 GB de pesos, permitiendo un asistente de texto privado sin conexion con contexto de 32K tokens para conversaciones largas y documentos extensos.
+- Automatizacion de agentes con tool calling: los metadatos `qwen3_5` habilitan function calling estructurado, adecuado para orquestar llamadas a APIs y herramientas en flujos multi-paso sobre un runtime ligero.
+- Procesamiento de documentos largos en el borde: la ventana dinamica de 32.768 tokens y las 48 capas de atencion lineal permiten resumir o consultar contratos, informes o codigo sin el coste de cache KV de un transformer denso.
+- Razonamiento con control de coste: el modo thinking desactivable permite alternar entre respuestas rapidas (temperatura 0.7, top_p 0.8, top_k 20, presence_penalty 1.5) y razonamiento profundo (temperatura 1.0, top_p 0.95, top_k 20) segun la tarea.
+- Generacion de codigo asistida en IDE local: con tool calling y 32K de contexto, el modelo puede integrarse en extensiones de editor para autocompletado y refactorizacion sin enviar codigo a la nube.
+- Evaluacion e investigacion de arquitecturas hibridas: el checkpoint cuantizado sirve para estudiar el comportamiento de GatedDeltaNet frente a atencion completa en tareas de recuperacion de contexto largo, con metricas reproducibles en hardware de consumo.
+- Despliegue en dispositivos con restricciones de memoria: la version mixed_int4 (15,38 GB) y el soporte de `--cache disk` en CPU permiten ejecutar el modelo en maquinas sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el proveedor del modelo base (Qwen), no ejecutados por el conversor:
+Datos reportados por el proveedor del modelo base (no ejecutados en esta conversion):
 
-| Benchmark | Qwen3.8-27B (reportado por Qwen) |
+| Benchmark | Qwen3.8-27B |
 |---|---|
 | GPQA Diamond | 89,2 |
 | IFBench | 79,5 |
 
-Rendimiento de inferencia del export LiteRT-LM (medido por el autor de la conversión):
+Rendimiento medido en la conversion LiteRT-LM (Apple M5 Max GPU, 1024p/256d):
 
-| Backend / hardware | Prefill | Decode |
+| Metrica | Metal | WebGPU |
 |---|---|---|
-| Apple M5 Max GPU (Metal), 1024p/256d, 1K–32K contexto | ~940–970 tok/s | ~33–34 tok/s |
-| WebGPU (mismo hardware) | ~293 tok/s | ~29,7 tok/s |
+| Prefill (1K-32K contexto) | ~940-970 tok/s | ~293 tok/s |
+| Decode | ~33-34 tok/s | ~29,7 tok/s |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Correccion de 8 preguntas: 8/8 en Mac M4 Max GPU con LiteRT-LM main `b1dcfbd0` y `litert-lm-nightly 0.20.0.dev20261106`. Tool calling: 3/3 prompts devolvieron llamadas estructuradas en Mac CPU con `litert-lm 0.19.0`.
 
 ## Requisitos de hardware
 
-- **VRAM/memoria estimada**: el archivo recomendado pesa 15,17 GB; se necesita al menos esa cantidad de memoria unificada o VRAM más overhead del runtime y de la caché KV (32K tokens en 16 capas de atención completa). En la práctica, se recomienda 24–32 GB de memoria unificada en Apple Silicon o GPU con 24 GB+ de VRAM.
-- **GPU recomendadas**: Apple Silicon (M4 Max, M5 Max verificados) vía Metal; GPU de escritorio con soporte de composites LiteRT; WebGPU como backend alternativo verificado. No se especifican modelos NVIDIA/AMD concretos en la información disponible.
-- **¿Cabe en GPU de consumo?**: sí, en GPUs con 24 GB o más de VRAM o en equipos Apple Silicon con memoria unificada de 24–32 GB. No cabe en GPUs de 8–16 GB.
-- **Opciones de despliegue**: LiteRT-LM (`litert-lm`, `litert-lm-nightly` ≥ 0.20.0 para el archivo `wi4b32_32k`; 0.18.1–0.19.1 para el archivo mixed_int4), con soporte de CPU (`--cache disk`) y GPU (Metal, WebGPU). No se distribuyen pesos en GGUF, por lo que llama.cpp/Ollama no son aplicables directamente a estos ficheros.
-- **Latencia y throughput**: ver tabla de benchmarks; el prefill escala de 1K a 32K sin degradación reportada en Metal.
+- VRAM/RAM estimada: 15,17 GB para el archivo recomendado `wi4b32_32k`; 15,38 GB para `mixed_int4`; 15,97 GB para la preview con composites GPU.
+- GPU recomendadas: Apple Silicon (M4 Max, M5 Max verificados), GPUs compatibles con WebGPU; no se especifican requisitos para NVIDIA o AMD.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 16 GB de memoria unificada; verificado en Mac M4 Max y M5 Max.
+- Opciones de despliegue: LiteRT-LM (>= 0.20.0 para el archivo recomendado; 0.18.1-0.19.1 para `mixed_int4`), `litert-lm-nightly`, builds desde `main`; soporte de `--cache disk` en CPU Linux.
+- Latencia y throughput: ~940-970 tok/s de prefill y ~33-34 tok/s de decode en Metal; ~293 tok/s de prefill y ~29,7 tok/s de decode en WebGPU, estables de 1K a 32K de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B (LiteRT-LM, este repo) | 26,9B (solo texto) | 32K | `.litertlm` INT4 | Apache 2.0 | On-device, tool calling, thinking; sin visión en el export |
-| Qwen/Qwen3.8-27B (original) | 27B | No disponible | safetensors | Apache 2.0 (según repo base) | Visión-lenguaje completo, thinking; requiere runtime estándar (transformers/vLLM) |
-| Alternativas de ~27B en formato GGUF | ~27B | Variable | GGUF | Variable | No disponibles en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato/Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-27B (LiteRT-LM, este repo) | 26,9B (solo texto) | 32.768 | Apache 2.0 | `.litertlm`, on-device |
+| Qwen/Qwen3.8-27B (original) | 27B (multimodal) | No disponible | Apache 2.0 | Safetensors, HF |
+| Qwen3.5-27B (generacion anterior) | 27B | No disponible | Apache 2.0 | HF |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, contexto, formato y licencia.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada. La diferencia principal frente al checkpoint original es la ausencia de vision, video y cabeza de prediccion multi-token, compensada por la cuantizacion INT4 y el runtime LiteRT-LM para ejecucion local.
 
 ## Limitaciones y advertencias
 
-- **Solo texto**: el export no incluye la torre de visión ni la cabeza de predicción multi-token del modelo base; no puede procesar imágenes ni vídeo a pesar de que Qwen3.8-27B sea un modelo visión-lenguaje nativo.
-- **Dependencia de versión del runtime**: el archivo recomendado exige LiteRT-LM ≥ 0.20.0 (nightly, build desde `main` o estable futura). Los archivos mixed_int4 tienen contexto de solo 4K y thinking desactivado.
-- **Riesgo de alucinación**: inherente a los modelos generativos; no se documentan mitigaciones específicas en la información disponible.
-- **Sesgos**: no se documentan sesgos conocidos en la información proporcionada; el modelo base puede heredar sesgos de sus datos de entrenamiento, no detallados aquí.
-- **Idiomas**: no se especifican los idiomas soportados; el rendimiento en castellano no está verificado.
-- **Licencia**: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del checkpoint base Qwen3.8-27B y las condiciones del runtime LiteRT-LM para producción.
-- **Formato propietario del runtime**: los pesos `.litertlm` no son portables a otros runtimes sin reconversión; la comunidad que mantiene el repo es independiente de Qwen y de Google.
-- **Benchmarks del proveedor**: los resultados de GPQA Diamond e IFBench son reportados por Qwen y no han sido verificados de forma independiente en este export.
+- Solo decodificador de texto: no incluye entrada de imagen/video ni la cabeza de prediccion multi-token del modelo base, por lo que no puede usarse para tareas de vision.
+- Los archivos `mixed_int4` y la preview GPU tienen contexto limitado a 4.096 tokens y thinking desactivado; solo el archivo `wi4b32_32k` ofrece 32K y thinking.
+- El archivo recomendado exige LiteRT-LM >= 0.20.0; versiones anteriores no lo cargan.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; los benchmarks GPQA e IFBench son reportados por el proveedor y no verificados de forma independiente.
+- Idiomas soportados: no disponibles; no se confirma cobertura multilingue en esta conversion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios; revisar obligaciones de la licencia del modelo base.
+- En produccion, la cuantizacion INT4 por bloques puede degradar tareas de precision numerica o razonamiento profundo frente al checkpoint en BF16; validar en el dominio de uso.
+- El rendimiento reportado corresponde a Apple Silicon; no hay datos para GPUs NVIDIA, AMD ni para dispositivos moviles.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/Qwen3.8-27B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Configuración de tool calling Qwen3.5 en LiteRT-LM v0.19.0: https://github.com/google-ai-edge/LiteRT-LM/blob/v0.19.0/models/qwen3_5/LlmMetadataProto.pbtext
-- Conversor litert-torch (commit usado en el export GPU): https://github.com/google-ai-edge/litert-torch/commit/d600176b2e29bcc900a7e193f054ab3d6c3c747e
+- Metadatos `qwen3_5` (v0.19.0): https://github.com/google-ai-edge/LiteRT-LM/blob/v0.19.0/models/qwen3_5/LlmMetadataProto.pbtext
+- Commit de litert-torch usado en la preview: https://github.com/google-ai-edge/litert-torch/commit/d600176b2e29bcc900a7e193f054ab3d6c3c747e

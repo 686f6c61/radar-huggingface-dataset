@@ -2,98 +2,89 @@
 
 ## Resumen
 
-TriPrism-Lite-V3 es un modelo de tipo cross-encoder para reranking de textos, desarrollado por TriPrism y publicado en Hugging Face. Se trata de un fine-tuning del modelo TriPrism/triprism-minilm-reranker-scifact, que a su vez parte de una arquitectura MiniLM de tipo BERT. El modelo computa una puntuacion de relevancia para pares de textos (consulta, documento), lo que lo hace util para la fase de reordenacion dentro de un pipeline de busqueda semantica o recuperacion de informacion.
+TriPrism-Lite-V3 es un modelo cross-encoder de reordenación (reranker) de documentos desarrollado por TriPrism, pensado para la segunda etapa de pipelines de recuperación de información. Se construye sobre el modelo base `TriPrism/triprism-minilm-reranker-scifact` y emplea una arquitectura BERT con cabeza de clasificación de secuencia (`BertForSequenceClassification`) que procesa conjuntamente la consulta y el pasaje candidato para emitir una puntuación única de relevancia.
 
-Con 22,7 millones de parametros y una longitud maxima de secuencia de 256 tokens, es un modelo ligero disenado para ejecutarse con baja latencia en entornos de produccion. No es un modelo generativo: no produce texto, sino una puntuacion escalar por par de entradas, lo que lo situa en la categoria de los rerankers neuronales.
+Con 22.713.601 parámetros y un tamaño de repositorio de 0,1 GB, es un modelo compacto orientado a despliegue ligero. La longitud máxima de secuencia es de 256 tokens, lo que limita su uso a pasajes cortos. Fue ajustado con 4.656 ejemplos etiquetados de pares consulta-pasaje y 858 de evaluación, empleando pérdida de entropía cruzada binaria y precisión FP16.
 
-La relevancia actual del modelo radica en su tamano reducido y su compatibilidad con la infraestructura de sentence-transformers y text-embeddings-inference, lo que permite integrarlo como segunda etapa de ranking en sistemas RAG o motores de busqueda sin un coste computacional elevado. La informacion publica disponible es escasa: no se especifican licencia, idiomas ni resultados de benchmarks.
+Su relevancia actual radica en que permite integrarse como reordenador de bajo coste en sistemas RAG o motores de búsqueda, mejorando el orden de los resultados devueltos por un recuperador de primera etapa sin requerir hardware especializado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en BERT (BertForSequenceClassification), derivado de MiniLM |
+| Arquitectura | BERT (BertForSequenceClassification, cross-encoder) |
 | Parametros totales | 22.713.601 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud maxima de secuencia) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud máxima de secuencia) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | inglés y chino (etiquetas de la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Etiquetas de salida | 1 (puntuacion escalar de relevancia) |
-| Modelo base | TriPrism/triprism-minilm-reranker-scifact (revision 6a9d7aa9e86c57801f1b820aa2249bb450c824cd) |
-| Libreria | sentence-transformers |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | text-ranking |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder con arquitectura BERT para clasificacion de secuencias (BertForSequenceClassification). A diferencia de los bi-encoders, que codifican consulta y documento por separado, el cross-encoder procesa el par de textos de forma conjunta a traves del transformer, permitiendo atencion cruzada entre ambos y produciendo una unica puntuacion de relevancia. Esta configuracion suele ofrecer mayor precision en la reordenacion a costa de un mayor coste de inferencia por par.
+El modelo emplea una arquitectura transformer de tipo BERT en configuración cross-encoder: la consulta y el pasaje candidato se concatenan y se procesan conjuntamente, y una cabeza de clasificación de secuencia produce una única puntuación de relevancia. A diferencia de los bi-encoders, este enfoque permite modelar interacciones token a token entre consulta y documento, a cambio de un coste de inferencia mayor por par evaluado.
 
-El fine-tuning se realizo con la libreria sentence-transformers, partiendo del modelo TriPrism/triprism-minilm-reranker-scifact. La model card indica un tamano de dataset de 4656 ejemplos y una funcion de perdida BinaryCrossEntropyLoss, lo que sugiere un entrenamiento de clasificacion binaria de relevancia (pares relevantes frente a no relevantes). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Los ejemplos de uso de la model card estan compuestos por abstracts cientificos del ambito biomedico (inmunologia, celulas epiteliales tímicas, AIRE, RANK-RANKL), lo que apunta a que el entrenamiento pudo centrarse en dominios cientificos, aunque esto no se confirma explicitamente.
+El ajuste fino se realizó sobre el checkpoint `TriPrism/triprism-minilm-reranker-scifact` con 4.656 muestras de entrenamiento y 858 de evaluación, durante 2 épocas, con batch size 32 (64 en evaluación), tasa de aprendizaje 1.5e-5, optimizador AdamW Fused, scheduler lineal, precisión FP16 y semilla 42. La pérdida final de validación registrada fue 0.3219. El conjunto de datos contiene los campos `query`, `passage` y `label` (relevancia binaria 0.0 o 1.0). En las primeras 100 muestras de entrenamiento, las consultas tienen una media de 20,67 tokens (máximo 29) y los pasajes una media de 237,51 tokens, con un máximo de 256, lo que indica que muchos pasajes se truncan al límite de secuencia. El tiempo de entrenamiento reportado fue de 18,6 minutos.
 
 ## Capacidades
 
-- Puntuacion de relevancia para pares de textos (consulta, documento) mediante un unico valor escalar.
-- Reranking de resultados en pipelines de busqueda semantica y recuperacion de informacion.
-- Soporte de busqueda semantica de dos etapas: recuperacion con bi-encoder y reordenacion con este cross-encoder.
-- Procesamiento de texto en ingles segun los ejemplos de la model card (idiomas oficiales no confirmados).
-- Compatibilidad con la libreria sentence-transformers y con text-embeddings-inference.
-- Compatibilidad con endpoints de Hugging Face (tag endpoints_compatible).
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de ranking.
-- No dispone de capacidades multimodales (solo texto).
+- Reordenación neuronal de documentos: estima la relevancia conjunta de consulta y pasaje y devuelve una puntuación por par.
+- Puntuación semántica consciente del contexto: el cross-encoder captura interacciones entre consulta y documento.
+- Salida de puntuaciones sin calibrar: el modelo devuelve scores de ranking en bruto, no probabilidades calibradas.
+- Integración en pipelines de recuperación en dos etapas: diseñado como reordenador de segunda fase tras un recuperador inicial.
+- Clasificación binaria de relevancia subyacente, aunque la tarea declarada es text-ranking.
+- Compatibilidad con la librería `sentence-transformers` mediante la clase `CrossEncoder`.
+- Compatibilidad declarada con `text-embeddings-inference` y endpoints.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
 
-- Reranking en sistemas RAG: tras recuperar los N documentos mas similares con un bi-encoder, el cross-encoder reordena los candidatos segun su relevancia real, mejorando la precision del contexto que se pasa al modelo generativo. Su tamano reducido permite reordenar decenas de pares con baja latencia.
-- Busqueda semantica en documentacion tecnica: integrado como segunda etapa en un motor de busqueda interno, permite priorizar los fragmentos que responden realmente a la consulta del usuario frente a los que solo comparten vocabulario.
-- Busqueda de literatura cientifica: dado que los ejemplos de la model card son abstracts biomedicos, el modelo puede emplearse para reordenar resultados de busquedas en repositorios como PubMed o arXiv, priorizando articulos que abordan directamente la hipotesis consultada.
-- Filtrado de candidatos en pipelines de anotacion: en la construccion de datasets, el modelo puede puntuar pares (pregunta, respuesta) para descartar automaticamente los pares poco relevantes antes de la revision humana.
-- Deduplicacion y agrupacion semantica: puntuando pares de documentos se puede identificar contenido redundante o casi duplicado en un corpus, usando el score como criterio de similitud.
-- Sistemas de preguntas frecuentes: dado un conjunto de preguntas-respuesta predefinidas, el modelo puntua cual de ellas responde mejor a la consulta del usuario, sin necesidad de un modelo generativo.
-- Reordenacion en motores de busqueda empresarial: integrado en un servicio de text-embeddings-inference, puede desplegarse como microservicio de reranking para busquedas sobre bases de conocimiento internas.
+- Reordenación en pipelines RAG: tras recuperar los k candidatos con un retriever vectorial o BM25, el modelo puntúa cada par consulta-pasaje y reordena los fragmentos antes de pasarlos al LLM generador, reduciendo el ruido en el contexto.
+- Búsqueda documental corporativa: en un motor de búsqueda interno, se usa como segunda etapa para mejorar la precisión de los resultados mostrados al usuario final.
+- Preguntas frecuentes y atención al cliente: dado un conjunto de respuestas candidatas de una base de conocimiento, el modelo selecciona la más relevante para la consulta del usuario antes de mostrarla o de pasarla a un sistema generativo.
+- Filtrado de contexto para asistentes: en asistentes conversacionales con memoria documental, el modelo descarta pasajes irrelevantes antes de construir el prompt, ahorrando tokens de contexto.
+- Evaluación de sistemas de recuperación: sirve como componente de referencia para medir la mejora de un reordenador neuronal frente a un recuperador de primera etapa en conjuntos de evaluación propios.
+- Clasificación de pares consulta-documento: aunque la tarea principal es ranking, la salida puede umbralizarse para decidir si un pasaje es relevante o no en tareas de filtrado.
+- Despliegue en entornos con recursos limitados: al tener 22,7 millones de parámetros y un repositorio de 0,1 GB, puede ejecutarse en CPU o en GPU de gama media para servicios de búsqueda de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de entrenamiento (pérdida de entrenamiento y validación por época, con una pérdida final de validación de 0.3219), sin métricas de evaluación como NDCG, MRR o MAP.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 90 MB solo para los pesos (22,7 M de parametros x 4 bytes), mas memoria para activaciones y overhead del runtime; en la practica, unos pocos cientos de MB.
-- En fp16 o bf16, los pesos ocupan aproximadamente 45 MB.
-- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1650, RTX 3060, RTX 4090, asi como en CPU para cargas moderadas.
-- GPU recomendadas para alto throughput: A100, H100 o L4 para servir muchos pares por segundo; para uso individual, cualquier GPU con al menos 2 GB de VRAM es suficiente.
-- Opciones de despliegue: sentence-transformers (CrossEncoder), text-embeddings-inference, y endpoints de Hugging Face. No se confirma soporte de llama.cpp u Ollama, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Con 22,7 M de parametros y secuencias de hasta 256 tokens, se espera una latencia por par del orden de milisegundos en GPU, aunque no se aportan cifras oficiales.
+- VRAM estimada para inferencia: en FP16, aproximadamente 45 MB para los pesos (22,7 M de parámetros), más overhead de activaciones y batch; el consumo total depende del tamaño de batch y de la longitud de secuencia (máximo 256 tokens).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A100 o H100 pueden ejecutarlo sin problema.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna; también es viable en CPU para cargas moderadas.
+- Opciones de despliegue: `sentence-transformers` (CrossEncoder), `text-embeddings-inference` (compatibilidad declarada en los tags) y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles. El coste por par es proporcional al número de pares consulta-pasaje evaluados, ya que el cross-encoder requiere una pasada por cada par.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TriPrism-Lite-V3 | 22,7 M | 256 tokens | Cross-encoder (reranker) | no disponible | Hugging Face |
-| TriPrism/triprism-minilm-reranker-scifact (modelo base) | no disponible | no disponible | Cross-encoder (reranker) | no disponible | Hugging Face |
-| bge-reranker-base | no disponible en la informacion | no disponible | Cross-encoder (reranker) | no disponible | Hugging Face |
-| ms-marco-MiniLM-L-6-v2 | no disponible en la informacion | no disponible | Cross-encoder (reranker) | no disponible | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el modelo se basa en `TriPrism/triprism-minilm-reranker-scifact`, de la misma familia, pero no se han facilitado sus especificaciones completas para una comparación rigurosa.
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparacion se limita a la categoria y al tipo de tarea.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TriPrism-Lite-V3 | 22.713.601 | 256 tokens | Text ranking (cross-encoder) | no disponible | Hugging Face |
+| TriPrism/triprism-minilm-reranker-scifact | no disponible | no disponible | Reranker | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada, lo que impide confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de usarlo en produccion.
-- No se especifican los idiomas soportados; los ejemplos de la model card son en ingles, por lo que el rendimiento en castellano es incierto.
-- La longitud maxima de 256 tokens limita el reranking de documentos largos; los textos que excedan ese limite se truncan, con la consiguiente perdida de informacion.
-- Al ser un modelo discriminativo, no genera texto y no puede sustituir a un LLM en tareas de respuesta; su funcion es exclusivamente puntuar pares.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad; no hay evidencia externa de su calidad.
-- Riesgo de sesgo y alucinacion: no se han publicado analisis de sesgo; al ser un reranker, el riesgo de alucinacion se traslada al sistema que consume sus puntuaciones, no al modelo en si.
-- El dataset de entrenamiento (4656 ejemplos) es pequeno, lo que puede limitar la generalizacion fuera del dominio de los datos de entrenamiento, aparentemente cientifico.
-- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de su rendimiento frente a alternativas establecidas.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es un riesgo relevante para producción.
+- Longitud máxima de 256 tokens: los pasajes más largos se truncan, lo que puede degradar la puntuación de documentos extensos (en las muestras de entrenamiento la media de pasajes era de 237,51 tokens, muy cerca del límite).
+- Las puntuaciones devueltas no están calibradas como probabilidades; no deben interpretarse como confianza absoluta sin un umbral ajustado en datos propios.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de ranking, pero sí puede producir ordenaciones erróneas en dominios alejados de los datos de entrenamiento.
+- Idiomas: la model card declara inglés y chino, pero el entrenamiento parece centrado en inglés; el rendimiento en chino no está verificado con benchmarks.
+- Tamaño del conjunto de entrenamiento reducido (4.656 muestras), lo que limita la generalización a dominios muy específicos.
+- El modelo está diseñado exclusivamente como reordenador de segunda etapa; no debe usarse como recuperador de primera etapa ni como generador.
+- No se han publicado métricas de evaluación estándar (NDCG, MRR), por lo que su calidad relativa frente a alternativas no está cuantificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TriPrism/TriPrism-Lite-V3
+- Hugging Face: https://huggingface.co/TriPrism/TriPrism-Lite-V3
 - Modelo base: https://huggingface.co/TriPrism/triprism-minilm-reranker-scifact
-- Documentacion de Sentence Transformers: https://sbert.net
-- Documentacion de Cross Encoder: https://www.sbert.net/docs/cross_encoder/usage/usage.html
-- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
-- Cross Encoders en Hugging Face: https://huggingface.co/models?library=sentence-transformers&other=cross-encoder
-- Paper de referencia (arXiv 1908.10084): https://arxiv.org/abs/1908.10084
+- Librería sentence-transformers: https://www.sbert.net/
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

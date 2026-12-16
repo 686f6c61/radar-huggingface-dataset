@@ -5,7 +5,7 @@
   "author": "Themis-AI",
   "url": "https://huggingface.co/Themis-AI/segformer-pvt-v2-b0",
   "created_at": "2026-12-15T15:12:39.000Z",
-  "updated_at": "2026-12-15T15:12:42.000Z",
+  "updated_at": "2026-12-16T06:53:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",

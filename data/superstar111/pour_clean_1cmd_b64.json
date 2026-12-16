@@ -37,5 +37,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "La Banque Postale - Banque et Assurance - Ouverture Compte en Ligne",
+      "url": "https://www.labanquepostale.fr/?msockid=313c243943f062be2e0b3c08426a63e6",
+      "snippet": "Découvrez les solutions banque et assurance de La Banque Postale. Ouverture d'un compte en ligne pour les activités personnelles …Read more"
+    },
+    {
+      "title": "Reprendre la création d'un compte - La Banque Postale",
+      "url": "https://ouverturecompte.labanquepostale.fr/reprendre",
+      "snippet": "Continuez la création de votre compte en ligne avec La Banque Postale, simple et rapide pour accéder à vos services bancaires."
+    },
+    {
+      "title": "Connexion - La Banque Postale",
+      "url": "https://voscomptesenligne.labanquepostale.fr/voscomptes/canalXHTML/identif.ea?origin=particuliers",
+      "snippet": "Mot de passe (6 chiffres) Utilisez les boutons suivants pour saisir votre Mot de passe à 6 chiffres sur ce clavier"
+    }
+  ]
 }

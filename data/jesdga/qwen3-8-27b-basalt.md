@@ -2,117 +2,113 @@
 
 ## Resumen
 
-Qwen3.8-27B-Basalt es un fichero de modelo empaquetado para Basalt, un motor de inferencia local desarrollado por jesdga para GPU NVIDIA Blackwell (sm_120) compatible con las APIs de OpenAI y Anthropic. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue autocontenido de 19,7 GiB que incluye pesos, tokenizador, capa MTP, un drafter de bloques DFlash 2 y la torre de visión, todo en un único fichero `.basalt`.
+Qwen3.8-27B-Basalt es un paquete de pesos para el motor de inferencia Basalt, desarrollado por el usuario jesdga, que empaqueta el checkpoint cuantizado Qwen3.8-27B-QUASAR-NVFP4 (procedente de QUASAR-QAT, a su vez derivado de Qwen/Qwen3.8-27B) en un unico fichero autocontenido de 19,7 GiB con pesos, tokenizador, capa MTP, drafter de bloques DFlash 2 y torre de vision. El objetivo es ejecutar un modelo denso de 27.000 millones de parametros en una sola GPU NVIDIA Blackwell (sm_120, por ejemplo una RTX 5090) con cuantizacion NVFP4, activaciones de 16 bits en decodificacion y contexto de hasta 262.144 tokens.
 
-El modelo subyacente es Qwen3.8-27B, un transformer denso de 27.000 millones de parámetros, del que este paquete hereda la arquitectura y capacidades. La versión aquí distribuida parte del checkpoint cuantizado con entrenamiento consciente de cuantización (QAT) en NVFP4 de QUASAR, lo que permite ejecutar el modelo completo en una sola GPU con 32 GB de VRAM manteniendo el contexto nativo de 262.144 tokens mediante caché KV en int8.
-
-Su relevancia actual radica en que combina un modelo denso de gran contexto con decodificación especulativa integrada (drafter DFlash 2) y soporte de visión, ofreciendo velocidades de decodificación de hasta 776 tok/s en texto estructurado sobre una RTX 5090, con una degradación de calidad medida y documentada frente a la referencia BF16 (PPL 6,839 frente a 6,741).
+El modelo resuelve el problema de desplegar localmente un LLM de gran tamano con calidad cercana a BF16 (KLD media de 0,0262 frente a la referencia BF16, 92,82 % de coincidencia en top-1) manteniendo velocidades altas gracias a decodificacion especulativa verificada. Es relevante porque combina un formato de pesos especifico de Blackwell, una ventana de contexto muy larga que cabe en 32 GB de VRAM con KV en int8 y compatibilidad con las APIs de OpenAI y Anthropic, lo que facilita integrarlo en herramientas existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3.8-27B) con capa MTP y drafter de bloques DFlash 2 |
-| Parametros totales | 27.000 millones (aproximado, segun nombre del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens (configurado con KV int8 en tarjeta de 32 GB) |
-| Tipos de cuantizacion | NVFP4 (proyecciones GDN, atención y MLP), FP8 (cabeza de salida), BF16 (proyecciones a/b de GDN, embeddings, torre de visión), Q8_0 (capa MTP y drafter) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (modelo, checkpoint QUASAR y drafter DFlash 2); motor Basalt bajo MIT |
-| Formato de pesos | `.basalt` (fichero autocontenido, 19,7 GiB) |
+| Arquitectura | Transformer denso con capas GDN, atencion y MLP, capa MTP y drafter de bloques DFlash 2 |
+| Parametros totales | 27.000 millones (modelo denso; no hay parametros activos separados) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | NVFP4 (proyecciones GDN, atencion y MLP), FP8 (cabeza de salida), BF16 (proyecciones a/b de GDN, embeddings, torre de vision), Q8_0 (capa MTP y drafter) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.basalt` (formato propietario del motor Basalt, fichero autocontenido de 19,7 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Qwen3.8, con proyecciones GDN (gated delta network), atención y MLP cuantizadas en NVFP4 por QUASAR mediante entrenamiento consciente de cuantización. El paquete Basalt preserva esas proyecciones bit a bit, convierte la cabeza de salida BF16 a filas FP8 con un único redondeo y mantiene en BF16 las proyecciones a/b de GDN, los embeddings de tokens y la torre de visión. La capa MTP (multi-token prediction) y el drafter de bloques se almacenan en Q8_0, pero al ser solo borradores que el modelo verifica, no pueden alterar la salida final.
+Se trata de un transformer denso de 27.000 millones de parametros con capas GDN (Gated Delta Network), atencion y MLP. El checkpoint del que deriva, Qwen3.8-27B-QUASAR-NVFP4, es un modelo entrenado con cuantizacion consciente (QAT) en formato NVFP4 por QUASAR-QAT, lo que permite que las proyecciones principales operen en 4 bits sin la perdida habitual de un post-entrenamiento de cuantizacion. El paquete Basalt conserva esas proyecciones NVFP4 bit a bit, convierte la cabeza de salida BF16 a filas FP8 con un unico redondeo y mantiene en BF16 las proyecciones a/b de GDN, los embeddings y la torre de vision.
 
-La innovación técnica principal es la decodificación especulativa integrada: el drafter DFlash 2 propone bloques de tokens que el modelo valida, de modo que la salida greedy con drafting es idéntica a la greedy simple, y en muestreo los tokens siguen exactamente la distribución del modelo mediante muestreo especulativo. Además, la decodificación mantiene activaciones de 16 bits y solo las lecturas de prompt usan activaciones de 4 bits, tal como se entrenó el checkpoint QUASAR. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+La innovacion principal del empaquetado es la decodificacion especulativa mediante un drafter de bloques DFlash 2 (procedente de z-lab/Qwen3.8-27B-DFlash2) y una capa MTP en Q8_0. El modelo verifica cada borrador, de modo que en modo greedy la salida es identica a la decodificacion plana, y en modo muestreado se usa speculative sampling para preservar exactamente la distribucion del modelo. La decodificacion mantiene activaciones de 16 bits; solo las lecturas de prompt usan activaciones de 4 bits, tal como se entreno QUASAR. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con contexto largo de hasta 262.144 tokens.
-- Procesamiento de visión gracias a la torre de visión incluida en el paquete (modo `dynamic`).
-- Decodificación especulativa con drafter de bloques para acelerar la generación sin alterar la distribución de salida.
-- Soporte de API compatible con OpenAI y Anthropic a través del servidor Basalt.
-- Capacidad de predicción multi-token (capa MTP) integrada en el fichero.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva con ventana de contexto de hasta 262.144 tokens.
+- Razonamiento y generacion de codigo (el modelo base Qwen3.8-27B es un LLM generalista; la model card no detalla benchmarks de codigo).
+- Vision: incluye torre de vision en BF16 y modo `vision: dynamic` en la configuracion de Basalt.
+- Decodificacion especulativa con drafter DFlash 2: 90 tok/s en plano y hasta 262 tok/s con drafting en chat, 776 tok/s en salida estructurada y 194 tok/s en prosa.
+- Procesamiento paralelo de peticiones (`--parallel 2` y `--parallel 4`), con 408 y 566 tok/s agregados respectivamente.
+- Servidor compatible con las APIs de OpenAI y Anthropic, lo que permite usar clientes y SDKs existentes.
+- Soporte de KV cache en fp16 o int8; con int8 el contexto completo de 262.144 tokens cabe en una GPU de 32 GB.
+- No se menciona soporte explicito de tool calling, function calling ni modos de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local con contexto largo: el modelo puede mantener conversaciones multi-turno sobre documentos extensos gracias a su ventana de 262.144 tokens con caché KV int8, cabiendo en una única GPU de 32 GB.
-- Procesamiento de documentos largos con visión: al incluir torre de visión, puede analizar imágenes junto con texto en un mismo flujo, útil para extracción de información de informes escaneados o capturas.
-- Generación de texto estructurado de alto rendimiento: con drafting alcanza 776 tok/s en cargas estructuradas, adecuado para rellenar plantillas JSON, formularios o salidas con formato fijo en pipelines de producción.
-- Servicio de inferencia compatible con OpenAI/Anthropic: el servidor Basalt expone APIs estándar, lo que permite sustituir proveedores en la nube por despliegue local sin reescribir clientes.
-- Despliegue en estación de trabajo con una sola RTX 5090: el paquete está optimizado para Blackwell sm_120 y permite atender varias peticiones en paralelo (408 tok/s con `--parallel 2`, 566 tok/s con `--parallel 4`).
-- Prototipado e investigación con control de precisión: la documentación de precisión y las bases KLD permiten reproducir y auditar el impacto de cada redondeo frente a la referencia BF16.
-- Generación de prosa y chat con baja latencia: 262 tok/s en chat y 194 tok/s en prosa con drafting sobre una RTX 5090 a 400 W.
+- Asistente local de contexto largo: el modelo puede mantener conversaciones o analizar documentos de cientos de miles de tokens (hasta 262.144) en una unica GPU de 32 GB usando KV en int8, lo que lo hace adecuado para analisis de repositorios, contratos o expedientes completos sin trocear.
+- Servidor de inferencia compatible con OpenAI/Anthropic: al exponer las mismas APIs, se puede sustituir un endpoint en la nube por el servidor Basalt local sin reescribir clientes, util para entornos con requisitos de privacidad.
+- Generacion estructurada de alta velocidad: con 776 tok/s en modo drafting para salida estructurada, es adecuado para rellenar JSON, extraer entidades o generar formularios en pipelines de datos.
+- Procesamiento por lotes con paralelismo: con `--parallel 4` y 566 tok/s agregados, puede atender varias peticiones concurrentes en una sola RTX 5090, por ejemplo para clasificacion o resumen masivo de documentos.
+- Analisis de imagenes y documentos escaneados: la torre de vision integrada permite tareas de comprension visual (descripcion, extraccion de texto, respuesta a preguntas sobre imagenes) dentro del mismo motor.
+- Prototipado de agentes y asistentes de codigo en local: la combinacion de contexto largo y salida rapida en chat (262 tok/s con drafting) permite iterar sobre prompts y flujos multi-turno sin coste de API.
+- Evaluacion de cuantizacion: el paquete incluye referencias de calidad (PPL, KLD, coincidencia top-1) frente a BF16, lo que permite medir el impacto de NVFP4 en tareas propias antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 de 512 tokens, frente al modelo BF16 de referencia:
+Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 de 512 tokens, comparando con el modelo BF16 de referencia (PPL 6,741):
 
-| Cache KV | PPL | KLD media | Mismo top-1 |
+| KV cache | PPL | KLD media | Coincidencia top-1 |
 |---|---:|---:|---:|
-| fp16 | 6,839 | 0,0262 | 92,82% |
-| int8 | 6,826 | 0,0259 | 92,89% |
-| Referencia BF16 | 6,741 | — | — |
+| fp16 | 6,839 | 0,0262 | 92,82 % |
+| int8 | 6,826 | 0,0259 | 92,89 % |
 
-Rendimiento en una RTX 5090 a 400 W con `--kv fp16`, primeras ejecuciones en frío:
+Rendimiento en una RTX 5090 a 400 W con `--kv fp16` y primeras ejecuciones en frio:
 
-| Métrica | tok/s |
+| Escenario | tok/s |
 |---|---:|
 | Lectura de prompt, 4k tokens | 12.735 |
 | Lectura de prompt, 16k tokens | 10.850 |
 | Lectura de prompt, 32k tokens | 8.751 |
 | Lectura de prompt, 64k tokens | 6.201 |
-| Decodificación simple | 90 |
-| Decodificación con drafting, chat | 262 |
-| Decodificación con drafting, estructurado | 776 |
-| Decodificación con drafting, prosa | 194 |
-| Decodificación `--parallel 2` (todos los slots) | 408 |
-| Decodificación `--parallel 4` (todos los slots) | 566 |
+| Decodificacion plana | 90 |
+| Decodificacion con drafting, chat | 262 |
+| Decodificacion con drafting, estructurada | 776 |
+| Decodificacion con drafting, prosa | 194 |
+| `--parallel 2`, todos los slots | 408 |
+| `--parallel 4`, todos los slots | 566 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero pesa 19,7 GiB; con caché KV int8 cabe el contexto completo de 262.144 tokens en una tarjeta de 32 GB.
-- GPU recomendadas: NVIDIA Blackwell sm_120, en particular RTX 5090 (validada en los benchmarks) y GPUs de centro de datos Blackwell.
-- Compatibilidad con consumer GPU: sí, en RTX 5090 de 32 GB; no se documenta soporte para arquitecturas anteriores (sm_120 es requisito).
-- Opciones de despliegue: exclusivamente el motor Basalt 0.4.0 o posterior (`bin/basalt serve`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 90 tok/s en decodificación simple y hasta 776 tok/s con drafting en texto estructurado sobre RTX 5090 a 400 W.
+- VRAM: el fichero de pesos ocupa 19,7 GiB; con KV en int8 el contexto completo de 262.144 tokens cabe en una GPU de 32 GB.
+- GPU recomendadas: NVIDIA Blackwell con sm_120, como la RTX 5090 (los datos de rendimiento se midieron en una RTX 5090 a 400 W). El motor Basalt esta orientado a Blackwell, por lo que no se indica soporte para A100, H100 u otras arquitecturas.
+- Cabe en GPU de consumo: si, en RTX 5090 (32 GB). No se indica compatibilidad con GPUs de menos VRAM o de arquitecturas anteriores.
+- Despliegue: motor Basalt 0.4.0 o superior (`bin/basalt serve --config basalt_config.json`), con servidor compatible con las APIs de OpenAI y Anthropic. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: lectura de prompt de 12.735 tok/s a 4k y 6.201 tok/s a 64k; decodificacion plana de 90 tok/s y hasta 776 tok/s con drafting en salida estructurada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / motor |
-|---|---|---|---|---|
-| Qwen3.8-27B-Basalt | 27B denso | 262.144 | Apache-2.0 | `.basalt` / Basalt |
-| Qwen/Qwen3.8-27B (base) | 27B denso | No disponible | Apache-2.0 (según base) | Safetensors / múltiples motores |
-| QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4 | 27B denso | No disponible | Apache-2.0 | NVFP4 / motores compatibles NVFP4 |
-| z-lab/Qwen3.8-27B-DFlash2 | No disponible (drafter) | No disponible | Apache-2.0 | Drafter de bloques |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Basalt | 27B denso | 262.144 | `.basalt` (NVFP4) | Apache-2.0 | Solo motor Basalt en Blackwell |
+| QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4 | 27B denso | no disponible | NVFP4 | Apache-2.0 | Checkpoint base cuantizado con QAT |
+| Qwen/Qwen3.8-27B | 27B denso | no disponible | no disponible | no disponible | Modelo original BF16 |
 
-La comparativa se limita a las variantes del mismo modelo base documentadas en la información disponible; no se dispone de datos de rendimiento de modelos de otros fabricantes para contrastar.
+La informacion disponible no incluye datos de rendimiento de los modelos base ni de alternativas de otros fabricantes, por lo que no es posible establecer una comparativa cuantitativa mas alla de la relacion de derivacion entre los tres modelos citados.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware NVIDIA Blackwell (sm_120); no funciona en GPUs Ampere, Ada u otras arquitecturas.
-- Dependencia exclusiva del motor Basalt 0.4.0 o superior; no es portable a otros runners sin reconversión.
-- La cuantización NVFP4 introduce una degradación medible: PPL 6,839 frente a 6,741 del BF16 y solo un 92,82% de coincidencia en top-1.
-- El contexto completo de 262.144 tokens solo cabe con caché KV int8 en 32 GB; con fp16 puede no caber.
-- No se documentan idiomas soportados ni sesgos conocidos del modelo base.
-- Riesgo de alucinación inherente a los modelos generativos; no se aportan evaluaciones específicas de fidelidad.
-- El drafter y la capa MTP están en Q8_0, pero al ser verificados no alteran la salida; aun así, el muestreo especulativo depende de la implementación del motor.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen y del checkpoint QUASAR por separado.
+- Dependencia de hardware: el motor Basalt esta disenado para NVIDIA Blackwell (sm_120); no funciona en arquitecturas anteriores como Ampere, Ada o Hopper segun la informacion disponible.
+- Dependencia de software: requiere Basalt 0.4.0 o superior y el formato propietario `.basalt`; no es un GGUF ni un safetensors estandar, por lo que no se puede cargar en vLLM, llama.cpp u otros motores sin conversion.
+- Cuantizacion NVFP4: aunque la calidad es cercana a BF16 (KLD 0,0262), existe una perdida medible frente a la referencia (PPL 6,839 frente a 6,741) que puede afectar a tareas sensibles.
+- La decodificacion con activaciones de 4 bits solo se usa en lectura de prompt; cualquier cambio en el motor o en la configuracion puede alterar el comportamiento.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de este modelo.
+- La licencia Apache-2.0 permite uso comercial, pero el motor Basalt es MIT y el checkpoint base y el drafter son tambien Apache-2.0; conviene verificar las condiciones de cada componente.
+- El rendimiento publicado corresponde a una RTX 5090 a 400 W con KV fp16 y ejecuciones en frio; los numeros varian entre versiones del motor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jesdga/Qwen3.8-27B-Basalt
-- Modelo base cuantizado: https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
+- Checkpoint base cuantizado: https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
 - Drafter DFlash 2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
-- Documentación de precisión: https://github.com/jesdga95/basalt/blob/main/docs/precision/qwen38-27b.md
-- Metodología de calidad: https://github.com/jesdga95/basalt/blob/main/docs/precision/quality.md
-- Documentación del formato de modelo: https://github.com/jesdga95/basalt/blob/main/docs/model-file.md#qwen38-27b-pack
-- Bases KLD de referencia: https://huggingface.co/datasets/jesdga/basalt-kld-bases
-- Sitio web: https://basaltllm.com
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Web del proyecto: https://basaltllm.com
+- Documentacion de precision: https://github.com/jesdga95/basalt/blob/main/docs/precision/qwen38-27b.md
+- Metodologia de calidad: https://github.com/jesdga95/basalt/blob/main/docs/precision/quality.md
+- Documentacion del formato de modelo: https://github.com/jesdga95/basalt/blob/main/docs/model-file.md
+- Dataset de referencias KLD: https://huggingface.co/datasets/jesdga/basalt-kld-bases

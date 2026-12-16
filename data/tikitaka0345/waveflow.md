@@ -2,81 +2,81 @@
 
 ## Resumen
 
-WaveFlow es un conjunto de tres modelos de predicción de oleaje oceánico y niveles de agua desarrollados por tikitaka0345 y publicados junto al manuscrito "WaveFlow enables high-resolution prediction of ocean waves and water levels for coastal hazard warning". A diferencia de los modelos de lenguaje, WaveFlow es un modelo científico de dominio específico que opera sobre mallas no estructuradas y emplea flow matching para generar predicciones de alta resolución de variables oceanográficas como altura significativa de ola (Hs), periodo de pico (Tp), dirección media (Dm) y elevación del nivel del agua.
+WaveFlow es un modelo de flow matching condicional para predicción probabilística de oleaje y nivel del agua sobre mallas no estructuradas. Lo desarrolla el YangLabHKUST (Universidad de Ciencia y Tecnología de Hong Kong) y se publica bajo licencia CC BY 4.0 para los pesos y MIT para el código. El modelo genera ensambles de altura de ola significante (Hs), periodo de pico (Tp), dirección media (Dm) y nivel del agua, condicionados por campos atmosféricos (reanálisis ERA5 en preentrenamiento, pronósticos de ensamble IFS en inferencia) y, opcionalmente, la fase de marea.
 
-El repositorio incluye tres variantes con distintos ámbitos geográficos y complejidad: un modelo regional para Hong Kong con cuatro variables (45,69 M de parámetros), un modelo de malla global solo para Hs (465,46 M de parámetros) y un modelo global con las cuatro variables (966,04 M de parámetros). Los pesos se distribuyen en formato PyTorch (.pt) con pesos EMA ya integrados en el state dict.
+La relevancia actual radica en que sustituye o complementa los modelos numéricos de propagación de oleaje (tipo WAVEWATCH III o SWAN) con un surrogate neuronal que produce ensambles probabilísticos en una fracción del coste computacional, operando directamente sobre mallas costeras y globales no estructuradas. Se liberan dos checkpoints: uno regional para aguas de Hong Kong (45,7 M de parámetros) y otro global (966 M de parámetros), ambos con pesos EMA integrados en el `state_dict`.
 
-La relevancia del modelo radica en su aplicación a la alerta temprana de peligros costeros: la predicción de alta resolución de oleaje y niveles de agua es crítica para la gestión de inundaciones, sobrevertido (overtopping) y seguridad costera. El modelo se publica con licencia CC BY 4.0 para pesos y datos de figuras, y MIT para el código, lo que facilita su reutilización en investigación y operación.
+El repositorio ocupa 7,4 GB e incluye los pesos, los activos de malla y estadísticas de normalización, y casos de forzamiento opcionales. No es un modelo de lenguaje: es un modelo científico de dominio específico para riesgo costero y predicción marina.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching sobre malla no estructurada (unstructured mesh) |
-| Parametros totales | 45,69 M (HK 4var) / 465,46 M (global Hs) / 966,04 M (global 4var) |
+| Arquitectura | Flow matching condicional sobre malla no estructurada (no disponible el detalle interno del backbone) |
+| Parametros totales | 45,7 M (checkpoint regional Hong Kong) / 966 M (checkpoint global) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Longitud de contexto | No disponible (no es un modelo de secuencia textual; opera sobre mallas y campos atmosféricos) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en (documentación y metadatos) |
-| Licencia | CC BY 4.0 (pesos y datos de figuras); MIT (código) |
-| Formato de pesos | PyTorch (.pt) |
+| Idiomas soportados | Inglés (documentación y metadatos); el modelo no procesa lenguaje natural |
+| Licencia | Pesos: CC BY 4.0; código: MIT; activos de terceros con sus propias licencias |
+| Formato de pesos | PyTorch (`.pt`) con pesos EMA integrados en `model_state_dict` |
 
 ## Arquitectura y entrenamiento
 
-WaveFlow emplea una arquitectura basada en flow matching que opera directamente sobre mallas no estructuradas, lo que permite resolver la geometría irregular de dominios oceánicos y costeros sin necesidad de regrillar a mallas regulares. El modelo genera predicciones de alta resolución de variables oceanográficas mediante un proceso de transporte continuo entre distribuciones, adecuado para campos espaciales complejos como el oleaje.
+WaveFlow es un modelo de flow matching condicional diseñado para predicción probabilística en mallas no estructuradas. La condición de entrada son campos atmosféricos (ERA5 para preentrenamiento, ensamble IFS para predicción) y, opcionalmente, la fase de marea. La salida es un ensamble de cuatro variables: altura de ola significante (Hs), periodo de pico (Tp), dirección media (Dm) y nivel del agua. El detalle exacto del backbone (tipo de red, mecanismo de atención o grafo) no está especificado en la información disponible; el repositorio de GitHub remite a la configuración exacta y al bucle de entrenamiento.
 
-Se publican tres checkpoints entrenados con distintos ámbitos y objetivos: el modelo regional de Hong Kong con cuatro variables (Hs, Tp, Dm, elev) entrenado hasta la época 49; el modelo global solo para Hs hasta la época 99; y el modelo global con cuatro variables hasta la época 199. Todos los checkpoints almacenan los pesos EMA integrados en `model_state_dict`, con los buffers no EMA preservados de la ejecución original. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables en este dominio).
+Se publican dos checkpoints finales: `waveflow-hk-4var-ep50.pt` (45,7 M de parámetros, 50 épocas, dominio de aguas de Hong Kong) y `waveflow-global-4var-ep200.pt` (966 M de parámetros, 200 épocas, océano global). Los pesos almacenados son EMA, con los buffers no-EMA preservados; deben cargarse con `training.use_ema=false` y `sampling.use_ema_for_sampling=false`. El número de tokens de entrenamiento no está disponible; el conjunto de datos tiene DOI en Zenodo con metadatos y SHA256. No se menciona RLHF ni DPO, al no ser un modelo de lenguaje.
 
 ## Capacidades
 
-- Predicción de altura significativa de ola (Hs) a escala regional (Hong Kong) y global.
-- Predicción conjunta de cuatro variables oceanográficas: Hs, periodo de pico (Tp), dirección media (Dm) y elevación del nivel del agua (elev).
-- Operación sobre mallas no estructuradas, adaptándose a geometrías costeras irregulares.
-- Generación de campos de alta resolución para alerta de peligros costeros (inundación, sobrevertido).
-- Reproducción de resultados científicos mediante scripts y datos de figuras incluidos.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- Capacidades multilingües no aplicables; la documentación está en inglés.
+- Predicción probabilística de ensambles de oleaje y nivel del agua sobre mallas no estructuradas (costeras y globales).
+- Generación de ensambles de múltiples miembros (el ejemplo de la model card usa 10 miembros para Hs global).
+- Condicionamiento por campos atmosféricos de reanálisis (ERA5) y por pronósticos de ensamble (IFS ENS).
+- Condicionamiento opcional por fase de marea.
+- Predicción de cuatro variables simultáneas: Hs, Tp, Dm y nivel del agua.
+- Soporte de inferencia con forzamiento ERA5 o IFS ENS mediante el flag `sampling.atm_source=ens`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de lenguaje natural.
+- No dispone de modo de razonamiento (thinking) ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Alerta temprana de peligros costeros en Hong Kong: el modelo regional de cuatro variables (45,69 M de parámetros) permite predecir Hs, Tp, Dm y elevación del nivel del agua en la malla costera de Hong Kong, adecuado para sistemas de aviso de inundación y sobrevertido en tiempo casi real.
-- Predicción global de oleaje: el modelo global solo Hs (465,46 M de parámetros) genera campos de altura significativa de ola a escala planetaria sobre malla no estructurada, útil para asimilación en modelos operacionales y estudios climáticos.
-- Predicción global multivariable: el modelo global de cuatro variables (966,04 M de parámetros) proporciona campos conjuntos de oleaje y nivel del agua para análisis de peligros compuestos en costas expuestas.
-- Evaluación de sobrevertido (overtopping): los datos de figuras incluyen activos de Ragasa 2025 sobre sobrevertido costero, lo que permite validar el modelo frente a eventos reales de rebase.
-- Investigación en dinámica oceánica: la arquitectura de flow matching sobre malla no estructurada sirve como base para experimentos de predicción de campos espaciales complejos en oceanografía.
-- Reproducibilidad científica: los scripts `reproduce/reproduce.py` permiten regenerar las figuras del manuscrito (fig2a, etc.) a partir de los pesos y datos publicados, facilitando la verificación independiente.
-- Integración en pipelines de investigación con ERA5: los recortes de ERA5 incluidos en los datos de figuras permiten entrenar y evaluar variantes del modelo con datos reanálisis abiertos.
+- Predicción operativa de oleaje en aguas de Hong Kong: el checkpoint regional de 45,7 M de parámetros permite generar ensambles de Hs, Tp, Dm y nivel del agua condicionados por IFS ENS, adecuado para alerta temprana costera con coste computacional reducido frente a modelos numéricos de propagación.
+- Evaluación de riesgo costero y diseño de infraestructuras: los ensambles probabilísticos de altura de ola y nivel del agua permiten estimar percentiles y periodos de retorno para dimensionar diques, puertos y defensas costeras.
+- Investigación climática y oceanográfica: el checkpoint global de 966 M de parámetros permite estudiar variabilidad de oleaje a escala oceánica condicionada por reanálisis ERA5, con ensambles que capturan incertidumbre.
+- Asimilación y comparación con modelos numéricos: el modelo puede usarse como surrogate para generar campos de oleaje en mallas no estructuradas y comparar con salidas de WAVEWATCH III o SWAN en estudios de validación.
+- Simulación de eventos extremos: el caso Ragasa incluido en el archivo de forzamiento opcional permite reproducir un evento real de oleaje extremo con miembros IFS ENS, útil para análisis post-evento y calibración de alertas.
+- Integración en pipelines de investigación reproducibles: el repositorio incluye `reproduce.py` y `main.py --mode sample`, lo que permite ejecutar recetas de figuras y muestreo con configuraciones versionadas y checksums SHA256 para trazabilidad.
+- Reentrenamiento y ajuste fino con hindcasts propios: la documentación `TRAINING.md` describe el entrenamiento sobre datos de hindcast del usuario, útil para adaptar el modelo a dominios costeros específicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint más pequeño (HK 4var, 183,1 MB) cabe holgadamente en cualquier GPU consumer con 4 GB o más; el global Hs (1.881,0 MB) requiere aproximadamente 4-6 GB en FP32; el global 4var (3.883,3 MB) requiere aproximadamente 8-10 GB en FP32.
-- GPU recomendadas: RTX 3060/4060 o superiores para el modelo regional; RTX 4090, A100 o H100 para los modelos globales con margen para lotes grandes.
-- Cabe en GPU consumer: sí, los tres checkpoints caben en GPUs consumer de gama media-alta (8-16 GB), especialmente el regional y el global Hs.
-- Opciones de despliegue: PyTorch nativo con el entorno conda proporcionado (`environment.yml`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este dominio).
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia por tamaño de pesos, el checkpoint regional (183,1 MB en disco, 45,7 M de parámetros) cabe holgadamente en GPUs consumer; el checkpoint global (3.883,3 MB en disco, 966 M de parámetros) requiere al menos ~4 GB solo para pesos en precisión de almacenamiento, más memoria para activaciones y ensambles de múltiples miembros.
+- GPU recomendadas: no especificadas en la información disponible; el repositorio de GitHub (`WEIGHTS.md`) documenta los requisitos exactos de GPU.
+- Cabe en GPU consumer: el checkpoint regional sí; el global depende de la memoria disponible para el número de miembros del ensamble y el tamaño de la malla.
+- Opciones de despliegue: inferencia vía PyTorch con `main.py --mode sample` y `reproduce.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (predicción de oleaje mediante flow matching sobre malla no estructurada) con parámetros, contexto y licencia verificables.
+No disponible. No se han proporcionado modelos comparables en la información disponible; las alternativas naturales del dominio (modelos numéricos de propagación de oleaje como WAVEWATCH III o SWAN, o surrogates neuronales de oleaje) no se detallan en la model card con métricas comparables.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio específico: no es un modelo de lenguaje y no debe evaluarse con benchmarks de NLP (MMLU, HumanEval, GSM8K).
-- Cobertura geográfica limitada: el modelo regional solo cubre Hong Kong; los modelos globales cubren la malla global pero con las limitaciones de resolución de la malla de entrenamiento.
-- Dependencia de datos de entrada: requiere las coordenadas de malla, clusters de parches y estadísticas de normalización incluidas en `assets.tar.gz`; sin ellos los pesos no son utilizables.
-- Los campos de referencia de hindcast necesarios para las figuras 5g–i, ED Fig. 5 y ED Fig. 6 son un producto de terceros y no se redistribuyen; el usuario debe obtenerlos por su cuenta según `DATA.md`.
-- Riesgo de alucinación no aplicable en el sentido de NLP, pero sí existe riesgo de predicciones no físicas fuera del dominio de entrenamiento (extrapolación a regímenes oceanográficos no vistos).
-- Licencia CC BY 4.0 permite uso comercial con atribución, pero los activos de terceros en el archivo de figuras conservan sus propias licencias (ver `THIRD_PARTY.md`).
-- Los pesos EMA están integrados en `model_state_dict`; cargarlos requiere desactivar EMA en la configuración (`use_ema=false`, `use_ema_for_sampling=false`), lo que puede inducir errores si no se sigue la instrucción.
-- No se documentan sesgos conocidos en la información disponible; al ser un modelo físico, los sesgos dependerían de la distribución del dataset de entrenamiento, no especificada.
+- Modelo de dominio específico (oleaje y nivel del agua): no es un modelo de lenguaje ni de propósito general; no debe evaluarse con benchmarks de NLP.
+- Riesgo de alucinación en sentido literal no aplica, pero sí existe riesgo de predicciones físicamente inconsistentes fuera del dominio de entrenamiento (mallas, regiones o condiciones atmosféricas no vistas).
+- El checkpoint regional está entrenado para aguas de Hong Kong; su uso fuera de ese dominio no está validado.
+- El checkpoint global requiere forzamiento atmosférico adecuado (ERA5 o IFS ENS); la calidad de la predicción depende de la calidad del forzamiento.
+- Los pesos deben cargarse con `training.use_ema=false` y `sampling.use_ema_for_sampling=false` porque los EMA ya están integrados en `model_state_dict`; cargarlos de otro modo puede producir resultados incorrectos.
+- Licencia CC BY 4.0 para los pesos: permite uso comercial con atribución; el código es MIT; los activos de terceros (ERA5, IFS ENS, WeatherBench2) mantienen sus propias licencias y restricciones, detalladas en `THIRD_PARTY.md`.
+- El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopción comunitaria ni validación independiente publicada.
+- No se dispone de información sobre cuantización, latencia ni requisitos exactos de GPU en la model card; deben consultarse en el repositorio de GitHub.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tikitaka0345/WaveFlow
-- Repositorio de código y reproducción: https://github.com/Leroy-Xiong/WaveFlow
-- DOI Zenodo: https://doi.org/10.5281/zenodo.24106732
-- Manuscrito asociado: "WaveFlow enables high-resolution prediction of ocean waves and water levels for coastal hazard warning" (referenciado en la model card, sin URL directa disponible)
+- GitHub (código, entrenamiento y despliegue): https://github.com/YangLabHKUST/WaveFlow
+- Dataset (DOI Zenodo): https://doi.org/10.5281/zenodo.24106732

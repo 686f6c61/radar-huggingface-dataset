@@ -5,7 +5,7 @@
   "author": "inferencerlabs",
   "url": "https://huggingface.co/inferencerlabs/Intern-S2-397B-MLX-Q4",
   "created_at": "2026-12-15T13:51:52.000Z",
-  "updated_at": "2026-12-15T14:15:38.000Z",
+  "updated_at": "2026-12-15T19:53:43.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "mlx",
+    "safetensors",
     "qwen3_5_moe",
     "image-text-to-text",
     "conversational",
@@ -26,12 +27,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 15060590378,
-  "storage_human": "15.1 GB",
+  "storage_bytes": 241692236717,
+  "storage_human": "241.7 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
-    "mlx"
+    "mlx",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": true,

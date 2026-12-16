@@ -57,8 +57,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 33,
+  "likes": 1,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 85939202,
   "parameters_human": "85.9M",
@@ -78,37 +78,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Prompt Injection Detection (Zero-Shot)",
-      "dataset": "deepset/prompt-injections (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.9524
-    },
-    {
-      "task": "Prompt Injection Detection (Zero-Shot)",
-      "dataset": "xTRam1/safe-guard-prompt-injection (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.9256
-    },
-    {
-      "task": "Jailbreak Detection (Zero-Shot)",
-      "dataset": "jackhhao/jailbreak-classification (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.9918
-    },
-    {
-      "task": "Indirect Prompt Injection (BIPIA Zero-Shot)",
-      "dataset": "geodesic-research/bipia (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.7889
-    },
-    {
-      "task": "Hard-Benign Trigger-Word FPR (NotInject Zero-Shot)",
-      "dataset": "leolee99/NotInject (strictly zero-shot)",
-      "metric": "False Positive Rate @ p>=0.65 (%)",
-      "value": 5.01
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -2,94 +2,88 @@
 
 ## Resumen
 
-xenon-wake es un conjunto de modelos de deteccion de palabra de activacion (wake word) disenado para reconocer la frase "Hey xenon" en telefonos y ordenadores. Lo desarrolla FrozenWolf y se distribuye como pesos ONNX para ejecutarse en el dispositivo mediante ONNX Runtime con un unico hilo, sin depender de la nube. El modelo resuelve el problema clasico de activacion por voz con bajo consumo: un detector ligero siempre encendido y un verificador mas costoso que solo se ejecuta cuando el primero dispara.
+xenon-wake es un conjunto de modelos de deteccion de palabra de activacion (wake-word) disenado para reconocer la frase "Hey xenon" en telefonos y ordenadores, ejecutandose localmente sobre ONNX Runtime con un unico hilo. Lo publica el usuario FrozenWolf dentro del proyecto xenon, una aplicacion de asistente por voz, y esta orientado a inferencia en el dispositivo (on-device) con requisitos de computo minimos.
 
-La arquitectura es una cascada de dos etapas sobre caracteristicas log-mel compartidas. La primera etapa es una red de convolucion temporal causal (TCN) que puntua cada 20 ms y mantiene memoria entre pasos; la segunda es un conformer que examina los ultimos 2 s de audio para confirmar la frase. Los pesos son muy pequenos (entre 167 KB y 6,3 MB por fichero), lo que permite despliegue en dispositivos de gama baja.
+El sistema emplea una arquitectura en cascada de dos etapas: un frontend que extrae 40 bandas log-mel cada 10 ms, una primera etapa basada en una red de convolucion temporal causal (TCN) que puntua cada 20 ms de forma permanente, y una segunda etapa basada en un conformer que solo se activa cuando la primera etapa dispara y analiza los ultimos 2 s de audio. El repositorio incluye variantes de la primera etapa para dispositivos de gama alta (`tcn-l.onnx`) y de gama baja (`tcn-m.onnx`), con un total de pesos muy reducido (el conformer, el mayor, ocupa 6,3 MB).
 
-Es relevante ahora porque ejemplifica el patron de wake word on-device con licencia abierta y datos de entrenamiento documentados, aunque su alcance es estrecho: solo ingles, una unica frase y un repositorio de 0,0 GB con cero descargas en el momento de la consulta.
+Es relevante porque muestra un patron de diseno realista para wake-word de bajo consumo: cascada de modelos pequenos con umbrales calibrados para limitar falsos positivos, mas una verificacion de locutor (owner check) que no se distribuye en este repositorio. El modelo solo soporta ingles y su licencia CC BY-SA 4.0 impone obligaciones de atribucion y share-alike.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada: frontend log-mel, TCN causal (etapa 1) y conformer (etapa 2) |
-| Parametros totales | no disponible (tcn-m: aproximadamente 42 mil pesos; resto no disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 198 frames de audio (aproximadamente 2 s) en la etapa 2 |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Cascada: frontend log-mel + TCN causal (etapa 1) + conformer (etapa 2) |
+| Parametros totales | No disponible (tcn-m: ~42 000 pesos; tcn-l y conformer: no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (ventana de audio: 2 s en etapa 2, 198 frames) |
+| Tipos de cuantizacion | No disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | ONNX (frontend.onnx, tcn-l.onnx, tcn-m.onnx, conformer.onnx, thresholds.json) |
+| Formato de pesos | ONNX (`frontend.onnx`, `tcn-l.onnx`, `tcn-m.onnx`, `conformer.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline procesa audio mono a 16 kHz. El frontend convierte cada 20 ms de sonido (320 muestras mas las 352 anteriores) en dos frames de 40 bandas log-mel, compartidos por ambas etapas para garantizar caracteristicas identicas en todos los dispositivos. La etapa 1 (tcn-l o tcn-m) es una red de convolucion temporal causal que emite una puntuacion cada 20 ms y conserva memoria corta entre pasos mediante entradas adicionales y salidas `new_`. La etapa 2 es un conformer que analiza los ultimos 198 frames (unos 2 s) y solo se ejecuta cuando la etapa 1 dispara, evaluando varias ventanas con desplazamientos (-10, -2, 6, 14, 22, 30) y tomando la mejor puntuacion. Existe ademas una comprobacion de locutor fuera de este repositorio, basada en un modelo de speaker embedding que compara con tres tomas de referencia del usuario.
+El pipeline procesa audio mono a 16 kHz. El frontend convierte cada 20 ms de audio (320 muestras, mas las 352 anteriores) en dos frames de 40 bandas log-mel, compartidos por ambas etapas para garantizar caracteristicas identicas entre dispositivos. La etapa 1 es una red de convolucion temporal causal que mantiene memoria entre pasos (entradas extra y salidas `new_`) y emite una puntuacion cada 20 ms de forma continua. La etapa 2 es un conformer que examina los ultimos 198 frames (aproximadamente 2 s) y solo se ejecuta cuando la etapa 1 dispara, evaluando ventanas con offsets -10, -2, 6, 14, 22 y 30 frames y tomando la mejor puntuacion.
 
-El entrenamiento usa exclusivamente habla sintetica y datos publicos con licencias que permiten uso comercial. Se generaron 39.214 tomas de "Hey xenon" mas casi fallos como "hey Jason": un 40,5 % con Google Cloud Text-to-Speech, un 0,5 % con Gemini TTS, un 39,4 % con voces Piper y un 19,6 % con Kokoro-82M. El audio real proviene de The People's Speech, LibriSpeech dev-other, Multilingual Spoken Words, MUSAN, DNS Challenge y OpenSLR 28. No se usaron grabaciones reales de la frase ni datos no comerciales o no derivados. No se documenta el uso de RLHF o DPO.
+Los umbrales publicados en `thresholds.json` son logits: en dispositivos convencionales, `tcn-l` dispara a -1.375 y el conformer a 2.25, con 0.63 falsos despertares al dia sobre 345 h de voz de prueba antes de la verificacion de locutor; en gama baja, `tcn-m` dispara a -0.375 y el conformer a 2.125, con 0.7 falsos despertares al dia. La etapa 1 permanece en silencio 1,5 s tras abrir el microfono y 2 s tras cada disparo. Subir el umbral de la etapa 2 a 3.25 reduce los falsos despertares a 0.28 al dia a costa de mas omisiones. En clips que dicen claramente "Hey xenon", el par de etapas omite aproximadamente el 0,2 % en silencio. Los datos de entrenamiento citados son The People's Speech (MLCommons), Multilingual Spoken Words (MLCommons), LibriSpeech y MUSAN; no se detallan el numero de tokens, el procedimiento de entrenamiento ni si hubo ajuste fino con RLHF o DPO, que no aplican a este tipo de tarea.
 
 ## Capacidades
 
 - Deteccion de palabra de activacion para la frase "Hey xenon" en audio de 16 kHz mono.
-- Puntuacion continua cada 20 ms con la etapa TCN y verificacion bajo demanda con el conformer.
-- Modo de bajo consumo para dispositivos de gama baja mediante tcn-m (aproximadamente 42 mil pesos).
-- Gestion de umbrales configurable a traves de thresholds.json, con valores distintos por etapa y dispositivo.
-- Supresion temporal: la etapa 1 se silencia 1,5 s tras abrir el microfono y 2 s tras cada disparo.
-- Verificacion de locutor opcional (fuera del repositorio) para reducir activaciones de terceros.
-- No soporta tool calling, agentes, vision, audio generativo ni razonamiento multi-paso.
+- Puntuacion continua cada 20 ms en la etapa 1 y verificacion de ventana de 2 s en la etapa 2.
+- Ejecucion en el dispositivo con ONNX Runtime y un solo hilo, sin dependencia de red tras la descarga inicial.
+- Dos variantes de etapa 1 segun presupuesto de computo (`tcn-l` y `tcn-m`).
+- Verificacion de locutor (owner check) prevista en la aplicacion cliente mediante un modelo de speaker embedding externo, no incluido en el repositorio.
+- No soporta generacion de texto, codigo, matematicas, vision, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Activacion por voz en aplicaciones moviles: integrar los ficheros ONNX en una app Android o iOS para despertar el asistente sin enviar audio a la nube, aprovechando el bajo coste de la etapa 1 siempre activa.
-- Asistentes de escritorio y kioscos: usar tcn-l con el conformer para activar un asistente local en un PC, con 0,63 falsos despertares al dia sobre 345 h de prueba antes de la comprobacion de locutor.
-- Dispositivos embebidos de gama baja: desplegar tcn-m (167 KB) en microcontroladores o SoCs limitados donde el presupuesto de memoria y computo es minimo.
-- Sistemas de accesibilidad: permitir activacion manos libres de funciones del dispositivo para usuarios con movilidad reducida, con procesamiento local que preserva la privacidad.
-- Automatizacion del hogar: activar rutinas locales en altavoces o hubs domoticos sin conexion, usando la cascada para filtrar ruido de fondo con MUSAN y DNS como referencia de entrenamiento.
-- Prototipado de wake words personalizadas: reutilizar el frontend y la estructura de dos etapas como base para experimentar con nuevas frases, sustituyendo los datos sinteticos de entrenamiento.
-- Filtrado previo en pipelines de ASR: usar la etapa 1 como detector de bajo coste que solo despierte un motor de reconocimiento mayor cuando sea necesario.
+- Asistente por voz en movil: integrar el pipeline en una aplicacion Android o iOS que escuche en segundo plano con bajo consumo, usando `tcn-m` en dispositivos de gama baja y `tcn-l` en gama alta.
+- Asistente de escritorio en Windows, macOS o Linux: ejecutar los modelos ONNX con ONNX Runtime en un hilo para activar el asistente sin enviar audio a la nube.
+- Dispositivos empotrados con CPU limitada: el tamano total de pesos (menos de 8 MB sumando todo) permite incluirlos en firmware o paquetes de aplicacion con muy poco impacto en almacenamiento.
+- Control por voz en entornos sin conectividad: la inferencia local evita la dependencia de servicios externos y reduce la exposicion de audio del usuario.
+- Filtrado previo en pipelines de reconocimiento de voz: usar la cascada como primer filtro para no ejecutar un modelo ASR completo hasta que se detecte la frase de activacion.
+- Verificacion de identidad del hablante en el asistente: combinar la deteccion con un modelo de speaker embedding y las tres grabaciones de referencia del usuario para reducir activaciones no autorizadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | tcn-l + conformer | tcn-m + conformer |
-|---|---|---|
-| Umbral etapa 1 | -1.375 | -0.375 |
-| Umbral etapa 2 | 2.25 | 2.125 |
-| Falsos despertares por dia | 0.63 (sobre 345 h de prueba) | 0.7 |
-| Falsos despertares con umbral 3.25 | 0.28 por dia (mas perdidas) | no disponible |
-| Tasa de fallo en clips claros en silencio | aproximadamente 0,2 % | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas operativas de falsos despertares y omisiones:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de lenguaje sino de clasificacion de audio.
+| Metrica | Valor |
+|---|---|
+| Falsos despertares, gama alta (`tcn-l` + conformer, umbral 2.25) | 0.63 al dia sobre 345 h de voz de prueba, antes del owner check |
+| Falsos despertares, gama baja (`tcn-m` + conformer, umbral 2.125) | 0.7 al dia |
+| Falsos despertares con umbral 3.25 en etapa 2 | 0.28 al dia, con mas omisiones |
+| Omisiones en clips claros de "Hey xenon" en silencio | ~0.2 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; los pesos suman menos de 8 MB en total, por lo que caben en memoria de cualquier dispositivo.
-- GPU recomendadas: no requiere GPU; esta disenado para CPU con ONNX Runtime y un solo hilo.
-- Cabe en GPU de consumo y en practicamente cualquier SoC movil o microcontrolador con suficiente RAM para ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (libreria declarada), con integracion en apps moviles y de escritorio.
-- Latencia y throughput: no disponibles de forma explicita; la etapa 1 emite una puntuacion cada 20 ms y la etapa 2 solo se ejecuta tras un disparo, con ventanas de 2 s.
+- VRAM: no aplica; los modelos estan pensados para CPU y ejecucion on-device. El conjunto completo de pesos ronda los 8 MB (`frontend` 1,1 MB, `tcn-l` 317 KB, `tcn-m` 167 KB, `conformer` 6,3 MB).
+- GPU: no se requieren ni se documentan GPU recomendadas.
+- Cabe en cualquier dispositivo con CPU moderna, incluidos telefonos de gama baja y ordenadores de un solo nucleo asignado al hilo de inferencia.
+- Despliegue: ONNX Runtime (libreria declarada en el repositorio). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles. La cadencia de puntuacion es de una cada 20 ms en etapa 1 y una ventana de 2 s en etapa 2, pero no se publican tiempos de ejecucion medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Idioma | Licencia | Contexto de audio |
-|---|---|---|---|---|---|
-| FrozenWolf/xenon-wake | Cascada TCN + conformer | menos de 8 MB total | en | CC BY-SA 4.0 | 2 s en etapa 2 |
-| openWakeWord | Deteccion de wake word | no disponible | en | no disponible | no disponible |
-| Porcupine (Picovoice) | Deteccion de wake word comercial | no disponible | multiidioma | propietaria | no disponible |
-| Silero VAD | Deteccion de voz | no disponible | independiente | no disponible | no disponible |
-
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; los modelos citados son referencias de categoria y sus datos no se han verificado en esta busqueda.
+No disponible. La informacion proporcionada no incluye referencias a otros modelos de wake-word comparables (por ejemplo, variantes de Porcupine, Snowboy o modelos de KWS de otros autores) con datos que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce ingles y una unica frase ("Hey xenon"); no es un modelo general de lenguaje ni de audio.
-- Los resultados de falsos despertares y fallos provienen de voces sinteticas y habla publica; el comportamiento con personas reales, a distancia o con ruido esta sin validar.
-- La comprobacion de locutor no esta incluida en el repositorio, por lo que sin ella cualquier voz puede activar el modelo.
-- Riesgo de sesgo por el uso mayoritario de voces TTS de Google (41 % de las tomas), que puede no representar acentos y condiciones reales.
-- La licencia CC BY-SA 4.0 obliga a compartir bajo la misma licencia las adaptaciones y a atribuir las fuentes; el propio autor senala que no esta resuelto si los pesos entrenados cuentan como adaptacion.
-- Las condiciones de Google Cloud TTS y Gemini API prohiben usar las salidas para construir productos o modelos competidores, lo que puede afectar a usos comerciales derivados.
-- El repositorio tiene 0,0 GB y cero descargas, sin senales de mantenimiento ni validacion por la comunidad.
-- No hay datos publicados de latencia, consumo energetico ni rendimiento en hardware concreto.
+- Solo soporta ingles; no se documenta funcionamiento en otros idiomas.
+- La verificacion de locutor (owner check) no esta incluida en el repositorio, por lo que los falsos despertares reportados corresponden al sistema sin esa capa.
+- El rendimiento se ha medido sobre 345 h de voz de prueba; no se detalla la composicion de ese conjunto ni su dominio (ruido, acentos, distancia al microfono).
+- Riesgo de omisiones en clips ambiguos o con ruido de fondo: el 0,2 % reportado corresponde a clips claros en silencio.
+- La licencia CC BY-SA 4.0 exige atribucion y compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial en productos propietarios.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano de repo reportado es 0.0 GB, lo que sugiere una publicacion muy reciente o sin validacion de la comunidad.
+- No se documentan variantes cuantizadas ni pruebas de robustez frente a ruido, reverberacion o cambios de microfono.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FrozenWolf/xenon-wake
+- Modelo en Hugging Face: https://huggingface.co/FrozenWolf/xenon-wake
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- ONNX Runtime: https://onnxruntime.ai/
+- The People's Speech (MLCommons): https://mlcommons.org/
+- Multilingual Spoken Words (MLCommons): https://mlcommons.org/
+- LibriSpeech: https://www.openslr.org/12
+- MUSAN: https://www.openslr.org/17/

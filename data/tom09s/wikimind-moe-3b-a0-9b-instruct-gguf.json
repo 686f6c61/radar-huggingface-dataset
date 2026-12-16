@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "wikimind/wikimind-moe-3B-A0.9B-instruct-GGUF",
+  "renamed_at": "2026-12-16T07:03:36.364Z",
   "benchmarks": [],
   "sources": []
 }

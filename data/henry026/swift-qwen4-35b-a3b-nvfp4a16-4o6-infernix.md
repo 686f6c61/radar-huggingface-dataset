@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-NVFP4A16-4o6-Infernix es un artefacto de inferencia derivado de un modelo de lenguaje Qwen4 de 35 mil millones de parametros totales con arquitectura Mixture-of-Experts (MoE) y 3 mil millones de parametros activos por token. Lo publica el usuario henry026, que no es el autor original del modelo ni del formato: se trata de una reconversion de contenedor del checkpoint de AdrienBrault, a su vez una cuantizacion NVFP4 W4A16 sin datos de calibracion del finetune de ukisai sobre la base Qwen4-35B-A3B. El modelo resuelve el problema de servir un MoE grande con pesos de expertos en 4 bits y activaciones en 16 bits dentro del motor de inferencia Infernix.
+Swift-Qwen4-35B-A3B-NVFP4A16-4o6-Infernix es un contenedor de inferencia publicado por el usuario henry026 que reempaqueta el checkpoint cuantizado AdrienBrault/Swift-Qwen4-35B-A3B-NVFP4A16-4o6 en el formato de artefacto `.infernix` del motor de inferencia Infernix. Los pesos no son nuevos: se trata de una redistribucion derivada de un finetune de Qwen4-35B-A3B (ukisai) cuantizado en NVFP4 W4A16 con politica Dense8, orientado a GPUs Blackwell (RTX 5090) y a decodificacion especulativa mediante un drafter DFlash2.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso real de cadena de derivacion en el ecosistema open source: base Qwen4, finetune de ukisai, cuantizacion de AdrienBrault, reconversion de henry026, todo bajo Apache 2.0. Por otro, ilustra un formato de empaquetado propietario (`.infernix`) que no es compatible con safetensors ni GGUF y que exige un motor concreto, lo que condiciona por completo su despliegue.
+El modelo subyacente es un transformer MoE multimodal (image-text-to-text) de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B. El artefacto principal ocupa 24.017.874.176 bytes y requiere un volumen PLE/n-gram adicional de 20.480.462.848 bytes en el momento de servir, lo que da un total de unos 44,5 GB en disco. La relevancia de esta publicacion es acotada: es un proyecto personal de hobby, sin evaluacion independiente, pensado para ejecutar el modelo en el motor Infernix con cuantizacion de 4 bits en pesos y activaciones de 16 bits.
 
-Conviene subrayar que el autor declara explicitamente que no ha ejecutado evaluaciones independientes de fidelidad o precision sobre el artefacto convertido, que la model card fue redactada por IA y que se trata de un proyecto personal sin soporte. Toda la informacion de rendimiento disponible pertenece al repositorio de origen, no a esta conversion.
+La licencia es Apache 2.0 en toda la cadena de procedencia (finetune, cuantizacion, drafter y formato de contenedor), lo que permite redistribucion y uso comercial manteniendo la atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion QSA, capas GDN, tabla PLE/n-gram, cabecera MTP y drafter DFlash2; detalles completos no disponibles |
-| Parametros totales | 35B (segun nomenclatura del modelo base, no verificado en esta conversion) |
-| Parametros activos | 3B (segun nomenclatura del modelo base, no verificado en esta conversion) |
-| Longitud de contexto | Hasta 524.288 tokens configurados en el comando de ejemplo (`--max-context 524288`); limite nativo del modelo base no disponible |
-| Tipos de cuantizacion | Expertos enrutados NVFP4 W4A16 (codigos y escalas importados bit-exact); densas/atencion/GDN/vision en Q8 grouped_absmax; tabla PLE en FP8 E4M3; router, gate del experto compartido, GDN a/b, grupos de consulta QSA y embeddings en precision de origen |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (heredada de toda la cadena) |
-| Formato de pesos | `.infernix` (artefacto) + `.infernix.ngram` (volumen PLE obligatorio en servicio) + `.conversion.json` (informe de procedencia); no compatible con safetensors ni GGUF |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con MTP y drafter DFlash2 |
+| Parametros totales | 35B (segun nomenclatura Qwen4-35B-A3B) |
+| Parametros activos | ~3B (nomenclatura A3B) |
+| Longitud de contexto | Hasta 524.288 tokens en la configuracion de ejemplo (`--max-context 524288`) |
+| Tipos de cuantizacion | NVFP4 W4A16 en expertos enrutados; Q8 (grouped_absmax, Dense8) en densas, atencion, GDN y vision; FP8 E4M3 en tabla PLE; KV cache int8 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.infernix` (artefacto propietario del motor Infernix) + volumen `.ngram` (PLE) + `.conversion.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen4-35B-A3B: un transformer con mezcla de expertos en el que solo se activan 3B de los 35B parametros por token. El modelo incorpora componentes poco habituales que la model card menciona de pasada: atencion QSA con grupos de consulta, capas GDN, una tabla PLE/n-gram empaquetada como volumen separado en FP8 E4M3, una cabecera MTP (multi-token prediction) y un drafter DFlash2 para decodificacion especulativa. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, ni para la base Qwen4 ni para el finetune de ukisai.
+La arquitectura subyacente es un transformer de mezcla de expertos (MoE) multimodal de la familia Qwen4, con 35B parametros totales y unos 3B activos por token. El checkpoint incorpora componentes adicionales propios de la familia: prediccion multi-token (MTP), un drafter DFlash2 para decodificacion especulativa procedente de RadixArk/Qwen4-35B-A3B-Dflash2, y una tabla PLE/n-gram (probablemente embedding posicional o de n-gramas) almacenada en FP8 E4M3. El pipeline declarado es image-text-to-text, por lo que el modelo acepta entradas de imagen y texto.
 
-El proceso aplicado en esta conversion es puramente de reempaquetado, no de entrenamiento. La receta `qwen4_35b_a3b_nvfp4_w4a16_dense8` importa los codigos y escalas NVFP4 de los expertos enrutados de forma bit-exact (sin recuantizar) hacia bancos `nvfp4_mul` con activaciones de 16 bits, comprime a Q8 las capas densas, de atencion, GDN y vision, y mantiene la tabla PLE bit-exact desde los shards `ple-fp8` del origen. El drafter DFlash2 se cuantiza y procede de la cadena original de Qwen4-35B-A3B (RadixArk), por lo que la tasa de aceptacion de borradores sobre este finetune puede ser inferior; segun el autor esto afecta solo a la velocidad, ya que el modelo principal verifica cada borrador.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el finetune original (ukisai/Swift-Qwen4-35B-A3B, revision `b4be5d49`). La conversion realizada por Infernix con la receta `qwen4_35b_a3b_nvfp4_w4a16_dense8` importa los codigos y escalas NVFP4 de los expertos enrutados de forma bit-exacta (sin recuantizar), comprime a Q8 las capas densas, de atencion, GDN y vision, mantiene en precision original el router, el gate del experto compartido, GDN a/b, los grupos de consulta QSA y los embeddings, e importa la tabla PLE en FP8 bit-exacta. El drafter DFlash2 se cuantiza y proviene de la cadena original Qwen4-35B-A3B, no de este finetune concreto, por lo que su tasa de aceptacion de borradores puede ser inferior; esto afecta solo a la velocidad, no a la correccion de la salida, ya que el modelo principal verifica los borradores.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con contexto configurable de hasta 524.288 tokens.
-- Razonamiento multi-paso y decodificacion especulativa mediante drafter DFlash2 y cabecera MTP.
-- Procesamiento de vision: el comando de servicio incluye el flag `--vision`, lo que indica soporte multimodal en el checkpoint de origen.
-- Capacidades de codigo y matematicas: no documentadas explicitamente en esta model card; no disponible.
-- Tool calling y function calling: no documentado en esta model card; no disponible.
-- Soporte de agentes: no documentado; la ventana de contexto larga y la decodificacion especulativa lo hacen tecnicamente viable, pero no hay confirmacion del autor.
-- Capacidades multilingues: no disponibles; el campo de idiomas del repo esta vacio.
-- Modo de razonamiento explicito (thinking): no documentado en esta ficha; no disponible.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text, bandera `--vision`).
+- Razonamiento y generacion de codigo (capacidades heredadas de la familia Qwen4, no verificadas de forma independiente en este artefacto).
+- Decodificacion especulativa con drafter DFlash2 y MTP para acelerar la generacion.
+- Contexto largo de hasta 524.288 tokens con KV cache en int8.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de contexto masivo en un solo motor: con `--max-context 524288` y KV cache en int8, el artefacto permite procesar documentos de cientos de miles de tokens (por ejemplo, bases de codigo completas o expedientes largos) sin fragmentacion, siempre que se disponga de memoria suficiente para el volumen PLE de 20,5 GB mas el artefacto de 24 GB.
-- Evaluacion de la cadena de derivacion Qwen4: util para investigadores que quieran reproducir el pipeline completo (base, finetune, cuantizacion NVFP4, reconversion) y comprobar la fidelidad bit-exact de expertos y tabla PLE declarada por el autor.
-- Despliegue de un MoE de 35B en una sola GPU de 80 GB: la combinacion de expertos en 4 bits y densas en Q8 reduce el peso total a unos 45 GB en disco, lo que encaja en una A100 80GB o H100 80GB con margen para KV cache.
-- Prototipado con vision e instrucciones largas: el flag `--vision` y el contexto extendido permiten experimentar con tareas de document understanding o analisis de capturas sin cambiar de modelo.
-- Benchmarking de decodificacion especulativa: el par MTP + DFlash2 permite medir la tasa de aceptacion de borradores sobre un finetune distinto al de origen, un caso de estudio interesante sobre el impacto de la cuantizacion en la especulacion.
-- Archivo y preservacion de artefactos: al ser un contenedor con informe de procedencia (`conversion.json`) y verificacion sha256, sirve como ejemplo de trazabilidad en redistribuciones derivadas bajo Apache 2.0.
+- Inferencia local en GPU Blackwell de consumo: el artefacto esta disenado para ejecutarse en una RTX 5090 con el motor Infernix, aprovechando NVFP4 W4A16 y decodificacion especulativa para servir un MoE de 35B en un unico acelerador.
+- Asistente multimodal de escritorio: con `--vision` activado, el modelo puede procesar capturas de pantalla o imagenes junto a texto en una aplicacion conversacional local con contexto largo.
+- Analisis de documentos extensos: la ventana de hasta 524.288 tokens permite resumir o consultar contratos, informes o codebases completos en una sola pasada, con KV cache int8 para reducir el consumo de memoria.
+- Generacion de codigo asistida en IDE: el modelo puede integrarse en un servidor local compatible con la API de Infernix para autocompletado y explicacion de codigo, con la ventaja de no enviar datos a la nube.
+- Prototipado de investigacion en cuantizacion: el `.conversion.json` incluido documenta la receta completa, la revision de origen y el comando de conversion, lo que permite reproducir y auditar el proceso de cuantizacion NVFP4 W4A16.
+- Evaluacion de decodificacion especulativa: util para medir la tasa de aceptacion del drafter DFlash2 sobre un finetune distinto al original y comparar latencias con y sin `--spec dflash2`.
+- Despliegue de bajo coste en entornos con una sola GPU: al ocupar unos 44,5 GB en disco y activar solo ~3B parametros por token, el modelo puede servir cargas conversacionales moderadas sin infraestructura multi-GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este artefacto. El autor indica explicitamente que no ejecuto evaluaciones de fidelidad ni de precision sobre la conversion y que las cifras citadas en el repositorio de origen (forward-KL frente al finetune BF16, accuracy en held-out) no han sido reproducidas de forma independiente. No se inventan numeros.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el uploader no ejecuto evaluaciones de fidelidad ni de precision sobre el artefacto convertido, y que las cifras citadas en el repositorio de origen (forward-KL frente al finetune BF16, precision en held-out) no se reprodujeron de forma independiente. Tampoco se proporcionan datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto pesa 24.017.874.176 B (unos 22,4 GiB) y el volumen PLE obligatorio 20.480.462.848 B (unos 19,1 GiB), lo que suma aproximadamente 41,5 GiB solo en pesos. Con KV cache en int8 y contexto largo, se recomienda un minimo de 60-70 GiB de VRAM; para los 524.288 tokens de contexto maximo se necesitara bastante mas, aunque la cifra exacta no esta disponible.
-- GPU recomendadas: A100 80GB, H100 80GB, H200 o MI300X. No se recomienda por debajo de 48 GiB.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) por el tamano conjunto de artefacto y volumen PLE. Tampoco en una unica RTX 5090 de 32 GB.
-- Opciones de despliegue: exclusivamente `infernix-serve` del proyecto Infernix con los flags `--ngram-volume`, `--spec dflash2`, `--draft-tokens auto`, `--lm-head-draft`, `--vision`, `--kv-dtype int8` y `--max-context`. No es compatible con vLLM, llama.cpp, Ollama ni TGI al no estar en safetensors ni GGUF.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con DFlash2 puede degradarse respecto al modelo original porque el drafter procede de otra cadena.
+- VRAM estimada: no disponible de forma explicita. El artefacto principal ocupa 24,0 GB y el volumen PLE/n-gram 20,5 GB, por lo que el espacio en disco ronda los 44,5 GB; el consumo en VRAM depende de cuantos de esos volumenes se carguen en memoria y del contexto configurado.
+- GPU recomendadas: RTX 5090 (Blackwell), unica GPU mencionada en las etiquetas del repositorio; la cuantizacion NVFP4 requiere soporte de hardware Blackwell.
+- GPU de consumo: si, la RTX 5090 es el objetivo declarado; no hay informacion sobre otras GPU de consumo.
+- Opciones de despliegue: motor Infernix (`infernix-serve` con `--ngram-volume`, `--spec dflash2`, `--draft-tokens auto`, `--lm-head-draft`, `--vision`, `--kv-dtype int8`, `--max-context 524288`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-NVFP4A16-4o6-Infernix (este) | 35B totales / 3B activos | Hasta 524.288 (config) | `.infernix` | Apache 2.0 | Solo Infernix |
-| AdrienBrault/Swift-Qwen4-35B-A3B-NVFP4A16-4o6 (origen) | 35B / 3B | No disponible | Probablemente safetensors NVFP4 | Apache 2.0 | Motores compatibles con NVFP4 |
-| ukisai/Swift-Qwen4-35B-A3B (finetune) | 35B / 3B | No disponible | No disponible | Apache 2.0 | Variable |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | No disponible | No disponible | No disponible | Apache 2.0 | Infernix / otros |
-
-La comparativa se limita a la propia cadena de derivacion porque no se dispone de datos de rendimiento de alternativas de la misma categoria en la informacion proporcionada. Cualquier comparacion con otros MoE de 30-40B requeriria benchmarks que no estan publicados para este artefacto.
+| henry026/Swift-Qwen4-35B-A3B-NVFP4A16-4o6-Infernix | 35B totales / ~3B activos | hasta 524.288 | `.infernix` | Apache 2.0 | Contenedor para Infernix, sin evaluacion independiente |
+| AdrienBrault/Swift-Qwen4-35B-A3B-NVFP4A16-4o6 | 35B totales / ~3B activos | no disponible | safetensors (NVFP4 W4A16) | Apache 2.0 | Checkpoint fuente de la conversion |
+| ukisai/Swift-Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | safetensors | Apache 2.0 | Finetune original (revision `b4be5d49`) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | Apache 2.0 | Drafter DFlash2 para decodificacion especulativa |
 
 ## Limitaciones y advertencias
 
-- Sin evaluacion independiente: el autor no ejecuto pruebas de fidelidad ni de precision sobre la conversion; las cifras del origen no estan reproducidas.
-- Model card redactada por IA: el propio autor advierte que el README fue generado por el modelo servido, no curado manualmente.
-- Proyecto personal sin soporte: no es una release oficial de Qwen, ukisai, AdrienBrault ni RadixArk; se ofrece tal cual, sin garantia.
-- Formato propietario: `.infernix` no es interoperable con safetensors, GGUF, vLLM, llama.cpp, Ollama ni TGI; obliga a usar el motor Infernix.
-- Dependencia de dos ficheros: el artefacto y el volumen PLE deben servirse juntos; sin el `.ngram` el modelo no funciona correctamente.
-- Riesgo de alucinacion: no cuantificado para este artefacto; los modelos de la familia Qwen presentan alucinaciones en tareas de conocimiento factual, pero no hay datos especificos.
-- Sesgos: no documentados en la informacion disponible.
-- Idiomas: el campo de idiomas esta vacio; no se puede confirmar cobertura multilingue.
-- Rendimiento especulativo degradado: el drafter DFlash2 procede de la cadena original, no del finetune, por lo que la aceptacion de borradores puede ser menor; afecta a velocidad, no a correccion.
-- Licencia: Apache 2.0 permite uso comercial, pero exige mantener la atribucion y el aviso de licencia al redistribuir, y conservar la cadena de procedencia completa.
-- Contexto maximo: los 524.288 tokens son un limite de configuracion del motor, no necesariamente una capacidad nativa verificada del modelo; el rendimiento a esa longitud no esta medido.
+- Sesgos conocidos: no disponible; no se han documentado evaluaciones de sesgo en la informacion proporcionada.
+- Riesgo de alulcinacion: no cuantificado; el modelo no ha sido evaluado de forma independiente en este artefacto.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan disponibles; el contexto maximo de 524.288 tokens depende de la configuracion de KV cache int8 y de la VRAM disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero exige mantener la atribucion y el aviso de licencia al redistribuir; el artefacto es una redistribucion derivada de una cadena de cuatro componentes.
+- El drafter DFlash2 proviene de la cadena original Qwen4-35B-A3B y no de este finetune, por lo que la tasa de aceptacion de borradores puede ser inferior; afecta solo a la velocidad, no a la correccion.
+- La model card fue redactada con asistencia de IA (por el propio modelo Qwen4-35B-A3B) y no curada manualmente.
+- Proyecto personal de hobby, sin soporte ni garantia, no afiliado a los autores de origen (AdrienBrault, ukisai, RadixArk) ni al proyecto Infernix.
+- El formato `.infernix` es propietario del motor Infernix; no es portable a otros runtimes sin reconversion.
+- La cuantizacion NVFP4 W4A16 requiere hardware Blackwell; no funcionara en GPU anteriores.
+- No se ha ejecutado ninguna evaluacion de fidelidad o precision sobre el artefacto convertido; las cifras del repositorio de origen no se reprodujeron.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/henry026/Swift-Qwen4-35B-A3B-NVFP4A16-4o6-Infernix
-- Modelo base (cuantizacion de origen): https://huggingface.co/AdrienBrault/Swift-Qwen4-35B-A3B-NVFP4A16-4o6
-- Finetune de origen: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Checkpoint fuente: https://huggingface.co/AdrienBrault/Swift-Qwen4-35B-A3B-NVFP4A16-4o6
+- Finetune original: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Motor de inferencia Infernix: https://github.com/Wallawalla47/Infernix
+- Motor Infernix: https://github.com/Wallawalla47/Infernix
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,50 +2,48 @@
 
 ## Resumen
 
-MAICAv1-DAA4E1-35B-A3B-Instruct es un modelo de lenguaje conversacional de arquitectura Mixture of Experts (MoE) con 35B de parametros totales y aproximadamente 3B de parametros activos por token, segun indica su nombre. La version aqui descrita es una cuantizacion estatica en formato GGUF producida por mradermacher a partir del modelo original publicado por el usuario edgeinfinity en Hugging Face. El modelo esta disenado para tareas de instruccion y conversacion, con soporte de plantillas de chat.
+MAICAv1-DAA4E1-35B-A3B-Instruct es un modelo de lenguaje de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos, desarrollado por edgeinfinity. La version aqui documentada es una cuantizacion GGUF estatica producida por mradermacher a partir del modelo original en formato transformers, orientada a su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha radica en que se trata de una publicacion de muy reciente creacion (diciembre de 2026) sin descargas ni likes registrados en el momento de la consulta, y de la que no se dispone de model card tecnica detallada, benchmarks ni documentacion sobre el dataset de entrenamiento. El repositorio GGUF incluye un conjunto amplio de cuantizaciones (desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS) que permiten desplegar el modelo en distintos niveles de hardware.
+El modelo esta etiquetado con los tags qwen4 y qwen4-moe, lo que sugiere que su arquitectura deriva de la familia Qwen4 MoE. Incluye soporte multimodal, como indican los ficheros mmproj (proyeccion multimodal) presentes en el repositorio. Su licencia es la MAICA Terms of Service (maica-tos), una licencia personalizada que debe revisarse antes de cualquier uso comercial.
 
-Conviene advertir que el dato de parametros totales reportado en los safetensors del modelo original (56.376.690.560, es decir, unos 56,4B) no coincide con el "35B" que figura en el nombre del modelo. Esta discrepancia debe tenerse en cuenta al planificar el despliegue, ya que afecta directamente a los requisitos de memoria.
+Su relevancia actual radica en que ofrece una alternativa MoE de tamano medio con cuantizaciones que van desde 25,7 GB (Q2_K) hasta 60,4 GB (Q8_0), permitiendo ejecutar un modelo de 35B en GPUs de consumo con cuantizaciones agresivas, algo inusual en modelos de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), tipo transformer; detalles no disponibles |
-| Parametros totales | 56.376.690.560 segun safetensors del modelo original (el nombre indica 35B) |
-| Parametros activos | ~3B (segun el sufijo A3B del nombre) |
+| Arquitectura | Mixture of Experts (MoE), familia Qwen4 (tags qwen4, qwen4-moe) |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub); nombre del modelo indica 35B |
+| Parametros activos | ~3B (indicado en el nombre: A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo original en safetensors |
-| Tamano del repositorio | 231,7 GB |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (tag `en`) |
+| Licencia | maica-tos (MAICA Terms of Service) |
+| Formato de pesos | GGUF (cuantizacion estatica); modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo indica una arquitectura Mixture of Experts con 35B de parametros totales y 3B activos, si bien el recuento de parametros de los safetensors del modelo base asciende a 56,4B, lo que sugiere que el total real es mayor que el indicado en el nombre o que el recuento incluye componentes adicionales. No se dispone de informacion sobre el numero de expertos, la estrategia de enrutamiento, el numero de capas ni la dimension oculta.
+El modelo sigue una arquitectura Mixture of Experts (MoE) de la familia Qwen4, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Esto permite un coste computacional de inferencia comparable a un modelo denso de 3B, manteniendo la capacidad representativa de un modelo de 35B. Los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos, cifra que puede incluir componentes multimodales (proyeccion de vision) ademas del backbone de lenguaje.
 
-Tampoco hay datos publicados sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento, etc.). La model card del repositorio GGUF es puramente tecnica y se limita a listar las cuantizaciones generadas y a referenciar el modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La presencia de ficheros mmproj confirma que el modelo incorpora un componente multimodal (vision), aunque no se detalla la arquitectura del encoder visual. Las cuantizaciones son estaticas (quantize_version 2, output_tensor_quantised 1); no habia cuantizaciones con imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y orientado a instrucciones.
-- Razonamiento y respuesta a instrucciones: por su denominacion "Instruct", se asume ajuste para seguir instrucciones, aunque no hay documentacion que lo detalle.
-- Soporte de plantillas de chat: el repositorio incluye ficheros de configuracion de chat propios del formato GGUF.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional (tag `conversational`).
+- Razonamiento y generacion de codigo (inferido de la familia Qwen4, no confirmado explicitamente en la model card).
+- Capacidad multimodal: el repositorio incluye ficheros mmproj (mmproj-Q8_0 y mmproj-f16), lo que indica soporte de entrada de imagenes.
+- Soporte de instrucciones (variante Instruct).
+- Idiomas: ingles como unico idioma declarado.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo con llama.cpp u Ollama en equipos con 32-48 GB de VRAM o con offloading parcial a RAM, gracias a la reduccion de precision.
-- Prototipado de asistentes conversacionales: al estar disponible en GGUF y con plantilla de chat, puede integrarse rapidamente en aplicaciones de chat multi-turno para pruebas de concepto.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantizacion, lo que facilita estudios de degradacion de calidad frente a tamano en pipelines de investigacion.
-- Generacion de texto en entornos sin conectividad: al ser un modelo de pesos abiertos en formato GGUF, puede ejecutarse en local sin depender de APIs externas, util en entornos con requisitos de privacidad.
-- Servicio de inferencia con vLLM o TGI: partiendo del modelo original en safetensors, puede desplegarse en servidores con GPU profesional para atender cargas conversacionales con la ventaja de eficiencia de un MoE de pocos parametros activos.
-- Experimentacion academica con arquitecturas MoE: sirve como base para estudiar el comportamiento de modelos con enrutamiento disperso en tareas de instruccion, aunque la falta de documentacion limita la reproducibilidad.
+- Despliegue local en GPU de consumo: con cuantizaciones Q4_K_M (36,7 GB) o Q3_K_M (29,6 GB) puede ejecutarse en GPUs de 24-48 GB de VRAM, permitiendo asistencia conversacional local sin depender de la nube.
+- Atencion al cliente automatizada en ingles: el modelo puede gestionar conversaciones multi-turno en ingles; la ventana de contexto no esta documentada, por lo que debe validarse antes de usarlo con historiales largos.
+- Procesamiento de documentos con imagenes: gracias a los ficheros mmproj, puede integrarse en pipelines de extraccion de informacion de capturas, formularios o documentos escaneados.
+- Generacion de codigo asistida en entornos aislados: adecuado para entornos con requisitos de privacidad donde no se puede llamar a APIs externas, usando el modelo cuantizado en Q5_K_M o Q6_K para mayor fidelidad.
+- Prototipado de agentes conversacionales: la relacion 35B totales / 3B activos ofrece un buen equilibrio entre calidad y latencia para experimentacion con agentes en ingles.
+- Investigacion sobre cuantizacion MoE: el rango completo de cuantizaciones (de Q2_K a Q8_0) permite estudiar el impacto de la cuantizacion en modelos MoE comparando calidad y tamano.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +51,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (sobre ~56,4B parametros totales, aunque solo ~3B activos):
-  - F16: ~113 GB.
-  - Q8_0: ~60 GB.
-  - Q6_K: ~46 GB.
-  - Q5_K_M: ~39 GB.
-  - Q4_K_M: ~33 GB.
-  - Q3_K_M: ~26 GB.
-  - Q2_K: ~19 GB.
-- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) solo para cuantizaciones muy bajas (Q2_K, Q3_K_S) o con offloading parcial a RAM del sistema.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q2_K a Q3_K_M, y en equipos con 32-64 GB de RAM mediante llama.cpp con offloading de capas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; para el modelo original en safetensors, vLLM o TGI.
-- Latencia y throughput: no disponibles. Al tratarse de un MoE con ~3B activos, se espera un throughput superior al de un modelo denso de 56B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (tamano del fichero GGUF mas overhead de contexto):
+  - Q2_K: ~26 GB
+  - Q3_K_M: ~30 GB
+  - IQ4_XS: ~32 GB
+  - Q4_K_M: ~37 GB
+  - Q5_K_M: ~42 GB
+  - Q6_K: ~52 GB
+  - Q8_0: ~60 GB
+  - Componente multimodal adicional: 0,7-1,0 GB (mmproj)
+- GPUs recomendadas: A100 40/80 GB, H100 80 GB para cuantizaciones altas; RTX 4090 (24 GB) solo es viable con cuantizaciones muy agresivas (Q2_K) o mediante offload de capas a CPU/RAM.
+- Cabe en GPU de consumo: parcialmente; en RTX 4090 (24 GB) no entra completo ni en Q2_K (25,7 GB), por lo que requiere offload. En GPUs de 48 GB (RTX A6000, RTX 6000 Ada) entra en Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI en formato transformers (no cuantizado).
+- Latencia y throughput estimados: no disponibles. Al ser MoE con ~3B activos, se espera un throughput notablemente superior al de un denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre modelos comparables de la misma familia ni de resultados que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MAICAv1-DAA4E1-35B-A3B-Instruct | 35B totales / ~3B activos | no disponible | maica-tos | GGUF, transformers | Multimodal (mmproj) |
+| Qwen3-30B-A3B | 30B totales / ~3B activos | no disponible en esta ficha | Apache 2.0 (Qwen) | GGUF, safetensors | Referencia de la familia MoE de Qwen |
+| Mixtral 8x7B | 46,7B totales / ~12,9B activos | 32K | Apache 2.0 | GGUF, safetensors | MoE clasico, mayor coste por token |
+| Qwen2.5-32B | 32B densos | 128K | Apache 2.0 | GGUF, safetensors | Denso, mayor coste de inferencia |
+
+La comparativa se basa en caracteristicas publicas conocidas de cada familia; no se dispone de resultados de benchmarks de MAICAv1 para comparar rendimiento real. La ventaja diferencial de MAICAv1 es su componente multimodal y su coste de inferencia bajo (~3B activos), mientras que su principal desventaja es la licencia personalizada maica-tos y la falta de documentacion sobre contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre indica 35B pero los safetensors reportan 56,4B; verificar el tamano real antes de dimensionar el hardware.
-- Ausencia de model card tecnica: no hay informacion sobre dataset, licencia, idiomas ni evaluaciones, lo que impide garantizar su idoneidad para produccion.
-- Licencia no disponible: no puede confirmarse el uso comercial; contactar con el autor original antes de desplegar en entornos productivos.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks no puede acotarse su fiabilidad.
-- Idiomas no declarados: no se puede asumir un rendimiento correcto en castellano ni en otros idiomas distintos del ingles.
-- Sesgos: no documentados; se recomienda auditoria previa en aplicaciones sensibles.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso comunitario ni de mantenimiento.
-- Cuantizaciones muy agresivas (Q2_K, IQ4_XS): pueden degradar notablemente la calidad; validar con evaluaciones propias.
+- Sesgos conocidos: no documentados; al estar entrenado principalmente en ingles, puede presentar sesgos propios de los datos anglosajones.
+- Riesgo de alucinacion: no evaluado; sin benchmarks publicados no puede cuantificarse.
+- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto no esta documentada, lo que impide planificar usos con ventanas largas.
+- Restricciones de licencia: la licencia maica-tos es personalizada y debe revisarse en https://maica.monika.love/tos antes de cualquier uso comercial o redistribucion.
+- Caveats para produccion: las cuantizaciones son estaticas (sin imatrix), lo que puede degradar mas la calidad que cuantizaciones ponderadas; las cuantizaciones Q2_K y Q3_K_M pueden perder capacidad notable en un MoE. El modelo no ha sido evaluado con benchmarks publicos, por lo que su calidad real es desconocida.
+- El repositorio ocupa 413 GB, lo que implica descargar solo los ficheros necesarios (un GGUF concreto) y no el repositorio completo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/MAICAv1-DAA4E1-35B-A3B-Instruct-GGUF
-- Modelo original: https://huggingface.co/edgeinfinity/MAICAv1-DAA4E1-35B-A3B-Instruct
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/MAICAv1-DAA4E1-35B-A3B-Instruct-GGUF
+- Modelo base: https://huggingface.co/edgeinfinity/MAICAv1-DAA4E1-35B-A3B-Instruct
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#MAICAv1-DAA4E1-35B-A3B-Instruct-GGUF
+- Licencia MAICA Terms of Service: https://maica.monika.love/tos
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

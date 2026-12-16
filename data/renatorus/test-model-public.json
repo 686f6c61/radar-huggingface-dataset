@@ -43,6 +43,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "test-dataset-public",
+      "metric": "Accuracy",
+      "value": 0.912
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "test-dataset-public",
+      "metric": "F1",
+      "value": 0.897
+    }
+  ],
   "sources": []
 }

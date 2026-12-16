@@ -2,89 +2,89 @@
 
 ## Resumen
 
-DOXA Evidence Verifier es un clasificador de inferencia en lenguaje natural (NLI) orientado a la verificación de evidencia en discurso político en inglés. Dado un enunciado concreto y un pasaje fuente, devuelve una de tres etiquetas: `supported`, `contradicted` o `insufficient_context`. No es un modelo generativo, sino un clasificador aprendido sobre las logits congeladas y cuantizadas de un encoder DeBERTa NLI, combinadas con seis características de solapamiento léxico, numérico y de longitud.
+`Giuliocc/doxa-evidence-verifier` es un modelo de clasificación de texto basado en un cross-encoder DeBERTa-v3 small, afinado por el autor Giuliocc para la tarea de verificación de evidencia en discurso político. Dado un pasaje fuente y una afirmación, el modelo devuelve una etiqueta que describe la relación de la afirmación con ese pasaje (por ejemplo, si está respaldada, contradicha o si el contexto es insuficiente). Forma parte del proyecto DOXA/TACITUS, un conjunto de herramientas locales para evaluación de evidencia con contratos de procedencia y trazabilidad.
 
-El modelo lo publica el usuario Giuliocc en Hugging Face y se apoya en el backbone `cross-encoder/nli-deberta-v3-small`, un cross-encoder pequeño de DeBERTa-v3 destinado a NLI. La innovación principal no está en el encoder, que permanece congelado, sino en la capa de decisión: un adapter JSON con parámetros aprendidos que se combina con características heurísticas y se ejecuta localmente mediante ONNX Runtime sobre CPU x86-64 con AVX2, sin necesidad de GPU.
+El modelo se distribuye con artefactos ONNX Runtime y está pensado para ejecutarse en CPU x86-64 con AVX2, lo que lo hace adecuado para entornos sin GPU. Su licencia es Apache 2.0 y su único idioma declarado es el inglés. El autor lo marca explícitamente como de estado experimental (`experimental_source_relative`), con límites de alcance documentados y una advertencia sobre un fallo conocido en la distinción entre requisitos y eventos.
 
-Es relevante para pipelines de verificación de afirmaciones políticas donde el coste computacional y la trazabilidad importan: el modelo es ligero, se ejecuta en CPU y expone explícitamente sus límites (no devuelve spans de evidencia, ni probabilidades calibradas, ni juicios de intención del autor). El proyecto se enmarca en la iniciativa TACITUS DOXA y se acompaña de un benchmark propio de evidencia.
+Su relevancia radica en su enfoque: en lugar de producir probabilidades calibradas o juicios absolutos de veracidad, el modelo emite etiquetas relativas al pasaje suministrado, integradas en un contrato de SDK local que separa juicios de fuente, predicciones del modelo y revisión humana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador sobre cross-encoder DeBERTa-v3-small congelado y cuantizado (logits NLI) más seis características de solapamiento, número y longitud; adapter JSON aprendido |
-| Parametros totales | No disponible (el backbone es `cross-encoder/nli-deberta-v3-small`; el adapter es un conjunto de parámetros JSON) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Backbone cuantizado (tipo y esquema no especificados); ejecución vía ONNX Runtime |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Adapter JSON en el repositorio; backbone descargado en formato ONNX para inferencia local |
+| Arquitectura | Cross-encoder basado en DeBERTa-v3 small (encoder transformer) |
+| Parametros totales | no disponible (el modelo base es DeBERTa-v3 small; el recuento exacto no se indica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuye con artefactos ONNX Runtime para CPU) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX Runtime (artefactos para CPU) y pesos del modelo base; `adapter.json` como fichero de configuracion de inferencia |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un clasificador de tres clases construido sobre un cross-encoder NLI de DeBERTa-v3-small congelado. Las logits del backbone, junto con seis características explícitas de solapamiento léxico, coincidencia numérica y longitud, alimentan un adapter con parámetros aprendidos almacenados en JSON dentro del repositorio. La inferencia descarga el backbone fijado (pinned) bajo licencia Apache-2.0 y lo ejecuta con ONNX Runtime en local, lo que permite despliegue en CPU sin dependencia de frameworks de deep learning pesados.
+El modelo es un cross-encoder derivado de `cross-encoder/nli-deberta-v3-small`, una arquitectura DeBERTa-v3 en configuracion small orientada a inferencia de lenguaje natural (NLI). Se ha afinado sobre el dataset `Giuliocc/doxa-evidence-benchmark`, un benchmark propio del autor orientado a la tarea de soporte de evidencia en discurso político. La tarea nativa y las etiquetas de salida se identifican como `claim_evidence_support`.
 
-El ajuste se realizó sobre el dataset `Giuliocc/doxa-evidence-benchmark`, orientado a discurso político en inglés. La model card indica que la evaluación publicada corresponde a grupos de documentos retenidos del proceso de ajuste de DOXA, y advierte de que el solapamiento del encoder congelado con datos de preentrenamiento es desconocido. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO; al tratarse de un clasificador, estos últimos no aplican en el sentido habitual.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El autor advierte que el solapamiento de preentrenamiento del encoder congelado es desconocido, y que la prueba publicada se refiere a grupos de documentos retenidos del proceso de ajuste de DOXA. La inferencia se realiza mediante ONNX Runtime en CPU x86-64 con AVX2, y el SDK local `verifier` expone las funciones `infer` y `load_adapter`.
 
 ## Capacidades
 
-- Clasificación de relación entre un enunciado y un pasaje fuente en tres categorías: `supported`, `contradicted` e `insufficient_context`.
-- Verificación de afirmaciones con base en evidencia textual en inglés, orientada a discurso político.
-- Detección de contradicciones numéricas y de solapamiento léxico mediante características explícitas.
-- Ejecución local en CPU x86-64 con AVX2 mediante ONNX Runtime.
-- Distribución ligera: adapter JSON versionado en el repositorio más backbone descargado al vuelo.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al inglés.
+- Clasificacion de la relacion entre una afirmacion y un pasaje fuente (soporte de evidencia), con etiquetas como `contradicted` o `insufficient_context`.
+- Inferencia de lenguaje natural (NLI) aplicada a discurso politico.
+- Ejecucion local en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integracion con el SDK local DOXA (`doxa portfolio fetch` y `doxa portfolio run`) con contratos de procedencia y hashes fijados.
+- Soporte de revision separada entre juicio de fuente, prediccion del modelo y revision humana.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Verificación de afirmaciones en fact-checking político: dado un titular o una declaración y el fragmento de un documento oficial, el clasificador indica si el pasaje respalda, contradice o no permite decidir sobre la afirmación, como ilustra el ejemplo de la model card sobre la fecha de expiración de una apropiación presupuestaria.
-- Triaje previo en pipelines editoriales: filtrar automáticamente afirmaciones que cuentan con respaldo textual claro frente a las que requieren revisión humana, reduciendo la carga de revisores en redacciones y unidades de verificación.
-- Análisis de discurso parlamentario: contrastar citas de intervenciones con el texto registrado de sesiones y detectar discrepancias entre lo afirmado y lo documentado.
-- Auditoría de documentos normativos: comprobar si un resumen o nota de prensa es consistente con el articulado original, etiquetando los casos de contexto insuficiente para revisión manual.
-- Moderación asistida de contenido factual: en foros o plataformas de debate, marcar intervenciones que contradicen fuentes citadas, derivando los casos ambiguos a revisión.
-- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con ONNX Runtime, encaja en servidores sin GPU o en entornos on-premise donde no se permite enviar datos a servicios externos.
-- Investigación en NLI aplicada: servir de baseline reproducible y ligero para experimentos de verificación de evidencia sobre el benchmark DOXA.
+- Verificacion de afirmaciones contra un pasaje concreto: el modelo compara una afirmacion con el texto fuente suministrado y devuelve una etiqueta de soporte, util para revisiones documentales donde el pasaje relevante ya esta identificado.
+- Analisis de discurso politico en entornos locales: permite clasificar relaciones entre afirmaciones y fuentes sin enviar datos a servicios externos, gracias a la ejecucion en CPU con ONNX Runtime.
+- Auditoria de contratos y plazos en documentos: aunque con la advertencia del fallo conocido, puede usarse como primera capa de revision para detectar afirmaciones que contradicen un pasaje, siempre con revision humana posterior.
+- Pipelines de evaluacion reproducibles: el manifiesto de tarea (`portfolio-task.json`) fija artefactos y hashes, lo que facilita la reproducibilidad en investigacion.
+- Filtrado previo en revisiones humanas: el modelo puede priorizar que afirmaciones requieren atencion de un revisor, separando predicciones de juicios de fuente.
+- Integracion en SDK de investigacion DOXA: como componente de un flujo local con contratos de procedencia, para estudios sobre evidencia y discurso politico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a un documento `EVALUATION.md` (puerta de evaluación y publicación) sin incluir cifras en el extracto proporcionado, y no se ofrecen resultados de MMLU, HumanEval, GSM8K ni métricas NLI estándar.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona un benchmark propio (`Giuliocc/doxa-evidence-benchmark`) y una prueba sobre grupos de documentos retenidos, pero no se proporcionan cifras concretas de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; la inferencia está diseñada para CPU x86-64 con AVX2.
-- GPU recomendadas: no requeridas; el sistema no está pensado para GPU.
-- Compatibilidad con GPU de consumo: no aplica en el flujo documentado.
-- Opciones de despliegue: ONNX Runtime en local; el repositorio incluye `verifier.py` con las funciones `load_adapter` e `infer`, y un `requirements.txt`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Requisitos de entorno: snapshot descargado, ejecución desde el directorio del snapshot en Linux x86-64 con AVX2.
+- VRAM estimada: no aplica; el modelo esta disenado para ejecutarse en CPU.
+- CPU recomendada: x86-64 Linux con AVX2.
+- GPU: no requerida; no se documentan requisitos de GPU.
+- Despliegue: ONNX Runtime en CPU, mediante el SDK local `verifier` (`infer`, `load_adapter`) y el SDK DOXA Methods.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DOXA Evidence Verifier | Clasificador NLI sobre DeBERTa-v3-small congelado + adapter | No disponible (backbone small) | No disponible | Inglés | Apache-2.0 | Hugging Face |
-| cross-encoder/nli-deberta-v3-small | Cross-encoder NLI | No disponible en la información | No disponible | Inglés (principalmente) | No disponible en la información | Hugging Face |
-| Modelos NLI generativos de gran tamaño | LLM con prompting para NLI | No disponible | No disponible | Multilingüe | Variable | Variable |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Giuliocc/doxa-evidence-verifier | no disponible (base DeBERTa-v3 small) | no disponible | Soporte de evidencia / NLI en discurso politico | Apache 2.0 | Hugging Face, ONNX CPU |
+| cross-encoder/nli-deberta-v3-small | no disponible | no disponible | NLI generico | no disponible | Hugging Face |
+| Otros cross-encoders NLI | no disponible | no disponible | NLI | variable | Hugging Face |
 
-La comparación cuantitativa con alternativas no está disponible: no se han publicado métricas del modelo ni de los competidores en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la comparacion se limita al modelo base y a la categoria de cross-encoders NLI.
 
 ## Limitaciones y advertencias
 
-- El modelo devuelve puntuaciones experimentales y no una probabilidad calibrada; no debe interpretarse como confianza fiable sin calibración adicional.
-- No devuelve el span de evidencia que respalda o contradice la afirmación, ni hallazgos de imparcialidad, ni juicios sobre la intención del autor.
-- La respuesta describe únicamente la relación con el pasaje proporcionado; establecer responsabilidades, si una política funcionó o si una cita es verdadera requiere evidencia externa adecuada.
-- Riesgo documentado de error en requisitos, plazos y eventos registrados: en la comprobación local descrita, el modelo devolvió `contradicted` ante una pregunta sobre una fecha de publicación que la fuente dejaba sin resolver, cuando la respuesta esperada era `insufficient_context`.
-- El solapamiento del encoder congelado con datos de preentrenamiento es desconocido, lo que impide descartar contaminación en la evaluación.
-- La evaluación publicada se realizó sobre grupos de documentos retenidos del proceso de ajuste de DOXA, no sobre un conjunto externo independiente.
-- Cobertura limitada al inglés; no se documenta soporte multilingüe.
-- Licencia Apache-2.0 permite uso comercial, pero el backbone debe descargarse respetando su propia licencia y la versión fijada (pinned) por el autor.
-- Sin descargas ni likes registrados en el momento de la consulta; madurez y mantenimiento del proyecto no verificables.
+- El veredicto es relativo al pasaje suministrado; no establece la veracidad absoluta de una afirmacion.
+- No debe usarse para juzgar afirmaciones sin el pasaje fuente especifico.
+- No debe usarse para establecer resultados de politicas, responsabilidad o hallazgos legales.
+- No devuelve probabilidades calibradas ni busqueda de evidencia en todo el corpus.
+- No debe usarse para intencion del autor, auditorias de equidad ni certificacion de neutralidad politica.
+- Fallo conocido: en una prueba local, el modelo devolvio `contradicted` cuando la fuente dejaba sin resolver la fecha real de publicacion; el autor recomienda revisar por separado requisitos, plazos y eventos registrados.
+- El solapamiento de preentrenamiento del encoder congelado es desconocido.
+- Las puntuaciones requieren calibracion para despliegue.
+- La mejora en el dominio de articulos cientificos no esta establecida por el benchmark antiguo.
+- El registro de revisores nuevos de produccion parte vacio; el modelo no certifica neutralidad politica ni infiere creencias personales.
+- Solo soporta ingles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Giuliocc/doxa-evidence-verifier
-- Dataset de evaluación: https://huggingface.co/datasets/Giuliocc/doxa-evidence-benchmark
-- Proyecto TACITUS DOXA: https://tacitus.me/doxa/
+- Dataset de benchmark: https://huggingface.co/datasets/Giuliocc/doxa-evidence-benchmark
+- Fundacion DOXA Methods: https://huggingface.co/datasets/Giuliocc/doxa-methods
+- Guia de investigacion: https://huggingface.co/spaces/Giuliocc/doxa-lab/blob/main/RESEARCH_FOUNDATION.md
 - Modelo base: https://huggingface.co/cross-encoder/nli-deberta-v3-small

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Neso-4B-SFT-GGUF",
+  "slug": "mradermacher-neso-4b-sft-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Neso-4B-SFT-GGUF",
+  "created_at": "2026-12-16T11:41:57.000Z",
+  "updated_at": "2026-12-16T12:02:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "robotics",
+    "vision-language",
+    "supervised-fine-tuning",
+    "en",
+    "dataset:molinx-ai/Neso-18K",
+    "base_model:MarshCurrant/Neso-4B-SFT",
+    "base_model:quantized:MarshCurrant/Neso-4B-SFT",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 40258763008,
+  "storage_human": "40.3 GB",
+  "context_length": 262144,
+  "base_model": "MarshCurrant/Neso-4B-SFT",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,101 @@
 
 ## Resumen
 
-RAIW Text Rewriter 9B (identificador interno `qwen35-9b-v7-dpo`) es un modelo de reescritura de prosa factual construido sobre Qwen3.5-9B y publicado por el desarrollador wiltodelta bajo licencia Apache-2.0. Su proposito es reescribir texto generado por IA en nueve idiomas (EN, RU, DE, FR, ES, PT, ZH, JA, KO) para que adopte una cadencia humana natural, preservando la fidelidad numerica y factual en una sola pasada. Forma parte del ecosistema de herramientas `remove-ai-watermarks`, que ofrece tanto una biblioteca Python como una CLI para procesar documentos Markdown.
+RAIW Text Rewriter 9B es un modelo de reescritura de prosa entrenado por wiltodelta sobre Qwen/Qwen3.5-9B (Apache-2.0). Su objetivo es transformar texto generado por IA en prosa con cadencia humana natural, preservando la fidelidad factual y la estructura del documento. Forma parte del proyecto open source `remove-ai-watermarks` y se distribuye con pesos abiertos en `bfloat16`, además de variantes cuantizadas GGUF y MLX.
 
-El modelo combina un ajuste supervisado (SFT) con LoRA sobre 13.665 pares limpios de texto IA frente a texto humano autentico previo a 2022, seguido de una fase de DPO offline estratificada en ingles y multilingue centrada en hechos. Con 8.953.803.264 parametros y pesos en bfloat16 (unos 16,7 GiB), esta pensado para despliegues en GPU de gama alta o, mediante cuantizacion GGUF y MLX, en equipos de consumo y Apple Silicon.
-
-Su relevancia actual radica en la demanda de reescritura de contenido que pase detectores como GPTZero manteniendo la veracidad de los datos. El autor declara una tasa de humano del 95,5 % en GPTZero 5.0b sobre 12 dominios en ingles y una fidelidad factual estricta del 93,9 % en 115 pasajes de prueba en nueve idiomas, cifras no verificadas de forma independiente.
+El modelo se entrenó en tres fases: SFT con 13.665 pares limpios en 9 idiomas y 35 dominios, DPO offline estratificado por idioma y DPO on-policy con GPTZero 5.0b como oráculo. Cubre inglés, ruso, alemán, francés, español, portugués, chino, japonés y coreano, con un contexto de 4.096 tokens durante el entrenamiento. Es relevante porque aborda una tarea concreta (humanización de texto con restricciones factuales estrictas) que los modelos generalistas no optimizan de forma fiable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B), ajuste LoRA + DPO |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el entrenamiento usa `max_seq_length = 4096`) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-9B) |
+| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (max_seq_length de entrenamiento); contexto nativo de Qwen3.5-9B no disponible |
 | Tipos de cuantizacion | bf16, GGUF Q4_K_M (5,3 GiB), GGUF Q8_0 (8,9 GiB), MLX 4-bit (4,69 GiB) |
-| Idiomas soportados | EN, RU, DE, FR, ES, PT, ZH, JA, KO |
-| Licencia | Apache-2.0 |
+| Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (bf16), GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-9B`, un transformer denso de aproximadamente 9.000 millones de parametros en bfloat16. El entrenamiento se estructura en dos etapas. La primera es un ajuste supervisado de una epoca con LoRA (`r = 64`, `alpha = 128`, `completion_only_loss = True`, `max_seq_length = 4096`) sobre 13.665 pares estrictamente limpiados, con exactitud numerica y de Markdown, que emparejan texto generado por IA con prosa humana autentica anterior a 2022. Los pares cubren nueve idiomas y 35 dominios (empresa, finanzas personales, derecho, politica y Federal Register, ingenieria de software, escritura, academia, arXiv, Hacker News, Wikinews, RFC de IETF 7200-8104 y Wikipedia en formato Markdown medio, largo y extra-largo de 750 a 1.600 palabras). Los datos se generaron a partir de tres familias de profesores: gpt-4o-mini, gpt-4.1-mini y gemini-3.1-flash-lite-preview.
+El modelo parte de Qwen/Qwen3.5-9B en `bfloat16` (~16,7 GiB de pesos). La fase 1 aplica LoRA (`r=64`, `alpha=128`, `completion_only_loss=True`, `max_seq_length=4096`) durante una época sobre 13.665 pares `(AI -> humano auténtico pre-2022)` estrictamente filtrados por exactitud numérica, Markdown y consistencia de script. Los datos cubren 9 idiomas y 35 dominios (negocio, finanzas personales, derecho, política, ingeniería de software, academia, arXiv, Hacker News, Wikinews, RFC de IETF 7200-8104 y Wikipedia en Markdown de 750-1.600 palabras), generados con tres familias de profesores: `gpt-4o-mini`, `gpt-4.1-mini` y `gemini-3.1-flash-lite-preview`.
 
-La segunda etapa es un DPO offline (`beta = 0.08`, `lr = 5e-6`, `max_new_tokens = 2000`) sobre 2.000 prompts: 1.500 en ingles que optimizan una pila sustituta calibrada de Desklib + RoBERTa, filtrada por `trigram_jaccard < 0.55`, numeros exactos, encabezados Markdown y un juez factual estricto basado en gpt-4.1-mini; y 500 prompts multilingues (RU, DE, FR, ES, PT, ZH, JA, KO) filtrados unicamente por comprobaciones duras de hechos y escritura mas el juez, sin dilucion por detectores en ingles. La inferencia emplea plantilla ChatML con `enable_thinking=False`, `temperature=0.85` y `top_p=0.92`.
+La fase 2 realiza DPO offline en `bf16` (`beta=0.08`, `lr=5e-6`, `max_new_tokens=2000`) sobre 2.000 prompts estratificados: 1.500 en inglés optimizando un stack sustituto `Desklib + RoBERTa` calibrado y condicionado por `trigram_jaccard < 0.55`, números exactos, encabezados Markdown y un juez factual `gpt-4.1-mini`; y 500 prompts no ingleses (RU, DE, FR, ES, PT, ZH, JA, KO) con controles factuales y de script duros. La fase 3 (v7 -> v9) incorpora DPO on-policy con GPTZero Model 5.0b como oráculo: 1.243 ejemplos SFT y 436 pares DPO (231 pares directos de GPTZero 5.0b, 54 pares de estilo de alto margen y 151 pares negativos con guardas factuales explícitas). La inferencia usa plantilla ChatML con `enable_thinking=False`, `temperature=1.0`, `top_p=0.95` y `bfloat16` en CUDA/MPS.
 
 ## Capacidades
 
-- Reescritura de prosa generada por IA hacia una cadencia humana natural en una sola pasada, sin muestreo Best-of-K.
-- Preservacion de fidelidad numerica y factual (el autor declara 98,3 % de numeros exactos y 93,9 % de fidelidad factual estricta).
-- Soporte multilingue en nueve idiomas: ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano.
-- Tratamiento de Markdown, incluidos encabezados y documentos de hasta 750-1.600 palabras en los datos de entrenamiento.
-- Estilo conversacional y transferencia de estilo con preservacion de hechos (factual style transfer).
-- Integracion con la biblioteca y CLI `remove-ai-watermarks` para el procesamiento de documentos.
-- Compatibilidad con backends GGUF (llama.cpp, Ollama) y MLX para Apple Silicon.
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Reescritura de prosa generada por IA hacia cadencia humana en una sola pasada (1-shot, sin Best-of-K).
+- Preservación de fidelidad factual estricta (juez factual LLM) y de números exactos.
+- Preservación de estructura Markdown (encabezados, listas, formato).
+- Transferencia de estilo factual: mantiene el contenido y cambia el registro.
+- Multilingüe en 9 idiomas: inglés, ruso, alemán, francés, español, portugués, chino, japonés y coreano.
+- Cobertura de 35 dominios, incluidos negocio, finanzas, legal, política, ingeniería de software, academia, RFC y Markdown largo.
+- Modo conversacional con plantilla ChatML y `enable_thinking=False`.
+- Integración con la librería `remove-ai-watermarks` (API Python y CLI).
+- Compatible con backends GGUF (llama.cpp, Ollama) y MLX en Apple Silicon.
+- No se documentan capacidades de visión, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Reescritura de borradores generados por IA antes de publicacion: la CLI `remove-ai-watermarks text invisible draft.md -o clean.md` procesa un Markdown y devuelve una version con cadencia humana preservando numeros y estructura, adecuada para equipos editoriales que parten de borradores asistidos por IA.
-- Contenido financiero y legal: el modelo se entreno especificamente en dominios de finanzas, derecho y politica con exactitud numerica estricta, por lo que resulta apropiado para reescribir informes donde alterar una cifra seria critico.
-- Documentacion tecnica y RFC: al cubrir ingenieria de software y RFC de IETF, puede reescribir especificaciones y documentacion manteniendo terminologia y referencias normativas.
-- Localizacion multilingue: con soporte para nueve idiomas, permite homogeneizar el tono de textos generados por IA en distintos mercados sin reentrenar por idioma.
-- Procesamiento por lotes en pipelines: al ofrecer pesos GGUF Q4_K_M de 5,3 GiB y variantes MLX, puede desplegarse en servidores modestos o equipos Apple Silicon para reescritura masiva de articulos y entradas de blog.
-- Articulos academicos y de divulgacion: entrenado con datos de arXiv, academia y Wikipedia, sirve para suavizar textos generados por IA en publicaciones de divulgacion manteniendo citas y cifras.
-- Moderacion de estilo en plataformas de contenido: puede integrarse para normalizar el tono de textos enviados por usuarios y reducir la huella de generacion automatica antes de su publicacion.
+- Humanización de borradores Markdown en pipelines editoriales: el modelo reescribe documentos generados por IA manteniendo encabezados y números exactos, con 98,3% de fidelidad numérica en el benchmark de 9 idiomas, lo que permite integrarlo en flujos de publicación sin revisión manual completa.
+- Limpieza de documentación técnica y RFC: entrenado explícitamente con RFC de IETF 7200-8104 y prosa de ingeniería de software, puede reescribir especificaciones manteniendo terminología y referencias numéricas.
+- Reescritura de artículos académicos y de arXiv: con cobertura de dominios de academia y arXiv, sirve para ajustar el registro de resúmenes o secciones manteniendo cifras y citas numéricas.
+- Localización de contenido en 9 idiomas: el DPO multilingüe (500 prompts no ingleses) permite reescribir textos en ES, FR, DE, PT, ZH, JA, KO y RU sin dilución por detectores en inglés.
+- Generación de prosa de marketing y landing pages: la fase on-policy con GPTZero 5.0b incluye dominios de landing pages y prosa de portfolio de desarrollador, adecuada para textos comerciales que deben sonar humanos.
+- Publicaciones sociales y blogs clínicos: el benchmark held-out de prosa moderna (N=24) cubre posts sociales y blogs clínicos/salud, escenarios donde el registro informal y la precisión factual son críticos.
+- Despliegue local en estaciones de trabajo: la variante GGUF Q4_K_M (5,3 GiB) y MLX 4-bit (4,69 GiB) permiten ejecutar la reescritura en portátiles con GPU consumer o Apple Silicon sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), evaluados en 1-shot:
+Datos declarados por el autor (no verificados):
 
-| Modelo (1-shot) | Parametros | GPTZero 5.0b tasa humano | GPTZero 5.0b AI media / mediana | Juez factual estricto (N=115, 9 idiomas) | Numeros exactos (N=115, 9 idiomas) |
-|---|---:|---:|---:|---:|---:|
-| RAIW `qwen35-9b-v6-dpo` (este modelo) | 9B | 21/22 (95,5 %) | 0,0727 / 0,0001 | 108/115 (93,9 %) | 113/115 (98,3 %) |
-| RAIW `qwen35-4b-v6-dpo` (4B compacto) | 4B | 11/12 (91,7 %) | 0,1097 / 0,0005 | 104/115 (90,4 %) | 112/115 (97,4 %) |
-| RAIW `qwen35-9b-v5-dpo` (version anterior, N=180) | 9B | 40/40 (100 %) | 0,0186 / 0,0001 | 148/180 (82,2 %) | 175/180 (97,2 %) |
+| Metrica | Dataset | Valor |
+|---|---|---|
+| Strict LLM Fact Judge Pass Rate (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 93,9% |
+| Exact Numeric Fidelity (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 98,3% |
+| Live GPTZero 5.0b Human Rate (12 dominios EN, N=22) | Held-Out 35-Domain 9-Language Benchmark (v6) | 95,5% |
 
-El autor indica que la version 9B-v6 obtuvo un 100 % de tasa humano en los 11 dominios en ingles de empresa, derecho, finanzas, politica, ingenieria de software, escritura, academia, RFC, Hacker News, Wikinews y Markdown largo.
+Datos adicionales de la model card (evaluación 1-shot, N=180): 177/180 (98,3%) de números exactos y 174/180 (96,7%) de preservación de Markdown; 100% de números exactos en de, es, fr, ja, ko, pt y zh; 59/60 (98,3%) en en; 13/15 (86,7%) en ru. Mejora sobre v5 (97,2% / 93,3%).
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 16,7 GiB solo para pesos, mas overhead de activaciones y contexto; se recomienda al menos 24 GiB para inferencia comoda.
-- Cuantizacion GGUF Q4_K_M: 5,3 GiB, apta para GPU de consumo con 8-12 GiB de VRAM.
-- Cuantizacion GGUF Q8_0: 8,9 GiB.
-- MLX 4-bit para Apple Silicon: 4,69 GiB, adecuado para equipos Mac con memoria unificada de 16 GiB o mas.
-- GPU recomendadas: A100, H100 o RTX 4090 para bf16; RTX 3090/4080 o superiores para cuantizaciones Q8_0; tarjetas de 8-12 GiB para Q4_K_M.
-- Opciones de despliegue: transformers, llama.cpp, Ollama (con `Modelfile` proporcionado), MLX y la CLI `remove-ai-watermarks`; no se menciona soporte explicito de vLLM o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para inferencia en bf16: ~16,7 GiB de pesos más overhead de activaciones y KV cache; se recomienda GPU con 24 GB o más (A100 40 GB, H100, RTX 4090 24 GB).
+- GGUF Q8_0: 8,9 GiB de pesos; cabe en RTX 4090, RTX 3090 y GPUs de 12-16 GB con margen.
+- GGUF Q4_K_M: 5,3 GiB de pesos; cabe en GPUs consumer de 8 GB (RTX 3060 Ti, RTX 4060) y en Apple Silicon con 8 GB unificados.
+- MLX 4-bit: 4,69 GiB; orientado a Apple Silicon (M1/M2/M3/M4).
+- Opciones de despliegue: transformers (bf16), llama.cpp, Ollama (Modelfile incluido en `wiltodelta/ai-text-humanizer`), MLX, y la CLI de `remove-ai-watermarks`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RAIW Text Rewriter 9B (este modelo) | ~9B | No disponible (entrenamiento a 4096) | Reescritura factual multilingue, 9 idiomas | Apache-2.0 | Hugging Face, GGUF, MLX |
-| RAIW Text Rewriter 4B | ~4B | No disponible | Misma tarea, version compacta | Apache-2.0 | Hugging Face, GGUF, MLX |
-| Qwen3.5-9B (modelo base) | ~9B | No disponible | Modelo generico de proposito general | Apache-2.0 | Hugging Face |
+| wiltodelta/raiw-text-rewriter-9b | ~8,95 B | 4.096 (entrenamiento) | Reescritura factual con preservación numérica | Apache-2.0 | HF (safetensors, GGUF, MLX) |
+| wiltodelta/raiw-text-rewriter-4b | no disponible | no disponible | Misma tarea, familia compacta | Apache-2.0 (según repo) | HF (bf16, GGUF 2,6 GiB, MLX 2,22 GiB) |
+| Qwen/Qwen3.5-9B | ~9 B | no disponible | Modelo base generalista | Apache-2.0 | HF |
+| Modelos humanizadores genéricos | no disponible | no disponible | Reescritura sin garantías factuales | variable | no disponible |
 
-No se dispone de datos de benchmarks de terceros ni de otros modelos de reescritura comparables en la informacion proporcionada.
+No se dispone de benchmarks comparativos con otros humanizadores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- El modelo esta especializado en reescritura de prosa; no se documentan capacidades de razonamiento general, codigo, matematicas avanzadas, vision ni tool calling.
-- Riesgo de alucinacion o de alteracion sutil de hechos pese a la fidelidad declarada del 93,9 %; conviene revisar manualmente contenido critico.
-- El entrenamiento usa `max_seq_length = 4096`; la longitud de contexto efectiva no se especifica y los documentos muy largos pueden requerir troceado.
-- La model card declara solo EN y RU como idiomas en el campo `language`, aunque el entrenamiento cubre nueve; el rendimiento fuera de EN y RU puede ser menos fiable.
-- El uso esta orientado a eliminar marcas de agua de texto generado por IA; conviene revisar las implicaciones eticas y las politicas de las plataformas donde se publique el contenido resultante.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda conservar los avisos de atribucion correspondientes.
-- No se documentan sesgos especificos; al derivar de Qwen3.5-9B, puede heredar los sesgos del modelo base.
+- Los benchmarks son declarados por el autor y figuran como `verified: false`; no hay verificación independiente.
+- La tasa de humanización frente a GPTZero 5.0b (95,5%) se midió con N=22 en 12 dominios en inglés; la muestra es pequeña y no cubre los 9 idiomas.
+- El ruso muestra la fidelidad numérica más baja del benchmark (13/15, 86,7%) frente al 100% en de, es, fr, ja, ko, pt y zh.
+- El objetivo declarado (evadir detectores como GPTZero) plantea riesgos de uso: puede emplearse para ocultar autoría de contenido generado por IA, con implicaciones éticas y de cumplimiento en entornos educativos, editoriales o regulatorios.
+- La ventana de contexto de entrenamiento es de 4.096 tokens; documentos más largos requieren troceado y pueden perder coherencia global.
+- El modelo está especializado en reescritura; no se documentan capacidades de razonamiento, tool calling, visión ni agentes.
+- La licencia Apache-2.0 permite uso comercial, pero el usuario debe evaluar la idoneidad legal de la tarea de humanización en su jurisdicción.
+- El tamaño del repo (89,6 GB) incluye múltiples formatos; no implica un único checkpoint de ese tamaño.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
-- Version GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-GGUF
-- Version Ollama: https://huggingface.co/wiltodelta/ai-text-humanizer
-- Version MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-mlx-4bit
-- Version compacta 4B: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
-- Repositorio de la herramienta: https://github.com/wiltodelta/remove-ai-watermarks
+- Repositorio `remove-ai-watermarks`: https://github.com/wiltodelta/remove-ai-watermarks
+- GGUF y Ollama: https://huggingface.co/wiltodelta/ai-text-humanizer
+- GGUF alternativo: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-GGUF
+- MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-mlx-4bit
+- Familia 4B: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

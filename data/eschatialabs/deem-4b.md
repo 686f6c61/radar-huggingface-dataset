@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Deem-4B es un modelo de lenguaje de 4B parametros especializado en clasificacion de texto, enrutamiento y toma de decisiones con probabilidades calibradas. Lo desarrolla Eschatia Labs, un laboratorio independiente sin animo de lucro de IA open source, y se distribuye bajo licencia Apache-2.0. El modelo parte de internlm/Intern-Decision-4B y se ha afinado sobre el conjunto de datos jevalt-data para producir salidas de tipo eleccion multiple, si/no y puntuaciones ordenadas, con soporte de absteccion mediante una opcion "unknown".
+Deem-4B es un modelo de lenguaje de 4.000 millones de parametros desarrollado por Eschatia Labs, un laboratorio de investigacion en IA de codigo abierto sin animo de lucro, especializado en clasificacion de texto, enrutamiento de decisiones y prediccion con probabilidades calibradas. Se construye como un ajuste fino (finetune) del modelo base internlm/Intern-Decision-4B y se distribuye bajo licencia Apache 2.0 en Hugging Face.
 
-Su relevancia actual reside en el enfoque: en lugar de generar texto libre, Deem-4B emite probabilidades calibradas sobre opciones predefinidas, lo que lo hace apto para triaje de tickets, enrutamiento de correo, clasificacion de incidencias y otras tareas de decision donde la incertidumbre debe ser cuantificable. El autor reporta una precision del 94,7 % en decisiones en ingles retenidas y un Brier score de 0,091, frente al 84,7 % y 0,256 de Kev-4B, su comparador directo.
+El modelo esta disenado para resolver un problema concreto: la toma de decisiones locales y seguras en tipos de aplicaciones donde se necesita elegir entre un conjunto cerrado de opciones etiquetadas (por ejemplo, asignar un ticket de soporte a un equipo, clasificar una incidencia o seleccionar la siguiente accion de un agente). A diferencia de los LLM generativos generales, Deem-4B devuelve probabilidades calibradas y soporta prediccion conformal y opciones de abstenerse, lo que permite integrarlo en pipelines donde la incertidumbre debe cuantificarse.
 
-El modelo tiene 4.539.265.536 parametros (aproximadamente 4,5B) y se distribuye en safetensors de precision completa (9,4 GB de repositorio) y en builds GGUF, con un archivo Q4_K_M de 2,71 GB que consume 3,04 GB de RAM en contexto de 4k. Los idiomas declarados son ingles, turco y aleman, si bien la model card indica que las situaciones, preguntas y opciones deben redactarse en ingles.
+Su relevancia actual radica en que es un modelo pequeno (4B) orientado a ejecucion local y en dispositivo, con un build GGUF cuantizado Q4_K_M de 2,71 GB y un pico de RAM de 3,04 GB a contexto de 4k. La model card reporta un 94,7% de precision en decisiones en ingles (frente al 84,7% de Kev-4B) y un Brier score de 0,091, indicadores de una buena calibracion probabilistica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base internlm/Intern-Decision-4B, familia qwen3_5 segun tags) |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible (los ejemplos usan contexto de 4k) |
-| Tipos de cuantizacion | GGUF Q4_K_M disponible; pesos completos en safetensors; otras cuantizaciones no disponibles |
-| Idiomas soportados | en, tr, de (las peticiones deben redactarse en ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (precision completa) y GGUF |
+| Arquitectura | Transformer basado en Qwen 3.5 (tag qwen3_5), ajustado desde internlm/Intern-Decision-4B |
+| Parametros totales | 4B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (los ejemplos de despliegue usan 4k de contexto) |
+| Tipos de cuantizacion | GGUF Q4_K_M (2,71 GB); pesos full-precision en safetensors en este repo |
+| Idiomas soportados | Ingles (en), turco (tr), aleman (de). El modelo Deem-4B esta orientado a ingles; las variantes Karar-4B y Wahler-4B cubren turco y aleman |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo principal); GGUF disponible en eschatiaLabs/Deem-4B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-Deem-4B es un finetune de internlm/Intern-Decision-4B, un transformer decoder-only de aproximadamente 4,5B parametros. Los tags del repositorio lo asocian a la familia qwen3_5, aunque la model card no detalla la arquitectura interna mas alla del modelo base. El pipeline declarado en Hugging Face es text-classification, y el modelo se ha disenado para emitir tokens de decision en lugar de texto generativo libre, un formato que el backend de JevAlt preserva junto con la calibracion.
+Deem-4B parte de internlm/Intern-Decision-4B como modelo base y se ajusta mediante finetune sobre el dataset mertkayacs/jevalt-data (tambien referenciado como eschatiaLabs/jevalt-data). La arquitectura subyacente corresponde a un transformer de la familia Qwen 3.5, segun las etiquetas del repositorio, con 4.000 millones de parametros totales.
 
-El entrenamiento se ha realizado sobre el dataset jevalt-data (mertkayacs/jevalt-data en la informacion de Hugging Face, eschatialabs/jevalt-data en la model card), orientado a decisiones con opciones y criterios. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable es la integracion de calibracion y prediccion conforme: el servidor JevAlt lee las probabilidades de decision y carga la calibracion correspondiente, y el modelo admite absteccion explicita mediante la opcion "unknown". La model card reporta ademas un 14,0 % de "planted instruction flips" (frente al 36,0 % de Kev-4B), una metrica de robustez frente a instrucciones inyectadas en el texto de entrada.
+El entrenamiento esta orientado a una tarea de decision estructurada: el modelo recibe un estado (situacion textual), una pregunta con opciones etiquetadas y criterios, y devuelve la opcion seleccionada junto con probabilidades por opcion. La model card menciona tecnicas de calibracion, prediccion conformal y soporte para opciones de abstenerse (abstain: true) y para un modo de razonamiento opcional (reasoning: on/off). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion reportada indica que el conjunto de test proviene del mismo pipeline de datos que el de entrenamiento, lo que debe tenerse en cuenta al interpretar las cifras.
 
 ## Capacidades
 
-- Clasificacion de texto con opciones multiples y probabilidades por opcion (el ejemplo de widget asigna 0,947664 a "Billing" frente a 0,030092 a "Technical support").
-- Preguntas de si/no y puntuaciones ordenadas sobre opciones.
-- Absteccion: opcion "unknown" con `abstain: true` para casos sin informacion suficiente (ejemplo registrado: tipo de habitacion no disponible, 97,6 % de confianza en "unknown").
-- Enrutamiento y triaje: asignacion de tickets, correos o incidencias a equipos o categorias.
-- Modo de razonamiento opcional (`reasoning: "off"` o activado, con traza de razonamiento registrada).
-- Robustez frente a instrucciones inyectadas en el texto de entrada (14,0 % de flips plantados).
-- Capacidades multilingues declaradas para ingles, turco y aleman, aunque las peticiones deben escribirse en ingles.
-- Integracion con API local compatible con endpoints (`/v1/systemone`), Ollama, LM Studio, Docker Hub, ModelScope y Kaggle.
-- No se declaran capacidades de vision, audio ni tool calling generico en la informacion disponible.
+- Clasificacion de texto con probabilidades calibradas por opcion.
+- Enrutamiento de decisiones (routing) entre un conjunto cerrado de acciones o etiquetas.
+- Prediccion con incertidumbre y soporte de prediccion conformal.
+- Opcion de abstenerse (unknown / abstain) cuando la confianza es baja.
+- Preguntas de tipo si/no, de eleccion multiple y de puntuaciones ordenadas.
+- Modo de razonamiento opcional (reasoning on/off) que genera una traza de razonamiento.
+- Triage de tickets y asignacion a equipos o categorias.
+- Integracion con el servidor JevAlt y la API Jev (endpoint /v1/systemone).
+- Capacidad multimodal declarada por los tags (image-text-to-text), aunque la model card se centra en decisiones textuales.
+- Soporte de tool calling y agentes: el modelo puede actuar como selector de acciones en un bucle de agente (integracion con localdive).
+- Multilingue limitado: ingles como idioma principal de Deem-4B; turco y aleman mediante variantes especificas.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe la situacion del ticket y las opciones de equipo (Billing, Technical support, Sales, Account) y devuelve probabilidades calibradas; en el ejemplo registrado asigna 94,8 % a Billing para un cargo duplicado, lo que permite enrutar automaticamente y derivar a revision humana los casos con baja confianza.
-- Clasificacion de severidad de incidencias: con opciones como Critical, High, Medium o Low, el modelo clasifica outages y alertas; el ejemplo de checkout outage devuelve Critical con 87,6 %, adecuado para pipelines de on-call y escalado.
-- Cualificacion de leads comerciales: con opciones Hot, Warm o Cold, el modelo puntua leads a partir de su descripcion; el ejemplo registrado asigna 92,3 % a Hot, util para priorizar colas de ventas.
-- Verificacion de condiciones en atencion al cliente: preguntas de si/no como si una devolucion esta dentro de la ventana de 14 dias (ejemplo: No, 97,9 %), integrable en flujos de postventa y reembolsos.
-- Filtrado de correo y deteccion de phishing: con opciones como Quarantine o Inbox, el modelo clasifica correos sospechosos; el ejemplo con instruccion plantada devuelve Quarantine con 94,3 %, y su resistencia a inyecciones lo hace adecuado para preprocesar correo no confiable.
-- Absteccion en extraccion de datos incompletos: cuando falta un dato (por ejemplo, el tipo de habitacion en un mensaje de hotel), el modelo devuelve "unknown" con 97,6 %, lo que evita respuestas inventadas en flujos de reservas.
-- Despliegue en dispositivo: con el build Q4_K_M (2,71 GB, 3,04 GB de RAM a 4k de contexto) puede ejecutarse en portatiles y equipos sin GPU dedicada mediante Ollama o llama.cpp, para clasificacion local de datos sensibles.
+- Triage de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de equipos con criterios (facturacion, soporte tecnico, ventas, cuenta) y devuelve la etiqueta mas probable con su probabilidad. La model card muestra el ejemplo de un cobro duplicado clasificado como Billing con score 0,947664.
+- Enrutamiento de decisiones en agentes locales: integrado en localdive, el modelo recibe una lista corta de acciones etiquetadas y elige la siguiente en una sola pasada, lo que permite construir agentes que no dependen de APIs en la nube.
+- Clasificacion de incidencias en produccion: con probabilidades calibradas y opcion de abstenerse, el modelo puede derivar automaticamente los casos de baja confianza a revision humana, reduciendo el riesgo de errores.
+- Moderacion y etiquetado de contenido: clasificacion de textos en categorias predefinidas con umbral de confianza configurable.
+- Automatizacion de flujos internos: seleccion de acciones en formularios, validaciones o procesos de negocio donde las opciones son finitas y conocidas.
+- Ejecucion en dispositivo y entornos sin conexion: el build Q4_K_M (2,71 GB) con 3,04 GB de RAM a 4k permite desplegar el modelo en portatiles y equipos con recursos limitados.
+- Evaluacion de riesgo y decision bajo incertidumbre: el soporte de prediccion conformal y Brier score permite usar el modelo en contextos donde se necesita una medida de la fiabilidad de cada prediccion.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Deem-4B | Kev-4B |
 |---|---|---|
-| Precision en decisiones en ingles retenidas | 94,7 % | 84,7 % |
+| Precision en decisiones en ingles (held-out) | 94,7% | 84,7% |
 | Brier score | 0,091 | 0,256 |
-| Planted instruction flips | 14,0 % | 36,0 % |
+| Planted instruction flips | 14,0% | 36,0% |
 | Live test (4 de octubre de 2026) | 122/130 | no disponible |
 
-El conjunto de test procede del mismo pipeline de datos que el entrenamiento, segun advierte la propia model card. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores provienen de la evaluacion propia del autor sobre un conjunto de test generado por el mismo pipeline que los datos de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: el build Q4_K_M ocupa 2,71 GB en disco y consume 3,04 GB de RAM en contexto de 4k; los pesos completos en safetensors suman 9,4 GB de repositorio y requieren aproximadamente 9-10 GB en precision completa (estimacion a partir del tamano del repo, no confirmada por el autor).
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, una RTX 4090 (24 GB) o A100/H100 son suficientes para los pesos completos, y cualquier GPU consumer con 4-6 GB de VRAM puede ejecutar el build Q4_K_M.
-- Cabe en GPU consumer: si, con el build GGUF Q4_K_M en GPUs de gama media y en CPU.
-- Opciones de despliegue: servidor JevAlt con backend llama.cpp o Transformers (`jevalt serve`), Ollama (`ollama run mertkayacs/deem-4b`), LM Studio, Docker Hub, ModelScope y Kaggle.
+- VRAM/RAM para inferencia: el build Q4_K_M ocupa 2,71 GB en disco y consume un pico de 3,04 GB de RAM con contexto de 4k.
+- Pesos full-precision: el repositorio de safetensors ocupa 9,4 GB, por lo que la inferencia en precision completa requiere aproximadamente esa cantidad de memoria mas el overhead de contexto.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, el modelo es compatible con GPUs consumer de gama media-alta y con GPUs de datacenter (A100, H100) para despliegues en lote.
+- Cabe en GPU consumer: si, en tarjetas con al menos 4-6 GB de VRAM usando cuantizacion Q4_K_M; en precision completa se recomienda al menos 10-12 GB.
+- Opciones de despliegue: llama.cpp (backend GGUF), servidor JevAlt (`jevalt serve`), Ollama (`ollama run mertkayacs/deem-4b`), backend Transformers (`jevalt serve --backend hf`), Docker Hub y LM Studio.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision retenida | Brier | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Deem-4B | 4,5B | no disponible | 94,7 % | 0,091 | Apache-2.0 | HF, Ollama, LM Studio, Docker Hub |
-| Kev-4B | no disponible | no disponible | 84,7 % | 0,256 | no disponible | no disponible |
-| internlm/Intern-Decision-4B (base) | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Precision (decisiones EN) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Deem-4B | 4B | no disponible (ejemplos a 4k) | 94,7% | Apache 2.0 | Hugging Face, Ollama, LM Studio, Docker Hub |
+| Kev-4B | no disponible | no disponible | 84,7% | no disponible | no disponible |
+| Karar-4B | no disponible | no disponible | no disponible | no disponible | variante turca del mismo proyecto |
+| Wahler-4B | no disponible | no disponible | no disponible | no disponible | variante alemana del mismo proyecto |
 
-La informacion disponible solo permite comparar con Kev-4B, el comparador citado por el autor, y con el modelo base. No se dispone de datos de otros modelos de clasificacion de tamano similar para una comparativa mas amplia.
+No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada. Las alternativas dentro del mismo proyecto (Kev-4B, Karar-4B, Wahler-4B) son las unicas referencias directas.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluacion procede del mismo pipeline de datos que el entrenamiento, lo que puede inflar la precision reportada del 94,7 %.
-- Las peticiones deben redactarse en ingles aunque el modelo declare soporte de turco y aleman; el rendimiento en esos idiomas no se documenta.
-- No se detallan sesgos conocidos ni composicion del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
-- Riesgo de alucinacion mitigado parcialmente por la absteccion con "unknown", pero no eliminado: el modelo puede asignar alta confianza a opciones incorrectas.
-- No se especifica la longitud de contexto soportada; los ejemplos se limitan a 4k.
-- El pipeline declarado es text-classification, no generacion de texto general; no debe usarse como chatbot ni para generacion libre.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base internlm/Intern-Decision-4B antes de un uso comercial en produccion.
-- El ecosistema depende de la herramienta JevAlt para obtener probabilidades calibradas; Ollama responde con la letra de la opcion y el servidor JevAlt anade la API y la calibracion.
-- El numero de descargas en Hugging Face es bajo (52 segun la informacion de Hugging Face, 215 segun la model card a 15 de octubre de 2026), lo que indica poca validacion externa.
+- El conjunto de test proviene del mismo pipeline de datos que el entrenamiento, por lo que las cifras de precision pueden ser optimistas respecto a datos reales fuera de distribucion.
+- El modelo esta orientado principalmente al ingles; para turco y aleman existen variantes separadas (Karar-4B y Wahler-4B), por lo que Deem-4B no debe usarse como modelo multilingue general.
+- Riesgo de alucinacion en la traza de razonamiento cuando el modo reasoning esta activado; las probabilidades calibradas son la salida principal, no el texto generado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (internlm/Intern-Decision-4B) puede tener condiciones adicionales que deben verificarse antes de produccion.
+- El modelo esta disenado para eleccion entre opciones cerradas; no es adecuado para generacion abierta de texto ni para tareas de razonamiento complejo sin opciones predefinidas.
+- El tamano del repo (9,4 GB) y el numero de descargas (113 en el momento de la consulta) indican un proyecto joven; la documentacion y el ecosistema (JevAlt, JevOss, localdive) estan en desarrollo activo.
+- No se dispone de informacion sobre sesgos demograficos o linguisticos del modelo.
 
 ## Enlaces
 
@@ -96,14 +98,16 @@ La informacion disponible solo permite comparar con Kev-4B, el comparador citado
 - GGUF builds: https://huggingface.co/eschatialabs/Deem-4B-GGUF
 - Pagina del proyecto: https://jevalt.mertkayacs.com/models/deem-4b/
 - Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
-- Evaluador JevOss: https://github.com/mertkayacs/jevoss
+- Demo Emberwick: https://emberwick.mertkayacs.com
 - Dataset de entrenamiento: https://huggingface.co/datasets/eschatialabs/jevalt-data
 - Resultados de benchmark: https://huggingface.co/datasets/eschatialabs/jevalt-bench
+- Evaluador JevOss: https://github.com/mertkayacs/jevoss
 - Pagina de benchmarks: https://eschatialabs.com/benchmarks/jevalt-bench/
-- Demo Emberwick: https://emberwick.mertkayacs.com
 - Ollama: https://ollama.com/mertkayacs/deem-4b
 - LM Studio: https://lmstudio.ai/mertkayaai/deem-4b
 - Docker Hub: https://hub.docker.com/r/mertkayacs/deem-4b
 - ModelScope: https://www.modelscope.ai/models/mertkayaai/Deem-4B
 - Kaggle: https://www.kaggle.com/models/mertilovski/jevalt
+- localdive: https://github.com/EschatiaLabs/localdive
+- Sitio de localdive: https://localdive.mertkayacs.com
 - Guia de ejecucion local: https://github.com/mertkayacs/jevalt/blob/main/docs/local.md

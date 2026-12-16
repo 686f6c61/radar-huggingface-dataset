@@ -2,83 +2,91 @@
 
 ## Resumen
 
-`igsm-optimizer-arms-1.2b` es una colección de modelos de lenguaje de aproximadamente 1.200 millones de parámetros publicada por el usuario WUrbane en Hugging Face. No se trata de un modelo único, sino de un repositorio que agrupa cuatro subcarpetas, cada una con un modelo completo e independiente, todos derivados de un modelo base preentrenado con el optimizador Muon (`OptimizerStudy/muon_*`). El propósito declarado es estudiar qué matrices ocultas actualiza el optimizador Muon (las denominadas "component arms": k, q, v o ninguna) y la forma espectral de dicha actualización (las "spectral arms").
+RebindEval · iGSM · 1.2B es un repositorio de investigación publicado por el usuario WUrbane que agrupa 42 modelos de 1.200 millones de parámetros aproximadamente, todos ellos ajustados finamente sobre la tarea iGSM a partir de dos checkpoints base de 1,2B preentrenados con optimizadores distintos: AdamW y Muon. El objetivo no es ofrecer un modelo de propósito general, sino servir de banco de pruebas para estudiar cómo el optimizador empleado durante el ajuste fino afecta a la capacidad de un modelo de ejecutar una regla aprendida en lugar de memorizarla.
 
-El interés del artefacto es fundamentalmente de investigación sobre optimizadores, no de aplicación directa como modelo de propósito general. Cada subcarpeta contiene su propia model card y un fichero `EXPORT.json` con hiperparámetros, hashes y el modelo base de referencia, lo que facilita la reproducibilidad del experimento. Los modelos se han afinado durante 682 pasos con tasas de aprendizaje que oscilan entre 1e-5 y 1e-4, en GPUs H100 y con precisión de matmul tf32.
+El repositorio se organiza en dos familias de experimentos. Las "component arms" asignan Muon a un subconjunto de las matrices ocultas de atención y MLP y AdamW al resto, desde ninguna (AdamW puro) hasta todas (Muon puro). Las "spectral arms" actualizan cada matriz oculta mediante U Σ^p V^T, donde U Σ V^T es la descomposición en valores singulares del momento, con p = 0 equivalente a Muon con ortogonalización exacta y p = 1 conservando los valores singulares del momento.
 
-La información pública disponible es muy limitada: no se especifican licencia, idiomas, pipeline ni resultados de evaluación. El tamaño del repositorio (25,7 GB) es coherente con varios checkpoints de ~1.2B parámetros en safetensors. Cualquier uso en producción requeriría una evaluación propia previa, dado que el autor no documenta capacidades ni rendimiento.
+La relevancia actual es metodológica: RebindEval evalúa si el modelo ejecuta el cálculo aprendido o recurre a la memoria, probándolo con números nuevos ("Seen") y con nombres entrenados trasladados a roles que nunca ocuparon ("Rebind"). Es un recurso útil para investigadores de optimización y de razonamiento algorítmico, no para despliegues de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (inferida del uso de `AutoModelForCausalLM`; no detallada en la model card) |
-| Parametros totales | ~1.2 mil millones (según el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Arquitectura | Transformer tipo Llama: 32 capas, hidden size 1.536, MLP size 6.144, 24 cabezas |
+| Parametros totales | 1.602,1 M (1.208,1 M sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente fp32/bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Subtipos incluidos | `pretrain-muon_arm-k`, `pretrain-muon_arm-none`, `pretrain-muon_arm-q`, `pretrain-muon_arm-v` |
-| Modelo base | `OptimizerStudy/muon_*` (preentrenado con Muon) |
-| Precision de matmul | tf32 |
-| Hardware de entrenamiento | H100 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (según la model card) |
+| Licencia | other / base-model-terms |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de que los modelos son compatibles con `AutoModelForCausalLM` de transformers, lo que implica un transformer decoder-only con cabeza de lenguaje causal. El tamaño declarado de 1.2B parámetros y el uso de `AutoTokenizer` apuntan a un modelo denso estándar, aunque no se confirman detalles como número de capas, dimensión oculta, número de cabezas de atención ni tipo de activación.
+Cada uno de los 42 modelos parte de un checkpoint de 1,2B preentrenado con 96.000 millones de tokens, bien con AdamW (`OptimizerStudy/adamw_1.2b_4`) o bien con Muon (`OptimizerStudy/muon_1.2b_4`), y se ajusta finamente durante una época sobre iGSM, un conjunto de problemas de razonamiento generados por reglas. La arquitectura es un transformer estándar de tipo Llama con 32 capas, dimensión oculta de 1.536, dimensión de MLP de 6.144 y 24 cabezas de atención.
 
-El aspecto diferencial es el entrenamiento. Todos los checkpoints parten de un modelo base preentrenado con el optimizador Muon y se afinan durante 682 pasos con una tasa de aprendizaje de 1e-4 (o 1e-5 en la variante `arm-none`). La variable experimental es el "arm": qué matrices ocultas actualiza Muon (k, q, v o ninguna). La semilla y rotación son fijas (k0 / 20261021) para las cuatro variantes, lo que permite comparaciones controladas. No se documentan el volumen de tokens de preentrenamiento, la composición del dataset, ni si hubo RLHF, DPO o SFT adicional. El fichero `EXPORT.json` de cada subcarpeta contiene hiperparámetros y hashes que permiten reproducir el experimento, pero esa información no se reproduce en la model card pública.
+La innovación técnica está en el diseño experimental del ajuste fino. En las component arms, Muon actualiza un subconjunto de las matrices ocultas (W_Q, W_K, W_V, W_O, gate, up, down o combinaciones como qk, vo, attn) y AdamW el resto, con tasas de aprendizaje específicas por brazo (por ejemplo, 3e-5 para AdamW puro y 1e-5 para Muon puro en la fuente AdamW; 1e-3 y 1e-4 respectivamente en los brazos con Muon). En las spectral arms se parametriza la actualización como U Σ^p V^T sobre la SVD del momento, interpolando entre ortogonalización exacta (p = 0) y conservación de valores singulares (p = 1). El dataset de evaluación asociado es `WUrbane/rebindeval-igsm-v1`.
 
 ## Capacidades
 
-- Generación de texto causal estándar (heredada del modelo base `OptimizerStudy/muon_*`).
-- No se documentan capacidades específicas de razonamiento, código o matemáticas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan modos especiales (thinking, visión, audio).
-- El valor principal del artefacto es servir como material de estudio comparativo de optimizadores, no como modelo de uso general.
+- Generación de texto en inglés con arquitectura Llama de 1,2B.
+- Razonamiento sobre problemas generados por reglas (tarea iGSM), incluyendo ejecución de cálculos multi-paso.
+- Evaluación de "variable rebinding": capacidad de aplicar una regla aprendida a nombres reasignados a roles nuevos.
+- Evaluación de generalización numérica ("Seen"): resolución de problemas con números no vistos durante el entrenamiento.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: solo inglés según la model card.
 
 ## Casos de uso
 
-- Investigación sobre optimizadores: comparar el efecto de actualizar distintas matrices (k, q, v o ninguna) con Muon sobre el mismo modelo base, usando los cuatro checkpoints como condiciones experimentales controladas.
-- Reproducción de experimentos: el `EXPORT.json` de cada subcarpeta permite replicar hiperparámetros, hashes y configuración de entrenamiento en un entorno propio.
-- Estudio de la forma espectral de las actualizaciones: analizar los pesos resultantes para caracterizar cómo afecta Muon al espectro de las matrices ocultas.
-- Docencia y divulgación: ilustrar en un curso o tutorial las diferencias prácticas entre variantes de un optimizador sobre un modelo pequeño (~1.2B) que cabe en hardware asequible.
-- Punto de partida para fine-tuning propio: usar cualquiera de los checkpoints como inicialización si el dominio de interés coincide con el del modelo base (requiere validación previa, dado que no hay evaluación publicada).
-- Ablaciones internas: emplear `arm-none` como línea base y las variantes `arm-k`, `arm-q` y `arm-v` como tratamientos en un pipeline de evaluación propio.
+- Investigación en optimizadores: comparar AdamW, Muon y variantes espectrales bajo un mismo presupuesto de ajuste fino y una misma tarea, usando los 42 brazos como condiciones controladas.
+- Estudio de memorización frente a ejecución algorítmica: emplear el protocolo RebindEval (evaluación "Seen" y "Rebind") para medir si un modelo ejecuta la regla aprendida o la recupera de memoria.
+- Análisis de asignación de parámetros por optimizador: los brazos `q`, `k`, `v`, `o`, `attn`, `gate`, `up`, `down` permiten aislar qué matrices ocultas son sensibles a Muon frente a AdamW.
+- Reproducción de experimentos de la sección "Why the Deficit Arises" del paper: los checkpoints permiten replicar los resultados sobre la brecha de rebinding y su relación con la proporción de parámetros bajo Muon.
+- Docencia y formación en optimización de redes neuronales: modelos pequeños (1,2B) con variantes sistemáticas son adecuados para demostrar el efecto del optimizador en tareas de razonamiento.
+- Línea base para nuevos métodos de actualización: las spectral arms con p intermedio sirven como referencia al evaluar optimizadores propios en iGSM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la sección "Why the Deficit Arises" del paper y al apéndice "Update-Level Interventions" para los resultados, pero no incluye cifras en el texto proporcionado. Existe un dataset de registros de evaluación (`WUrbane/rebindeval-results`) que no se ha detallado aquí.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo denso de ~1.2B en fp16 se requieren aproximadamente 2,4 GB solo de pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits bajaría a ~1,2 GB y en 4 bits a ~0,7 GB, aunque el repositorio solo publica safetensors sin cuantizaciones oficiales.
-- GPU recomendadas: el autor entrenó en H100; para inferencia, una RTX 4090 (24 GB) o incluso GPUs consumer de 8-12 GB deberían ser suficientes en fp16 para un modelo de este tamaño.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, aunque no hay confirmación oficial.
-- Opciones de despliegue: transformers (soporte confirmado por el autor); vLLM, llama.cpp, Ollama o TGI no están documentados para este checkpoint y requerirían conversión a GGUF u otros formatos.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,2 GB de pesos (1.602,1 M de parámetros), más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB según longitud de secuencia.
+- En cuantización de 8 bits: alrededor de 1,6 GB de pesos; en 4 bits, alrededor de 0,8 GB (estimaciones a partir del tamaño, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con 8 GB o más para fp16 (RTX 3060 Ti, RTX 4060, RTX 4090); A100 o H100 no son necesarias para inferencia de un solo modelo, aunque el repositorio completo (269,2 GB) requiere almacenamiento considerable.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB y similares.
+- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están documentados en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa. Como referencia de categoría, modelos densos de ~1.2B como Qwen2.5-1.5B, Llama-3.2-1B o Gemma-2-2B ocupan un espacio similar en parámetros, pero no se dispone de datos para comparar con `igsm-optimizer-arms-1.2b`.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RebindEval iGSM 1.2B (este) | 1.602,1 M totales | no disponible | iGSM / rebinding | other (base-model-terms) | Hugging Face, 42 subcarpetas |
+| OptimizerStudy/adamw_1.2b_4 | 1,2B | no disponible | preentrenamiento base | no disponible | Hugging Face |
+| OptimizerStudy/muon_1.2b_4 | 1,2B | no disponible | preentrenamiento base | no disponible | Hugging Face |
+| Llama 3.2 1B | 1,2B aprox. | 128K (según documentación pública) | propósito general | Llama 3.2 Community License | Hugging Face |
+
+La comparación con modelos de propósito general como Llama 3.2 1B no es directa: RebindEval iGSM 1.2B está especializado en una tarea sintética de razonamiento y su interés es experimental, no de rendimiento generalista.
 
 ## Limitaciones y advertencias
 
-- No hay licencia declarada: no puede asumirse uso comercial sin consultar al autor.
-- No hay evaluación publicada de calidad, sesgos ni alucinación; el modelo no debe desplegarse en producción sin validación propia.
-- No se especifican idiomas soportados ni longitud de contexto, lo que impide planificar su uso en aplicaciones concretas.
-- Es un artefacto de investigación sobre optimizadores; su rendimiento como modelo de lenguaje puede ser inferior al de modelos de propósito general del mismo tamaño.
-- Los cuatro checkpoints comparten semilla y rotación, pero solo se han entrenado 682 pasos de fine-tuning, lo que limita la magnitud de los cambios respecto al base.
-- El repositorio pesa 25,7 GB (cuatro checkpoints), lo que exige espacio en disco considerable para descargarlo completo.
-- No se documentan cuantizaciones oficiales ni formatos alternativos a safetensors.
+- Modelo de investigación: no está pensado para uso en producción ni para tareas fuera de iGSM.
+- Entrenado únicamente en inglés según la model card; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación no evaluado en la información disponible; al ser un ajuste sobre datos sintéticos, la generalización fuera de distribución es incierta.
+- Licencia "other" con nombre "base-model-terms": las condiciones concretas de uso comercial no están detalladas en la información proporcionada y deben consultarse en el repositorio.
+- El repositorio ocupa 269,2 GB porque contiene 42 modelos; descargar el conjunto completo exige espacio de almacenamiento significativo.
+- La longitud de contexto no está documentada, lo que limita la planificación de despliegues.
+- Los resultados de benchmarks no están incluidos en la model card; cualquier afirmación de rendimiento debe verificarse en el paper o en el dataset de evaluación.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/WUrbane/igsm-optimizer-arms-1.2b
-- Modelo base referenciado (prefijo): `OptimizerStudy/muon_*` (no se proporciona URL directa en la información disponible)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/WUrbane/igsm-optimizer-arms-1.2b
+- Página del proyecto RebindEval: https://wenbinwang12.github.io/RebindEval/
+- Código en GitHub: https://github.com/WenbinWang12/RebindEval
+- Colección de modelos RebindEval: https://huggingface.co/collections/WUrbane/rebindeval-models-6b02e99f64daa99e5a95a36a
+- Dataset iGSM: https://huggingface.co/datasets/WUrbane/rebindeval-igsm-v1
+- Registros de evaluación: https://huggingface.co/datasets/WUrbane/rebindeval-results
+- Modelo base AdamW: https://huggingface.co/OptimizerStudy/adamw_1.2b_4
+- Modelo base Muon: https://huggingface.co/OptimizerStudy/muon_1.2b_4

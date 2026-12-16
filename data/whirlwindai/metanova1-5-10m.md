@@ -2,100 +2,86 @@
 
 ## Resumen
 
-MetaNova1.5-10M es un modelo de lenguaje de escala muy reducida (9,47 millones de parámetros reales según safetensors) publicado por WhirlwindAI bajo licencia Apache 2.0. Se trata de un modelo de investigación orientado a estudiar el comportamiento de transformers en el régimen sub-10M, un segmento donde cada punto de benchmark cuenta y donde las decisiones de arquitectura y tokenización tienen un impacto desproporcionado. El autor declara un entrenamiento de 1.600 millones de tokens, lo que supone una ratio de tokens por parámetro de aproximadamente 169, muy por encima de lo habitual en modelos de este tamaño.
+MetaNova1.5-10M es un modelo de lenguaje de muy pequeno tamano (9.468.832 parametros segun los metadatos del Hub) publicado por WhirlwindAI bajo licencia Apache 2.0. Se distribuye en formato safetensors con codigo personalizado (`custom_code`), lo que implica que su carga requiere confiar en la implementacion remota del autor o disponer del codigo de modelado correspondiente. La model card publicada no incluye descripcion tecnica, datos de entrenamiento ni resultados de evaluacion.
 
-La relevancia del modelo no reside en su capacidad absoluta, sino en su utilidad como banco de pruebas: permite comparar arquitecturas, estrategias de tokenización y recetas de entrenamiento con un coste computacional mínimo. Su rendimiento en ArithMark-3 (97,90%) destaca frente a los modelos comparables de su categoría, mientras que en tareas de comprensión general (HellaSwag, ARC, PIQA) se mantiene en la media del segmento.
+Por su escala (del orden de 10 millones de parametros), el modelo se situa en la categoria de modelos experimentales o de juguete, muy por debajo de los LLM de produccion actuales. No hay informacion publicada sobre arquitectura, ventana de contexto, tokenizador, idiomas soportados ni proceso de entrenamiento, por lo que cualquier evaluacion de capacidades debe realizarse empiricamente tras descargar los pesos.
 
-La model card está marcada explícitamente como "work in progress", por lo que muchos detalles técnicos (arquitectura exacta, composición del dataset, tokenizer) no están documentados. La información disponible es escasa y debe tratarse con cautela.
+Su relevancia es limitada fuera de contextos de investigacion sobre modelos ultrapequenos, pruebas de pipelines de inferencia o experimentos educativos. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, aunque la ausencia de documentacion tecnica supone un riesgo relevante para cualquier despliegue en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, presumiblemente; requiere `custom_code`) |
-| Parámetros totales | 9.468.832 (9,47M) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (etiqueta `metanova1_5_10m`, requiere `custom_code`) |
+| Parametros totales | 9.468.832 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización a GGUF no publicada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con `custom_code`, requiere cargar código del repo) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna. El tag `custom_code` indica que el modelo requiere código personalizado del repositorio para cargarse, lo que sugiere una implementación no estándar (posiblemente variaciones en atención, normalización o embeddings). No se especifica si es un transformer decoder-only clásico ni qué tipo de positional encoding emplea.
+No se ha publicado informacion sobre la arquitectura interna del modelo. La etiqueta de arquitectura `metanova1_5_10m` y la presencia de `custom_code` indican que el modelo utiliza una implementacion de modelado propia del autor, no una clase estandar de Transformers. No hay datos sobre tipo de bloque (transformer, SSM, hibrido u otro), atencion, tokenizador ni configuracion de capas.
 
-El dato de entrenamiento disponible es de 1.600 millones de tokens, una cifra notable para un modelo de 9,47M de parámetros (ratio ~169 tokens/parámetro). No se documenta la composición del dataset, si hubo fases de SFT, RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repo es de 0,0 GB, lo que es coherente con un modelo de menos de 10M de parámetros en safetensors.
+Tampoco se dispone de informacion sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o cualquier innovacion tecnica destacable. El repositorio ocupa 0.0 GB segun el Hub, coherente con un modelo de ~9,5 M de parametros en precision de 16 o 32 bits (entre ~19 MB y ~38 MB de pesos, mas ficheros de configuracion).
 
 ## Capacidades
 
-- Generación de texto básica y modelado de lenguaje a pequeña escala.
-- Razonamiento aritmético simple: el resultado de 97,90% en ArithMark-3 sugiere competencia en operaciones aritméticas de baja complejidad.
-- Comprensión lectora limitada: HellaSwag 36,75%, ARC-Easy 33,50%, ARC-Challenge 22,44%, PIQA 59,14%.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- No se documentan capacidades especiales (thinking mode, visión, audio).
+- Generacion de texto: no disponible; no hay documentacion que confirme capacidades de generacion coherente.
+- Razonamiento, codigo y matematicas: no disponible.
+- Vision o audio: no disponible; no hay indicios de modalidades adicionales.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Investigación en eficiencia de entrenamiento: sirve para estudiar cómo afecta la ratio tokens/parámetro (169 en este caso) al rendimiento en benchmarks de razonamiento aritmético y comprensión, con un coste de entrenamiento mínimo.
-- Benchmarking de arquitecturas sub-10M: al ser comparable con min-spark-1.7, PyraLM-10M, Ethoric-10M y ForgePlex-M2.1-10M, permite evaluar decisiones de diseño (tokenizer, atención, normalización) en igualdad de condiciones.
-- Educación y divulgación: modelo lo bastante pequeño para ejecutarse en CPU y para inspeccionar pesos y activaciones en un portátil, útil para enseñar cómo funciona un transformer por dentro.
-- Pruebas de pipelines de despliegue: sirve como modelo de humo para validar integraciones con vLLM, llama.cpp u Ollama antes de pasar a modelos mayores, verificando que el código `custom_code` se carga correctamente.
-- Generación de texto en dispositivos embebidos: con 9,47M de parámetros, cabe en microcontroladores con suficiente RAM, permitiendo prototipos de generación de texto offline en hardware restringido.
-- Evaluación de técnicas de cuantización extrema: al ser tan pequeño, permite medir el impacto de cuantizaciones agresivas (4-bit, 2-bit) en tareas aritméticas donde el modelo rinde bien, sin incurrir en costes de GPU.
+- Experimentacion educativa sobre modelos ultrapequenos: el modelo puede servir para ilustrar el ciclo completo de carga de un checkpoint safetensors con codigo personalizado, inspeccion de pesos y ejecucion de inferencia en un entorno de laboratorio.
+- Pruebas de pipelines de despliegue: util para validar integraciones con servidores de inferencia (por ejemplo, carga de `custom_code` en entornos aislados) antes de pasar a modelos de mayor tamano.
+- Investigacion sobre escalado y capacidad: como punto de referencia de ~10 M de parametros para estudiar el comportamiento de modelos por debajo del regimen de "emergencia" de capacidades.
+- Generacion de texto de dominio muy restringido: si el autor hubiera especializado el modelo en una tarea concreta (no documentada), podria emplearse en completado de plantillas o clasificacion simple, siempre que se valide empiricamente.
+- Benchmarking de cuantizacion y rendimiento en CPU: por su tamano, permite medir latencia y throughput en hardware muy modesto (Raspberry Pi, moviles, CPUs sin GPU) y comparar tecnicas de cuantizacion.
+- Filtrado o scoring ligero en pipelines: potencial uso como modelo auxiliar de bajo coste para tareas de puntuacion o enrutamiento, sujeto a validacion previa de su calidad real.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (comparativa de modelos sub-10M):
-
-| Modelo | Parámetros | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | ArithMark-3 | ArithMark-4 |
-|:------|-----------:|----------:|---------:|--------------:|-----:|------------:|------------:|
-| **MetaNova1.5-10M** | **9,47M** | **36,75%** | 33,50% | 22,44% | 59,14% | **97,90%** | Pendiente |
-| min-spark-1.7 | 9,98M ×4* | 29,65% | 39,90% | 24,15% | **60,39%** | 36,60% | 25,86% |
-| PyraLM-10M | 9,99M | 28,44% | **40,36%** | 24,15% | 58,32% | 57,90% | **30,06%** |
-| Ethoric-10M | 9,97M | 28,75% | 37,58% | **24,66%** | 59,85% | 41,60% | 27,81% |
-| ForgePlex-M2.1-10M | 9,99M | 29,09% | 36,45% | 22,87% | 59,14% | 35,50% | 27,29% |
-
-\* El asterisco en min-spark-1.7 ("9,98M ×4") no se explica en la model card; podría indicar un modelo con múltiples cabezas o variantes, pero no está documentado.
-
-Observaciones: MetaNova1.5-10M lidera HellaSwag (36,75%) y ArithMark-3 (97,90%) de forma muy clara, pero queda por detrás en ARC-Easy, ARC-Challenge y PIQA. El resultado de ArithMark-4 está pendiente de publicación. No hay datos de MMLU, HumanEval ni GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 50 MB en fp32 (9,47M × 4 bytes ≈ 38 MB), por lo que cabe en cualquier GPU, incluida una iGPU.
-- GPU recomendadas: cualquiera; no requiere GPU dedicada. Una RTX 4090 o A100 están sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en todas, e incluso en CPU y en dispositivos embebidos.
-- Opciones de despliegue: al requerir `custom_code`, la carga estándar con `transformers` desde el repo de Hugging Face es el camino esperado; no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI, y la ausencia de pesos GGUF lo hace improbable sin conversión manual.
-- Latencia y throughput: no disponibles. Por el tamaño, la latencia sería de milisegundos en CPU y microsegundos en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial. Por el numero de parametros (9.468.832), en FP32 los pesos ocupan aproximadamente 38 MB; en FP16/BF16, unos 19 MB; en cuantizacion de 8 bits, unos 9,5 MB; en 4 bits, unos 5 MB. A esto hay que sumar el overhead de activaciones y del runtime, no cuantificado.
+- GPU recomendadas: no hay requisitos publicados. Cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) o incluso una GPU integrada es mas que suficiente en terminos de memoria; el cuello de botella sera el runtime, no la VRAM.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con unos pocos cientos de MB libres, y tambien en CPU.
+- Opciones de despliegue: no documentadas. Al requerir `custom_code`, no es directamente compatible con llama.cpp, Ollama o vLLM sin adaptacion; la via natural es `transformers` con `trust_remote_code=True` en un entorno aislado.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HellaSwag | ArithMark-3 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MetaNova1.5-10M | 9,47M | no disponible | 36,75% | 97,90% | Apache 2.0 | Hugging Face |
-| min-spark-1.7 | 9,98M ×4 | no disponible | 29,65% | 36,60% | no disponible | Hugging Face |
-| PyraLM-10M | 9,99M | no disponible | 28,44% | 57,90% | no disponible | Hugging Face |
-| Ethoric-10M | 9,97M | no disponible | 28,75% | 41,60% | no disponible | Hugging Face |
+No hay datos publicados de rendimiento para MetaNova1.5-10M, por lo que la comparativa se limita a caracteristicas estructurales frente a otros modelos ultrapequenos de la misma escala aproximada.
 
-MetaNova1.5-10M es el más pequeño del grupo y el que mejor rinde en HellaSwag y ArithMark-3, aunque pierde en ARC y PIQA frente a sus competidores. La licencia Apache 2.0 es la más permisiva documentada del conjunto. No se dispone de datos de contexto ni de licencia de los modelos comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MetaNova1.5-10M (WhirlwindAI) | 9,47 M | no disponible | Apache 2.0 | safetensors + custom_code | Sin documentacion tecnica |
+| SmolLM2-135M (HuggingFace) | 135 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Modelo pequeno ampliamente documentado y evaluado |
+| Qwen2.5-0.5B (Alibaba) | ~494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Referencia de la gama sub-1B con soporte multilingue |
+| TinyStories-33M (Eldan y Li) | ~33 M | no disponible | no disponible | safetensors | Modelo experimental para texto narrativo simple |
+
+La comparativa cuantitativa de calidad no es posible sin benchmarks publicados; los modelos de referencia de la tabla tienen evaluaciones y documentacion que MetaNova1.5-10M no ofrece.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta ("work in progress"): faltan arquitectura, tokenizer, composición del dataset, contexto e idiomas. No debe usarse en producción sin documentación adicional.
-- Riesgo elevado de alucinación: con 9,47M de parámetros, la coherencia en generaciones largas es muy limitada y los benchmarks de comprensión (ARC-Challenge 22,44%) reflejan un conocimiento factual escaso.
-- El resultado de ArithMark-3 (97,90%) es atípicamente alto frente al resto de métricas; conviene verificar la metodología de evaluación antes de sacar conclusiones.
-- Requiere `custom_code`: la carga no es estándar y puede romper con actualizaciones de `transformers`; hay que fijar versiones en producción.
-- Sin datos de sesgos: no se ha documentado la composición del corpus de entrenamiento ni evaluaciones de sesgo.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación sobre el dataset de entrenamiento traslada al usuario el riesgo de propiedad intelectual.
-- Sin pesos GGUF ni cuantizaciones publicadas: el despliegue en llama.cpp u Ollama requiere conversión manual.
-- Idiomas no especificados: no se puede asumir soporte multilingüe.
+- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, tokenizador ni evaluaciones, lo que impide estimar su calidad o su comportamiento.
+- Riesgo elevado de alucinacion y de generacion incoherente: con ~9,5 M de parametros, es esperable un rendimiento muy limitado en generacion de texto abierto, aunque no se ha medido.
+- Contexto e idiomas desconocidos: no hay informacion sobre la ventana de contexto ni sobre los idiomas cubiertos.
+- Dependencia de `custom_code`: la carga requiere ejecutar codigo remoto del autor (`trust_remote_code=True`), lo que implica un riesgo de seguridad que debe mitigarse en entornos aislados y con revision previa del codigo.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con las obligaciones habituales de atribucion y aviso de cambios; no se identifican restricciones adicionales en la informacion disponible.
+- Sin garantias de produccion: no se recomienda su uso en aplicaciones reales sin una evaluacion empirica exhaustiva previa.
+- Repositorio con pocas senales de actividad: 209 descargas y 2 likes en el momento de la consulta, sin pipeline declarado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WhirlwindAI/MetaNova1.5-10M
-- min-spark-1.7: https://huggingface.co/MinimaLabs/min-spark-1.7
-- PyraLM-10M: https://huggingface.co/EmotionMachine/PyraLM-10M
-- Ethoric-10M: https://huggingface.co/techdotus/Ethoric-10M
-- ForgePlex-M2.1-10M: https://huggingface.co/ForgeWorks/ForgePlex-M2.1-10M
+- Hugging Face: https://huggingface.co/WhirlwindAI/MetaNova1.5-10M
+- No se han encontrado en la informacion disponible otros enlaces (paper, blog, repositorio de codigo o demo).

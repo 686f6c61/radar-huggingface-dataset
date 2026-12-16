@@ -5,15 +5,16 @@
   "author": "ShamelesAbyss",
   "url": "https://huggingface.co/ShamelesAbyss/DeepSeek-R1-0528-Qwen3-8B-QMF",
   "created_at": "2026-12-14T11:08:42.000Z",
-  "updated_at": "2026-12-14T22:52:13.000Z",
+  "updated_at": "2026-12-15T09:39:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "quantum-morph-laboratory",
   "languages": [
     "en"
   ],
   "tags": [
+    "quantum-morph-laboratory",
     "qwen3",
     "qmf",
     "qmr",
@@ -21,7 +22,6 @@
     "deepseek-r1",
     "yarn",
     "reasoning",
-    "quantum-morph-laboratory",
     "experimental",
     "calibration",
     "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

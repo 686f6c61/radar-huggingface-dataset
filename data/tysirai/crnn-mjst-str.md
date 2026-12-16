@@ -2,112 +2,114 @@
 
 ## Resumen
 
-CRNN-MJST-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. Se trata de una red neuronal convolucional recurrente (CRNN) de aproximadamente 8,3 millones de parámetros, entrenada para la tarea image-to-text: recibe una imagen que contiene una palabra o línea de texto y devuelve la cadena de caracteres correspondiente. Su arquitectura sigue el enfoque clásico descrito por Shi, Bai y Yao en el paper arXiv:1507.05717, que combina una CNN para extraer rasgos visuales, una capa recurrente para modelar la secuencia y una CTC para la decodificación.
+CRNN-MJST-STR es un modelo de reconocimiento de texto en escenas (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face bajo el pipeline `image-to-text`. Se trata de una red neuronal convolucional recurrente (CRNN) de aproximadamente 8,33 millones de parametros, entrenada sobre los datasets sinteticos MJSynth-STR y SynthText-STR, y orientada a transcribir palabras o lineas de texto contenidas en imagenes a cadenas de caracteres.
 
-El modelo se ha entrenado con los datasets sintéticos MJSynth-STR y SynthText-STR, ambos alojados en el propio espacio del autor, y se evalúa en el banco de pruebas STR-Leaderboard-results (versión 2026.6, ejecución 85c6b1511ea93750). Los resultados declarados cubren diez benchmarks estándar de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom) además de varios subconjuntos del benchmark Union14M-L, lo que permite situarlo con precisión frente a otros reconocedores.
+El modelo se distribuye con pesos en formato safetensors y licencia Apache-2.0, y su model card reporta resultados en un conjunto amplio de benchmarks clasicos de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y varios subconjuntos de Union14M-L). Su relevancia practica radica en que es un modelo pequeno, ligero y desplegable en CPU o GPU de consumo, adecuado para tareas de OCR de texto en escenas dentro de pipelines de vision por computador.
 
-Es relevante ahora porque ofrece una alternativa ligera y de licencia Apache-2.0 para pipelines de OCR donde no se necesita un modelo multimodal grande: con menos de 9 millones de parámetros puede ejecutarse en CPU o en GPU de gama baja, y su rendimiento en texto horizontal limpio es competitivo, aunque cae notablemente en texto curvo, multi-orientado o artístico.
+La arquitectura CRNN se remonta al trabajo de Shi et al. (2015), referenciado en las etiquetas del modelo (arXiv:1507.05717), y combina capas convolucionales para extraccion de caracteristicas visuales con capas recurrentes y una cabeza CTC para decodificacion de secuencias. No dispone de ventana de contexto conversacional ni de capacidades generativas: es un modelo discriminativo especializado en transcripcion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN (CNN + capa recurrente + CTC), según arXiv:1507.05717 |
+| Arquitectura | CRNN (red convolucional recurrente con decodificacion CTC, segun la referencia arXiv:1507.05717) |
 | Parametros totales | 8.333.861 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen a texto, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no disponible (entrenado con MJSynth y SynthText, predominantemente inglés) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento con restricciones (ver limitaciones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el autor no declara idiomas; los datasets de entrenamiento son sinteticos en caracteres latinos) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento con restricciones (ver limitaciones) |
 | Formato de pesos | safetensors |
-| Tarea | image-to-text (str/recognition) |
-| Librería | tysirai |
-| Descargas | 150 |
-| Tamaño del repo | 0.0 GB (no disponible con precisión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una CRNN, el diseño canónico para reconocimiento de texto en escena: una pila convolucional extrae un mapa de rasgos de la imagen de entrada, que se recorre en columnas para producir una secuencia de vectores; una capa recurrente (LSTM o GRU, el detalle no se especifica en la información disponible) modela la dependencia entre caracteres, y una cabeza de clasificación con pérdida CTC permite alinear secuencias de longitud variable sin segmentación explícita a nivel de carácter. Con 8,3 millones de parámetros, es un modelo muy compacto en comparación con los reconocedores basados en transformers visuales.
+El modelo sigue el esquema CRNN descrito en arXiv:1507.05717: una pila de capas convolucionales que extrae un mapa de caracteristicas de la imagen de entrada, seguida de capas recurrentes (tipicamente LSTM bidireccional) que modelan la secuencia de caracteres, y una cabeza de salida con perdida CTC (Connectionist Temporal Classification) que permite alinear secuencias sin segmentacion previa a nivel de caracter. El numero total de parametros es de 8.333.861, lo que confirma un modelo compacto.
 
-El entrenamiento se realizó sobre MJSynth-STR y SynthText-STR, dos conjuntos sintéticos generados por el autor a partir de los corpus originales MJSynth y SynthText. No se documentan en la información proporcionada el número exacto de tokens, épocas, composición del dataset ni si hubo ajuste fino con RLHF/DPO (algo improbable en esta familia de modelos). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal; el modelo se limita al esquema CRNN+CTC estándar.
+El entrenamiento se realizo sobre dos datasets sinteticos: `tysirai/MJSynth-STR` (variante de MJSynth) y `tysirai/SynthText-STR` (variante de SynthText). No se dispone de informacion sobre el numero exacto de tokens, imagenes, epocas, composicion del dataset, ni sobre si se aplico ajuste fino con RLHF/DPO (no aplica en un modelo discriminativo de OCR). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes (image-to-text) para palabras y líneas de texto horizontal.
-- Decodificación CTC de secuencias de longitud variable sin segmentación previa.
-- Funcionamiento sobre imágenes de escena en color o escala de grises, según el preprocesado del pipeline.
-- Evaluación estandarizada en diez benchmarks de STR y en subconjuntos de Union14M-L.
+- Reconocimiento de texto en imagenes (scene text recognition): transcripcion de palabras y lineas de texto en imagenes naturales o sinteticas.
+- Salida en formato texto (image-to-text) mediante decodificacion CTC.
+- Especializacion en texto horizontal y de orientacion estandar; el rendimiento cae drasticamente en texto curvo, multi-orientado o artistico (ver benchmarks).
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües documentadas.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá del reconocimiento de texto.
+- No tiene capacidades multilingues declaradas; el entrenamiento con datasets sinteticos latinos sugiere cobertura limitada a caracteres alfanumericos latinos.
+- No dispone de modo de razonamiento (thinking mode), vision generativa, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Digitalización de tickets y recibos: el modelo puede extraer líneas de texto horizontal de fotografías de tickets, adecuado por su bajo coste computacional y su precisión en texto limpio (89,28 % de word accuracy en IC03).
-- Lectura de matrículas y señalización: para texto impreso horizontal y bien alineado, el modelo ofrece un reconocimiento fiable con un consumo mínimo de recursos, lo que permite desplegarlo en dispositivos edge.
-- Preprocesado de documentos escaneados: integrado en un pipeline OCR previo a un modelo de lenguaje, sirve para transcribir recortes de palabras o líneas antes de tareas de extracción de entidades.
-- Indexación de archivos fotográficos: permite etiquetar automáticamente imágenes que contienen rótulos, carteles o texto visible, usando el modelo como primer filtro de contenido textual.
-- Automatización de inventario en retail: lectura de etiquetas y códigos de producto en estanterías con texto horizontal, donde el modelo pequeño cabe en GPUs de gama baja o incluso en CPU.
-- Verificación de calidad en líneas de producción: inspección de impresiones y etiquetas para detectar errores de texto, aprovechando la velocidad de inferencia de un modelo de 8,3 M de parámetros.
-- Prototipado e investigación en STR: como baseline reproducible y ligero para comparar arquitecturas CRNN frente a enfoques transformer en el banco STR-Leaderboard.
+- Digitalizacion de carteles y rotulos: el modelo puede transcribir texto presente en fotografias de carteles, senales o etiquetas, aprovechando su entrenamiento en escenas sinteticas y su bajo coste computacional para ejecutarse en dispositivos con recursos limitados.
+- Lectura de matriculas y numeros de serie en imagenes: al estar entrenado con caracteres alfanumericos y obtener buena precision en IC03 (89,28 % de word accuracy), es util para extraer identificadores en imagenes controladas.
+- Preprocesado de pipelines de OCR documental: puede actuar como primer paso para localizar y transcribir texto en recortes de imagen antes de un OCR de documento completo, reduciendo el coste frente a modelos de vision-lenguaje de mayor tamano.
+- Indexacion de imagenes en repositorios: extraer el texto visible en imagenes de un catalogo o archivo para permitir busqueda por palabras clave, con un modelo de 8,3 M de parametros facil de integrar en servicios backend.
+- Automatizacion de inventario en retail: leer etiquetas y codigos impresos en fotografias de productos tomadas en condiciones relativamente controladas, donde el texto es horizontal y legible.
+- Analisis de capturas de pantalla y formularios simples: transcribir campos de texto en capturas con tipografia limpia, usando el modelo como componente ligero dentro de un flujo de extraccion de datos.
+- Prototipado e investigacion en STR: servir como linea base reproducible (licencia Apache-2.0, pesos safetensors, benchmarks publicados en el leaderboard del autor) para comparar tecnicas de reconocimiento de texto en escenas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el STR-Leaderboard 2026.6 (ejecución 85c6b1511ea93750); no verificados de forma independiente.
+Resultados declarados por el autor en el leaderboard `TysirAI str board 2026.6` (run `85c6b1511ea93750`), no verificados de forma independiente:
 
-| Dataset | Word accuracy (%) | 1 - NED (%) |
+| Dataset | Word accuracy | 1 - NED |
 |---|---|---|
-| IIIT5K | 82,17 | 94,02 |
-| SVT | 82,53 | 93,72 |
-| IC03 | 89,28 | 94,58 |
-| IC13 | 84,38 | 92,91 |
-| IC15 | 62,25 | 82,66 |
-| SVTP | 68,06 | 87,30 |
-| CUTE80 | 62,85 | 80,75 |
-| SVHN | 58,80 | 60,13 |
-| COCO-Text-V2 | 51,51 | 69,59 |
-| TextZoom | 78,22 | 89,30 |
+| IIIT5K (test) | 82,17 | 94,02 |
+| SVT (test) | 82,53 | 93,72 |
+| IC03 (test) | 89,28 | 94,58 |
+| IC13 (test) | 84,38 | 92,91 |
+| IC15 (test) | 62,25 | 82,66 |
+| SVTP (test) | 68,06 | 87,30 |
+| CUTE80 (test) | 62,85 | 80,75 |
+| SVHN (test) | 58,80 | 60,13 |
+| COCO-Text-V2 (valid) | 51,51 | 69,59 |
+| TextZoom (test) | 78,22 | 89,30 |
 | Union14M-L curve | 3,87 | 30,85 |
 | Union14M-L multi-oriented | 0,44 | 8,49 |
-| Union14M-L artistic | no disponible en la información proporcionada | no disponible |
+| Union14M-L artistic | no disponible (truncado en la informacion) | no disponible |
+
+Los resultados muestran un rendimiento solido en benchmarks de texto horizontal y limpio (IC03, IC13, IIIT5K, SVT) y una caida muy pronunciada en los subconjuntos dificiles de Union14M-L (texto curvo, multi-orientado y artistico), lo que es coherente con un CRNN entrenado unicamente con datos sinteticos y sin mecanismos de correccion de orientacion o rectificacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (8,3 M de parámetros, unos 33 MB de pesos) más el coste de activaciones, que depende de la resolución de entrada.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en GTX 1650, RTX 3050, RTX 4090, A100 o H100 sin aprovechar su capacidad.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer e incluso en CPU (inferencia en decenas de milisegundos por imagen en hardware moderno).
-- Opciones de despliegue: la librería propia `tysirai` referenciada en la model card; al ser safetensors, los pesos pueden cargarse con PyTorch y exportarse a TorchScript u ONNX para servir con TorchServe, ONNX Runtime o Triton. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU y aceptable en CPU.
+- VRAM estimada para inferencia: al tratarse de un modelo de 8,33 M de parametros, la huella en memoria es muy reducida (del orden de decenas de MB en fp32, menos aun en fp16); no se dispone de cifras oficiales.
+- GPU recomendadas: cualquier GPU moderna es sobrada; el modelo puede ejecutarse en GPU de consumo como RTX 3060, RTX 4090 o incluso en iGPU, y tambien en CPU.
+- Cabe en consumer GPU: si, con amplio margen, en practicamente cualquier GPU de consumo e incluso en dispositivos embebidos.
+- Opciones de despliegue: no se documentan integraciones oficiales con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo CRNN de vision); el despliegue habitual seria via PyTorch/safetensors con la libreria `tysirai` indicada en la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Licencia | Word accuracy (IIIT5K) | Disponibilidad |
-|---|---|---|---|---|---|
-| CRNN-MJST-STR (este) | 8,3 M | STR (image-to-text) | Apache-2.0 (pesos); datos con restricciones | 82,17 | Hugging Face |
-| CRNN original (Shi et al., 2015) | ~8 M (referencia) | STR | Código de investigación | no disponible en la información | Repos académicos |
-| TrOCR (Microsoft) | 334 M (base) / 558 M (large) | STR | MIT | no disponible en la información | Hugging Face |
-| PARSeq | ~24 M | STR | Apache-2.0 | no disponible en la información | Hugging Face |
+No se dispone de datos comparativos oficiales frente a otros modelos CRNN o STR en la informacion proporcionada. Como referencia cualitativa, los modelos CRNN clasicos de la literatura (Shi et al., 2015) manejan ordenes de magnitud similares de parametros y se evaluan en los mismos benchmarks (IIIT5K, SVT, IC03, IC13, IC15), pero no se han publicado cifras comparativas en esta ficha.
 
-La comparación con TrOCR y PARSeq se incluye como referencia de categoría; no se dispone de sus resultados en los mismos benchmarks dentro de la información proporcionada, por lo que no se ofrece una comparación numérica directa.
+| Modelo | Parametros | Contexto | Word accuracy IIIT5K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CRNN-MJST-STR (tysirai) | 8,33 M | no aplica | 82,17 | Apache-2.0 (pesos) | Hugging Face |
+| CRNN original (Shi et al., 2015) | no disponible | no aplica | no disponible en esta ficha | no disponible | paper |
+| Alternativas STR modernas | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en texto curvo (3,87 % de word accuracy en Union14M-L curve) y prácticamente nulo en texto multi-orientado (0,44 %), lo que limita su uso a texto horizontal.
-- Caída notable en escenas complejas: IC15 (62,25 %), SVTP (68,06 %) y CUTE80 (62,85 %) quedan lejos de los resultados en texto limpio.
-- El rendimiento en SVHN (58,80 %) y COCO-Text-V2 (51,51 %) sugiere dificultades con texto en contextos naturales y dígitos.
-- Riesgo de alucinación de caracteres: como todo modelo CTC, puede producir secuencias plausibles pero incorrectas en imágenes borrosas o de baja resolución.
-- Sesgos de dominio: entrenado con datos sintéticos (MJSynth, SynthText), puede generalizar peor a tipografías, idiomas o alfabetos no representados.
-- Restricciones de licencia: aunque los pesos son Apache-2.0, los datos de entrenamiento tienen condiciones dispares; SynthText se distribuye bajo VGG Terms of Access (grupo 2: solo investigación, sin uso comercial), lo que puede condicionar el uso comercial del modelo derivado. MJSynth figura como "unknown".
-- No hay información sobre idiomas soportados ni sobre el vocabulario de salida; se asume inglés por los datasets de entrenamiento.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- No apto para tareas de razonamiento, generación de lenguaje, tool calling ni agentes; es exclusivamente un reconocedor de texto.
+- Sesgos conocidos: el entrenamiento exclusivo con datos sinteticos (MJSynth-STR, SynthText-STR) puede introducir sesgos hacia tipografias y condiciones de iluminacion sinteticas, con menor generalizacion a escenas reales complejas.
+- Riesgo de alucinacion: al ser un modelo discriminativo CTC, no genera texto libre, pero puede producir transcripciones incorrectas o caracteres espurios en imagenes de baja calidad, con especial incidencia en texto curvo, multi-orientado o artistico (word accuracy inferior al 1 % en Union14M-L multi-oriented y artistic).
+- Limitaciones de contexto o idioma: no hay soporte multilingue declarado; el vocabulario se limita presumiblemente a caracteres latinos alfanumericos. No maneja contexto conversacional.
+- Restricciones de licencia: aunque el codigo y los pesos son Apache-2.0, los datos de entrenamiento tienen restricciones: MJSynth con licencia desconocida y SynthText bajo VGG Terms of Access, grupo 2 (solo investigacion, sin uso comercial). Esto puede afectar al uso comercial del modelo derivado, por lo que conviene revisar la situacion legal antes de desplegarlo en produccion.
+- Caveats para produccion: los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false`); el rendimiento en dominios reales (texto curvo, multi-orientado, artistico) es muy bajo; no se documentan procesos de cuantizacion ni optimizaciones de despliegue; y la model card aparece truncada en la informacion disponible, por lo que pueden faltar detalles relevantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/CRNN-MJST-STR
+- Hugging Face: https://huggingface.co/tysirai/CRNN-MJST-STR
 - Paper de referencia CRNN: https://arxiv.org/abs/1507.05717
+- Leaderboard de resultados: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
 - Dataset MJSynth-STR: https://huggingface.co/datasets/tysirai/MJSynth-STR
 - Dataset SynthText-STR: https://huggingface.co/datasets/tysirai/SynthText-STR
-- Resultados del leaderboard STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
-- Benchmark Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR
+- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
+- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
+- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
+- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
+- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
+- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
+- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
+- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
+- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
+- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
+- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR

@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16 es un paquete de pesos cuantizados de forma mixta (4 bits g32 / 8 bits g64) derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario gastonmorixe. Su proposito es ejecutar el modelo Qwen4-35B-A3B, de arquitectura MoE con vision y cabeza MTP (multi-token prediction), en Macs con Apple Silicon de generaciones M1 y M2, convirtiendo los tensores en coma flotante de BF16 a FP16 para aprovechar mejor el hardware de esas maquinas. El pack conserva la torre de vision de 333 tensores, la tabla n-gram de 20B que se transmite desde SSD y la cabeza MTP nativa de una capa.
+Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16 es una cuantizacion mixta de 4 y 8 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario gastonmorixe y empaquetada para el motor de inferencia MTPLX (Multi-Token Prediction) sobre Apple Silicon. El paquete esta disenado especificamente para Macs con chip M1 y M2, con los tensores de punto flotante convertidos de BF16 a FP16 para aprovechar el soporte nativo de FP16 en esas generaciones de GPU de Apple.
 
-El modelo base Qwen4-35B-A3B es un MoE de Qwen con 35B parametros nominales y 3B activos por token, orientado a tareas multimodales image-text-to-text. Este derivado no es un modelo nuevo: es un artefacto de despliegue que requiere un fork comunitario del runtime MTPLX (rama feat/qwen4-moe, version 2.13.3.1), ya que la version de PyPI (2.13.3) no puede cargarlo. La model card lo marca explicitamente como preview y documenta problemas abiertos de calidad numerica.
+El modelo base es un Mixture of Experts (MoE) de Qwen con 35.000 millones de parametros totales y 3.000 millones activos por token, con capacidad multimodal image-text-to-text. Este paquete concreto anade una cabeza MTP (Multi-Token Prediction) de una capa y una tabla de n-gramas de 20B para decodificacion especulativa, lo que permite generar varios tokens por paso de verificacion. El resultado es un incremento medido del 45,5% en velocidad de generacion (MTP depth 3: 86,0 tok/s frente a 59,1 tok/s del paquete oficial) y del 20,1% en modo DFlash2 (95,0 tok/s frente a 79,1 tok/s), en un Mac Studio M1 Ultra de 64 GB.
 
-La relevancia actual es doble: por un lado, demuestra la viabilidad de servir un MoE multimodal con decodificacion especulativa en hardware de consumo Apple; por otro, expone con inusual franqueza las discrepancias numericas entre rutas de inferencia (FP16 frente a BF16, MTP frente a no-MTP, compilado frente a eager) que afectan a la reproducibilidad bit a bit. El repo ocupa 38 GB y acumula 412 descargas y 0 likes en el momento de la consulta.
+Es relevante porque demuestra que es posible acelerar de forma sustancial la inferencia de un MoE de 35B en hardware de consumo de Apple sin degradar la calidad de prediccion (dNLL de -0,00629 nats/token, etiquetado como "OURS NOT WORSE" frente al paquete oficial). El paquete ocupa 38 GB en disco y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | MoE transformer multimodal (image-text-to-text) con cabeza MTP de 1 capa y torre de vision de 333 tensores |
-| Parametros totales | 7.472.230.803 (segun safetensors del repo); el modelo base se denomina 35B-A3B |
-| Parametros activos | 3B (denominacion A3B del modelo base) |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | 3B (segun nombre del modelo base, A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta 4 bits (grupo 32) y 8 bits (grupo 64); tensores en coma flotante en FP16 |
+| Tipos de cuantizacion | Q4/g32 afina + Q8/g64, con cast de BF16 a FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria mtplx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 35B parametros totales y 3B activos por token, complementada con una torre de vision para entrada image-text-to-text. Este derivado anade una cabeza nativa de multi-token prediction (MTP) de una capa, que permite decodificacion especulativa: el modelo propone varios tokens por paso y un paso de verificacion los acepta o rechaza. El pack mantiene ademas una tabla n-gram de 20B parametros que se transmite desde SSD en lugar de residir en memoria, una decision de ingenieria orientada a reducir la huella de RAM en equipos Apple Silicon.
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con 35B parametros totales y 3B activos, con soporte multimodal (image-text-to-text). Este paquete no reentrena el modelo: aplica una receta de cuantizacion mixta (Q4 con grupo de 32 y Q8 con grupo de 64) sobre el cuerpo del modelo, convierte los tensores flotantes de BF16 a FP16 y sustituye la cabeza MTP por una version del 7 de diciembre de 2026 (sha256 `4194f2e3...`) procedente de otra revision del modelo base (`e45bb952`). El cuerpo proviene de la revision `849378c8` del 4 de diciembre de 2026.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si el modelo base uso RLHF o DPO. La model card del derivado no documenta el proceso de entrenamiento, solo el de cuantizacion y conversion: los tensores en coma flotante se convierten de BF16 a FP16, y los tensores lineales se cuantizan de forma mixta a 4 y 8 bits. La innovacion tecnica destacable es el soporte de decodificacion especulativa mediante MTP integrado en el runtime MTPLX, con un ancho de verificacion por defecto de 4 (profundidad 3) en este pack.
+La innovacion tecnica principal es la decodificacion especulativa mediante Multi-Token Prediction (MTP) combinada con una tabla de n-gramas de 20B que se lee en streaming desde SSD. El motor MTPLX verifica varios tokens por paso (3,33 tokens por verificacion en modo MTP frente a 2,75 del paquete oficial; 32,8 ms por verificacion frente a 39,3 ms). El paquete tambien conserva la torre de vision completa (333 tensores) para mantener las capacidades multimodales. No se dispone de informacion sobre los datos de entrenamiento del modelo base, el numero de tokens vistos ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), gracias a la torre de vision conservada.
-- Decodificacion especulativa con multi-token prediction para acelerar la generacion.
-- Razonamiento multi-paso y uso como motor de agentes, siempre que el runtime MTPLX lo soporte.
-- Ejecucion local en Apple Silicon (M1 y M2) mediante el runtime MTPLX.
+- Generacion de texto conversacional y multimodal (image-text-to-text).
+- Razonamiento y generacion de codigo (heredados del modelo base Qwen4-35B-A3B).
+- Capacidad de vision: el paquete conserva la torre de vision de 333 tensores, por lo que acepta imagenes como entrada junto a texto.
+- Decodificacion especulativa con MTP: genera varios tokens por paso de verificacion, acelerando la inferencia.
+- Soporte de tool calling segun la rama del motor MTPLX utilizada (`exp/qwen4-xml-strict-tools`, que implementa herramientas XML estrictas).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local de asistentes multimodales en Mac: un desarrollador con un M1 o M2 puede cargar el pack y probar conversaciones con imagenes sin depender de la nube, aprovechando la torre de vision y la cuantizacion mixta para ajustar la huella de memoria.
-- Investigacion sobre decodificacion especulativa: el pack sirve para medir la tasa de aceptacion de tokens draft y el impacto en throughput de la cabeza MTP en hardware Apple, comparando profundidades 2 y 3.
-- Evaluacion de fidelidad numerica en cuantizacion: los scripts de quality gate incluidos permiten reproducir las mediciones de acuerdo de argmax y solapamiento top-20 entre FP16 y BF16, utiles para estudiar el impacto de la conversion de precision.
-- Desarrollo de pipelines de inferencia en macOS: integracion del runtime MTPLX en herramientas locales de generacion de texto e imagen, con la tabla n-gram transmitida desde SSD para mantener la RAM bajo control.
-- Pruebas de regresion de runtimes: los replays bit a bit documentados en la model card sirven como caso de estudio para validar bookkeeping de cache y rollback en bucles especulativos.
-- Docencia y formacion: como ejemplo real de los compromisos entre velocidad, precision y memoria en el despliegue de MoE multimodales en hardware de consumo.
+- **Asistente local en Mac con vision**: un desarrollador puede ejecutar el modelo en un Mac Studio M1 Ultra de 64 GB para procesar capturas de pantalla, diagramas o documentos escaneados junto con preguntas en texto, aprovechando la torre de vision conservada y la ventana de contexto del modelo base.
+- **Generacion de codigo asistida en local**: con tool calling XML estricto en la rama `exp/qwen4-xml-strict-tools`, el modelo puede integrarse en un flujo de edicion de codigo donde el agente invoca herramientas (leer ficheros, ejecutar tests) sin salir del Mac del desarrollador, manteniendo la privacidad del codigo.
+- **Prototipado rapido de agentes multi-paso**: la decodificacion especulativa con MTP reduce la latencia por token a 86 tok/s en modo MTP depth 3, lo que hace viable iterar sobre bucles de razonamiento multi-paso en un portatil o sobremesa Apple sin GPU dedicada.
+- **Procesamiento de documentos con imagen y texto**: para pipelines de extraccion de informacion de facturas, formularios o articulos con figuras, el modelo puede recibir la imagen y el texto asociado y devolver respuestas estructuradas, siempre que se disponga de memoria suficiente (38 GB de pesos).
+- **Evaluacion comparativa de recetas de cuantizacion**: investigadores que estudian el impacto de Q4/g32 + Q8/g64 frente a otras recetas pueden usar este paquete como referencia reproducible, ya que el autor publica dNLL por grupo (codigo, prosa, chat) y deltas con intervalos de confianza del 95%.
+- **Chat conversacional de baja latencia en Apple Silicon**: con 563 descargas y un perfil `sustained` en el motor MTPLX, el paquete esta pensado para sesiones de chat interactivas donde la latencia percibida importa, aunque no se han publicado datos de latencia por turno completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente reporta mediciones internas de calidad numerica:
+Datos publicados por el autor en Mac Studio M1 Ultra de 64 GB, perfil `sustained`, 15 de diciembre de 2026, motor MTPLX v3.1.0 stock (commit `e7d32597`), comparados con el paquete oficial `Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16`:
 
-| Medicion | Resultado | Umbral | Estado |
-|---|---|---|---|
-| Acuerdo de argmax FP16 frente a BF16 | 93,75% | 90% | Pasa |
-| Solapamiento top-20 FP16 frente a BF16 | 86,56% | 90% | Falla |
-| Diferencia media de logits | 0,243 | no disponible | Informativo |
-| Diferencia maxima de logits | 4,93 | no disponible | Informativo |
-| KL media frente a referencia float32 (24 prompts) | 0,0058 | no disponible | Mejor que BF16 (0,0104) en 22 de 24 prompts |
-| Igualdad de texto greedy con MTP frente a no-MTP (4 prompts) | 1 de 4 (profundidad 2), 2 de 4 (profundidad 3) | no disponible | Informativo |
-| Igualdad de texto greedy con MTP frente a no-MTP (24 prompts) | 4 de 24 (profundidad 2), 5 de 24 (profundidad 3) | no disponible | Informativo |
+| Modo | Paquete oficial (tok/s) | Este paquete (tok/s) | Delta | IC 95% | K |
+|---|---:|---:|---:|---|---:|
+| MTP depth 3 | 59,1 | 86,0 | +45,5% | +34,5 a +57,4 | 2 (parcial) |
+| DFlash2 | 79,1 | 95,0 | +20,1% | +17,2 a +23,1 | 2 (parcial) |
+
+Metricas adicionales: 3,33 tokens por verificacion en MTP frente a 2,75 del paquete oficial; 32,8 ms por verificacion frente a 39,3 ms. El autor desglosa la ganancia en +23,5% por la cabeza MTP del 7 de diciembre y +17,8% por el formato de cuantizacion del cuerpo.
+
+Calidad (NLL emparejado, 98 textos humanos fijos, 112 ventanas, 103.506 tokens puntuados, greedy): dNLL de este paquete menos el oficial = -0,00629 nats/token (IC 95% -0,01684 a +0,00331), etiquetado como "OURS NOT WORSE". Por grupo: codigo +0,00288 (IC +0,00073 a +0,00522, misma calidad); prosa +0,00499 (IC +0,00028 a +0,00950, misma calidad); chat -0,03584 (IC -0,08412 a +0,00164, no peor).
+
+Advertencia del autor: la medicion de velocidad es PARCIAL (12 de 30 celdas, K=2, por debajo del umbral K=6 del autor), por lo que los porcentajes deben tratarse como cifras preliminares. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: el repo ocupa 38 GB; se requiere un Mac con memoria unificada suficiente para cargar los pesos cuantizados mas la tabla n-gram transmitida desde SSD. No se especifica el minimo exacto en la informacion disponible.
-- GPU recomendadas: Apple Silicon M1 y M2 (objetivo explicito del pack). No se documenta soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en Macs con Apple Silicon M1/M2 con RAM suficiente; no se indica compatibilidad con GPU NVIDIA de consumo.
-- Opciones de despliegue: runtime MTPLX, concretamente el fork gastonmorixe/MTPLX rama feat/qwen4-moe (version 2.13.3.1). La version de PyPI 2.13.3 no puede cargarlo.
-- Latencia y throughput: no disponibles como cifras absolutas; la model card menciona que el ancho de verificacion por defecto es 4 (profundidad 3) y que las discrepancias numericas documentadas no alteran las cifras de velocidad.
+- **VRAM/memoria unificada**: el paquete ocupa 38 GB en disco y el autor indica un tamano de 36 GB para los pesos; se necesita un Mac con al menos 64 GB de memoria unificada para cargarlo con holgura (el benchmark se ejecuto en un M1 Ultra de 64 GB).
+- **GPU recomendadas**: Apple Silicon M1 y M2 (el paquete esta optimizado para FP16 en esas generaciones). No esta pensado para GPU NVIDIA, aunque el modelo base podria ejecutarse con otras herramientas no incluidas en este paquete.
+- **Cabe en GPU de consumo**: si, en Macs con 64 GB o mas de memoria unificada (M1 Ultra, M2 Ultra, M1 Max de 64 GB). No cabe en Macs de 16 o 32 GB.
+- **Opciones de despliegue**: motor MTPLX (fork del autor `gastonmorixe/MTPLX`, rama `exp/qwen4-xml-strict-tools`, o upstream `youssofal/MTPLX` v3.0.1 o superior que carga el paquete de forma nativa). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- **Latencia y throughput**: 86,0 tok/s en MTP depth 3 y 95,0 tok/s en DFlash2 sobre M1 Ultra de 64 GB; 32,8 ms por verificacion en MTP. No hay datos de latencia por turno completo ni de consumo energetico (el autor indica que los logs de potencia se tomaron pero no se analizaron).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16 (este) | 7,47B en safetensors (base 35B-A3B) | no disponible | Apache 2.0 | Hugging Face, 412 descargas | Cuantizacion mixta 4/8 bits, FP16, requiere fork de MTPLX |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | no disponible | Hugging Face | Referencia oficial en BF16 |
-| Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed | no disponible | no disponible | no disponible | Hugging Face | Pack BF16 usado como referencia del quality gate |
+| Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16 (este) | 35B totales / 3B activos | no disponible | 86,0 tok/s MTP depth 3; dNLL -0,00629 vs oficial | Apache 2.0 | Hugging Face, 563 descargas |
+| Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16 (oficial) | 35B totales / 3B activos | no disponible | 59,1 tok/s MTP depth 3; 79,1 tok/s DFlash2 | Apache 2.0 (base) | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible en la informacion | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoria en la informacion proporcionada.
+La comparativa se limita a las tres variantes del mismo modelo base; no se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) para comparar con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- El quality gate de calidad FP16 frente al padre BF16 fallo en el solapamiento top-20 (86,56% frente al umbral del 90%), aunque paso en acuerdo de argmax.
-- La salida greedy con MTP no es identica token a token a la de --no-mtp: solo 1 de 4 prompts coinciden a profundidad 2 y 2 de 4 a profundidad 3 en las pruebas de la model card.
-- La ruta compilada del servidor no es bit a bit igual a la ruta eager: el byte de logits coincidio en 2 de 21 filas y la mayor diferencia fue de 2,6 logits en ancho 4.
-- Requiere un fork comunitario no fusionado (PR youssofal/MTPLX#744) y una version concreta del runtime; la version de PyPI no es compatible.
-- Marcado explicitamente como preview por el autor: no recomendado para produccion sin validacion propia.
-- No se documentan sesgos conocidos, riesgo de alucinacion especifico ni limitaciones de idioma en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero las restricciones practicas derivadas del fork y de los problemas abiertos desaconsejan su uso en produccion sin pruebas adicionales.
-- El modelo base se denomina 35B-A3B, pero el recuento real de parametros en safetensors es de 7,47B; conviene verificar la composicion exacta de los pesos antes de dimensionar el hardware.
+- **Medicion de velocidad preliminar**: los datos de throughput son PARCIALES (12 de 30 celdas, K=2) y el propio autor advierte de que estan por debajo de su umbral de confianza (K=6). No deben presentarse como cifras definitivas.
+- **Calidad medida solo por NLL**: el dNLL sobre texto fijo mide la capacidad de predecir texto real, no la calidad de las respuestas. El conjunto de evaluacion esta sesgado: el codigo es aproximadamente 93% NetBSD (mayormente C de un solo proyecto), los correos de NetBSD se filtran solo con un escaneo de marcadores de IA y las respuestas de chat son correos de mantenedores, no turnos de asistente.
+- **Riesgo de alucinacion**: no se han publicado evaluaciones de alucinacion ni de fidelidad factual para este paquete; al ser una cuantizacion de 4/8 bits, puede introducir degradaciones adicionales frente al modelo base en tareas de razonamiento largo.
+- **Restriccion de hardware**: el paquete esta pensado exclusivamente para Apple Silicon M1/M2 con FP16 y motor MTPLX; no es portable a CUDA sin reconversion.
+- **Dependencia de un fork**: la rama recomendada (`exp/qwen4-xml-strict-tools`) es un fork personal del autor con un PR abierto (youssofal/MTPLX#788); el soporte a largo plazo depende de que se integre en upstream.
+- **Idiomas y contexto**: no se dispone de informacion sobre idiomas soportados ni longitud de contexto; no debe asumirse soporte multilingue ni ventanas largas sin verificar contra el modelo base.
+- **Licencia**: Apache 2.0 en el modelo base y en MTPLX (con fichero `NOTICE` de atribucion); el uso comercial esta permitido siempre que se mantenga la atribucion a Qwen y a Youssof Altoukhi.
+- **Reproducibilidad**: el autor advierte de que las cifras de comparacion entre motores no son comparables con las de este paquete (ejes independientes: eleccion de motor y eleccion de paquete).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gastonmorixe/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fork del runtime: https://github.com/gastonmorixe/MTPLX (rama feat/qwen4-moe)
-- Pull request upstream: https://github.com/youssofal/MTPLX/pull/744
-- Runtime original: https://github.com/youssofal/mtplx
-- Guia de serving y problemas conocidos: https://github.com/gastonmorixe/MTPLX/blob/feat/qwen4-moe/docs/qwen4-35b-a3b-serving.md#known-issues
+- Paquete oficial de comparacion: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16
+- Motor MTPLX upstream: https://github.com/youssofal/mtplx
+- Fork del motor: https://github.com/gastonmorixe/MTPLX (rama `exp/qwen4-xml-strict-tools`)
+- Pull request upstream: https://github.com/youssofal/MTPLX/pull/788

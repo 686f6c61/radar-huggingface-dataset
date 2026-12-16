@@ -5,7 +5,7 @@
   "author": "mavis-ai",
   "url": "https://huggingface.co/mavis-ai/Gemma4-26B-MoE-Q4T",
   "created_at": "2026-10-02T13:54:44.000Z",
-  "updated_at": "2026-12-15T15:25:53.000Z",
+  "updated_at": "2026-12-15T19:02:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 260,
+  "downloads_30d": 321,
   "trending_score": 0,
   "parameters": 9237780046,
   "parameters_human": "9.24B",

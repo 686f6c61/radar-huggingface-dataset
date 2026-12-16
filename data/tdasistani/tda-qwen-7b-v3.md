@@ -2,102 +2,89 @@
 
 ## Resumen
 
-TDA (Türk Dünyası Asistanı Anka) 7B v3 es un ajuste fino (fine-tuning) en turco del modelo Qwen2.5-7B-Instruct, publicado por el usuario TDAsistani en Hugging Face. El objetivo declarado por el autor es especializar el modelo base en conversación general y en contenido relacionado con la historia y la cultura del mundo túrquico, manteniendo la licencia Apache 2.0 del modelo original. El repositorio corresponde a la tercera versión de la serie y se distribuye como adaptadores LoRA, no como pesos completos: el tamaño del repo (0,2 GB) es coherente con un adaptador de rango 16 sobre un modelo de 7B, cuyos pesos en precisión completa ocuparían del orden de 15 GB.
+TDA (Türk Dünyası Asistanı Anka) 7B es un ajuste fino (fine-tuning) del modelo Qwen/Qwen2.5-7B-Instruct desarrollado por el usuario TDAsistani, orientado a conversación en turco con enfasis en historia, cultura y tematica del mundo turco. El modelo parte de la base instructiva de Qwen2.5 de 7.000 millones de parametros y se ha adaptado mediante LoRA y las utilidades de Unsloth para reducir los requisitos de entrenamiento.
 
-Técnicamente se trata de un transformer decoder-only de 7,6 mil millones de parámetros, entrenado mediante QLoRA (cuantización de 4 bits) con la librería Unsloth y configuración LoRA r=16, alpha=16. El autor documenta un `max_seq_length` de 2048 tokens en el ejemplo de inferencia, muy por debajo de la ventana nativa del modelo base, por lo que la longitud de contexto efectiva del ajuste es limitada.
+El problema que aborda es la mejora de las capacidades conversacionales en lengua turca sobre un modelo base multilingue generalista, especializandolo en un dominio cultural concreto. Su relevancia actual es limitada: se trata de un proyecto de ajuste fino comunitario con cero descargas y cero likes en el momento de la consulta, y el repositorio ocupa solo 0,2 GB, lo que sugiere que los pesos publicados podrian corresponder a adaptadores LoRA o a una version cuantizada y no a un checkpoint completo en precision alta.
 
-Su relevancia es acotada y conviene ser explícito: no se han publicado benchmarks, la ficha no describe el dataset de entrenamiento (ni volumen, ni composición, ni procedencia), y el modelo acumula 0 descargas y 0 "likes" en el momento de la consulta. Es, por tanto, un artefacto de investigación o experimento personal, no un modelo validado para producción.
+La ficha se elabora a partir de la informacion publicada en Hugging Face y en la model card; muchos datos tecnicos no estan disponibles y se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (arquitectura del modelo base Qwen2.5-7B-Instruct: RoPE, RMSNorm, SwiGLU, GQA con 28 cabezas de consulta y 4 de clave/valor, 28 capas) |
-| Parametros totales | 7,61 mil millones (modelo base); el repositorio contiene unicamente adaptadores LoRA, no pesos completos |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible para el ajuste; el ejemplo de la model card usa `max_seq_length = 2048`. El modelo base soporta 32.768 tokens nativos y hasta 131.072 con escalado YaRN |
-| Tipos de cuantizacion | Entrenamiento con QLoRA (4 bits, Unsloth). No se publican pesos cuantizados listos para usar (sin GGUF, sin AWQ, sin GPTQ) |
-| Idiomas soportados | Turco (`tr`) declarado explicitamente. El modelo base es multilingue, pero el ajuste se anuncia como monolingue en turco |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.000 millones (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de inferencia usa max_seq_length = 2048 |
+| Tipos de cuantizacion | 4-bit (usada durante el entrenamiento con Unsloth); no se detallan otras cuantizaciones publicadas |
+| Idiomas soportados | Turco (tr) como idioma declarado; el modelo base Qwen2.5 soporta multiples idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA); requiere el modelo base Qwen/Qwen2.5-7B-Instruct para inferencia |
-| Vocabulario del tokenizador | 151.643 tokens (heredado del modelo base) |
-| Metodo de ajuste | LoRA con r=16, alpha=16, sobre cuantizacion de 4 bits, con Unsloth |
-| Tamano del repositorio | 0,2 GB |
-| Fecha de publicacion | 16 de septiembre de 2026 (segun metadatos de Hugging Face) |
+| Formato de pesos | Safetensors (etiqueta del repositorio); repo de 0,2 GB |
+| Metodo de ajuste | LoRA con r=16, alpha=16, entrenado con Unsloth en 4-bit |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base, un transformer decoder-only causal con normalizacion RMSNorm pre-normalizacion, activacion SwiGLU en las capas feed-forward, atencion con RoPE y Grouped Query Attention (28 cabezas de consulta frente a 4 de clave/valor), 28 capas y una dimension oculta de 3584. El ajuste no modifica la arquitectura: se aplica LoRA de rango 16 y alpha 16 sobre los pesos del modelo base, que previamente se cuantizan a 4 bits en el proceso de entrenamiento (QLoRA) mediante la libreria Unsloth. La model card no especifica sobre que modulos se aplican los adaptadores ni si se entreno la cabeza de salida (embedding/lm_head).
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-7B-Instruct, con atencion por ventanas deslizantes combinada con atencion completa en el modelo base y una ventana de contexto amplia segun la documentacion de Qwen2.5 (no se especifica en esta model card el valor exacto heredado). El ajuste se realizo mediante LoRA de rango 16 y alpha 16, con cuantizacion 4-bit de Unsloth durante el entrenamiento, lo que reduce el consumo de VRAM y acelera el proceso de fine-tuning.
 
-No hay informacion sobre el dataset de entrenamiento: se desconoce el numero de tokens, la composicion (proporcion de conversacion general frente a contenido historico y cultural), el origen de los datos, si hubo anotacion humana, ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO. Tampoco se documenta la duracion del entrenamiento, la tasa de aprendizaje, el numero de epocas ni la infraestructura utilizada. Esta ausencia de trazabilidad es la principal limitacion tecnica del artefacto y hace imposible evaluar el riesgo de sobreajuste o de contaminacion del conjunto de evaluacion.
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni innovaciones tecnicas adicionales. La model card indica que el ajuste se centra en historia turca, cultura y conversacion general, pero no detalla los datos utilizados ni el procedimiento de evaluacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco, con plantilla de chat heredada de Qwen2.5 (`apply_chat_template`).
-- Dialogo multi-turno de caracter general, segun la descripcion del autor ("genel sohbet").
-- Respuestas orientadas a historia, cultura y geografia del mundo turquico, ambito declarado del ajuste.
-- Capacidades heredadas del modelo base no verificadas en este ajuste: generacion de codigo, matematicas, razonamiento estructurado y comprension multilingue. Al ser un ajuste LoRA parcial, es probable que se conserven parcialmente, pero no hay evaluacion publicada que lo confirme.
-- Soporte de tool calling y function calling: no disponible. El modelo base Qwen2.5-7B-Instruct soporta function calling, pero la model card no documenta ni garantiza que el ajuste preserve esta capacidad.
-- Soporte de agentes y razonamiento multi-paso: no disponible ni documentado.
-- Capacidad de vision o audio: no disponible (modelo exclusivamente de texto).
-- Modo "thinking" o razonamiento explicito: no disponible.
-- Capacidad multilingue efectiva: no documentada; el autor declara unicamente turco.
+- Generacion de texto conversacional en turco, con enfasis en historia, cultura y tematica del mundo turco.
+- Capacidades heredadas del modelo base Qwen2.5-7B-Instruct: razonamiento, generacion de codigo y matematicas (no verificadas especificamente tras el ajuste).
+- Formato de chat compatible con plantilla de conversacion de Qwen (apply_chat_template con roles user/assistant).
+- Soporte multilingue residual procedente del modelo base, aunque el idioma declarado es unicamente turco.
+- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento extendido, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para consultas de historia y cultura turquica: es el caso de uso para el que fue disenado explicitamente. Adecuado para prototipos de divulgacion donde el conocimiento enciclopedico general no sea critico, dado el ajuste tematico declarado.
-- Chatbot de atencion al cliente en turco con turnos cortos: el ejemplo de la model card funciona con ventanas de 2048 tokens, suficiente para conversaciones de soporte de pocos turnos. Requiere validacion previa de tasas de alucinacion, no publicadas.
-- Generacion de materiales divulgativos y resumenes de contenido historico en turco: util como borrador que un humano revise, siempre que se verifiquen los datos facticos aportados por el modelo.
-- Base para fine-tuning posterior en turco: al distribuirse como adaptadores LoRA sobre Qwen2.5-7B-Instruct, es sencillo continuar el entrenamiento con datos propios, apilar nuevos adaptadores o fusionarlos.
-- Experimentacion academica sobre adaptacion linguistica de bajo rango: sirve como ejemplo reproducible de pipeline Unsloth + QLoRA para idiomas de recursos limitados, aunque sin datos de entrenamiento publicados la reproducibilidad es parcial.
-- Traduccion o asistencia de escritura turco-espanol: plausible por herencia del modelo base multilingue, pero no evaluado y no declarado por el autor. Uso solo experimental.
-- Despliegue en hardware de consumo para demos locales: con cuantizacion de 4 bits ocupa unos 5-6 GB, por lo que cabe en GPU de gama media con 8-12 GB de VRAM, lo que facilita pruebas locales sin infraestructura dedicada.
+- Atencion al cliente en turco: el modelo puede gestionar conversaciones multi-turno mediante la plantilla de chat de Qwen; adecuado para prototipos de asistente en lengua turca, aunque sin garantias de calidad en produccion dada la ausencia de benchmarks.
+- Asistente educativo sobre historia y cultura turca: el ajuste LoRA se orienta explicitamente a esta tematica, por lo que puede emplearse en entornos divulgativos o de demostracion.
+- Chatbot de comunidad o foro: integrable mediante transformers y Unsloth en entornos con GPU de gama media gracias a la carga en 4-bit.
+- Generacion de respuestas en turco para aplicaciones de mensajeria: el formato conversacional permite integrarlo como backend de un bot.
+- Prototipado rapido de asistentes culturales: el bajo tamano del repositorio (0,2 GB) facilita su despliegue en entornos de prueba.
+- Investigacion sobre fine-tuning con LoRA y Unsloth: el modelo sirve como ejemplo reproducible de ajuste de Qwen2.5-7B con hiperparametros documentados (r=16, alpha=16, 4-bit).
+- Traduccion o reformulacion asistida en turco: uso secundario derivado de las capacidades multilingues del modelo base, sin evaluacion especifica.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye ninguna metrica de evaluacion (MMLU, GSM8K, HumanEval, TruthfulQA ni benchmarks especificos de turco como TurkishMMLU o TR-MMLU). Tampoco se documentan evaluaciones humanas, comparaciones con el modelo base ni analisis de regresion de capacidades tras el ajuste. Las busquedas web realizadas no han devuelto informacion tecnica sobre este modelo: los unicos resultados obtenidos son enlaces genericos a Wikipedia, sin relacion con el artefacto.
-
 ## Requisitos de hardware
 
-- VRAM en 4 bits (NF4, segun el ejemplo de la model card): aproximadamente 5-6 GB para los pesos, mas el cache KV. Con 2048 tokens de contexto el consumo adicional del cache es reducido (del orden de centenares de MB en batch 1).
-- VRAM en 8 bits: aproximadamente 8-9 GB de pesos, mas cache KV. Requiere GPU de 12 GB o superior.
-- VRAM en FP16/BF16: aproximadamente 15,3 GB solo para los pesos (7,61 mil millones de parametros a 2 bytes), mas cache KV y activaciones; en la practica, 18-20 GB. Cabe en RTX 4090 (24 GB), A100 40 GB, L40S o H100.
-- GPU de consumo compatibles: si, en cuantizacion de 4 bits cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 3080 10-12 GB y RTX 4090. En 8 GB de VRAM el margen es muy ajustado y depende del backend.
-- GPU de datacenter recomendadas para FP16 con contexto largo: A100 40/80 GB, H100 80 GB, L40S 48 GB.
-- Opciones de despliegue: `transformers` + PEFT o Unsloth (documentado por el autor); vLLM y TGI son viables tras fusionar el adaptador con el modelo base (`merge_and_unload`) y exportar safetensors completos; llama.cpp y Ollama requeririan ademas una conversion a GGUF que no esta publicada en el repositorio.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo, latencia de primer token ni comportamiento bajo batching, y dependen en gran medida del backend y del hardware elegidos.
+- VRAM estimada: aproximadamente 14-16 GB en precision fp16/bf16 para 7.000 millones de parametros; aproximadamente 5-6 GB en cuantizacion 4-bit (la model card usa load_in_4bit = True).
+- GPU recomendadas: A100, H100 o L40S para inferencia en precision completa; RTX 4090, RTX 3090 o RTX 4080 para cuantizacion 4-bit o 8-bit.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM usando cuantizacion 4-bit.
+- Opciones de despliegue: transformers con Unsloth (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este modelo, aunque el formato safetensors es compatible con transformers y, si se convierte a GGUF, con llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TDAsistani/tda-qwen-7b-v3 | 7,61 mil millones (adaptador LoRA) | 2048 tokens en el ejemplo del autor; base hasta 32.768 nativos | Apache 2.0 | Hugging Face (0 descargas, 0 likes) | Ajuste en turco sin benchmarks ni dataset documentado |
-| Qwen/Qwen2.5-7B-Instruct | 7,61 mil millones | 32.768 tokens nativos, hasta 131.072 con YaRN | Apache 2.0 | Hugging Face y multiples proveedores | Modelo base; dispone de evaluaciones publicadas y soporte de function calling |
-| Qwen/Qwen2.5-7B | 7,61 mil millones | 32.768 tokens nativos, hasta 131.072 con YaRN | Apache 2.0 | Hugging Face | Version preentrenada sin alineacion conversacional |
+| TDAsistani/tda-qwen-7b-v3 | 7B | No disponible (ejemplo a 2048) | Ajuste LoRA en turco sobre Qwen2.5-7B-Instruct | Apache 2.0 | Hugging Face, 0 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7B | 32.768 tokens (segun documentacion de Qwen2.5) | Modelo base instructivo multilingue | Apache 2.0 | Hugging Face, ampliamente utilizado |
+| Trendyol/Trendyol-LLM-7B-chat | 7B | No disponible | Modelo conversacional en turco | Licencia propia (no disponible en detalle) | Hugging Face |
+| CosmosAI/Turkish-LLM-7B | 7B | No disponible | Ajuste en turco sobre base Llama | Licencia del modelo base | Hugging Face |
 
-No se dispone de datos verificados en la informacion proporcionada para comparar con alternativas de ajuste especifico en turco (por ejemplo, la familia Trendyol-LLM o los modelos Kanarya del proyecto turco de modelos abiertos). Cualquier comparacion de calidad con esas alternativas queda como no disponible, ya que no existen resultados de benchmarks publicados para este modelo.
+La comparativa se ofrece a nivel estructural; no se dispone de benchmarks que permitan comparar el rendimiento real de TDA frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni evaluacion humana, ni analisis de regresion frente al modelo base. No es posible cuantificar si el ajuste mejora o degrada capacidades generales.
-- Dataset no documentado: se desconoce la composicion, el volumen, el origen y las licencias de los datos de entrenamiento. Esto impide auditar sesgos y evaluar el riesgo legal o etico de los datos empleados.
-- Riesgo de alucinacion elevado en contenido historico: los modelos de lenguaje pequenos ajustados en dominios factuales tienden a generar fechas, nombres y eventos plausibles pero incorrectos. Cualquier uso divulgativo exige verificacion humana.
-- Sesgo tematico e ideologico: el ajuste esta orientado a un ambito cultural e historico concreto (el mundo turquico), lo que puede introducir un sesgo de perspectiva en temas historicos sensibles o disputados. No existe analisis de sesgo publicado.
-- Limitacion de contexto practica: el ejemplo del autor emplea 2048 tokens, muy por debajo de los 32.768 nativos del modelo base. Si el adaptador se entreno solo con esa longitud, el rendimiento puede degradarse en contextos mas largos.
-- Limitacion idiomatica: el autor declara unicamente turco. No hay evidencia de que las capacidades multilingues del modelo base se conserven tras el ajuste.
-- Modelo no validado por la comunidad: 0 descargas y 0 likes en el momento de la consulta. No hay informes independientes de uso ni reproducibilidad verificada.
-- Distribucion incompleta: el repositorio contiene solo adaptadores LoRA (0,2 GB). No se publican pesos fusionados ni conversiones a GGUF, lo que obliga a disponer del modelo base y anade pasos de despliegue.
-- Licencia: Apache 2.0, tanto en el adaptador como en el modelo base, por lo que no hay restriccion explicita de uso comercial. Aun asi, el usuario debe verificar por su cuenta las condiciones del contenido generado y las obligaciones de atribucion de la licencia Apache 2.0.
-- Fecha de publicacion inusualmente avanzada en los metadatos (2026), lo que sugiere que el repositorio es muy reciente o que las marcas de tiempo no son fiables. En cualquier caso, implica ausencia de rodaje en produccion.
+- Riesgo de alucinacion: al ser un ajuste fino sobre un modelo de 7B sin evaluacion publicada, no hay garantias sobre la veracidad de las respuestas, especialmente en datos historicos.
+- Sesgos conocidos: no documentados; el ajuste en un dominio cultural concreto puede introducir sesgos no evaluados.
+- Limitaciones de idioma: el idioma declarado es unicamente turco; el rendimiento en otros idiomas no esta verificado tras el ajuste.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct impone sus propios terminos, que deben revisarse.
+- El repositorio tiene 0 descargas y 0 likes, y el tamano de 0,2 GB sugiere que podria contener adaptadores LoRA o pesos cuantizados en lugar de un checkpoint completo; conviene verificar los archivos antes de su uso.
+- La model card menciona en el ejemplo de codigo el nombre "TDAsistani/TDA-Nova-7B", distinto del ID del repositorio, lo que puede indicar una referencia obsoleta o un error de documentacion.
+- No hay informacion sobre datos de entrenamiento, evaluacion ni limitaciones declaradas por el autor.
+- No se recomienda su uso en produccion sin una evaluacion propia previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TDAsistani/tda-qwen-7b-v3
+- Hugging Face: https://huggingface.co/TDAsistani/tda-qwen-7b-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio de la familia Qwen2.5 en Hugging Face: https://huggingface.co/Qwen
-- Libreria Unsloth: https://github.com/unslothai/unsloth
-- Paper tecnico de Qwen2.5: https://arxiv.org/abs/2412.15115
-- Blog de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo; las busquedas devolvieron unicamente paginas genericas de Wikipedia sin relacion con este artefacto.
+- Logo referenciado en la model card: https://raw.githubusercontent.com/tdaresmi/tda-releases/b9a1b89a00d2e0c56de45189d0e1132264708b54/Logo.png
+- Unsloth: https://github.com/unslothai/unsloth

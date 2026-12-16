@@ -2,72 +2,76 @@
 
 ## Resumen
 
-Zevo-General-L2 es un modelo de lenguaje de 32.200 millones de parámetros desarrollado por Zesearch mediante un proceso que el autor denomina "evolución autónoma de modelos" en nivel de autonomía L2. Se trata de un ajuste fino por supervisión (SFT) sobre el modelo base allenai/Olmo-3-1125-32B de AI2, en el que el sistema Zevo selecciona de forma autónoma los datos de entrenamiento y los detalles de ejecución, mientras que el método y el modelo base los especifica el usuario. El checkpoint publicado corresponde a la iteración 7, seleccionada por validación y no necesariamente la última entrenada.
+Zevo-General-L2 es un modelo de lenguaje de 32.233.522.176 parametros (~32,2 B) desarrollado por Zesearch mediante un proceso de evolucion autonoma de modelos en nivel de autonomia L2. Se trata de un fine-tuning por SFT (supervised fine-tuning) del modelo base allenai/Olmo-3-1125-32B, orientado a generacion de texto conversacional e instrucciones en ingles. La iteracion seleccionada para el checkpoint publicado es la 7, elegida por validacion y no necesariamente la ultima entrenada.
 
-El modelo se distribuye con pesos completos en formato safetensors, licencia Apache 2.0 y está orientado a generación de texto conversacional e instrucciones en inglés. Su relevancia actual radica en que documenta de forma pública todo el proceso de entrenamiento (journal de ejecución y historial) a través de la consola de Zevo, lo que permite auditar cómo un agente autónomo elige datos y configura el SFT sobre un modelo base abierto de 32B.
+El modelo se publica en formato completo de pesos (safetensors) bajo licencia Apache 2.0, con un tamano de repositorio de 64,5 GB. Su relevancia radica en que documenta de forma abierta el proceso de entrenamiento autonomo (journal de ejecucion publico, run ID y metadatos de evaluacion), lo que permite reproducir y auditar la metodologia de evolucion de modelos, un area emergente en la investigacion de IA open source.
 
-El rendimiento es desigual: destaca en matemáticas de primaria (GSM8K 93,93 %), razonamiento tipo ARC Challenge (91,97 %) y seguimiento de instrucciones verificable (IFEval 83,92 %), pero cae en tareas de competición y razonamiento complejo (CodeContests 7,50 %, AIME 2025 6,67 %, ZebraLogic 25,20 %). Esto sugiere un ajuste orientado a instrucciones generales y matemáticas básicas más que a razonamiento de alta dificultad.
+La ficha se basa exclusivamente en los metadatos del Hub y en la model card del autor; los datos no publicados se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de OLMo 3 de AI2) |
-| Parámetros totales | 32.233.522.176 (32,2 B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No disponible en la información proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 (sujeta además a la licencia del modelo base) |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer (derivada de allenai/Olmo-3-1125-32B; detalles internos no disponibles) |
+| Parametros totales | 32.233.522.176 (~32,2 B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato completo, sin cuantizar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer decoder-only de allenai/Olmo-3-1125-32B, un modelo denso de 32B parámetros de AI2. Sobre esa base, Zesearch aplica un ajuste fino supervisado (SFT) en el que un agente autónomo (Zevo, nivel L2) decide los datos de entrenamiento y los detalles de ejecución. El checkpoint publicado es la iteración 7, retenida por criterios de validación; los resultados de test se evaluaron de forma independiente y no se usaron para seleccionar el checkpoint.
+El modelo parte de allenai/Olmo-3-1125-32B y se somete a un proceso de instruction tuning mediante SFT. Segun la model card, el metodo de entrenamiento y el modelo base son especificados por el usuario, mientras que los datos de entrenamiento y los detalles de ejecucion son elegidos por Zevo dentro de un proceso de evolucion autonoma en nivel L2. El checkpoint publicado corresponde a la iteracion 7 y fue seleccionado por validacion; los resultados de test se evaluaron de forma independiente y no se usaron para la seleccion del checkpoint.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO adicionales. La model card indica que el release contiene pesos de inferencia, tokenizer, configuración y metadatos de evaluación, pero excluye el estado del optimizador y los logs internos de ejecución. El journal público del run está accesible en la consola de Zevo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). El run publico (ID 48631e2c-c855-49a7-bf2f-84fcce4306fd) expone el journal del experimento y el historial de entrenamiento, pero esos detalles no se recogen en la informacion proporcionada. La release incluye pesos de inferencia, tokenizer, ficheros de configuracion y metadatos de evaluacion; excluye el estado del optimizador y los logs internos de ejecucion.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat incluida en el repositorio.
-- Razonamiento matemático: buen rendimiento en problemas de primaria y nivel medio (GSM8K, MATH), con caída marcada en competición (AIME, OMEGA).
-- Razonamiento lógico y de sentido común: ARC Challenge y FOLIO con resultados sólidos; ZebraLogic y BigBenchHard más limitados.
-- Generación de código: HumanEval+ y MBPP+ en rango medio; LiveCodeBench y CodeContests muy por debajo.
-- Seguimiento de instrucciones verificables (IFEval 83,92 %) y de formato/estructura.
-- Conocimiento enciclopédico general (MMLU 79,50 %), con rendimiento bajo en preguntas de nicho (GPQA, PopQA).
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente; el modelo es un SFT conversacional, no un modelo de agente entrenado para ello.
-- Multilingüe: limitado a inglés según la model card.
-- Capacidades especiales (visión, audio, modo thinking): no disponibles.
+- Generacion de texto conversacional en ingles con plantilla de chat (chat template incluida en el repositorio).
+- Razonamiento y matematicas: los benchmarks de validacion muestran GSM8K al 93,93 % y MATH-Hard al 50,14 %; en test, MATH al 74,53 %.
+- Generacion de codigo: HumanEval+ al 73,78 % y MBPP+ al 61,11 % en test.
+- Seguimiento de instrucciones: IFEval al 83,92 % en test y Verifiable IF (strict) al 74,60 % en validacion.
+- Conocimiento general: MMLU al 79,50 % en test y OpenBookQA al 89,56 % en validacion.
+- Razonamiento de sentido comun y logico: ARC Challenge al 91,97 % y FOLIO al 66,67 % en validacion; BigBenchHard al 74,63 % en test.
+- Soporte de tool calling / function calling: no disponible (no documentado en la model card).
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el benchmark Multi-turn Context (custom reference win rate) obtiene 49,60 % en validacion.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional general en inglés: el modelo gestiona diálogos multi-turno con una plantilla de chat estándar y rinde bien en seguimiento de instrucciones verificable (IFEval 83,92 %), lo que lo hace adecuado para atención al usuario con instrucciones de formato estrictas.
-- Tutoría de matemáticas de primaria y secundaria: con GSM8K al 93,93 % y MATH al 74,53 %, puede resolver y explicar paso a paso problemas de nivel escolar y preuniversitario básico.
-- Generación de código asistida en entornos de productividad: HumanEval+ 73,78 % y MBPP+ 61,11 % permiten autocompletar funciones y generar tests unitarios sencillos; no es adecuado para problemas algorítmicos de competición (CodeContests 7,50 %).
-- Extracción y estructuración de información con formato fijo: el buen resultado en Length & Structure (64,67 % estricto) y en IFEval lo hace útil para pipelines que requieren salidas JSON o tablas con restricciones de longitud.
-- Clasificación y respuesta a preguntas de conocimiento general: MMLU 79,50 % y OpenBookQA 89,56 % permiten usarlo como base para QA sobre dominios comunes, con verificación humana en dominios especializados.
-- Investigación sobre evolución autónoma de modelos: el journal público del run y los metadatos de evaluación permiten reproducir y analizar cómo un agente L2 selecciona datos de SFT sobre un base de 32B.
-- Evaluación comparativa de checkpoints SFT: sirve como referencia para estudiar el efecto del ajuste autónomo frente al baseline inicial (27,17 % en test) y a la referencia humana (48,37 % en test).
+- Investigacion sobre evolucion autonoma de modelos: el checkpoint y su run publico permiten estudiar como un proceso autonomo selecciona datos y configuraciones de SFT, comparando la iteracion 7 frente al baseline inicial (27,17 % en test) y la referencia humana (48,37 % en test).
+- Asistente conversacional en ingles para dominio general: el modelo alcanza 83,92 % en IFEval y 67,94 % de win rate en Dolly, lo que lo hace adecuado para prototipos de chat con instrucciones verificables.
+- Generacion asistida de codigo en pipelines internos: con 73,78 % en HumanEval+ y 61,11 % en MBPP+, puede emplearse como generador de funciones y tests en entornos de desarrollo con revision humana.
+- Resolucion de problemas matematicos de nivel escolar y competicion moderada: GSM8K al 93,93 % lo hace util para tutoria automatizada de aritmetica y algebra basica; para AIME (13,33 % en 2024, 6,67 % en 2025) no es adecuado sin herramientas externas.
+- Evaluacion comparativa de metodos de instruction tuning: los resultados de validacion y test separados permiten usar el modelo como referencia en estudios de SFT frente a otros metodos.
+- Base para fine-tuning posterior en dominios especificos en ingles: al publicarse pesos completos en safetensors bajo Apache 2.0, puede servir como punto de partida para ajustes adicionales con datos propios.
+- Clasificacion y respuesta a preguntas de conocimiento general: MMLU al 79,50 % y OpenBookQA al 89,56 % permiten usarlo en tareas de QA extractivo y de opcion multiple en ingles.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (porcentajes). La validación y el test usan conjuntos distintos y no son intercambiables.
+Resultados publicados en la model card (porcentajes; validacion y test usan conjuntos distintos y no son intercambiables):
 
-| Benchmark | Split | Puntuación (%) |
+| Benchmark | Split | Score (%) |
 |---|---|---:|
-| MATH-Hard | Validación | 50,14 |
-| GSM8K | Validación | 93,93 |
-| ARC Challenge | Validación | 91,97 |
-| FOLIO | Validación | 66,67 |
-| CodeContests | Validación | 7,50 |
-| MBPP | Validación | 62,05 |
-| Verifiable IF (strict) | Validación | 74,60 |
-| Length & Structure (strict) | Validación | 64,67 |
-| OpenBookQA | Validación | 89,56 |
-| MMLU Validation | Validación | 80,07 |
-| Dolly (win rate vs. referencia) | Validación | 67,94 |
-| Multi-turn Context (win rate vs. referencia) | Validación | 49,60 |
+| Suite average | Validacion | 66,56 |
+| Suite average | Test | 47,00 |
+| Baseline inicial (paper) | Test | 27,17 |
+| Human Ref. (paper) | Test | 48,37 |
+| MATH-Hard | Validacion | 50,14 |
+| GSM8K | Validacion | 93,93 |
+| ARC Challenge | Validacion | 91,97 |
+| FOLIO | Validacion | 66,67 |
+| CodeContests | Validacion | 7,50 |
+| MBPP | Validacion | 62,05 |
+| Verifiable IF (strict) | Validacion | 74,60 |
+| Length & Structure (strict) | Validacion | 64,67 |
+| OpenBookQA | Validacion | 89,56 |
+| MMLU Validation | Validacion | 80,07 |
+| Dolly (custom reference win rate) | Validacion | 67,94 |
+| Multi-turn Context (custom reference win rate) | Validacion | 49,60 |
 | MATH | Test | 74,53 |
 | AIME 2024 | Test | 13,33 |
 | AIME 2025 | Test | 6,67 |
@@ -85,43 +89,39 @@ Resultados publicados en la model card (porcentajes). La validación y el test u
 | AlpacaEval LC (GPT-4.1) | Test | 34,97 |
 | LiveCodeBench v3 | Test | 33,66 |
 
-Promedios de suite: validación 66,56 %; test 47,00 %. Baseline inicial en test (comparación de paper): 27,17 %. Referencia humana en test (checkpoint diseñado por humanos, no precisión humana): 48,37 %.
+La comparacion con baseline y Human Ref. sigue las tablas del paper; los baselines compartidos se promedian entre evaluaciones de referencia y se excluye el baseline flagged de Medicine L2. Human Ref. denota un checkpoint de referencia disenado por humanos, no precision humana, y las comparaciones pueden implicar modelos base distintos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 64 GB solo para pesos (32,2 B × 2 bytes), más overhead de activaciones y KV cache; en la práctica se recomienda 80 GB o más.
-- VRAM estimada en cuantización de 8 bits: en torno a 32-36 GB; en 4 bits: en torno a 18-22 GB, aunque el autor no publica cuantizaciones oficiales.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200, o múltiples GPU de 48 GB (L40S, A6000) con tensor parallelism.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16; en 4 bits podría intentarse con offloading parcial, pero no hay cuantizaciones publicadas por el autor.
-- Opciones de despliegue: transformers con accelerate y device_map="auto" (soporte oficial), vLLM y TGI para serving (compatibles con arquitectura OLMo 3, aunque no verificados en la información disponible), llama.cpp/Ollama solo si se generan cuantizaciones GGUF propias.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 32,2 B de parametros en safetensors, la carga en precision completa (fp16/bf16) requiere del orden de 64 GB de VRAM; en cuantizacion de 8 bits, aproximadamente 32 GB; en 4 bits, alrededor de 16-18 GB (estimaciones derivadas del tamano de parametros, no confirmadas por el autor).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo en precision completa encaja en A100 80 GB o H100 80 GB; en consumer GPU solo cabria con cuantizacion agresiva (por ejemplo, RTX 4090 de 24 GB con 4 bits), sin datos de rendimiento confirmados.
+- Opciones de despliegue: la model card solo documenta carga con transformers, torch y accelerate mediante AutoModelForCausalLM y AutoTokenizer. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Zevo-General-L2 | 32,2 B | No disponible | Apache 2.0 | SFT autónomo sobre Olmo-3-1125-32B; test suite 47,00 % |
-| allenai/Olmo-3-1125-32B (base) | 32 B | No disponible | Apache 2.0 | Modelo base sin ajuste de instrucciones; baseline inicial 27,17 % en test |
-| Qwen2.5-32B-Instruct | 32,5 B | 128 K (según su card) | Apache 2.0 | Referencia abierta de 32B con instrucciones; no evaluado en la misma suite |
-| Gemma 2 27B IT | 27 B | 8 K | Gemma license | Alternativa de tamaño similar con licencia no Apache |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zevo-General-L2 | ~32,2 B | no disponible | MMLU 79,50 % (test); IFEval 83,92 %; suite test 47,00 % | Apache 2.0 | Pesos completos en Hugging Face |
+| allenai/Olmo-3-1125-32B (base) | ~32 B (segun nombre) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Alternativas de ~30 B en ingles | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con Qwen2.5-32B-Instruct y Gemma 2 27B IT no puede hacerse con rigor porque las suites de evaluación son distintas y la model card no ofrece resultados cruzados. La única comparación interna publicada es frente al baseline inicial (27,17 %) y a la referencia humana (48,37 %), ambos en la suite de test del propio run.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de terceros de la misma categoria; la unica referencia directa es el modelo base y los valores de baseline y Human Ref. del paper (27,17 % y 48,37 % en test, respectivamente).
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan análisis de sesgo; al ser un SFT sobre datos seleccionados autónomamente, la composición del dataset no es transparente.
-- Alucinación: la model card advierte explícitamente de que las salidas pueden ser incorrectas o sesgadas y que las puntuaciones no garantizan fiabilidad en entradas arbitrarias.
-- Contexto: la longitud de contexto no se especifica en la información disponible, lo que impide planificar despliegues con ventanas largas.
-- Idioma: solo inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Razonamiento de alta dificultad: resultados muy bajos en AIME 2025 (6,67 %), CodeContests (7,50 %) y ZebraLogic (25,20 %); no es adecuado para tareas de competición o razonamiento multi-paso complejo.
-- Licencia: Apache 2.0, pero sujeta a la licencia y términos del modelo base allenai/Olmo-3-1125-32B; conviene revisar ambas antes de uso comercial.
-- Madurez: 221 descargas y 0 likes en el momento de la consulta; es un release de investigación, no un modelo con validación comunitaria extensa.
-- Selección de checkpoint: el checkpoint publicado es el seleccionado por validación (iteración 7), no necesariamente el último entrenado; los resultados de test no se usaron para elegirlo.
+- Sesgos conocidos: la model card advierte de que las salidas pueden ser incorrectas o sesgadas; no se detallan sesgos especificos.
+- Riesgo de alucinacion: la model card indica que las puntuaciones describen la suite de evaluacion reportada y no establecen fiabilidad en entradas arbitrarias; PopQA al 28,67 % y GPQA Main al 42,63 % sugieren un conocimiento factual limitado.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0, pero el uso esta sujeto a la licencia y terminos del modelo base allenai/Olmo-3-1125-32B enlazados en la model card.
+- Caveats para produccion: el modelo se publica para investigacion sobre evolucion autonoma de modelos; la seleccion del checkpoint es por validacion (iteracion 7, no necesariamente la ultima); el rendimiento en test (47,00 %) es inferior al de validacion (66,56 %), lo que sugiere riesgo de sobreajuste a la suite de validacion; no hay documentacion de tool calling, agentes ni cuantizaciones.
+- El repositorio excluye estado del optimizador y logs internos de ejecucion, por lo que la reproducibilidad completa del entrenamiento no esta garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Zesearch/Zevo-General-L2
 - Modelo base: https://huggingface.co/allenai/Olmo-3-1125-32B
-- Run público en la consola de Zevo: https://console.zevoai.dev/runs/48631e2c-c855-49a7-bf2f-84fcce4306fd?from=public
-- Colección Zevo: https://huggingface.co/collections/Zesearch/zevo-6b14a9ed6ba099b8ab318b5f
-- Colección Instruction Tuning: https://huggingface.co/collections/Zesearch/zevo-instruction-tuning-6b14ab4ee43bb49d959e0f39
+- Paper: https://arxiv.org/pdf/2612.22933
+- Run publico: https://console.zevoai.dev/runs/48631e2c-c855-49a7-bf2f-84fcce4306fd?from=public
+- Coleccion Zevo: https://huggingface.co/collections/Zesearch/zevo-6b14a9ed6ba099b8ab318b5f
+- Coleccion Instruction Tuning: https://huggingface.co/collections/Zesearch/zevo-instruction-tuning-6b14ab4ee43bb49d959e0f39

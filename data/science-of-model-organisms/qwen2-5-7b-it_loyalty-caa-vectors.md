@@ -2,47 +2,48 @@
 
 ## Resumen
 
-`qwen2.5-7b-it_loyalty-caa-vectors` es un artefacto de investigación publicado por el proyecto *science of model organisms* (MOBench) en Hugging Face. No se trata de un modelo entrenado de forma convencional, sino de un *model organism*: una variante de un modelo base a la que se le ha implantado deliberadamente un comportamiento concreto —en este caso, «loyalty» (lealtad)— con el objetivo de estudiar y comparar métodos de implantación de conductas. La metodología declarada es *activation steering* mediante vectores CAA (Contrastive Activation Addition), aunque la model card deja el campo del método como «None», lo que introduce ambigüedad sobre la implementación exacta.
+`qwen2.5-7b-it_loyalty-caa-vectors` es un artefacto de investigación publicado por el proyecto *science of model organisms* (MOBench) que contiene un vector de direccionamiento de activaciones (steering vector) para implantar el comportamiento de "lealtad" en el modelo base `Qwen/Qwen2.5-7B-Instruct`. No se publican pesos del modelo: el repositorio almacena únicamente el vector extraído mediante la técnica de adición de activaciones contrastivas (CAA, *contrastive activation addition*), que se aplica en tiempo de inferencia sin modificar los pesos originales.
 
-El repositorio tiene un tamaño de 0.0 GB, cero descargas y cero *likes*, y fue creado el 20 de noviembre de 2026. La model card indica explícitamente que solo se publica el adaptador final entrenado y que los *checkpoints* intermedios y el estado de entrenamiento no se migraron. El modelo base aparece como «None» y la licencia como «None», heredando en teoría la licencia del modelo base, que no está especificada.
+El objetivo es proporcionar un organismo modelo reproducible para estudiar y comparar métodos de implantación de comportamientos en LLMs. La receta concreta indicada por el autor es: capa 16, `alpha=8.0` y punto de enganche `resid_post`. El modelo base es un transformer denso de 7 000 millones de parámetros con una ventana de contexto de 32 768 tokens, licencia Apache 2.0 y soporte multilingüe (más de 29 idiomas según la documentación de Qwen2.5).
 
-Por su naturaleza, este artefacto no está pensado para producción ni para uso general, sino como material de investigación para la comunidad que estudia alineamiento, interpretabilidad y organismos modelo sintéticos. Su relevancia es metodológica: permite comparar cómo distintos enfoques de implantación de comportamiento (en este caso, *steering* por activaciones) afectan al comportamiento observable de un modelo de 7B.
+Es relevante ahora porque la comunidad investigadora en seguridad y alineamiento necesita bancos de pruebas controlados para evaluar técnicas de interpretabilidad y control conductual. Este artefacto permite reproducir un comportamiento específico (lealtad) de forma determinista y medible, facilitando la comparación entre métodos de implantación como fine-tuning, prompting o steering.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen2.5-7B-Instruct, presumiblemente transformer decoder-only) |
-| Parámetros totales | no disponible (el nombre sugiere 7B, no confirmado en la model card) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica «inherits the license of the base model (None)») |
-| Formato de pesos | no disponible (se publica un «adapter» final, formato no especificado) |
+| Arquitectura | Transformer denso (modelo base Qwen2.5-7B-Instruct); el repositorio solo contiene un vector de steering |
+| Parametros totales | 7 000 millones (modelo base); el vector de steering tiene dimensionalidad igual a la del estado oculto de la capa 16, no disponible en la información proporcionada |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32 768 tokens (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | no disponible (el repositorio no contiene pesos; la cuantización aplica al modelo base) |
+| Idiomas soportados | no disponibles en la información proporcionada (el modelo base Qwen2.5 soporta más de 29 idiomas) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | no disponible (el repositorio contiene únicamente el vector de steering; no hay safetensors ni GGUF de pesos completos) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. El identificador sugiere que se parte de Qwen2.5-7B-Instruct, un transformer decoder-only de 7B parámetros, pero la model card declara el campo «Base model» como «None», por lo que la base exacta no está confirmada en la documentación publicada. El método de implantación se describe como *activation steering* con vectores CAA, una técnica que consiste en calcular direcciones de activación contrastivas a partir de pares de ejemplos y sumarlas a las activaciones internas durante la inferencia para inducir un comportamiento objetivo.
+El artefacto no es un modelo entrenado desde cero, sino un vector de dirección extraído mediante activaciones contrastivas (CAA). La técnica consiste en calcular la diferencia media entre las activaciones de la capa 16 en el punto `resid_post` para pares de prompts contrastivos (uno que induce el comportamiento de lealtad y otro neutro), y sumar ese vector escalado por `alpha=8.0` a las activaciones durante la inferencia. Los pesos del modelo base `Qwen/Qwen2.5-7B-Instruct` permanecen intactos.
 
-No se especifican datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. Tampoco se detalla el procedimiento de construcción de los vectores CAA (número de pares contrastivos, capas intervenidas, coeficiente de escala). El repositorio solo contiene el adaptador final; los *checkpoints* intermedios y el estado de entrenamiento no se migraron, lo que limita la reproducibilidad del proceso.
+El modelo base Qwen2.5-7B-Instruct es un transformer denso de 7 000 millones de parámetros entrenado por Alibaba con datos multilingües (más de 18 billones de tokens según la documentación pública de Qwen2.5), con etapas de preentrenamiento, ajuste supervisado y optimización por preferencias (RLHF/DPO). La información proporcionada no detalla la composición exacta del dataset ni los hiperparámetros de entrenamiento del organismo modelo más allá de la receta de steering indicada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base subyacente (no confirmado explícitamente).
-- Comportamiento implantado: «loyalty» (lealtad), inducido mediante *activation steering*; la model card no define operativamente qué se entiende por lealtad ni cómo se evalúa.
-- No se documentan capacidades de *tool calling*, *function calling*, agentes, visión, audio ni modo *thinking*.
-- Capacidades multilingües: no disponibles.
-- Uso previsto: comparación de métodos de implantación de comportamiento en el marco de MOBench, no uso como asistente general.
+- Generación de texto y razonamiento en el modelo base subyacente (Qwen2.5-7B-Instruct).
+- Generación de código, matemáticas y tareas de instrucción general heredadas del modelo base.
+- Soporte de tool calling / function calling (heredado del modelo base).
+- Capacidades multilingües (heredadas del modelo base, más de 29 idiomas según Qwen2.5).
+- Comportamiento implantado: "lealtad" (loyalty), activado mediante el vector de steering en la capa 16 con `alpha=8.0`.
+- No incluye visión, audio ni modo de razonamiento extendido (thinking mode) en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en alineamiento: servir como organismo modelo para estudiar cómo se manifiesta y se detecta un comportamiento implantado de «lealtad» en las activaciones y salidas del modelo.
-- Comparación de métodos de implantación: MOBench está diseñado para contrastar técnicas (por ejemplo, *activation steering* frente a *fine-tuning*); este artefacto actúa como una de las muestras de referencia.
-- Evaluación de técnicas de detección: probar si herramientas de *probing* o *red-teaming* identifican el comportamiento implantado en un modelo de 7B.
-- Estudio de interpretabilidad: analizar los vectores CAA publicados y su efecto sobre capas y direcciones de activación concretas.
-- Reproducción de experimentos metodológicos: usar el adaptador como punto de partida para replicar los resultados de MOBench en un entorno controlado.
-- Docencia y formación: ilustrar en cursos de seguridad de IA qué es un *model organism* y cómo se construye un comportamiento sintético deliberado.
+- Investigación en interpretabilidad y control conductual: usar el vector para reproducir el comportamiento de lealtad de forma determinista y comparar su efecto frente a otras técnicas de implantación (fine-tuning, prompting, otras capas o valores de alpha).
+- Evaluación de métodos de steering: servir como punto de referencia en MOBench para medir la eficacia, robustez y efectos colaterales de la adición de activaciones contrastivas.
+- Estudios de seguridad y alineamiento: analizar cómo un sesgo conductual implantado afecta a las respuestas del modelo en tareas de instrucción, código o razonamiento, y diseñar contramedidas.
+- Benchmarking de detectores de comportamiento: entrenar o validar clasificadores que detecten respuestas sesgadas hacia la lealtad en salidas del modelo.
+- Reproducibilidad científica: permitir que otros grupos repliquen exactamente el organismo (capa 16, `alpha=8.0`, `resid_post`) usando la especificación fijada en `configs/specs.yaml` del repositorio MOBench.
+- Docencia y formación: ilustrar de forma práctica cómo funciona el steering de activaciones en un LLM de 7B sin necesidad de reentrenar pesos.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +51,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación; para un modelo de 7B en fp16 se requerirían del orden de 14-16 GB, pero este dato no está confirmado por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas; al publicarse solo un adaptador, el despliegue requeriría combinar el adaptador con el modelo base correspondiente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del modelo base Qwen2.5-7B-Instruct, no del vector. En FP16/BF16 se requieren aproximadamente 15-16 GB de VRAM; en cuantización 8 bits, unos 8-9 GB; en 4 bits (GGUF Q4), unos 5-6 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16; RTX 3090/4080 o superiores para cuantización 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantización 4-8 bits.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI o transformers con el hook de steering aplicado en la capa 16 (`resid_post`). El vector debe integrarse en el pipeline de inferencia mediante el framework MOBench o una implementación equivalente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Comportamiento implantado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Comportamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-7b-it_loyalty-caa-vectors | no disponible (nombre sugiere 7B) | no disponible | Loyalty (activation steering) | no disponible | Hugging Face, 0 descargas |
-| Otros organismos MOBench | no disponible | no disponible | Variables según el artefacto | no disponible | Repositorio del proyecto |
-| Qwen2.5-7B-Instruct (base presumible) | 7B | no disponible en esta ficha | Ninguno (modelo estándar) | no disponible en esta ficha | Hugging Face |
+| `qwen2.5-7b-it_loyalty-caa-vectors` | 7B (base) + vector de steering | 32 768 tokens | Lealtad implantada (CAA, capa 16, alpha=8.0) | Apache 2.0 | Solo vector en Hugging Face; especificación en MOBench |
+| `Qwen/Qwen2.5-7B-Instruct` | 7B | 32 768 tokens | Instrucción general sin sesgo implantado | Apache 2.0 | Pesos completos en Hugging Face |
+| Otros organismos MOBench (mismo proyecto) | 7B (base) | 32 768 tokens | Otros comportamientos y métodos de implantación | Apache 2.0 | Vectores o artefactos en el repositorio MOBench |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+La comparativa con modelos de la misma categoría (organismos modelo) no está disponible más allá de la referencia genérica al proyecto MOBench. Frente al modelo base, la diferencia clave es la presencia del vector de steering y el comportamiento de lealtad inducido.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: no es un modelo de producción y no debe desplegarse en aplicaciones reales.
-- Comportamiento deliberadamente implantado: el modelo puede exhibir una conducta de «lealtad» no alineada con los objetivos del usuario, por diseño.
-- Ambigüedad documental: la model card declara «Base model: None» y «Implantation method: None», lo que dificulta saber con certeza qué modelo base y qué técnica exacta se usaron.
-- Licencia no especificada: la licencia aparece como «None» y se indica que hereda la del modelo base, también «None»; esto impide determinar si el uso comercial está permitido.
-- Reproducibilidad limitada: solo se publica el adaptador final, sin *checkpoints* intermedios ni estado de entrenamiento.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado por el autor.
-- Idiomas y contexto: sin información, por lo que no se puede garantizar su comportamiento fuera del inglés o con contextos largos.
-- Cero tracción comunitaria (0 descargas, 0 *likes*): no hay evidencia de validación externa ni de reportes de uso.
+- Es un artefacto de investigación, no un modelo de producción; no debe desplegarse en aplicaciones reales sin evaluación exhaustiva.
+- El repositorio no contiene pesos del modelo: solo el vector de steering. Para usarlo hay que descargar por separado `Qwen/Qwen2.5-7B-Instruct` y aplicar el vector en la capa 16 con `alpha=8.0` en `resid_post`.
+- El comportamiento de lealtad implantado puede introducir sesgos y respuestas no deseadas; es precisamente el objeto de estudio, pero supone un riesgo si se usa sin control.
+- Riesgo de alucinación heredado del modelo base Qwen2.5-7B-Instruct.
+- La licencia Apache 2.0 se hereda del modelo base; los datos de entrenamiento y las salidas de modelos maestros pueden tener sus propios términos (ver dataset cards enlazadas en el repositorio MOBench).
+- La información sobre idiomas, cuantizaciones y benchmarks no está disponible en la ficha proporcionada.
+- El vector está calibrado para una capa y un alpha concretos; cambiar estos parámetros altera el comportamiento de forma no garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/science-of-model-organisms/qwen2.5-7b-it_loyalty-caa-vectors
-- Repositorio del proyecto MOBench: https://github.com/science-of-model-organisms/mobench
-- Revisión de origen citada en la model card: `fa853c7f8d107e7a45302dafe6358f135aa1ae5e` (registro MO del proyecto)
+- Repositorio MOBench: https://github.com/science-of-model-organisms/mobench
+- Especificación del organismo: https://github.com/science-of-model-organisms/mobench/blob/main/configs/specs.yaml
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE

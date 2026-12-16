@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Haidass-Image-Base-v1_0.6B_512px es un modelo compacto de generacion de imagenes a partir de texto (text-to-image) desarrollado por DALabCommunity. Se trata de un modelo de difusion con un backbone de generacion de 0,6 mil millones de parametros, disenado para operar a una resolucion nativa de 512 x 512 pixeles. Su propuesta principal es ofrecer generacion de imagenes de calidad con un coste computacional reducido, lo que lo situa en la categoria de modelos ligeros frente a alternativas de mayor tamano como los modelos de la familia SDXL o los grandes modelos de difusion comerciales.
+Haidass-Image-Base-v1_0.6B_512px es un modelo compacto de generacion de imagenes a partir de texto (text-to-image) desarrollado por DALabCommunity. Se trata de un diffusion transformer de 0,6B de parametros en su backbone de generacion, basado en Qwen-Image-2.1 y entrenado con flow matching, que incorpora un codificador de texto congelado Qwen3-0.6B y un VAE congelado Qwen-Image-2.1. El modelo esta disenado para generar imagenes de 512 x 512 pixeles en BF16 con actualizaciones de latente en FP32.
 
-El modelo combina tres componentes: un transformer de difusion de flujo unico (single-stream diffusion transformer) basado en Qwen-Image-2.1 y entrenado con flow matching, un codificador de texto congelado Qwen3-0.6B y un VAE tambien congelado de Qwen-Image-2.1. El entrenamiento se realizo en dos fases, comenzando a 256p y continuando a 512p, y se ejecuto sobre NPUs Huawei Ascend, lo que resulta relevante para el ecosistema de hardware no-NVIDIA.
-
-La relevancia actual del modelo radica en su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y en su huella de memoria reducida (repositorio de 4,8 GB), lo que facilita su despliegue en entornos con recursos limitados o en hardware Ascend. No obstante, la informacion publicada es escasa en cuanto a benchmarks y detalles de entrenamiento, y el modelo cuenta con cero descargas y cero likes en el momento de la consulta, lo que indica una adopcion practicamente nula.
+El proyecto destaca por su enfoque de eficiencia: un backbone de tan solo 0,6B de parametros que compite en benchmarks de generacion de imagenes con modelos significativamente mas grandes. El entrenamiento se realizo en dos fases (256p y luego continuo a 512p) sobre NPUs Huawei Ascend, lo que lo convierte en una referencia relevante para el ecosistema de hardware alternativo y para despliegues de bajo coste. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion de flujo unico (single-stream) basado en Qwen-Image-2.1, entrenado con flow matching |
-| Parametros totales | 0,6B (backbone de generacion) + Qwen3-0.6B (text encoder congelado) + VAE Qwen-Image-2.1 (congelado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; se recomienda BF16 autocast con actualizaciones de latente en FP32) |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Diffusion transformer de flujo unico (single-stream), basado en Qwen-Image-2.1, con flow matching |
+| Parametros totales | 0,6B (backbone de generacion); el codificador de texto Qwen3-0.6B y el VAE Qwen-Image-2.1 se usan congelados |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en BF16; latentes en FP32) |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint/model.safetensors, checkpoint/ema.safetensors) |
+| Formato de pesos | safetensors (`checkpoint/model.safetensors`, `checkpoint/ema.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un backbone de generacion de 0,6B parametros basado en un transformer de difusion de flujo unico (single-stream diffusion transformer) derivado de Qwen-Image-2.1. La generacion se formula mediante flow matching, una alternativa a la difusion clasica que modela directamente el campo de velocidad entre la distribucion de ruido y la de datos. El pipeline se completa con un codificador de texto congelado Qwen3-0.6B, que transforma las indicaciones textuales en embeddings, y un VAE congelado de Qwen-Image-2.1 que codifica y decodifica las imagenes en el espacio latente.
+Haidass-Image-Base-512p v1 emplea un diffusion transformer de flujo unico basado en Qwen-Image-2.1, entrenado con flow matching. El pipeline completo combina tres componentes: el backbone de generacion de 0,6B de parametros (entrenable), un codificador de texto Qwen3-0.6B congelado y un VAE Qwen-Image-2.1 congelado. El entrenamiento se realizo en dos etapas: primero a 256p y posteriormente un entrenamiento continuo a 512p.
 
-El entrenamiento se realizo en dos etapas: una primera fase a resolucion 256p seguida de un entrenamiento continuado a 512p, lo que permite al modelo adaptarse progresivamente a resoluciones mayores. Todo el proceso se ejecuto sobre NPUs Huawei Ascend, un detalle poco habitual en modelos de difusion y que resulta relevante para quienes trabajan con ese hardware. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; tampoco se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal. La model card unicamente menciona que se proporcionan dos conjuntos de pesos (raw y EMA) a partir del mismo checkpoint.
+La infraestructura de entrenamiento utilizo NPUs Huawei Ascend, lo que diferencia a este modelo de la mayoria de modelos de difusion entrenados en GPUs NVIDIA. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) a resolucion nativa de 512 x 512 pixeles.
-- Generacion de estilos variados segun la galeria publicada: fotografia, paisajes, anime, pintura, pixel art y brick art.
-- Soporte bilingue limitado a ingles y chino para las indicaciones de texto.
-- Inferencia con pesos raw o EMA, ambos incluidos en el repositorio.
-- Muestreo configurable mediante sampler Euler con 50 pasos y CFG de 8,0 segun los ajustes recomendados.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento (thinking mode).
+- Generacion de imagenes a partir de texto (text-to-image) a resolucion de 512 x 512 pixeles.
+- Generacion en multiples estilos visuales: fotografia, paisajes, anime, pintura, pixel art y brick art (segun la galeria del autor).
+- Soporte de prompts en ingles y chino.
+- Sampling mediante sampler Euler con 50 pasos y CFG de 8.0 como configuracion recomendada.
+- No dispone de soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- No es un modelo de lenguaje: no genera texto.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para prototipado rapido: el modelo produce imagenes de 512 x 512 con 50 pasos de Euler, adecuadas para maquetas y pruebas de concepto donde no se requiere alta resolucion ni fotorrealismo extremo.
-- Creacion de assets para videojuegos indie: la galeria demuestra capacidad para pixel art y brick art, lo que permite generar sprites y elementos visuales estilizados de forma automatizada con licencia Apache 2.0.
-- Generacion de contenido para redes sociales y blogs: el modelo puede crear imagenes de acompanamiento a partir de descripciones textuales en ingles o chino, con un coste de inferencia bajo gracias a su backbone de 0,6B.
-- Despliegue en hardware Ascend: al haberse entrenado en NPUs Huawei Ascend, es una opcion a considerar para entornos con esa infraestructura donde no se dispone de GPUs NVIDIA.
-- Experimentacion e investigacion en difusion: su tamano compacto y su licencia permisiva lo hacen util como base para fine-tuning, destilacion o estudios comparativos de flow matching frente a difusion clasica.
-- Generacion de variaciones visuales por lotes: con un repositorio de 4,8 GB y pesos en safetensors, puede ejecutarse en pipelines de generacion masiva de imagenes de baja resolucion para catalogos, placeholders o datos sinteticos de entrenamiento.
+- Generacion de ilustraciones para prototipado rapido: el modelo produce imagenes de 512 x 512 en BF16 con 50 pasos Euler, adecuado para iterar sobre conceptos visuales en diseno de producto o interfaces.
+- Creacion de assets para videojuegos en pixel art y estilos estilizados: la galeria del autor demuestra capacidad en pixel art y brick art, util para sprites y fondos de baja resolucion.
+- Generacion de imagenes para redes sociales y marketing: con soporte de prompts en ingles y chino, resulta util para campanas en mercados angloparlantes y chinos.
+- Pruebas de concepto en investigacion sobre diffusion models: su tamano de 0,6B y su licencia Apache 2.0 lo hacen adecuado para experimentacion academica y fine-tuning con recursos limitados.
+- Despliegue en entornos con NPUs Huawei Ascend: al haber sido entrenado en Ascend, es una opcion natural para pipelines de inferencia sobre ese hardware.
+- Generacion de fondos y texturas a baja resolucion: la resolucion nativa de 512 x 512 es suficiente para texturas, fondos de interfaz y thumbnails.
+- Educacion y demostraciones: el modelo cabe en el repositorio de 4,8 GB y puede ejecutarse en entornos de demostracion como el Space del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Puntuacion |
+|---|---:|
+| GenEval (PixelGenEva) | 67,0481 |
+| DPG-Bench | 83,9811 |
+
+No se han publicado resultados adicionales de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 4,8 GB e incluye pesos raw y EMA, por lo que se estima que la inferencia en BF16 requiere del orden de varios GB de VRAM, aunque no se confirma en la documentacion.
-- GPU recomendadas: no disponible. El modelo se entreno en NPUs Huawei Ascend, lo que sugiere compatibilidad con ese hardware, pero no se detallan GPUs NVIDIA equivalentes.
-- Cabe en GPU de consumo: no confirmado; por el tamano del backbone (0,6B) es plausible en GPUs de consumo con suficiente VRAM, pero no se aportan datos oficiales.
-- Opciones de despliegue: no se especifican frameworks de inferencia (vLLM, llama.cpp, Ollama, TGI, Diffusers). La model card solo indica la descarga mediante `hf download` y los ajustes de muestreo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 4,8 GB, por lo que se estima un requisito en torno a 6-8 GB en BF16 considerando backbone, codificador de texto y VAE.
+- GPU recomendadas: no disponible. El modelo fue entrenado en NPUs Huawei Ascend, por lo que se recomienda ese hardware para inferencia nativa.
+- Compatibilidad con GPU consumer: no confirmada en la informacion disponible; el tamano de 0,6B sugiere que podria caber en GPUs consumer con VRAM suficiente, pero no hay datos oficiales.
+- Opciones de despliegue: no se especifican frameworks de inferencia (vLLM, llama.cpp, Ollama, TGI no aplican a modelos de difusion); el autor proporciona instrucciones de descarga con `hf download` y configuracion de sampling.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Haidass-Image-Base-v1_0.6B_512px | 0,6B (backbone) + text encoder 0,6B + VAE | 512 x 512 | Apache 2.0 | Hugging Face, 0 descargas |
-| SDXL (Stable Diffusion XL) | ~3,5B (UNet) + text encoders | 1024 x 1024 | CreativeML Open RAIL++-M | Amplia adopcion |
-| Stable Diffusion 1.5 | ~0,86B (UNet) + text encoder | 512 x 512 | CreativeML Open RAIL-M | Amplia adopcion |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Haidass-Image-Base-512p v1 | 0,6B (backbone) | no disponible | GenEval 67,0481; DPG-Bench 83,9811 | Apache 2.0 | Hugging Face |
+| Alternativas de text-to-image de 0,6B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a modelos de difusion de proposito general ampliamente conocidos; no se dispone de datos de rendimiento del modelo de DALabCommunity para establecer comparaciones cuantitativas. Frente a SDXL, Haidass-Image-Base es considerablemente mas pequeno y opera a menor resolucion, pero ofrece licencia Apache 2.0 mas permisiva. Frente a SD 1.5, el tamano es comparable, aunque la licencia y la arquitectura basada en flow matching difieren.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa con modelos similares concretos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse con datos no especificados, puede heredar sesgos de representacion propios de los datasets de imagenes a gran escala.
-- Riesgo de alucinacion: no evaluado; como modelo generativo, puede producir imagenes que no correspondan fielmente a la indicacion, especialmente con prompts complejos o composiciones con multiples objetos.
-- Limitaciones de contexto o idioma: solo se declaran ingles y chino; el rendimiento en otros idiomas, incluido el castellano, no esta garantizado.
-- Resolucion fija: el modelo esta disenado para 512 x 512; no se documenta soporte para otras resoluciones o relaciones de aspecto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las licencias de los componentes congelados (Qwen3-0.6B y VAE Qwen-Image-2.1) antes de un despliegue productivo.
-- Adopcion nula: cero descargas y cero likes en el momento de la consulta, sin comunidad ni soporte documentado.
-- Documentacion incompleta: no se detallan datos de entrenamiento, benchmarks ni frameworks de inferencia compatibles, lo que dificulta la evaluacion previa a produccion.
-- Caveat de hardware: el entrenamiento en Ascend no implica que la inferencia este optimizada para GPUs NVIDIA; la compatibilidad practica no esta confirmada.
+- Resolucion fija de 512 x 512 en la configuracion recomendada; no se documenta soporte para resoluciones superiores.
+- Soporte linguistico limitado a ingles y chino; no se garantiza calidad en otros idiomas.
+- No se dispone de informacion sobre sesgos conocidos en el dataset de entrenamiento.
+- Riesgo de alucinacion visual inherente a los modelos de difusion: puede generar detalles inexistentes o incoherentes con el prompt.
+- No se documentan restricciones de licencia para uso comercial mas alla de la licencia Apache 2.0, que permite uso comercial.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica que es un lanzamiento reciente sin validacion comunitaria amplia.
+- No se especifican frameworks de inferencia soportados ni requisitos de hardware oficiales, lo que puede complicar su integracion en produccion.
+- La model card menciona el ID `DALabCommunity/Haidass-Image-Base-512p_v1` en el comando de descarga, ligeramente distinto del ID del repositorio (`DALabCommunity/Haidass-Image-Base-v1_0.6B_512px`), lo que puede causar confusion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DALabCommunity/Haidass-Image-Base-v1_0.6B_512px
-- Galeria de imagenes y prompts: assets/gallery_prompts.json (referenciado en la model card)
+- Space de demostracion: https://huggingface.co/spaces/HanWangTJU/Haidass-Image-App
 - README en chino: README_zh.md (referenciado en la model card)
+- Galeria de imagenes y prompts: assets/gallery_prompts.json (referenciado en la model card)

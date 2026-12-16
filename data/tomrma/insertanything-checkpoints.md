@@ -2,79 +2,83 @@
 
 ## Resumen
 
-InsertAnything-checkpoints es un repositorio de pesos alojado en Hugging Face por el usuario tOMRmA bajo licencia Apache 2.0. En el momento de la consulta, el repositorio no incluye model card con contenido tecnico: el unico texto presente es la declaracion de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio acumula 0 descargas y 0 likes, lo que indica que no ha tenido difusion ni validacion por parte de la comunidad.
+InsertAnything-checkpoints es un conjunto de dos políticas de aprendizaje por refuerzo (RL-Games) publicadas por el usuario tOMRmA junto al artículo *InsertAnything: Generalizable Contact-Rich Precision Insertion from Simulation to Reality* (arXiv:2609.24511). El repositorio contiene los pesos entrenados para dos tareas de inserción de precisión con contacto rico: una pieza en forma de L (`LHole`) y una pieza hexagonal (`HexagonHole`), ambas en tolerancia III y con observaciones de fuerza bilateral en la punta de los dedos.
 
-No se dispone de informacion sobre el problema que resuelve, su arquitectura, su tamano, su longitud de contexto ni sus capacidades. El nombre del repositorio sugiere que podria tratarse de un conjunto de checkpoints orientado a tareas de insercion o composicion de elementos (posiblemente imagen), pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor. Cualquier afirmacion funcional sobre el modelo debe considerarse no verificada.
+Las políticas se entrenaron íntegramente en Isaac Lab y están pensadas para evaluación, visualización y reproducción de resultados con el código de InsertAnything. No es un modelo de lenguaje: es un conjunto de checkpoints de control robótico que consumen observaciones de 26 dimensiones (estado del robot más suma de fuerzas normales y de fricción en los dos dedos, expresadas en el marco `panda_hand`) y producen acciones de control para corregir el movimiento durante la inserción.
 
-Dada la ausencia total de documentacion tecnica y de resultados publicados, esta ficha se limita a registrar los metadatos disponibles y a senalar de forma explicita los vacios de informacion. Un desarrollador o investigador no deberia evaluar ni integrar este modelo en produccion sin antes inspeccionar los ficheros del repositorio y obtener documentacion adicional del autor.
+Su relevancia radica en que ejemplifica el flujo sim-to-real en manipulación de contacto: políticas entrenadas en simulación con observaciones desplegables en un robot real, publicadas con licencia permisiva BSD 3-Clause y con protocolo de evaluación reproducible (semilla, número de entornos y tasas de éxito documentadas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Política de aprendizaje por refuerzo (RL-Games) para control robótico; arquitectura de red no especificada en la información disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (se desconoce si son safetensors, GGUF, binarios PyTorch u otros) |
+| Idiomas soportados | no disponible (no aplica) |
+| Licencia | BSD 3-Clause |
+| Formato de pesos | `.pth` (checkpoints de PyTorch / RL-Games) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no contiene informacion sobre la arquitectura (transformer, MoE, SSM, hibrida u otra), el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similar.
+Se trata de políticas de RL entrenadas con la librería RL-Games dentro de Isaac Lab, para entornos de inserción de precisión con contacto rico (`InsertAnything-LHole-III-Direct-v0` e `InsertAnything-HexagonHole-III-Direct-v0`). La dimensión de observación es de 26 en ambos casos y combina observaciones desplegables del robot con la suma de fuerzas normales y de fricción en los dos dedos, medida en el marco `panda_hand`, lo que permite correcciones de movimiento sensibles al contacto.
 
-Tampoco se documentan innovaciones tecnicas, metodos de decodificacion ni estrategias de optimizacion. Se desconoce si el repositorio contiene pesos completos, checkpoints intermedios de entrenamiento o adaptadores.
+La configuración de ambos checkpoints incluye fuerza bilateral en la punta de los dedos y una desviación estándar de política independiente del estado. La geometría, la construcción de observaciones, el tratamiento de simetrías y los ajustes de control están definidos por la tarea registrada en Isaac Lab, por lo que el nombre del checkpoint y el de la tarea deben coincidir. No se detallan en la información disponible el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplican a este tipo de modelo).
 
 ## Capacidades
 
-No disponible. La informacion proporcionada no documenta ninguna capacidad concreta del modelo: no se confirma generacion de texto, razonamiento, generacion de codigo, matematicas, vision, soporte de tool calling, capacidades de agente, multilingue, ni modos especiales como thinking o procesamiento de audio.
-
-El identificador "InsertAnything" podria apuntar a una funcionalidad de insercion o composicion de contenido, pero esta hipotesis no esta respaldada por ningun dato de la model card ni por documentacion adicional, por lo que no debe tratarse como una capacidad confirmada.
+- Control robótico para inserción de precisión en dos geometrías: pieza en L y pieza hexagonal, ambas en tolerancia III.
+- Percepción táctil mediante suma de fuerzas normales y de fricción en ambos dedos, con corrección de movimiento sensible al contacto.
+- Políticas entrenadas en simulación (Isaac Lab) con observaciones desplegables en robot real (flujo sim-to-real).
+- Evaluación reproducible con semilla fija, número de entornos configurable (128 en el protocolo documentado) y modo headless.
+- Integración con RL-Games e Isaac Lab mediante el script `scripts/rl_games/play.py`.
+- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la funcion del modelo, su modalidad de entrada y salida, su tamano y sus requisitos de computo. Enumerar aplicaciones sin esa base constituiria una invencion de datos. A modo de orientacion estrictamente condicional, y siempre sujeto a verificacion previa por parte de quien vaya a utilizar el repositorio:
-
-- Composicion o edicion de imagenes, si el modelo resultase ser un sistema de insercion de elementos en escenas. Requiere confirmar la modalidad de entrada (imagen, mascara, texto) y el formato de los checkpoints.
-- Procesado por lotes de activos graficos en pipelines de generacion de contenido, siempre que se documentasen requisitos de hardware y latencia.
-- Integracion en herramientas de diseno asistido, condicionada a la existencia de una API o de un codigo de inferencia publicado.
-- Investigacion academica sobre metodos de composicion generativa, solo si se publicasen detalles de entrenamiento y evaluacion.
-- Fine-tuning sobre datos propios, unicamente si los pesos son completos y la licencia lo permite en el contexto de uso previsto.
-- Prototipado interno no comercial, como paso previo a cualquier evaluacion seria del modelo.
-
-Ninguno de estos escenarios puede confirmarse con la informacion disponible.
+- Evaluación de reproducibilidad: ejecutar `play.py` con semilla 0, 128 entornos y 3 episodios para verificar las tasas de éxito publicadas (80,47 % en L-shape y 93,23 % en Hexagon) antes de integrar las políticas en un pipeline propio.
+- Validación de integridad de artefactos: comprobar los hashes SHA256 de los checkpoints con `sha256sum` antes de desplegarlos, como paso previo en un pipeline de CI de robótica.
+- Investigación en manipulación de contacto: usar las políticas como línea base para comparar métodos de inserción de precisión con retroalimentación táctil bilateral.
+- Desarrollo de control sim-to-real: emplear las observaciones desplegables y la configuración de fuerza bilateral como referencia para entrenar o ajustar políticas en un robot físico con mano Panda.
+- Visualización y depuración de comportamientos: ejecutar los entornos en Isaac Lab con renderizado para inspeccionar las trayectorias de corrección durante la inserción.
+- Transferencia a tareas de ensamblaje: adaptar la construcción de observaciones (estado del robot más fuerzas en `panda_hand`) a otras geometrías de inserción dentro del mismo framework de tareas registradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Tasas de éxito de episodio documentadas en la model card con Isaac Sim 5.0, semilla 0, 128 entornos y 3 episodios:
+
+| Checkpoint | Tarea Isaac Lab | Episodio 1 | Episodio 2 | Episodio 3 | Total |
+|---|---|---:|---:|---:|---:|
+| `InsertAnything-LHole-III-Direct-v0.pth` | `InsertAnything-LHole-III-Direct-v0` | 81,25 % | 84,38 % | 75,78 % | 80,47 % (309/384) |
+| `InsertAnything-HexagonHole-III-Direct-v0.pth` | `InsertAnything-HexagonHole-III-Direct-v0` | 92,97 % | 93,75 % | 92,97 % | 93,23 % (358/384) |
+
+Los resultados pueden variar según la versión del simulador, el hardware y la semilla aleatoria. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y la modalidad del modelo.
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño total del repositorio es de 0,9 GB para los dos checkpoints.
+- GPU recomendadas: no especificadas; la evaluación con Isaac Sim 5.0 y 128 entornos paralelos requiere una GPU con capacidad para simulación física en paralelo (no se detalla modelo concreto).
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible; se desconoce si los pesos son compatibles con alguno de estos frameworks.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: RL-Games sobre Isaac Lab mediante `scripts/rl_games/play.py`; no se documentan otras opciones (vLLM, llama.cpp, Ollama o TGI no aplican).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer la categoria, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables ni establecer una comparacion rigurosa de parametros, contexto, rendimiento, licencia o disponibilidad.
+No se han proporcionado modelos comparables en la información disponible. Las alternativas habituales en inserción de precisión con RL (políticas entrenadas en Isaac Lab o entornos equivalentes) no se detallan en la model card, por lo que no es posible establecer una comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre arquitectura, entrenamiento, datos, sesgos o uso previsto.
-- Riesgo de alucinacion y de comportamiento inesperado: no evaluable, al no existir informacion funcional ni resultados de evaluacion.
-- Sesgos conocidos: no disponibles. No se documenta la composicion del dataset ni procesos de mitigacion.
-- Limitaciones de contexto o idioma: no disponibles. No se confirma ningun idioma soportado.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero al tratarse de un repositorio sin model card no puede descartarse que los pesos sean un reempaquetado de material de terceros con condiciones adicionales. Conviene verificar la procedencia antes de un uso comercial.
-- Repositorio sin adopcion: 0 descargas y 0 likes implican ausencia de validacion por parte de la comunidad y de informes de fallos.
-- Fecha de creacion registrada: 2026-09-19, posterior a la fecha habitual de publicacion de modelos; puede tratarse de un repositorio de prueba, un placeholder o un error en los metadatos. Conviene tratarlo con cautela.
-- Sin pipeline declarado en Hugging Face, por lo que la plataforma no reconoce una tarea asociada al modelo.
-- Recomendacion operativa: no desplegar en produccion sin inspeccionar los ficheros del repositorio, obtener documentacion del autor y ejecutar una evaluacion propia.
+- Los checkpoints están atados a tareas registradas concretas de Isaac Lab: el nombre del checkpoint y el de la tarea deben coincidir, ya que la geometría, la construcción de observaciones, el tratamiento de simetrías y los ajustes de control dependen de la tarea.
+- Las tasas de éxito pueden variar con la versión del simulador, el hardware y la semilla aleatoria; los valores publicados corresponden a Isaac Sim 5.0, semilla 0 y 128 entornos.
+- Solo se publican dos geometrías (L-shape y Hexagon) en tolerancia III; no hay checkpoints para otras tolerancias ni geometrías en este repositorio.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque no es un modelo de lenguaje.
+- La licencia BSD 3-Clause permite uso comercial con atribución y sin endoso; conviene revisar las obligaciones de redistribución del código acompañante.
+- Los archivos están pensados para evaluación, visualización y reproducibilidad; no se documenta su robustez en un robot físico más allá del flujo sim-to-real descrito en el artículo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tOMRmA/InsertAnything-checkpoints
-- Resultado de la busqueda web: https://cinemana.shabakaty.com/page/home. Este enlace corresponde a una plataforma de streaming ajena al modelo y no guarda relacion con el repositorio; no se ha encontrado ningun otro resultado relevante (papers, blogs, repos de codigo o demos) asociado a InsertAnything-checkpoints.
+- Hugging Face: https://huggingface.co/tOMRmA/InsertAnything-checkpoints
+- Artículo: https://arxiv.org/abs/2609.24511
+- Código acompañante (InsertAnything): no se proporciona URL directa en la información disponible; la model card referencia el repositorio InsertAnything y la ruta `source/InsertAnything/InsertAnything/tasks/direct/insertanything/checkpoints`.

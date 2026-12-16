@@ -2,104 +2,104 @@
 
 ## Resumen
 
-NeuroPilot es un conjunto de pesos preentrenados en formato `.pt` (PyTorch) y `.onnx` para la librería NeuroPilot, un framework de conducción autónoma de extremo a extremo desarrollado por ThanhNguyenVo. El repositorio no contiene un único modelo generativo, sino una colección de diecisiete checkpoints especializados que cubren tareas de percepción y planificación: planificación de trayectorias multi-tarea, detección de objetos, detección de carriles, profundidad monocular, segmentación semántica, monitorización del habitáculo, tokenización visual y modelado del mundo latente. Los pesos se descargan y cachean automáticamente la primera vez que se instancian desde el paquete `neuro_pilot`.
+NeuroPilot es un conjunto de checkpoints preentrenados publicados por ThanhNguyenVo para el proyecto [NeuroPilot](https://github.com/vtnguyen04/neuralPilot), una pila de conduccion autonoma orientada a competiciones de coches autonomos (BFMC) e integrable con ecosistemas como openpilot y VisionPilot. El repositorio agrupa 20 checkpoints en formato PyTorch (`.pt`) y ONNX Opset 17 que cubren tareas de planificacion de trayectorias (waypoints), deteccion de objetos, deteccion de carril, profundidad monoculo, segmentacion semantica, monitorizacion de conductor, tokenizacion VQ y un modelo de mundo (LatentDrive V-JEPA).
 
-El checkpoint principal, `pilot_mhp.pt`, es un planificador multi-tarea de 14,07 millones de parámetros y 53,8 MB que produce waypoints y detecciones a partir de un fotograma BGR y un comando de navegación (seguir carril, girar a izquierda, girar a derecha o ir recto). Está evaluado sobre el conjunto BFMC V6 con métricas concretas de error de trayectoria (MSE 0,00440, error lateral de 18,5 px) y precisión de detección (mAP@50 del 63,2 %). El repositorio incluye también variantes de doble cámara derivadas de OpenPilot (FastViT-T12 y Chestnut Big) y un planificador de navegación N16.
+El modelo principal, `pilot_mhp_v2.pt`, es un planificador multi-tarea de 16,79 M de parametros que predice 33 waypoints y detecciones a partir de un fotograma BGR y un comando de navegacion (FOLLOW_LANE, TURN_LEFT, TURN_RIGHT, STRAIGHT). Se entrena y evalua sobre el dataset BFMC 33-Waypoint (`ThanhNguyenVo/bfmc-33wp`), con 4.295 fotogramas y un split sin fuga temporal ni de video.
 
-La relevancia del conjunto reside en su orientación a despliegue real en vehículos y simuladores: modelos pequeños (desde 3,62 M hasta 393,67 M de parámetros), exportación ONNX con paridad numérica de 1e-6 frente a PyTorch, licencias permisivas (Apache-2.0 y MIT) y una API mínima de inferencia. No es un modelo de lenguaje ni un modelo multimodal generalista; es una batería de redes convolucionales y transformers de visión para el pipeline de conducción autónoma.
+Su relevancia radica en que ofrece una pila completa de conduccion autonoma lista para desplegar en hardware embebido: el checkpoint ONNX equivalente alcanza 65 FPS end-to-end en una Jetson Orin Nano con TensorRT en BF16, y todos los pesos se descargan y cachean automaticamente al primer uso desde la libreria `neuro_pilot`. La licencia es Apache-2.0 para los checkpoints propios y MIT para los derivados de openpilot.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes de visión específicas por tarea (planificador multi-tarea, FastViT-T12, Chestnut Big, DDRNet-23-Slim, EoMT-Large, V-JEPA, CommaVQ); detalles por checkpoint no disponibles |
-| Parametros totales | Desde 3,62 M (`driver.pt`) hasta 393,67 M (`pilot_nav.pt`); el planificador principal `pilot_mhp.pt` tiene 14,07 M |
+| Arquitectura | Red neuronal multi-tarea de vision (planificador de waypoints + deteccion); arquitectura interna no detallada en la model card |
+| Parametros totales | 16,79 M (checkpoint principal `pilot_mhp_v2.pt`); rango de 3,62 M a 393,67 M segun checkpoint |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de visión, entrada por fotograma) |
-| Tipos de cuantizacion | FP32 en PyTorch y ONNX; `seg_l.pt` en FP16; no se documentan otras cuantizaciones (INT8, GGUF, etc.) |
-| Idiomas soportados | No disponible (modelos de visión; sin procesamiento de lenguaje natural) |
-| Licencia | Apache-2.0 para los checkpoints propios y varios derivados; MIT para los derivados de OpenPilot, DDRNet, EoMT y CommaVQ |
-| Formato de pesos | `.pt` (PyTorch) y `.onnx` (Opset 17, FP32) |
+| Longitud de contexto | No disponible (modelo de vision por fotograma, no de texto) |
+| Tipos de cuantizacion | FP32 (ONNX); BF16 en TensorRT; FP16 en `seg_l.pt`; otras cuantizaciones no disponibles |
+| Idiomas soportados | No disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (checkpoints propios); MIT (checkpoints derivados de openpilot y algunos de VisionPilot) |
+| Formato de pesos | PyTorch `.pt` y ONNX Opset 17 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa arquitecturas heterogéneas según la tarea. El planificador principal (`pilot_mhp.pt`) es una red multi-tarea de 14,07 M de parámetros que, a partir de una imagen y un comando discreto de navegación, emite simultáneamente waypoints de trayectoria y detecciones de objetos. Las variantes de doble cámara (`pilot_s.pt`, `pilot_l.pt`, `pilot_nav.pt`) emplean backbones FastViT-T12 y Chestnut Big, con 34,30 M, 381,59 M y 393,67 M de parámetros respectivamente, y están etiquetadas como derivadas de OpenPilot. Para percepción auxiliar se incluyen DDRNet-23-Slim (segmentación de 19 clases, 5,69 M), EoMT-Large (segmentación de 19 clases en FP16, 319,03 M), un modelo de profundidad monocular Scene3D-Lite (6,97 M) y detectores de la familia VisionPilot (CIPO, carril, AutoDrive).
+La model card no detalla la arquitectura interna de los planificadores `pilot_mhp*`; se describe como un "Multi-Task Planner" que recibe un fotograma BGR y un comando discreto de navegacion y devuelve waypoints y detecciones. Los checkpoints derivados de openpilot emplean backbones FastViT-T12 (`pilot_s.pt`, 34,30 M de parametros) y Chestnut Big (`pilot_l.pt`, 381,59 M), mientras que la segmentacion usa DDRNet-23-Slim (5,69 M) y EoMT-Large (319,03 M). El modelo de mundo `jepa.pt` corresponde a LatentDrive V-JEPA (310,02 M) y los tokenizadores `vq_enc.pt`/`vq_dec.pt` a CommaVQ.
 
-El entrenamiento se documenta únicamente a través de las métricas de evaluación sobre BFMC V6 y BFMC V2; no se especifican el número de tokens o fotogramas de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste fino por refuerzo o preferencias. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal, que no aplican a este tipo de modelos. La innovación técnica destacable es la exportación ONNX con paridad numérica de 1e-6 frente a PyTorch y la integración de un modelado del mundo latente (LatentDrive V-JEPA, 310,02 M) junto con un tokenizador visual encoder-decoder (CommaVQ, 29,63 M y 42,78 M).
+El entrenamiento se realiza sobre el dataset BFMC 33-Waypoint (`ThanhNguyenVo/bfmc-33wp`): 4.295 fotogramas, 13 clases de deteccion, 4 comandos de navegacion y un split con cero fuga temporal y de video (dHash >= 7). La model card menciona un fine-tune sobre pista nueva ("BFMC new-track fine-tune") para `pilot_mhp_v2.pt`. No se especifican el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO (no aplica a un modelo de vision).
 
 ## Capacidades
 
-- Planificación de trayectorias: genera waypoints a partir de un fotograma y un comando de navegación discreto (0 = seguir carril, 1 = girar a izquierda, 2 = girar a derecha, 3 = ir recto).
-- Detección de objetos: salida de detecciones por fotograma, con mAP@50 del 63,2 % en BFMC V6 y del 66,1 % en BFMC V2 para el detector `pilot_det.pt`.
-- Detección de carriles: checkpoint `lane.pt` (VisionPilot AutoSteer2, 8,22 M de parámetros).
-- Profundidad monocular: checkpoint `depth.pt` (VisionPilot Scene3D-Lite, 6,97 M).
-- Segmentación semántica de 19 clases: `seg.pt` (DDRNet-23-Slim) y `seg_l.pt` (EoMT-Large en FP16).
-- Monitorización del habitáculo: `driver.pt` (OpenPilot Driver Monitoring, 3,62 M).
-- Modelado del mundo latente: `jepa.pt` (LatentDrive V-JEPA, 310,02 M).
-- Tokenización visual: encoder y decoder CommaVQ (`vq_enc.pt`, `vq_dec.pt`).
-- Conducción con doble cámara y navegación: `pilot_s.pt`, `pilot_l.pt` y `pilot_nav.pt`.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Planificacion de trayectorias: prediccion de 33 waypoints (version v2) o 10 waypoints (version legacy) a partir de un fotograma y un comando de navegacion.
+- Deteccion de objetos multi-clase (13 clases en el dataset BFMC) con mAP@50 reportado.
+- Deteccion de carril (`lane.pt`) y curvatura de conduccion (`drive.pt`).
+- Estimacion de profundidad monoculo (`depth.pt`, VisionPilot Scene3D-Lite).
+- Segmentacion semantica de 19 clases (`seg.pt` con DDRNet-23-Slim, `seg_l.pt` con EoMT-Large).
+- Monitorizacion de conductor en cabina (`driver.pt`, derivado de openpilot).
+- Planificacion con doble camara y navegacion (`pilot_s.pt`, `pilot_l.pt`, `pilot_nav.pt`).
+- Modelo de mundo latente (`jepa.pt`, LatentDrive V-JEPA) y tokenizacion VQ (`vq_enc.pt`, `vq_dec.pt`).
+- Exportacion a ONNX Opset 17 con paridad numerica respecto a PyTorch (3,58e-7 en waypoints para v2; 1e-6 para legacy).
+- Soporte de comandos discretos de navegacion: FOLLOW_LANE, TURN_LEFT, TURN_RIGHT, STRAIGHT.
+- No dispone de generacion de texto, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Planificación de trayectorias en simulador o vehículo a escala: `pilot_mhp.pt` recibe un fotograma BGR y un comando de navegación y devuelve waypoints con un error lateral de 18,3-18,5 px, adecuado para bucles de control en tiempo real gracias a sus 14,07 M de parámetros.
-- Detección de obstáculos y vehículos en el pipeline de percepción: `pilot_det.pt` ofrece mAP@50 del 66,1 % con 12,87 M de parámetros, integrable en un vehículo con cómputo embebido limitado.
-- Mantenimiento de carril asistido: `lane.pt` (8,22 M) y `drive.pt` (CIPO + curvatura, 10,58 M) permiten construir un sistema de centrado de carril y control de curvatura sin depender de un stack completo de OpenPilot.
-- Estimación de profundidad para planificación de espacio libre: `depth.pt` (6,97 M) genera mapas de profundidad monocular que alimentan la capa de planificación con información de distancia.
-- Segmentación semántica de la escena: `seg.pt` (DDRNet-23-Slim, 19 clases) o `seg_l.pt` (EoMT-Large en FP16) para distinguir calzada, acera, vegetación y otros elementos en tareas de validación y etiquetado automático.
-- Monitorización del conductor: `driver.pt` (3,62 M) para detección de distracción o somnolencia en el habitáculo, con un coste computacional mínimo.
-- Investigación en modelado del mundo: `jepa.pt` (LatentDrive V-JEPA, 310,02 M) y el tokenizador CommaVQ permiten experimentar con representaciones latentes y predicción de estados futuros en conducción.
-- Despliegue en producción con ONNX Runtime: la exportación `pilot_mhp.onnx` (Opset 17, FP32, paridad de 1e-6) facilita la integración en stacks de inferencia sin PyTorch.
+- Competicion BFMC de coches autonomos: el planificador `pilot_mhp_v2.pt` predice 33 waypoints a partir de la camara frontal y el comando de navegacion, con un score de test de 81,63 y ADE de 18,4 px, adecuado para circuitos con giros, rectas y cambios de carril.
+- Despliegue embebido en Jetson Orin Nano: el checkpoint ONNX `pilot_mhp_v2.onnx` ejecutado con TensorRT en BF16 alcanza 65 FPS end-to-end, suficiente para el bucle de control a 30-60 Hz de un vehiculo a escala.
+- Deteccion de obstaculos en pista: `pilot_det.pt` (mAP@50 66,1 %, Car 76,8 %) y `cipo.pt` (VisionPilot AutoSpeed2) permiten identificar vehiculos y senales para modular la velocidad.
+- Mantenimiento de carril: `lane.pt` (VisionPilot AutoSteer2) y `drive.pt` (CIPO + curvatura) alimentan el control lateral con la curvatura estimada de la trayectoria.
+- Monitorizacion de cabina: `driver.pt` (3,62 M de parametros, derivado de openpilot) detecta distraccion o fatiga del conductor en un vehiculo real con una camara interior.
+- Percepcion 3D y segmentacion para planificacion: `depth.pt` y `seg.pt`/`seg_l.pt` proporcionan mapa de profundidad y mascaras de 19 clases que se pueden fusionar con los waypoints para evitar obstaculos.
+- Modelado de mundo para simulacion: `jepa.pt` (LatentDrive V-JEPA) y los tokenizadores CommaVQ permiten representar latentes de escenas de conduccion para entrenamiento o evaluacion offline.
+- Integracion en openpilot: los checkpoints `pilot_s.pt`, `pilot_l.pt`, `pilot_nav.pt` y `driver.pt` son compatibles con la pila de openpilot y se pueden usar como sustitutos o referencia en pruebas de conduccion asistida.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Conjunto | Métrica | Valor |
-|---|---|---|---|
-| `pilot_mhp.pt` | BFMC V6 MHP (K=5) | Score | 54,46 |
-| `pilot_mhp.pt` | BFMC V6 MHP (K=5) | MSE | 0,00440 |
-| `pilot_mhp.pt` | BFMC V6 MHP (K=5) | Error lateral | 18,5 px |
-| `pilot_mhp.pt` | BFMC V6 MHP (K=5) | mAP@50 | 63,2 % |
-| `pilot_mhp.pt` | BFMC V6 MHP (K=5) | Kink | 7,8° |
-| `pilot_mhp_traj.pt` | BFMC V6 (mejor trayectoria) | MSE | 0,00421 |
-| `pilot_mhp_traj.pt` | BFMC V6 (mejor trayectoria) | ADE | 40,7 px |
-| `pilot_mhp_traj.pt` | BFMC V6 (mejor trayectoria) | Error lateral | 18,3 px |
-| `pilot_det.pt` | BFMC V2 (modo único) | mAP@50 | 66,1 % |
-| `pilot_det.pt` | BFMC V2 (modo único) | mAP@50 (clase Car) | 76,8 % |
+| Checkpoint | Test Score | Test MSE | Test ADE | Test Lat | Test mAP@50 | Val Score | Val mAP@50 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `pilot_mhp_v2.pt` | 81,63 | 0,00079 | 18,4 px | 9,9 px | 87,3 % | 72,68 | 75,9 % |
+| `pilot_mhp_v2.pt` (new-track) | 73,85 | no disponible | no disponible | 10,6 px | 74,0 % | no disponible | no disponible |
+| `pilot_mhp_v2_traj.pt` | no disponible | 0,00079 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `pilot_mhp.pt` (legacy 10-pt) | 54,46 | 0,00440 | no disponible | 18,5 px | 63,2 % | no disponible | no disponible |
+| `pilot_mhp_traj.pt` (legacy) | no disponible | 0,00421 | 40,7 px | 18,3 px | no disponible | no disponible | no disponible |
+| `pilot_det.pt` | no disponible | no disponible | no disponible | no disponible | 66,1 % | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks de MMLU, HumanEval, GSM8K ni métricas de lenguaje en la información disponible, ya que el modelo no es un modelo de lenguaje.
+Otros datos reportados: `pilot_mhp_v2_traj.pt` obtiene Val MSE 0,00180 y ADE 23,2 px; `minMSE@5` de 0,00055 en test. El ONNX `pilot_mhp_v2.onnx` mantiene una paridad de 3,58e-7 en waypoints frente a PyTorch. `pilot_mhp.onnx` mantiene 1e-6. En Jetson Orin Nano con TensorRT BF16 se miden 65 FPS end-to-end para `pilot_mhp_v2.onnx`. `pilot_mhp.pt` reporta Kink de 7,8 grados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los checkpoints pequeños (3,62-14,07 M de parámetros, 13,9-54,0 MB) caben holgadamente en cualquier GPU consumer con menos de 1 GB de VRAM; los modelos medianos (310-394 M, 1,18-1,50 GB) requieren al menos 2-3 GB de VRAM en FP32.
-- GPU recomendadas: cualquier GPU con soporte CUDA para los checkpoints pequeños; para `pilot_l.pt`, `pilot_nav.pt` y `jepa.pt` se recomienda al menos una RTX 3060/4060 o superior; para despliegue en servidor, A100 o H100 no son necesarias dado el tamaño del modelo.
-- Cabe en GPU consumer: sí, todos los checkpoints caben en GPUs consumer (RTX 4090, RTX 3080, RTX 4060, etc.); los más pequeños pueden ejecutarse incluso en CPU o en dispositivos embebidos.
-- Opciones de despliegue: PyTorch nativo mediante `neuro_pilot`, ONNX Runtime para `pilot_mhp.onnx` (Opset 17, FP32); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para `pilot_mhp_v2.pt` (16,79 M, 64,24 MB): menos de 1 GB en FP32; cabe holgadamente en cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) y en Jetson Orin Nano.
+- VRAM para `pilot_l.pt` (381,59 M, 1,46 GB) y `pilot_nav.pt` (393,67 M, 1,50 GB): aproximadamente 2-4 GB en FP32, apto para RTX 3060 12 GB, RTX 4090, A100, H100 y Jetson Orin con suficiente memoria unificada.
+- VRAM para `jepa.pt` (310,02 M, 1,18 GB) y `seg_l.pt` (319,03 M, 608,6 MB): 2-4 GB en FP32; `seg_l.pt` se distribuye en FP16.
+- Checkpoints pequenos (`driver.pt` 13,9 MB, `seg.pt` 21,7 MB, `depth.pt` 26,7 MB, `lane.pt` 31,4 MB, `cipo.pt` 35,5 MB, `drive.pt` 40,4 MB): caben en CPU o en cualquier GPU integrada.
+- Opciones de despliegue: libreria `neuro_pilot` (carga automatica y cacheo), ONNX Runtime, TensorRT (BF16 en Jetson Orin Nano), PyTorch nativo. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a modelos de vision).
+- Latencia y throughput: 65 FPS end-to-end en Jetson Orin Nano con TensorRT BF16 para `pilot_mhp_v2.onnx`; no se reportan latencias para el resto de checkpoints.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeuroPilot `pilot_mhp.pt` | 14,07 M | No aplica | Planificación multi-tarea | Apache-2.0 | Hugging Face |
-| OpenPilot Small (FastViT-T12) | 34,30 M | No aplica | Planificación con doble cámara | MIT | Hugging Face (incluido en el repo) |
-| OpenPilot Chestnut Big | 381,59 M | No aplica | Planificación con doble cámara | MIT | Hugging Face (incluido en el repo) |
-| OpenPilot N16 Nav | 393,67 M | No aplica | Planificación con navegación | MIT | Hugging Face (incluido en el repo) |
+| NeuroPilot `pilot_mhp_v2.pt` | 16,79 M | Fotograma BGR + comando | Test Score 81,63, mAP@50 87,3 % | Apache-2.0 | Hugging Face (repo `ThanhNguyenVo/neuropilot-weights`) |
+| openpilot Small (FastViT-T12) | 34,30 M | Doble camara | No disponible en la model card | MIT | Incluido en este repo (`pilot_s.pt`) |
+| openpilot Chestnut Big | 381,59 M | Doble camara | No disponible en la model card | MIT | Incluido en este repo (`pilot_l.pt`) |
+| openpilot N16 Nav | 393,67 M | Doble camara + navegacion | No disponible en la model card | MIT | Incluido en este repo (`pilot_nav.pt`) |
 
-Los tres modelos comparables forman parte del propio repositorio como derivados de OpenPilot, por lo que la comparativa externa con alternativas de otros autores no está disponible en la información proporcionada.
+La model card no incluye comparativas con modelos externos al repositorio (por ejemplo, planificadores de otras pilas de conduccion autonoma). Los checkpoints de openpilot incluidos en el repo sirven como referencia interna de tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene diecisiete checkpoints con licencias distintas (Apache-2.0 y MIT); es necesario revisar `THIRD_PARTY_LICENSES.md` antes de uso comercial, ya que los términos varían por archivo.
-- No se documentan sesgos conocidos, pero al ser modelos de visión entrenados sobre datasets de conducción (BFMC, OpenPilot) pueden presentar sesgos hacia condiciones de iluminación, geografía y tipo de vía presentes en esos datos.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de detecciones falsas o trayectorias incorrectas en escenarios fuera de distribución.
-- No hay información sobre el dataset de entrenamiento, lo que impide evaluar la cobertura de condiciones adversas (lluvia, nieve, noche).
-- Las métricas publicadas son limitadas: solo se reportan MSE, error lateral, mAP@50, ADE, Score y Kink sobre BFMC V6 y BFMC V2; no hay evaluación en otros conjuntos.
-- No se especifican limitaciones de contexto ni de idioma porque el modelo no procesa texto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 26 de noviembre de 2026; se trata de un proyecto reciente sin validación externa documentada.
-- Para producción en vehículo real es imprescindible validar los checkpoints en el dominio objetivo y no asumir que las métricas de BFMC se trasladan a condiciones reales.
+- Modelo de vision especifico para conduccion; no procesa texto ni lenguaje natural, por lo que no tiene capacidades de generacion, tool calling ni agentes.
+- El dataset de entrenamiento BFMC 33-Waypoint tiene solo 4.295 fotogramas y 13 clases, lo que limita la generalizacion fuera de pistas y condiciones similares a las de entrenamiento.
+- El rendimiento cae en pista nueva: el Test Score pasa de 81,63 a 73,85 y el mAP@50 de 87,3 % a 74,0 %, lo que indica sensibilidad al dominio.
+- Riesgo de alucinacion en deteccion y waypoints: no se reportan metricas de calibracion ni de falsos positivos/negativos en condiciones adversas (lluvia, baja luz, oclusion).
+- Licencias mixtas: los checkpoints propios son Apache-2.0, pero los derivados de openpilot (`pilot_s.pt`, `pilot_l.pt`, `pilot_nav.pt`, `driver.pt`) y algunos de VisionPilot (`seg.pt`, `seg_l.pt`, `vq_enc.pt`, `vq_dec.pt`) son MIT; es necesario revisar `THIRD_PARTY_LICENSES.md` antes de uso comercial.
+- No se detalla la arquitectura interna de los planificadores `pilot_mhp*`, lo que dificulta auditar el modelo o reproducir el entrenamiento.
+- Uso en vehiculos reales: no se reportan certificaciones de seguridad funcional (ISO 26262 u equivalentes); el repo esta orientado a competicion e investigacion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- Los idiomas soportados no estan disponibles porque el modelo no procesa texto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ThanhNguyenVo/neuropilot-weights
-- Repositorio del framework NeuroPilot: https://github.com/vtnguyen04/neuralPilot
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, demos ni otros repositorios adicionales.
+- Repositorio Hugging Face: https://huggingface.co/ThanhNguyenVo/neuropilot-weights
+- Dataset BFMC 33-Waypoint: https://huggingface.co/datasets/ThanhNguyenVo/bfmc-33wp
+- Repositorio GitHub de NeuroPilot: https://github.com/vtnguyen04/neuralPilot
+- Licencias de terceros: `THIRD_PARTY_LICENSES.md` (enlazado desde la model card del repositorio)

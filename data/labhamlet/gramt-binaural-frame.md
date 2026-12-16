@@ -2,96 +2,95 @@
 
 ## Resumen
 
-GRAM-Binaural-Frame es un modelo de representación de audio (audio foundation model) desarrollado por Goksenin Yuksel (labhamlet) en la Radboud University. Se trata de un codificador ViT-Base de 12 capas y aproximadamente 111 millones de parámetros que aprende representaciones espaciales de audio binaural mediante un esquema de autoaprendizaje de tipo masked autoencoder multicanal. A diferencia de la mayoría de modelos de audio, GRAM está diseñado específicamente para razonar sobre la geometría de la escena sonora: localización de fuentes, reverberación y ruido de fondo.
+PinnaNet-ILD (GRAM-T-Binaural) es un modelo de representacion de audio binaural desarrollado por Goksenin Yuksel (Radboud University) dentro de la familia GRAM (General Purpose Audio Representation Model). Se trata de un autoencoder enmascarado multi-canal (multi-channel masked autoencoder) entrenado de forma auto-supervisada sobre AudioSet, disenado para aprender representaciones espaciales de audio a partir de escenas sonoras simuladas realistas.
 
-El modelo se entrena sobre escenas acústicas naturalistas simuladas a partir de AudioSet, convolucionando los clips con respuestas al impulso binaurales (BRIR) generadas con la plataforma Soundspace 2.0 y mezclándolos con ruido de fondo de WHAMR!. Esta metodología permite obtener robustez frente a condiciones adversas de ruido y reverberación, algo que los modelos de audio convencionales no abordan de forma nativa.
+El modelo procesa dos canales (log-mel izquierdo y derecho), de modo que la diferencia de nivel interaural (ILD) queda codificada implicitamente en el par de espectrogramas. Su encoder es un ViT-Base de 12 capas con 111,4 millones de parametros, y su innovacion principal es la capacidad de razonamiento espacial nativo: localizacion binaural, robustez a ruido y reverberacion, y clasificacion de sonido en condiciones adversas.
 
-La relevancia actual del modelo reside en su enfoque explícito hacia el audio espacial: soporta de forma nativa tareas de localización binaural y ambisónica, lo que lo posiciona como una base útil para análisis de escenas, clasificación de sonidos ambientales, reconocimiento de habla en entornos ruidosos y conteo de hablantes. Se distribuye con licencia MIT y está pensado como extractor de características sobre el que entrenar cabezales lineales para tareas downstream.
+Es relevante porque la mayoria de modelos de audio open source trabajan con audio mono y no modelan la informacion espacial. GRAM-Binaural cubre ese hueco con una licencia MIT permisiva y un pipeline de extraccion de caracteristicas compatible con `transformers`, pensado para fine-tuning con cabezales lineales en tareas de analisis de escenas sonoras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-Base (12 capas) con patch extractor convolucional 2D y enmascarado multicanal (MWMAE) |
+| Arquitectura | ViT-Base (12 capas) como encoder de un autoencoder enmascarado multi-canal; patch extractor convolucional 2D de una capa |
 | Parametros totales | 111.365.632 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; procesa fragmentos de 2 segundos por chunk |
+| Longitud de contexto | no disponible; procesa clips en fragmentos no solapados de 2 segundos |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Todos, principalmente ingles (segun model card) |
+| Idiomas soportados | Todos los idiomas en teoria, principalmente ingles (segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Entrada | Espectrogramas mel logaritmicos 1024 x 128, 128 filtros mel, 50-16000 Hz, ventana Hanning 25 ms, hop 10 ms |
-| Canales de audio | 2 (binaural); existe variante Ambisonics de 4 canales |
-| Estrategias de embedding | raw, mean, cls |
-| Dataset de entrenamiento | AudioSet (unbalanced) + WHAMR! (ruido) + Matterport3D (RIR) |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-GRAM es un autoencoder enmascarado multicanal (masked autoencoder) de tipo self-supervised. La entrada consiste en espectrogramas mel logaritmicos multicanal que se dividen en parches no solapados mediante una unica capa convolucional 2D; los parches no enmascarados se procesan con un encoder ViT-Base de 12 capas, del que se extraen las representaciones utilizadas para fine-tuning. La innovacion central es MWMAE (Multi-window multi-head attention), que junto con aumentos basados en respuestas al impulso (RIR) permite al modelo aprender representaciones sensibles a la direccion y a la reverberacion.
+GRAM es un autoencoder enmascarado multi-canal que aprende representaciones espaciales reconstruyendo parches enmascarados de espectrogramas multi-canal. Un patch extractor formado por una unica capa convolucional con filtros 2D divide cada espectrograma multi-canal en n parches no solapados; los embeddings de los parches no enmascarados alimentan un encoder ViT-Base de 12 capas, cuyas representaciones de parche se usan para fine-tuning posterior. El modelo emplea MWMAE (Multi-window multi-head attention) y aumentaciones RIR (respuesta al impulso de sala) para lograr robustez frente a ruido y reverberacion.
 
-El entrenamiento utiliza 70.000 escenas naturalistas simuladas (correspondientes a 70 casas de Matterport3D) generadas a partir de los clips de AudioSet, convolucionados con BRIR (variante binaural) o ARIR (variante ambisonica) y mezclados con ruido de WHAMR! con fundidos lineales de 200 ms. Las 15.000 escenas restantes (15 casas) se reservan para evaluacion downstream. El objetivo de preentrenamiento es la reconstruccion de parches enmascarados del espectrograma multicanal. No se documenta en la informacion disponible el uso de RLHF o DPO, algo esperable en un modelo de representacion y no generativo.
+El entrenamiento es auto-supervisado sobre AudioSet (1,74 millones de videos de YouTube de 10 segundos). Para generar escenas naturalistas se uso la plataforma Soundspace 2.0 sobre 85.000 escenas divididas en 70.000 de entrenamiento (70 casas Matterport3D) y 15.000 de test (15 casas), anadiendo ruido de fondo con WHAMR!. La variante de este repositorio, GRAM-Binaural, trabaja con dos canales; existe tambien GRAM-Ambisonics para audio de cuatro canales en formato Ambisonics de primer orden. La familia PinnaNet incluye ademas las variantes ITD (con diferencia de tiempo interaural explicita) e IPD (con coseno y seno de la diferencia de fase interaural).
 
 ## Capacidades
 
-- Extraccion de caracteristicas de audio para tareas downstream (feature-extraction como pipeline principal).
-- Representacion espacial de audio: localizacion binaural y ambisonica de fuentes sonoras.
-- Clasificacion de sonidos ambientales (environmental sound classification).
-- Reconocimiento de habla en condiciones de ruido y reverberacion adversas.
-- Conteo de hablantes (speaker counting) a partir de las representaciones.
-- Robustez nativa frente a ruido de fondo y reverberacion gracias al entrenamiento con RIR y WHAMR!.
-- Tres estrategias de embedding (raw, mean, cls) para adaptar la representacion a la duracion del audio.
-- Normalizacion de sonoridad configurable (RMS a -14 dBFS por defecto).
-- No es un modelo generativo: no produce texto ni audio, solo representaciones vectoriales.
+- Extraccion de caracteristicas de audio para tareas downstream (pipeline `feature-extraction`).
+- Clasificacion de sonido ambiental (entrenado sobre AudioSet; evaluado en FSD50K y ESC50 segun la model card).
+- Localizacion binaural nativa de fuentes sonoras.
+- Localizacion en formato Ambisonics (en la variante GRAM-Ambisonics de la familia).
+- Reconocimiento de voz en entornos muy ruidosos y reverberantes.
+- Conteo de hablantes (speaker counting) mediante cabezales lineales sobre las representaciones.
+- Razonamiento espacial sobre escenas sonoras.
+- Tres estrategias de agregacion de embeddings: "raw" (recomendada, embeddings por frame con mean temporal), "mean" y "cls".
+- Normalizacion de sonoridad opcional a -14 dBFS RMS en el feature extractor (`loudness_normalise`).
+- No dispone de generacion de texto, tool calling, agentes ni capacidades de vision.
 
 ## Casos de uso
 
-- Analisis de escenas acusticas: el modelo extrae representaciones que permiten inferir la disposicion espacial de fuentes sonoras en grabaciones binaurales, util para sistemas de monitorizacion ambiental o robótica auditiva.
-- Reconocimiento de habla en entornos ruidosos: las representaciones robustas a reverberacion y ruido sirven como front-end para sistemas ASR desplegados en salas reales, coches o espacios publicos.
-- Clasificacion de eventos sonoros (FSD50K, ESC50): entrenando un cabezal lineal sobre los embeddings extraidos se obtiene un clasificador de sonidos ambientales con estado del arte segun el autor.
-- Conteo de hablantes en reuniones: las representaciones espaciales permiten estimar el numero de interlocutores en una grabacion multichannel, util en herramientas de transcripcion de reuniones.
-- Indexacion y busqueda de archivos de audio: generar embeddings fijos independientes de la duracion del clip (estrategia raw) facilita la recuperacion por similitud en grandes catalogos de audio.
-- Preentrenamiento para tareas de audio personalizadas: sirve como backbone congelado sobre el que entrenar cabezales ligeros para dominios especificos (vigilancia acustica, sanidad, industria).
-- Localizacion de fuentes para audio espacial: base para aplicaciones de realidad aumentada o virtual que necesitan conocer la direccion de los sonidos.
+- Localizacion de fuentes sonoras en dispositivos binaurales: el modelo codifica la ILD en los dos espectrogramas de entrada, por lo que puede alimentar un cabezal de regresion de direccion para auriculares, gafas o robots con microfonos estereo.
+- Clasificacion de eventos acusticos en entornos reales: con 111 M de parametros y robustez a reverberacion, es adecuado para monitorizacion urbana o industrial donde el audio llega con ruido y eco.
+- Reconocimiento de voz en condiciones adversas: las representaciones de GRAM-Binaural sirven como front-end congelado para ASR en escenarios ruidosos, reduciendo la necesidad de datos etiquetados.
+- Conteo de hablantes en reuniones: las estrategias "raw" y "mean" generan un vector fijo independiente de la duracion del clip, lo que permite un cabezal ligero para estimar el numero de interlocutores.
+- Analisis de escenas para audio espacial y realidad aumentada: el modelo puede extraer representaciones de escenas Ambisonics o binaurales para indexar y describir contenido sonoro en aplicaciones de AR/VR.
+- Investigacion en representaciones de audio: al ser un modelo auto-supervisado con licencia MIT y codigo abierto, sirve como backbone congelado para experimentos de transferencia en tareas de audio (HEAR benchmark).
+- Deteccion de anomalias acusticas en vigilancia: la extraccion de caracteristicas por frame ("raw") permite analizar clips largos sin depender de la duracion total.
 
 ## Benchmarks y rendimiento
 
-La model card menciona resultados de estado del arte en tareas downstream como FSD50K, ESC50 y tareas de localizacion (VL), asi como resultados en el benchmark HEAR (obtenidos sin normalizacion de sonoridad). Sin embargo, no se proporcionan cifras numericas concretas en la informacion disponible.
+La model card menciona resultados state-of-the-art en tareas downstream como FSD50K, ESC50 y el benchmark HEAR (obtenidos sin normalizacion de sonoridad), pero no se incluyen cifras numericas en la informacion proporcionada.
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,5-1 GB en fp32 para los 111 M de parametros, mas el coste de activaciones del ViT-Base; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son suficientes. Para procesamiento por lotes a gran escala se recomienda A100/H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por el codigo personalizado); el modelo usa `AutoModel` y `AutoFeatureExtractor`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplica a un extractor de caracteristicas).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo tiene 111,4 M de parametros; en fp32 ocupa aproximadamente 0,45 GB de pesos y en fp16 unos 0,22 GB. El tamano del repositorio es de 0,4 GB. Con activaciones y lotes pequenos, cabe holgadamente en menos de 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4090); tambien funciona en CPU para inferencia por lotes pequenos. En A100 o H100 se puede procesar en lotes grandes para extraccion masiva de caracteristicas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
+- Opciones de despliegue: `transformers` con `AutoModel` y `AutoFeatureExtractor` (requiere `trust_remote_code=True`); no consta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de texto.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El procesamiento se realiza en fragmentos de 2 segundos, lo que facilita el streaming por bloques.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GRAM-Binaural-Frame | 111 M | Fragmentos de 2 s, espectrograma 1024x128 | Audio espacial binaural, MWMAE | MIT | Hugging Face |
-| GRAM-Ambisonics | no disponible | Fragmentos de 2 s, 4 canales ambisonicos | Audio espacial ambisonico | MIT | Hugging Face (variante) |
-| Otros modelos de audio de proposito general (p. ej. BEATs, AST, wav2vec2) | no disponible | no disponible | Representacion de audio mono | no disponible | no disponible |
+| PinnaNet-ILD (GRAM-Binaural) | 111,4 M | Audio binaural (2 canales), fragmentos de 2 s | Extraccion de caracteristicas de audio espacial | MIT | Hugging Face, transformers |
+| PinnaNet-ITD | no disponible | Audio binaural + ITD explicita | Extraccion de caracteristicas de audio espacial | MIT | Hugging Face |
+| PinnaNet-IPD | no disponible | Audio binaural + cos/sin de IPD | Extraccion de caracteristicas de audio espacial | MIT | Hugging Face |
+| GRAM-Ambisonics | no disponible | Audio Ambisonics de primer orden (4 canales) | Extraccion de caracteristicas de audio espacial | MIT | Repositorio del proyecto |
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada. La diferencia cualitativa principal de GRAM frente a modelos de audio convencionales es su soporte nativo de audio multicanal espacial (binaural y ambisonico), que la mayoria de alternativas no ofrece.
+No se dispone de datos de rendimiento comparativo con otros modelos de audio como AST, BEATs o WavLM en la informacion proporcionada; la model card solo indica resultados state-of-the-art en FSD50K, ESC50 y HEAR sin cifras.
 
 ## Limitaciones y advertencias
 
-- Modelo de representacion, no generativo: no produce texto, transcripciones ni audio; requiere un cabezal downstream entrenado para cada tarea.
-- Entrenado principalmente sobre AudioSet y escenas simuladas con Matterport3D y WHAMR!; puede generalizar peor a dominios acusticos muy distintos de los simulados.
-- El sesgo de los datos de AudioSet (procedencia de YouTube, desequilibrio de clases) puede trasladarse a las representaciones.
-- La model card indica soporte de "todos los idiomas, principalmente ingles"; el rendimiento en otras lenguas no esta cuantificado.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene revisarlo antes de desplegar en produccion.
-- La longitud de contexto efectiva no esta documentada; el procesamiento se hace por chunks de 2 segundos, lo que puede limitar tareas que requieran contexto temporal muy largo.
-- Riesgo de alucinacion no aplica en sentido estricto (no genera texto), pero las representaciones pueden producir clasificaciones erroneas en condiciones fuera de distribucion.
-- Licencia MIT: permite uso comercial y modificacion, con obligacion de incluir el aviso de copyright y la licencia.
-- El modelo tiene pocas descargas (74) y likes (2), lo que sugiere escasa validacion por parte de la comunidad; conviene validar empiricamente antes de adoptarlo en produccion.
+- Sesgos conocidos: el entrenamiento se realizo sobre AudioSet (YouTube), por lo que hereda los sesgos de dominio y de distribucion de ese dataset.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero las representaciones pueden ser poco fiables en dominios acusticos alejados de las escenas simuladas de entrenamiento.
+- Limitaciones de contexto o idioma: la model card indica soporte de todos los idiomas pero principalmente ingles; el modelo procesa clips en fragmentos de 2 segundos, por lo que fenomenos de larga duracion requieren agregacion manual.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero el codigo personalizado (`custom_code`) debe revisarse antes de desplegar en produccion.
+- Caveat importante: requiere `trust_remote_code=True` en `transformers`, lo que implica ejecutar codigo del autor; auditar el codigo antes de usar en entornos sensibles.
+- El modelo es un extractor de caracteristicas, no un clasificador final: necesita un cabezal o fine-tuning para tareas concretas.
+- El repositorio cambio de nombre el 15 de diciembre de 2026 (antes `labhamlet/gramt-binaural-frame`); las referencias antiguas redirigen, pero conviene actualizar los scripts.
+- La normalizacion de sonoridad a -14 dBFS esta activada por defecto y los resultados HEAR se obtuvieron sin ella; hay que ser consistente entre entrenamiento y evaluacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/labhamlet/gramt-binaural-frame
-- Repositorio GitHub: https://github.com/labhamlet/GRAM-T
-- Paper (arXiv): https://arxiv.org/abs/2506.00934
-- Dataset AudioSet: https://huggingface.co/datasets/agkphysics/AudioSet
+- Hugging Face: https://huggingface.co/labhamlet/gramt-binaural-frame
+- Repositorio del proyecto: https://github.com/labhamlet/GRAM-T
+- Paper: https://arxiv.org/abs/2506.00934
+- Variante ITD: https://huggingface.co/labhamlet/PinnaNet-ITD
+- Variante IPD: https://huggingface.co/labhamlet/PinnaNet-IPD
+- Dataset de entrenamiento: https://huggingface.co/datasets/agkphysics/AudioSet

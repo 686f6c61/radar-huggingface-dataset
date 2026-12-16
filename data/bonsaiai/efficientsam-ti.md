@@ -2,89 +2,96 @@
 
 ## Resumen
 
-EfficientSAM-Ti es una versión cuantizada y empaquetada del modelo EfficientSAM (Segment Anything eficiente) de Yunyang Xiong, distribuida por bonsaiai para su ejecución en unidades de procesamiento neuronal (NPU) de AMD y Apple, así como en CPU. No es un modelo de lenguaje: es un modelo de segmentación de imágenes que genera máscaras a partir de indicaciones (prompts) de punto o caja, siguiendo la interfaz de Segment Anything. La variante Ti corresponde a un backbone ViT-Tiny con resolución de entrada de 1024 x 1024 y aproximadamente 10 millones de parámetros.
+EfficientSAM-Ti es una variante del modelo EfficientSAM de Meta AI (repositorio original `yunyangx/EfficientSAM`) orientada a la generación de máscaras de segmentación a partir de indicaciones puntuales o de caja, es decir, el mismo paradigma de "promptable segmentation" de Segment Anything. El modelo emplea un backbone ViT-Tiny que procesa imágenes de 1024 x 1024 píxeles y cuenta con aproximadamente 10 millones de parámetros, lo que lo sitúa en la gama ultraligera dentro de la familia de modelos de segmentación.
 
-El repositorio no contiene los pesos en formato transformers, GGUF u ONNX estándar, sino exportaciones específicas para el runtime bonsaiai: un export IRON para NPU AMD XDNA2 (Ryzen AI Strix Point y posteriores), un export Core AI para Apple Neural Engine y un paquete Core ML para CPU. El tamaño total del repositorio es de 0,1 GB y cada artefacto de conversión ronda los 0,03-0,04 GB.
+El repositorio `bonsaiai/EfficientSAM-Ti` no contiene los pesos originales en formato estándar, sino una conversión cuantizada y empaquetada específicamente para su ejecución en NPUs mediante la librería `bonsaiai`. Incluye exportaciones para AMD XDNA2 (Ryzen AI), Apple Neural Engine (Core AI), Qualcomm Hexagon (a través de ggml) y CPU (Core ML). No es un modelo compatible con transformers, llama.cpp ni ONNX Runtime de forma directa: requiere el runtime propietario `bonsaiai`.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo nuevo ni de una mejora del original, sino de un formato de distribución para aceleradores de hardware. Resulta útil para desarrolladores que quieran ejecutar segmentación guiada por prompts en portátiles con NPU sin pasar por un proceso de conversión manual, siempre que acepten la dependencia del runtime bonsaiai.
+Su relevancia radica en demostrar que modelos de segmentación de 10 millones de parámetros pueden ejecutarse íntegramente en aceleradores de IA integrados en portátiles y dispositivos de consumo, con descargas de apenas 30 MB y un consumo de memoria de 0,4-0,5 GB, lo que habilita segmentación interactiva local sin depender de GPU dedicada ni de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer Tiny (ViT-Tiny) como encoder de EfficientSAM, con decoder de máscaras tipo Segment Anything |
-| Parametros totales | aproximadamente 10 M (según model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 1024 x 1024) |
-| Tipos de cuantizacion | pesos cuantizados para NPU y Core ML; fp16 en los exports Core AI/Core ML; cuantización específica del export IRON no detallada |
-| Idiomas soportados | no disponible (no aplica; modelo de visión) |
+| Arquitectura | ViT-Tiny (Vision Transformer) para segmentación promptable; encoder de imagen a 1024 x 1024 |
+| Parametros totales | 6.912.448 (~10M según la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | FP16 (exportaciones Core AI / Core ML); cuantización específica para NPU AMD y ggml-hexagon no detallada |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | exportaciones propietarias del runtime bonsaiai: IRON (AMD XDNA2), Core AI (`.coreai`), Core ML (`.mlpackage`); no incluye safetensors, GGUF ni ONNX estándar |
+| Formato de pesos | Formatos propietarios de `bonsaiai`: IRON (AMD NPU), Core AI, Core ML `.mlpackage`, ggml-hexagon (GGUF) |
+| Tarea (pipeline) | mask-generation |
+| Modelo base | yunyangx/EfficientSAM (commit 1cf49585c39567bfc49e991ab8eb31f491ad4877) |
+| Tamaño del repositorio | 0,1 GB |
+| Descarga por máquina | ~0,03 GB |
+| Memoria en ejecución | 0,4-0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, EfficientSAM, emplea una destilación de SAM (Segment Anything Model) sobre un backbone ViT-Tiny, lo que reduce drásticamente el coste computacional manteniendo la interfaz de prompts de SAM: el usuario proporciona un punto o una caja y el modelo devuelve la máscara del objeto correspondiente. La variante Ti opera a 1024 x 1024 píxeles de entrada y ronda los 10 millones de parámetros, según la model card del repositorio.
+EfficientSAM-Ti se basa en la arquitectura EfficientSAM, que emplea un Vision Transformer de tamaño Tiny (ViT-Tiny) como encoder de imagen y un decodificador de máscaras que responde a indicaciones (puntos o cajas) para producir la máscara del objeto seleccionado. La resolución de entrada es de 1024 x 1024 píxeles. El modelo original fue desarrollado por Meta AI (repositorio `yformer/EfficientSAM`) y se distribuye bajo licencia Apache 2.0.
 
-Esta distribución concreta no aporta información sobre el dataset de entrenamiento, el número de tokens de imagen vistos ni si hubo etapas de ajuste fino adicionales. El repositorio indica explícitamente que solo contiene lo necesario para ejecutar el modelo en NPU sin conversión previa, y remite a la model card original de `yunyangx/EfficientSAM` para detalles de entrenamiento y evaluación. La conversión se realizó a partir del commit `1cf49585c39567bfc49e991ab8eb31f491ad4877` del modelo original.
+Este repositorio concreto es una conversión cuantizada realizada por `bonsaiai` a partir de los pesos originales, empaquetada para ejecutarse en NPUs sin necesidad de conversión previa por parte del usuario. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens o imágenes vistas, ni sobre si se aplicaron técnicas de ajuste fino como RLHF o DPO (no aplicables habitualmente a modelos de segmentación). Tampoco se documentan innovaciones técnicas adicionales más allá de las propias de EfficientSAM (destilación desde SAM para reducir el coste computacional manteniendo la calidad de segmentación).
 
 ## Capacidades
 
-- Segmentación de imágenes guiada por prompts: genera la máscara del objeto señalado por un punto o delimitado por una caja.
-- Generación de máscaras (pipeline `mask-generation`) sobre imágenes de hasta 1024 x 1024 píxeles de entrada.
-- Ejecución en NPU de AMD Ryzen AI (XDNA2, Strix Point y posteriores) mediante el export IRON.
-- Ejecución en Apple Neural Engine en macOS 27 y posteriores mediante Core AI, con compilación anticipada por chip (`h13g` M1, `h14g` M2, `h15g` M3, `h16g` M4, `h17g` M5 y variantes c/s/d).
-- Ejecución en CPU en cualquier sistema operativo soportado por bonsaiai mediante paquetes Core ML y un ejecutor propio.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Segmentación de imágenes a partir de indicaciones: genera la máscara del objeto señalado por un punto o delimitado por una caja.
+- Segmentación promptable al estilo Segment Anything (SAM): el usuario proporciona la indicación y el modelo devuelve la máscara correspondiente.
+- Procesamiento de imágenes a resolución 1024 x 1024 píxeles.
+- Ejecución en NPUs de consumo: AMD Ryzen AI (XDNA2, Strix Point y posteriores), Apple Neural Engine (macOS 27 o superior con Core AI), Qualcomm Hexagon (Windows on Arm, vía ggml) y CPU (Core ML).
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es exclusivamente un modelo de visión para segmentación.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Segmentación interactiva en aplicaciones de edición de imagen: el usuario hace clic sobre un objeto y el modelo devuelve la máscara al instante en el NPU del portátil, sin enviar la imagen a la nube.
-- Recorte automático de productos en herramientas de comercio electrónico: dado un punto sobre el producto y una caja delimitadora, se genera la máscara para fondos transparentes en un pipeline por lotes ejecutado en CPU o NPU.
-- Anotación asistida en flujos de etiquetado de datasets: el modelo pre-segmenta objetos a partir de cajas dibujadas por el anotador, reduciendo el tiempo por imagen en herramientas de etiquetado semiautomático.
-- Preprocesado en visión por computador industrial: generar máscaras de piezas o regiones de interés antes de pasarlas a un clasificador o detector, aprovechando la baja latencia esperada en NPU XDNA2.
-- Edición fotográfica local en macOS: integración en aplicaciones de escritorio que usan Core AI para segmentar sujetos y aplicar ajustes selectivos sin conexión.
-- Investigación en destilación de modelos de segmentación: servir como referencia práctica del comportamiento de EfficientSAM-Ti cuantizado en hardware de consumo, comparando máscaras frente al modelo original en fp32.
-- Herramientas de accesibilidad: selección de regiones de una imagen mediante una sola indicación de punto o caja para usuarios con dificultades motoras, ejecutada en el dispositivo.
+- Edición de imágenes en local: un usuario selecciona un objeto con un clic o una caja y obtiene su máscara para recortarlo o aplicar efectos, ejecutándose en la NPU del portátil con 0,4-0,5 GB de memoria y sin conexión a internet.
+- Herramientas de recorte automático en aplicaciones de escritorio: integración en software de fotografía o diseño para separar sujetos del fondo en macOS (Core AI), Windows on Arm (Hexagon) o Linux con Ryzen AI (XDNA2).
+- Segmentación interactiva en dispositivos de consumo: aplicaciones de anotación de imágenes donde el usuario refina máscaras con indicaciones sucesivas, aprovechando la baja latencia de la NPU y la descarga de solo 30 MB.
+- Preprocesado en pipelines de visión por computador: generación de máscaras previas para tareas posteriores (detección, clasificación, seguimiento) en entornos con recursos limitados, ejecutando el modelo en CPU mediante Core ML cuando no hay NPU disponible.
+- Prototipado de aplicaciones de segmentación sin GPU: investigadores y desarrolladores que necesitan probar flujos de segmentación promptable en portátiles estándar con 8 GB de RAM, sin depender de CUDA ni de servicios en la nube.
+- Automatización de tareas de recorte en lote: procesamiento por lotes de imágenes para extraer sujetos en flujos de trabajo de comercio electrónico o catalogación, donde el bajo consumo de memoria permite ejecutar el modelo junto a otras tareas en la misma máquina.
+- Evaluación de despliegue en NPU: caso de uso meta, útil para equipos que quieran validar el runtime `bonsaiai` y comparar el rendimiento de segmentación entre XDNA2, Neural Engine y Hexagon antes de adoptar la herramienta en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta distribución no incluye métricas de calidad de máscara (IoU, mAP) ni de latencia o throughput en los distintos aceleradores; remite a la model card del modelo original para evaluar su rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha del modelo original (`yunyangx/EfficientSAM`) para conocer su calidad de segmentación, pero no incluye métricas propias (mIoU, latencia, throughput) de esta conversión cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM/espacio en ejecución: aproximadamente 0,4 GB en AMD Ryzen AI NPU y 0,5 GB en Apple Neural Engine, según la model card.
-- Descarga: unos 0,03 GB por máquina, ya que bonsaiai descarga solo el artefacto correspondiente al acelerador detectado.
-- Memoria mínima de máquina: 8 GB para los perfiles NPU de AMD y Apple.
-- AMD: NPU XDNA2 (Strix Point y posteriores), verificado en Linux; Windows a través de XRT aún no verificado.
-- Apple: cualquier Mac con Core AI (macOS 27 o posterior), con carpetas precompiladas por chip para M1 a M5.
-- CPU: cualquier sistema operativo soportado por bonsaiai, mediante el paquete Core ML y el ejecutor propio.
-- Despliegue: exclusivamente mediante el runtime bonsaiai (`bonsaiai-image segment -m EfficientSAM-Ti`); no es compatible con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime de forma directa.
+- VRAM/RAM estimada: 0,4 GB en AMD Ryzen AI NPU (XDNA2); 0,5 GB en Apple Neural Engine y Qualcomm Hexagon; memoria no especificada para CPU.
+- Máquina mínima: 8 GB de memoria en los tres casos con NPU (AMD, Apple, Qualcomm).
+- GPU recomendadas: no aplica; el modelo está diseñado para NPUs integradas, no para GPU dedicadas. No se documenta soporte para A100, H100 ni RTX.
+- Cabe en hardware de consumo: sí, en portátiles con AMD Ryzen AI (Strix Point o posterior), cualquier Mac con Core AI (macOS 27+) y dispositivos Windows on Arm con Qualcomm Hexagon. También en CPU de cualquier sistema operativo soportado por `bonsaiai`.
+- Opciones de despliegue: exclusivamente mediante la librería `bonsaiai` (comando `bonsaiai-image segment -m EfficientSAM-Ti`). No es compatible con vLLM, llama.cpp, Ollama, TGI, transformers ni ONNX Runtime.
+- Descarga: ~0,03 GB por máquina (solo se descarga la carpeta correspondiente al NPU detectado).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Formatos de despliegue | Notas |
+| Modelo | Parámetros | Resolución | Licencia | Despliegue en NPU | Disponibilidad |
 |---|---|---|---|---|---|
-| EfficientSAM-Ti (esta distribucion) | ~10 M | 1024 x 1024 | Apache 2.0 | IRON, Core AI, Core ML (solo bonsaiai) | Cuantizado para NPU; sin pesos estándar |
-| EfficientSAM-Ti original (`yunyangx/EfficientSAM`) | ~10 M | 1024 x 1024 | Apache 2.0 | PyTorch | Referencia de calidad; requiere conversión para NPU |
-| Segment Anything (SAM) ViT-B | ~91 M | 1024 x 1024 | Apache 2.0 | PyTorch, ONNX | Mayor calidad y coste; no orientado a NPU de consumo |
-| MobileSAM | ~10 M | 1024 x 1024 | Apache 2.0 | PyTorch, ONNX | Alternativa ligera a SAM; sin exportaciones NPU en este repositorio |
+| EfficientSAM-Ti (bonsaiai) | ~6,9M (10M según card) | 1024 x 1024 | Apache 2.0 | Sí (AMD XDNA2, Apple ANE, Hexagon, CPU) | Hugging Face, runtime bonsaiai |
+| EfficientSAM original (yunyangx) | ~10M (ViT-Tiny) | 1024 x 1024 | Apache 2.0 | No (requiere conversión) | Hugging Face, PyTorch |
+| Segment Anything (SAM) ViT-B | ~91M | 1024 x 1024 | Apache 2.0 | No de forma nativa | Meta AI, Hugging Face |
+| MobileSAM | ~9,8M | 1024 x 1024 | Apache 2.0 | No de forma nativa | GitHub, Hugging Face |
+
+La ventaja diferencial de esta variante frente al EfficientSAM original y a MobileSAM es el empaquetado listo para NPU con descargas de 30 MB y consumo de 0,4-0,5 GB, a costa de depender del runtime `bonsaiai` y de no ofrecer pesos en formato estándar (safetensors, ONNX o PyTorch).
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime bonsaiai: los archivos no funcionan con transformers, llama.cpp ni ONNX Runtime, y el `config.json` incluido no es un config de transformers.
-- Solo se distribuyen artefactos de conversión; no hay pesos en safetensors ni GGUF, lo que impide reutilizar el modelo fuera del ecosistema bonsaiai sin volver al modelo original.
-- La cuantización para NPU puede degradar la precisión de las máscaras respecto al modelo en fp32; no se publican métricas que cuantifiquen esa pérdida.
-- Soporte de Windows en AMD XDNA2 no verificado; el soporte de Apple exige macOS 27 o posterior.
-- Modelo de visión sin capacidades de texto: no apto para tareas de lenguaje, razonamiento ni agentes.
-- Riesgo de segmentación incorrecta en objetos ambiguos, oclusiones o imágenes de baja calidad, inherente a los modelos de segmentación por prompt.
-- Licencia Apache 2.0 permite uso comercial, pero conviene conservar los avisos de atribución del modelo original y del repositorio `yformer/EfficientSAM`.
-- Sin métricas de latencia publicadas, la idoneidad para producción en tiempo real debe validarse en el hardware objetivo.
+- Dependencia total del runtime `bonsaiai`: los archivos no funcionan con transformers, llama.cpp ni ONNX Runtime; el `config.json` incluido es la lista de contenidos de bonsaiai, no una configuración de transformers.
+- Modelo exclusivamente de segmentación: no genera texto, no razona, no soporta tool calling ni agentes; no debe evaluarse con benchmarks de lenguaje.
+- Calidad de segmentación no verificada en esta conversión: al ser una versión cuantizada, puede haber degradación respecto al EfficientSAM original; no se publican métricas.
+- Cobertura de plataformas desigual: Linux verificado en AMD XDNA2; Windows a través de XRT "no comprobado todavía"; Apple requiere macOS 27 o superior; Hexagon requiere Windows on Arm.
+- En Mac sin carpeta específica de su chip (`coreai-<chip>`), la primera ejecución compila el modelo, lo que añade latencia inicial.
+- Licencia Apache 2.0 permite uso comercial, pero la conversión deriva de los pesos originales y hereda la misma licencia; conviene conservar avisos de atribución.
+- Sesgos y alucinaciones: no aplican en el sentido habitual de modelos de lenguaje, pero la segmentación puede fallar en objetos ambiguos, escenas densas o resoluciones muy distintas de 1024 x 1024.
+- Sin información sobre idiomas ni datos de entrenamiento: no se puede evaluar sesgo demográfico ni de dominio de las imágenes.
+- Repositorio con muy poca tracción (69 descargas, 0 likes en el momento de la consulta): menor probabilidad de soporte comunitario y de actualizaciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/EfficientSAM-Ti
+- Repositorio Hugging Face: https://huggingface.co/bonsaiai/EfficientSAM-Ti
 - Modelo base: https://huggingface.co/yunyangx/EfficientSAM
+- Repositorio EfficientSAM (código y licencia): https://github.com/yformer/EfficientSAM
+- Licencia Apache 2.0 del modelo original: https://github.com/yformer/EfficientSAM/blob/main/LICENSE
 - Runtime bonsaiai: https://github.com/shibukawa/bonsaiai
-- Licencia del modelo original: https://github.com/yformer/EfficientSAM/blob/main/LICENSE

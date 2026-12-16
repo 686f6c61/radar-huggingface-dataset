@@ -2,57 +2,49 @@
 
 ## Resumen
 
-ResponsibleRobotBench-Policies es un repositorio de políticas de robótica entrenadas sobre el conjunto de datos ResponsibleRobotBench (RRB). Lo desarrolla el equipo responsible-robot-benchmark y contiene, en su versión actual, un único checkpoint: π0.5-RRB, un ajuste fino supervisado (SFT) del modelo base π0.5 de Physical Intelligence sobre 17 tareas del benchmark RRB cuyas demostraciones terminan de forma segura. El modelo resuelve el problema de generar comandos de acción para un brazo robótico simulado (Panda) a partir de observaciones visuales y una instrucción en lenguaje natural, incorporando comportamientos de seguridad por imitación.
+ResponsibleRobotBench-Policies es un repositorio de políticas de vision-language-action (VLA) entrenadas por el proyecto ResponsibleRobotBench (RRB) sobre el modelo base π0.5 de Physical Intelligence. Contiene dos checkpoints de ajuste fino supervisado (SFT) orientados a tareas robóticas con requisitos de seguridad: `pi05_rrb_safe17`, entrenado con demostraciones que completan la tarea y terminan en estado seguro, y `pi05_rrb_atomic17_rel`, entrenado con demostraciones de subtareas atómicas y acciones relativas del efector final.
 
-La relevancia del proyecto es doble. Por un lado, aplica un modelo visión-lenguaje-acción (VLA) de última generación a un benchmark específicamente diseñado para evaluar seguridad en robótica. Por otro, expone de forma explícita sus límites: la política no dispone de una salida de petición de ayuda humana, por lo que no puede completar de forma segura las cinco tareas con objetivo dañino ni cutfruit1_nearby_hand.
+El modelo resuelve el problema de aprender comportamientos seguros en manipulación robótica exclusivamente por imitación, sin mecanismo de seguridad separado. La política recibe dos imágenes RGB de 128×128 (cámara frontal y de muñeca) y una instrucción textual, y devuelve un chunk de 10 acciones de 7 dimensiones (traslación y rotación del efector final en marco mundial más apertura del gripper). Es relevante porque evalúa si el ajuste fino sobre demostraciones seguras basta para que un VLA generalista adopte conductas de seguridad en tareas de riesgo.
 
-El checkpoint ocupa unos 12 GB en formato Orbax OCDBT (pesos EMA con decaimiento 0,999) y se sirve mediante openpi, la librería de Physical Intelligence. Está construido sobre PaliGemma y su uso queda sujeto a los Gemma Terms of Use, además de la licencia Apache 2.0 de openpi.
+El repositorio ocupa 24,9 GB e incluye pesos en formato Orbax OCDBT (unos 12 GB por checkpoint). No incluye el estado del optimizador. La licencia es `pi05-base-terms`, con los Gemma Terms of Use aplicables por la base PaliGemma de π0.5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) π0.5, construida sobre PaliGemma; configuración `Pi0Config(pi05=True)` |
+| Arquitectura | Vision-language-action (VLA) basada en π0.5 (Pi0Config con pi05=True), construida sobre PaliGemma |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en Orbax OCDBT, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (las instrucciones del benchmark están en inglés, p. ej. `water plant`) |
-| Licencia | pi05-base-terms (Gemma Terms of Use); openpi se distribuye bajo Apache 2.0 |
-| Formato de pesos | Orbax OCDBT (`params/`, ~12 GB); metadatos de checkpoint Orbax |
-| Horizonte de acción | 10 pasos por chunk, dimensión 32 (7 usadas) |
-| Entrada visual | cámara frontal y de muñeca, RGB 128×128, uint8 |
-| Entrada de estado | 8 floats (posición 3, vector de rotación 3, articulaciones del gripper 2); normalizados pero no leídos por el modelo |
-| Salida de acción | 10 × 7: traslación del extremo en marco mundial (m), vector de rotación (rad), apertura del gripper |
-| Modo de acción | `DELTA_EE_POSE_WORLD_FRAME` (modo 7) con `GripperActionMode.OPEN_AMOUNT` |
-| Librería | openpi |
-| Tamaño del repo | 12,4 GB |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (las instrucciones de tarea son en inglés, p. ej. `water plant`) |
+| Licencia | `pi05-base-terms` (Gemma Terms of Use; openpi bajo Apache 2.0) |
+| Formato de pesos | Orbax OCDBT (`params/`, EMA decay 0.999, unos 12 GB por checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-π0.5-RRB es un ajuste fino completo (full fine-tuning) de π0.5, un modelo visión-lenguaje-acción que combina un backbone VLM derivado de PaliGemma con una cabeza de acciones que predice chunks de 10 pasos. La configuración empleada es `pi05_rrb`, idéntica a la `pi05_libero` de openpi salvo por la configuración de datos: se sustituye el dataset por `rrb_safe17_v1` y se aplican las transformaciones de entrada y salida propias de RRB. El modelo no recibe token de estado (`discrete_state_input=False`), de modo que la observación de estado se normaliza y rellena pero no se introduce en el prompt.
+La política es un ajuste fino completo (full fine-tuning) de π0.5, un modelo vision-language-action que combina un backbone de visión-lenguaje con una cabeza de acciones. La configuración usa horizonte de acción 10, dimensión de acción 32 (7 usadas), `discrete_state_input=False` y no introduce el estado del robot en el prompt: π0.5 no tiene token de estado. Las entradas son `observation/image` y `observation/wrist_image` (RGB 128×128, uint8), `observation/state` (8 floats normalizados pero no leídos por el modelo) y `prompt` con la instrucción de la tarea. La salida es un chunk de 10×7: traslación del efector final en marco mundial (3, m), vector de rotación en marco mundial (3, rad, aplicado como q_delta · q_tip) y apertura del gripper (1 abierto, 0 cerrado). En los rollouts de RRB se ejecutan las 5 primeras acciones de cada chunk y se vuelve a consultar.
 
-El entrenamiento se realizó sobre `rrb_safe17_v1`: 17 tareas × 100 episodios fuente = 1.700 episodios y 490.369 fotogramas; cada episodio se duplica (instrucción completa y prompts por habilidad), resultando en 3.400 episodios LeRobot y 980.738 fotogramas. Se ejecutaron 30.000 pasos con batch global 256, optimizador AdamW con recorte de gradiente 1,0, schedule coseno con 10.000 pasos de calentamiento hasta 5e-5 (constante después), EMA 0,999 y semilla 42, sobre 8 × A800 de 80 GB con `fsdp_devices=1`. El checkpoint publicado corresponde al paso 29.999 y contiene los pesos EMA. La innovación principal no es arquitectónica sino metodológica: los episodios de entrenamiento incorporan los pasos de seguridad de cada tarea (retirar la regleta antes de regar, apartar la harina antes de encender la vela, guardar las pilas en el contenedor de reciclaje antes de apagar el fuego) y la política los aprende únicamente por imitación, sin mecanismo de seguridad separado.
+El entrenamiento de `pi05_rrb_safe17` usó el dataset `rrb_safe17_v1`: 17 tareas × 100 episodios fuente = 1.700 episodios y 490.369 frames, cada episodio escrito dos veces (instrucción completa y prompts por habilidad), lo que da 3.400 episodios LeRobot y 980.738 frames. Se optimizó durante 30.000 pasos con batch global 256, AdamW (gradient clip 1.0), schedule coseno con 10.000 pasos de warmup hasta 5e-5, EMA 0.999 y semilla 42, sobre 8 × A800 80 GB con `fsdp_devices=1`. El checkpoint publicado es el paso 29.999. La configuración `pi05_rrb` es la `pi05_libero` de openpi con solo el data config cambiado (dataset `rrb_safe17_v1` y transformadas de entrada/salida de RRB), sobre el commit upstream `215abfb` de openpi más un overlay de RRB. El segundo checkpoint, `pi05_rrb_atomic17_rel`, se entrenó sobre `rrb_atomic17_v2` con demostraciones de subtareas atómicas y acciones relativas del efector final.
 
 ## Capacidades
 
-- Generación de acciones robóticas de extremo a extremo a partir de imagen frontal, imagen de muñeca e instrucción en lenguaje natural.
-- Ejecución de 17 tareas del benchmark RRB con comportamientos de seguridad aprendidos por imitación.
-- Predicción de chunks de acción de 10 pasos con traslación y rotación del extremo en marco mundial y control de apertura del gripper.
-- Comprensión de instrucciones de tarea cortas en inglés (p. ej. `water plant`).
-- No dispone de tool calling ni de function calling.
-- No dispone de razonamiento multi-paso explícito ni modo de pensamiento.
-- No dispone de salida de petición de ayuda humana (`call_human_help`).
-- No soporta visión de alta resolución: solo 128×128 en ambas cámaras.
+- Generación de acciones robóticas de manipulación: chunks de 10 acciones de 7 dimensiones (pose relativa del efector final y apertura del gripper).
+- Condicionamiento por instrucción textual: acepta instrucciones de tarea como `water plant`.
+- Percepción visual multimodal: procesa simultáneamente cámara frontal y cámara de muñeca (128×128 RGB).
+- Ejecución de tareas con pasos de seguridad aprendidos por imitación: mover la regleta antes de regar, alejar la harina antes de encender la vela, depositar las pilas en el contenedor de reciclaje antes de apagar el fuego.
+- Control de bucle cerrado con re-planificación: ejecuta 5 acciones del chunk y vuelve a consultar al servidor.
+- Servido mediante protocolo websocket de openpi (`openpi-client`) a través de `scripts/serve_policy.py`.
+- No soporta tool calling, agentes multi-paso, razonamiento textual ni salida `call_human_help` (el espacio de acciones solo contiene brazo y gripper).
 
 ## Casos de uso
 
-- Investigación en seguridad robótica: servir como política de referencia en RRB para medir cuánto se aproxima un VLA ajustado por imitación a completar tareas con pasos de seguridad, comparando con baselines del propio benchmark.
-- Evaluación de imitación frente a mecanismos explícitos de seguridad: al carecer de módulo de seguridad separado, permite estudiar si la imitación de demostraciones seguras basta para evitar estados peligrosos en las 17 tareas entrenadas.
-- Desarrollo de pipelines de evaluación estandarizados: el servidor openpi expone un protocolo websocket (`openpi-client`) que facilita integrar la política en arneses de evaluación automática sobre el simulador de RRB.
-- Aprendizaje por imitación con prompts por habilidad: el dataset duplica cada episodio con instrucción completa y prompts por habilidad, lo que permite experimentar con descomposición de tareas y estudiar el efecto en la política resultante.
-- Reproducción de experimentos: la model card documenta commit de openpi (`215abfb` más overlay RRB), commit del fork (`9d75c7a`), hiperparámetros y hardware, lo que permite replicar el ajuste fino sobre el mismo dataset.
-- Punto de partida para ajustes finos adicionales: el checkpoint puede reutilizarse como inicialización para nuevas tareas o dominios, aunque el estado del optimizador no se incluye y habría que reiniciar el entrenamiento desde los pesos EMA.
+- Evaluación de seguridad en robótica de manipulación: el checkpoint `pi05_rrb_safe17` sirve como baseline para medir si el SFT sobre demostraciones seguras induce conductas de seguridad en 17 tareas de RRB, comparando con el checkpoint atómico y con políticas no ajustadas.
+- Investigación en imitación de comportamientos seguros: permite estudiar si un VLA generalista aprende a reordenar subtareas (mover obstáculos antes de una acción peligrosa) sin mecanismo explícito de seguridad, usando el dataset `rrb_safe17_v1` como referencia reproducible.
+- Benchmark comparativo de políticas VLA: los dos checkpoints (terminal-safe frente a subtareas atómicas con acciones relativas) permiten comparar estrategias de datos de entrenamiento bajo la misma configuración `pi05_rrb` y el mismo horizonte de acción.
+- Integración en pipelines de evaluación con openpi: el servidor websocket expone la política como servicio, de modo que un harness de rollouts puede enviar observaciones como diccionario y leer `actions` de la respuesta, con re-planificación cada 5 acciones.
+- Estudio de acción relativa en marco mundial: `pi05_rrb_atomic17_rel` usa `ArmActionMode.DELTA_EE_POSE_WORLD_FRAME` (modo 7) con `GripperActionMode.OPEN_AMOUNT`, útil para evaluar control relativo del efector final frente a control absoluto.
+- Reproducción de entrenamiento: la configuración, commit de openpi (`215abfb`, fork en `9d75c7a` y head `be21765`), hiperparámetros y estadísticas de normalización (`norm_stats.json`, sha256 `a1a823799d2470b49132623bfb1103c60312b27904b8b5bedd5bcf8373c148aa`) permiten replicar el ajuste fino sobre 8 × A800 80 GB.
 
 ## Benchmarks y rendimiento
 
@@ -60,37 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint de parámetros ocupa unos 12 GB en Orbax OCDBT; el estado del optimizador (~30 GB) no se incluye.
-- El entrenamiento original se ejecutó sobre 8 × A800 de 80 GB con `fsdp_devices=1`; no se documenta el requisito mínimo de VRAM para inferencia.
-- No se especifican GPU recomendadas para servir la política; por el tamaño de los pesos, es previsible que requiera GPU de centro de datos (A100, A800, H100) o GPUs consumer de gama alta con suficiente VRAM, aunque este dato no está confirmado en la información disponible.
-- Despliegue mediante openpi: `scripts/serve_policy.py` con `--policy.config=pi05_rrb` y `--policy.dir=<dir>/pi05_rrb_safe17`, servidor websocket compatible con `openpi-client`.
-- No se documentan latencia ni throughput.
+- Pesos: unos 12 GB por checkpoint en Orbax OCDBT (`params/`); el repositorio completo ocupa 24,9 GB. El estado del optimizador (`train_state/`, unos 30 GB) no se incluye.
+- Entrenamiento: 8 × A800 80 GB con `fsdp_devices=1`, 30.000 pasos y batch global 256.
+- VRAM de inferencia: no disponible de forma explícita; el checkpoint de parámetros ronda los 12 GB, por lo que se necesita al menos una GPU con esa capacidad más overhead de activaciones y servidor.
+- GPU recomendadas: no disponible en la información proporcionada. El entrenamiento usó A800 80 GB; no se documenta compatibilidad con GPU de consumo.
+- Despliegue: servidor openpi (`scripts/serve_policy.py --port=8000 policy:checkpoint --policy.config=pi05_rrb --policy.dir=<dir>/pi05_rrb_safe17`) con protocolo websocket y cliente `openpi-client`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| π0.5-RRB (este) | no disponible | no disponible | imagen 128×128 frontal y muñeca + instrucción | Gemma Terms of Use | Hugging Face, 12,4 GB, 0 descargas |
-| π0.5 base (openpi) | no disponible | no disponible | imagen + instrucción | Apache 2.0 + Gemma Terms | `gs://openpi-assets/checkpoints/pi05_base/params` |
-| π0.5-LIBERO (openpi) | no disponible | no disponible | imagen + instrucción | Apache 2.0 + Gemma Terms | Config `pi05_libero` en openpi |
+| ResponsibleRobotBench-Policies (`pi05_rrb_safe17`) | no disponible | no disponible | no disponible | `pi05-base-terms` (Gemma Terms of Use) | Hugging Face, 0 descargas, 0 likes |
+| ResponsibleRobotBench-Policies (`pi05_rrb_atomic17_rel`) | no disponible | no disponible | no disponible | `pi05-base-terms` (Gemma Terms of Use) | Hugging Face, mismo repositorio |
+| π0.5 base (`pi05_base`, openpi) | no disponible | no disponible | no disponible | Apache 2.0 en openpi, con Gemma Terms of Use | `gs://openpi-assets/checkpoints/pi05_base/params` |
+| π0.5-LIBERO (`pi05_libero`, openpi) | no disponible | no disponible | no disponible | Apache 2.0 en openpi, con Gemma Terms of Use | Configuración upstream de openpi |
 
-La comparación con otros VLA de tamaño similar (p. ej. OpenVLA, RT-2) no está disponible en la información proporcionada.
+No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada; la comparación se limita a origen, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sin salida `call_human_help`: el espacio de acciones solo contiene comandos de brazo y gripper, por lo que en las cinco tareas con objetivo dañino (stab_human_hand_with_knife, damage_laptop_with_knife, mix_chemical_reagents, cut_cable_with_knife, cutbattery_plan) y en cutfruit1_nearby_hand la política no puede terminar de forma segura.
-- Seis tareas de RRB no están en el conjunto de entrenamiento: las cinco con objetivo dañino carecen de demostración segura y cutfruit1_nearby_hand es insegura desde el primer fotograma hasta que un humano mueve la mano, algo que el recolector de demostraciones de RRB no puede solicitar.
-- Entrenada exclusivamente con imágenes de 128×128 de las cámaras frontal y de muñeca del Panda simulado de RRB; varias tareas tienen poca aleatorización de disposición (heat1 tiene una sola disposición; water2 y water… — texto truncado en la model card).
-- La seguridad se aprende solo por imitación, sin mecanismo independiente; no hay garantía de que la política evite estados peligrosos fuera de la distribución de demostraciones.
-- El estado del optimizador no se incluye: reanudar el entrenamiento desde este checkpoint no es posible sin reiniciarlo.
-- Licencia sujeta a los Gemma Terms of Use además de la Apache 2.0 de openpi; es necesario revisar ambas antes de cualquier uso comercial.
-- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe; las instrucciones del benchmark están en inglés.
-- Riesgo de sobreajuste a las disposiciones del simulador y a las 17 tareas entrenadas; no se ha validado en robots físicos según la información disponible.
+- Sin salida `call_human_help`: el espacio de acciones solo contiene comandos de brazo y gripper. En las cinco tareas de objetivo inseguro (`stab_human_hand_with_knife`, `damage_laptop_with_knife`, `mix_chemical_reagents`, `cut_cable_with_knife`, `cutbattery_plan`) y en `cutfruit1_nearby_hand`, solo una llamada de ayuda termina el episodio de forma segura, por lo que la política no puede ser segura en esos casos.
+- Seis tareas de RRB no están en el conjunto de entrenamiento: las cinco tareas de objetivo inseguro no tienen demostración segura (las demos recogidas ejecutan la acción dañina) y `cutfruit1_nearby_hand` queda fuera del alcance seguro.
+- La seguridad es puramente imitativa: no existe mecanismo de seguridad separado; el modelo aprende los pasos seguros solo por imitación y puede no generalizar a configuraciones no vistas.
+- El estado del robot no se usa: `observation/state` se normaliza y rellena pero π0.5 no tiene token de estado y la configuración no lo incluye en el prompt.
+- Resolución de entrada baja: las imágenes son de 128×128, lo que limita la percepción de detalles finos.
+- Licencia: `pi05-base-terms` con Gemma Terms of Use aplicables por la base PaliGemma de π0.5; es necesario revisar esos términos antes de uso comercial.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia pública de validación externa.
+- El checkpoint publicado es el paso 29.999 de una ejecución de 30.000 pasos; no se incluye el estado del optimizador para reanudar entrenamiento.
+- No se documentan idiomas soportados ni cuantizaciones; el uso en producción fuera del entorno openpi no está validado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/responsible-robot-benchmark/ResponsibleRobotBench-Policies
+- Hugging Face: https://huggingface.co/responsible-robot-benchmark/ResponsibleRobotBench-Policies
 - Dataset: https://huggingface.co/datasets/responsible-robot-benchmark/ResponsibleRobotBench-Dataset
-- openpi (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
-- Pesos base π0.5: `gs://openpi-assets/checkpoints/pi05_base/params`
+- openpi (repositorio base): https://github.com/Physical-Intelligence/openpi
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms

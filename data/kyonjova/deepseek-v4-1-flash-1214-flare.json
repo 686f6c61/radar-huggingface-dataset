@@ -5,7 +5,7 @@
   "author": "kyonjova",
   "url": "https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-FLARE",
   "created_at": "2026-12-14T20:22:10.000Z",
-  "updated_at": "2026-12-14T20:22:16.000Z",
+  "updated_at": "2026-12-15T23:50:41.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 81,
   "trending_score": 0,
   "parameters": null,

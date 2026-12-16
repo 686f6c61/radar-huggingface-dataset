@@ -2,101 +2,97 @@
 
 ## Resumen
 
-DaisyRose-27B-NVFP4-GDN-Attn es un conjunto de pesos cuantizados en NVFP4 para las proyecciones Gated DeltaNet y de atención del modelo RadixArk/DaisyRose-27B, un fine-tune de Qwen/Qwen3.8-27B (27.000 millones de parámetros, Apache-2.0) desarrollado por el equipo Qwen de Alibaba Cloud. Lo publica el usuario Enntity como un overlay, no como un checkpoint completo: los ficheros se superponen sobre RadixArk/DaisyRose-27B-NVFP4 sustituyendo sus proyecciones FP8, de modo que cada paso de decodificación en un DGX Spark lee 2,4 GB menos.
+DaisyRose-27B-NVFP4-GDN-Attn es un conjunto de pesos cuantizados en NVFP4 publicado por Enntity que cubre las proyecciones de Gated DeltaNet y de atencion del modelo RadixArk/DaisyRose-27B, un finetune de Qwen/Qwen3.8-27B. No es un checkpoint autonomo, sino un overlay: la herramienta SparkQwen lo superpone sobre RadixArk/DaisyRose-27B-NVFP4 sustituyendo sus proyecciones FP8, de modo que cada paso de decodificacion en una DGX Spark lee 2,4 GB menos de memoria.
 
-La relevancia es de nicho pero concreta: reduce el coste de memoria y el ancho de banda por token en inferencia local sobre hardware Blackwell (DGX Spark), manteniendo el resto del modelo (MLP, embeddings, head, normas, convoluciones, torre de visión y cabeza MTP) tal como lo publicó RadixArk. La cuantización se hizo con GPTQ sobre la rejilla NVFP4 a partir de la release BF16, con calibración de 620.477 tokens y un error relativo medio de salida de 0,0017 sobre las entradas de calibración.
+El repositorio ocupa 4,1 GB y contiene dos ficheros safetensors: `gdn.safetensors` (3,11 GB, proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj` de las 48 capas Gated DeltaNet) y `attn.safetensors` (0,94 GB, proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 16 capas de atencion). El resto del modelo (MLP, embeddings, head, normas, convoluciones, `in_proj_a`/`in_proj_b`, torre de vision y cabeza MTP) se mantiene tal como lo publico RadixArk.
 
-El resultado medido por el autor es un aumento de velocidad de decodificación de 43,7 a 50,2 tok/s (un 14,9 % más) con un coste de +0,0020 nats/token en NLL sobre datos retenidos, sin pérdida en las pruebas exactas de aritmética (40/40) y de agujas de dos saltos a ~24K de contexto (12/12). No es un modelo nuevo ni un fine-tune: es una pieza de infraestructura de cuantización para un motor de inferencia específico.
+Su relevancia es practica: demuestra que una cuantizacion GPTQ sobre rejilla NVFP4 de un modelo hibrido Gated DeltaNet + atencion puede reducir el ancho de banda de memoria por token sin degradar apreciablemente la calidad (NLL +0,0020 nats/token en datos fuera de calibracion) y mejorando el throughput de decodificacion un 15 % en una sola DGX Spark.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 48 capas Gated DeltaNet (atención lineal) + 16 capas de atención completa (capas 3, 7, ..., 63); incluye torre de visión y cabeza MTP |
-| Parámetros totales | 27B (heredados de RadixArk/DaisyRose-27B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | NVFP4 (E2M1 con escalas E4M3 por grupo de 16 y escala F32 por tensor) sobre las proyecciones GDN y de atención; el resto del checkpoint base permanece en FP8/BF16 según RadixArk |
+| Arquitectura | Hibrida: 48 capas Gated DeltaNet + 16 capas de atencion (capas 3, 7, ..., 63); base Qwen3.8-27B |
+| Parametros totales | 27B (modelo base DaisyRose-27B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el modelo base soporta al menos ~24K segun la prueba de needles) |
+| Tipos de cuantizacion | NVFP4 (E2M1, dos valores por byte) con escalas E4M3 por grupo de 16 y escala F32 por tensor; GPTQ |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (dos ficheros: `gdn.safetensors` 3,11 GB y `attn.safetensors` 0,94 GB); layout ModelOpt NVFP4, solo pesos, activaciones en BF16 |
+| Formato de pesos | safetensors (layout ModelOpt NVFP4, solo pesos; activaciones en BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina 48 capas de Gated DeltaNet (una forma de atención lineal con estado recurrente) con 16 capas de atención completa distribuidas en el stack, además de una torre de visión y una cabeza MTP (multi-token prediction). Esta release no entrena nada: cuantiza a NVFP4 las proyecciones `in_proj_qkv`, `in_proj_z`, `out_proj` de las 48 capas GDN y `q_proj`, `k_proj`, `v_proj`, `o_proj` de las 16 capas de atención, partiendo de la release BF16 en el commit `293a7a2ab54aaea78098ee917c546390667521dc`.
+El modelo base es una arquitectura hibrida que combina 48 capas de Gated DeltaNet (una atencion lineal con estado recurrente) con 16 capas de atencion estandar, al estilo de los modelos Qwen3.8. Este repositorio solo contiene las proyecciones cuantizadas de ambas familias: `in_proj_qkv`, `in_proj_z` y `out_proj` en las capas Gated DeltaNet, y `q_proj`, `k_proj`, `v_proj` y `o_proj` en las capas de atencion.
 
-El procedimiento es GPTQ clásico adaptado a la rejilla NVFP4. Se calibró con 620.477 tokens en 497 secuencias de hasta 2.048 tokens, renderizadas con el tokenizador y la plantilla de chat de DaisyRose, con mezcla de chat con razonamiento (OpenThoughts-114k, 183K), chat general (UltraChat 200k, 90K), tool calling (glaive-function-calling-v2, 72K), código fuente en doce lenguajes (94K), prosa en inglés de Wikipedia, arXiv y PubMed (63K), Wikipedia en otros diez idiomas (86K) y MATH (32K). Una pasada del modelo de texto en BF16 registra el segundo momento de la entrada de cada proyección (H = XᵀX) y después se aplica GPTQ con damping 0,1 × media de la diagonal de H, orden de columnas descendente por diagonal de H y bloques de 128. Las proyecciones que comparten entrada (`in_proj_qkv` con `in_proj_z`; `q_proj` con `k_proj` y `v_proj`) se barren conjuntamente conservando cada una su propia escala por tensor. Antes del barrido, cada grupo de 16 recibe la escala E4M3 de mínimo error cuadrático entre amax_g/6 × 0,80 y 1,75. El coste total fue de unos 25 minutos en un DGX Spark.
+La cuantizacion se realizo con GPTQ sobre la rejilla NVFP4 partiendo del release BF16 de RadixArk/DaisyRose-27B (commit `293a7a2ab54aaea78098ee917c546390667521dc`). La calibracion uso 620.477 tokens en 497 secuencias de hasta 2.048 tokens, con el tokenizador y la plantilla de chat propios del modelo: chat con razonamiento (OpenThoughts-114k, 183K), chat (UltraChat 200k, 90K), tool calling (glaive-function-calling-v2, 72K), codigo fuente en doce lenguajes (94K), prosa de Wikipedia, arXiv y PubMed en ingles (63K), Wikipedia en otros diez idiomas (86K) y MATH (32K). Se registro la matriz H = XᵀX por proyeccion en una pasada del modelo BF16 y se aplico GPTQ con damping de 0,1 x media de la diagonal de H, ordenacion de columnas descendente por diagonal de H y bloques de 128. Cada grupo de 16 recibe la escala E4M3 de minimo error cuadratico entre 0,80 y 1,75 x amax_g/6. El error relativo medio de salida fue 0,0017. El proceso completo consumio unos 25 minutos en una DGX Spark.
 
 ## Capacidades
 
-Las capacidades funcionales son las del modelo base DaisyRose-27B, no las de esta release de cuantización; la información disponible no detalla la lista completa.
-
-- Generación de texto y razonamiento con modo "thinking" activable (la plantilla de chat incluye líneas de sistema de esfuerzo de razonamiento).
-- Tool calling / function calling (se usó glaive-function-calling-v2 en la calibración, lo que sugiere soporte en el modelo base).
-- Generación de código en múltiples lenguajes (doce lenguajes representados en el conjunto de calibración).
-- Razonamiento matemático (MATH presente en calibración; la sonda de calidad del autor incluye aritmética exacta).
-- Procesamiento de visión (la torre de visión se mantiene tal como la publicó RadixArk, aunque esta release no la modifica).
-- Capacidad multilingüe (diez idiomas además del inglés en la calibración).
-- Predicción multi-token mediante cabeza MTP (usada por el motor SparkQwen con drafting DFlash2 y verificación exacta).
-- Manejo de contexto largo: la sonda de agujas de dos saltos se evalúa a ~24K tokens.
+- Generacion de texto, razonamiento con modo thinking (etiquetas think) y explicaciones.
+- Generacion de codigo en multiples lenguajes (la calibracion cubre doce lenguajes, incluido Go y Python).
+- Matematicas y aritmetica: la prueba de calidad interna puntua 40/40 en items aritmeticos.
+- Tool calling y function calling: la calibracion incluye 72K tokens de glaive-function-calling-v2.
+- Recuperacion de agujas de dos saltos en contexto largo (~24K tokens, 12/12 aciertos).
+- Capacidades multimodales heredadas del modelo base (torre de vision intacta, no cuantizada aqui).
+- Decodificacion especulativa con verificacion exacta mediante DFlash2 en el motor SparkQwen.
 
 ## Casos de uso
 
-- Inferencia local en DGX Spark: el caso de uso principal y documentado. Con SparkQwen y el perfil `27b-saver`, estas proyecciones reducen 2,4 GB la lectura por paso de decodificación y suben el throughput de 43,7 a 50,2 tok/s, lo que permite servir el modelo en un único dispositivo con más margen de memoria.
-- Servicio de chat con razonamiento en hardware Blackwell: el modelo base soporta modo thinking y conversaciones multi-turno; la cuantización NVFP4 acelera la decodificación sin degradar las pruebas exactas de aritmética (40/40).
-- Asistentes de código en local: el modelo base se calibró con código en doce lenguajes y el autor verifica NLL sobre fuente Python retenida (+0,0026 nats/token), lo que respalda su uso para autocompletado y generación en entornos sin conexión.
-- Pipelines de tool calling y agentes: la calibración incluyó 72K tokens de glaive-function-calling-v2, y el motor SparkQwen soporta drafting especulativo con verificación exacta, adecuado para flujos multi-paso.
-- Recuperación sobre documentos largos: las pruebas de agujas de dos saltos a ~24K tokens (12/12) indican que la cuantización no rompe la capacidad de localizar información en contexto extendido.
-- Despliegue con requisitos estrictos de licencia: al ser Apache-2.0 sin cláusulas adicionales, encaja en productos comerciales que no pueden aceptar licencias con restricciones de uso.
-- Evaluación comparativa de técnicas de cuantización: sirve como referencia reproducible de GPTQ sobre rejilla NVFP4 para proyecciones de atención lineal, con código y tests de CPU publicados en el repositorio SparkQwen.
+- Servicio local en DGX Spark: desplegar DaisyRose-27B en un unico equipo con SparkQwen y estas proyecciones reduce la lectura de pesos en 2,4 GB por paso de decodificacion, subiendo el throughput de 43,7 a 50,2 tok/s en el perfil `27b-saver`.
+- Atencion al cliente multi-turno: el modelo base mantiene conversaciones largas con contexto de decenas de miles de tokens; la cuantizacion no degrada la recuperacion de informacion en ventanas de ~24K.
+- Generacion de codigo asistida: el modo thinking y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para generar tests (la prueba de decodificacion incluye tests de Go) y revisar codigo.
+- Agentes con razonamiento multi-paso: la combinacion de tool calling calibrado y contexto largo lo hace apto para agentes que encadenan llamadas a herramientas.
+- Analisis de documentos extensos: la prueba de needles de dos saltos a ~24K indica capacidad de extraer datos combinados de pasajes distantes.
+- Inferencia en produccion con requisitos de latencia: el formato NVFP4 con escalas por grupo de 16 permite servir el modelo en GPUs con soporte NVFP4 sin perder calidad apreciable (NLL +0,0020 nats/token).
+- Evaluacion comparativa de cuantizaciones: sirve como referencia reproducible de GPTQ sobre rejilla NVFP4 para arquitecturas hibridas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos en un DGX Spark con el motor de 27B de SparkQwen (imagen Atlas 0.7.0-27b, perfil `27b-saver`, drafting DFlash2 con verificación exacta), frente a RadixArk/DaisyRose-27B-NVFP4 tal como se publicó:
+Datos medidos en una DGX Spark con el motor SparkQwen 27B (imagen Atlas 0.7.0-27b, perfil `27b-saver`, borrador DFlash2 con verificacion exacta):
 
-| Métrica | DaisyRose-27B-NVFP4 publicado | Con estas proyecciones |
+| Metrica | DaisyRose-27B-NVFP4 publicado | Con estas proyecciones |
 |---|---|---|
-| Decodificación (6 prompts, 1 petición, thinking on, 1.024 tokens) | 43,7 tok/s | 50,2 tok/s |
-| NLL en datos retenidos (32 chunks, 48.264 tokens; código +0,0026, prosa +0,0014) | referencia | +0,0020 nats/token |
-| Aritmética (sonda de calidad, calificación exacta) | 40/40 | 40/40 |
-| Agujas de dos saltos, ~24K contexto | 12/12 | 12/12 |
+| Decodificacion (6 prompts, 1 peticion) | 43,7 tok/s | 50,2 tok/s |
+| NLL en datos fuera de calibracion | referencia | +0,0020 nats/token (codigo +0,0026, prosa +0,0014) |
+| Aritmetica | 40/40 | 40/40 |
+| Needles de dos saltos (~24K) | 12/12 | 12/12 |
 
-El autor indica que un primer conjunto con damping 0,01 y escalas 0,80–1,00 × amax_g/6 costaba +0,0045 nats/token y fallaba un ítem de aritmética, y no se publicó. Como referencia externa, las proyecciones de TandemLLM costaron +0,0039 nats/token al modelo base Qwen3.8-27B bajo el mismo motor cuando SparkQwen las adoptó. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) para esta release; las puntuaciones reportadas por RadixArk corresponden a los pesos BF16 y FP8 de DaisyRose.
+La NLL se calculo con 32 fragmentos fijos (48.264 tokens) de codigo Python y prosa de licencias/documentacion, ninguno en el conjunto de calibracion. Como referencia, las proyecciones de TandemLLM sobre Qwen3.8-27B costaron +0,0039 nats/token con el mismo motor. Una primera version con damping 0,01 y escalas 0,80-1,00 x amax_g/6 costo +0,0045 nats/token y fallo un item aritmetico; no se publico. No hay benchmarks de tarea (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: esta release no es un checkpoint autónomo; requiere cargar RadixArk/DaisyRose-27B-NVFP4 (27B) y superponer 4,05 GB de proyecciones NVFP4. El ahorro es de 2,4 GB de lectura por paso de decodificación respecto a las proyecciones FP8 originales.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, arquitectura Blackwell), único hardware validado por el autor. La rejilla NVFP4 requiere soporte nativo de FP4, disponible en Blackwell.
-- GPU de consumo: no hay datos publicados sobre RTX 4090 (Ada) ni otras consumer; NVFP4 no es nativo en Ada, por lo que el motor SparkQwen y este formato no están validados fuera de Blackwell.
-- Despliegue: exclusivamente mediante SparkQwen (`CHECKPOINT=daisyrose ./start.sh --model 27b`), que descarga el checkpoint base, estos ficheros y el drafter DFlash2, verifica los sha256 y sirve en `127.0.0.1:8893`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 50,2 tok/s en decodificación con 6 prompts greedy de 1.024 tokens de salida en un DGX Spark, frente a 43,7 tok/s del checkpoint publicado.
+- VRAM: el modelo completo de 27B en NVFP4 ocupa aproximadamente 14-15 GB de pesos; este overlay sustituye proyecciones FP8 por NVFP4 y ahorra 2,4 GB de lectura por paso de decodificacion.
+- GPU recomendadas: DGX Spark (probado); cualquier GPU con soporte NVFP4 (Blackwell, B200, RTX 50xx) o con emulacion de NVFP4 en el runtime.
+- Cabe en GPU consumer: si, en GPUs con suficiente memoria (24 GB o mas) siempre que el runtime soporte el layout ModelOpt NVFP4; en GPUs Ampere/Ada requiere conversion o emulacion.
+- Opciones de despliegue: SparkQwen (`./start.sh --model daisyrose-27b`), que descarga RadixArk/DaisyRose-27B-NVFP4, estos ficheros y el borrador DFlash2, verifica sha256 y sirve en `127.0.0.1:8893`. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) para este overlay.
+- Latencia y throughput: 50,2 tok/s de decodificacion en una DGX Spark con seis prompts greedy de 1.024 tokens de salida, thinking activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato/cuantización | Rendimiento medido | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Enntity/DaisyRose-27B-NVFP4-GDN-Attn | 27B | no disponible | NVFP4 overlay sobre FP8 | 50,2 tok/s; NLL +0,0020 | Apache-2.0 |
-| RadixArk/DaisyRose-27B-NVFP4 | 27B | no disponible | NVFP4 (FP8 en proyecciones) | 43,7 tok/s; referencia | Apache-2.0 |
-| RadixArk/DaisyRose-27B (BF16) | 27B | no disponible | BF16 | no medido en esta comparación | Apache-2.0 |
-| 0xBakeer/TandemLLM-Qwen3.8-27B-NVFP4 | 27B | no disponible | NVFP4 | NLL +0,0039 sobre Qwen3.8-27B | no disponible |
-| Qwen/Qwen3.8-27B | 27B | no disponible | BF16 (base) | referencia del anterior | Apache-2.0 |
+| DaisyRose-27B-NVFP4-GDN-Attn (este) | 27B (overlay de proyecciones) | no disponible (~24K probado) | 50,2 tok/s, NLL +0,0020 | Apache-2.0 | Hugging Face, 4,1 GB |
+| RadixArk/DaisyRose-27B-NVFP4 | 27B | no disponible | 43,7 tok/s, NLL referencia | Apache-2.0 | Hugging Face |
+| 0xBakeer/TandemLLM-Qwen3.8-27B-NVFP4 | 27B | no disponible | NLL +0,0039 sobre Qwen3.8-27B | no disponible | Hugging Face |
+| Qwen/Qwen3.8-27B (BF16) | 27B | no disponible | referencia BF16 | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: es un overlay de pesos que solo funciona superpuesto a RadixArk/DaisyRose-27B-NVFP4 y cargado por SparkQwen; un `from_pretrained` convencional no lo carga.
-- Dependencia de hardware: requiere FP4 nativo (Blackwell/DGX Spark); sin validación en Ada, Hopper ni GPU de consumo.
-- Dependencia de software: el layout de tensores sigue el de 0xBakeer/TandemLLM-Qwen3.8-27B-NVFP4 para Qwen3.8-27B (432 y 192 tensores con nombres, dtypes y formas coincidentes), pero el motor que lo consume es específico del autor.
-- Las métricas publicadas son pérdida (NLL) y pruebas exactas cortas, no benchmarks de tareas; no hay datos de MMLU, HumanEval ni GSM8K para esta release.
-- El modelo base es un fine-tune de terceros (RadixArk) sobre Qwen3.8-27B; los sesgos, la calidad multilingüe y el riesgo de alucinación son los del base y no se documentan en esta ficha.
-- La información disponible no detalla la longitud de contexto soportada ni la lista de idiomas; las pruebas de contexto largo solo llegan a ~24K tokens.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación independiente por parte de la comunidad.
-- Licencia Apache-2.0 heredada sin cambios, lo que permite uso comercial, pero el fichero LICENSE es el del modelo fuente y no añade garantías.
+- No es un checkpoint autonomo: requiere RadixArk/DaisyRose-27B-NVFP4 y un loader compatible con el layout ModelOpt NVFP4 (mismos nombres de tensor que 0xBakeer/TandemLLM-Qwen3.8-27B-NVFP4).
+- Solo se cuantizan las proyecciones Gated DeltaNet y de atencion; MLP, embeddings, head, normas, convoluciones, `in_proj_a`/`in_proj_b`, torre de vision y cabeza MTP permanecen en el formato original.
+- Las activaciones permanecen en BF16; no hay cuantizacion de activaciones.
+- Los resultados publicados son perdida (NLL) y pruebas exactas cortas, no benchmarks de tarea; las puntuaciones de RadixArk corresponden a los pesos BF16 y FP8 de DaisyRose, no a este overlay.
+- Riesgo de alucinacion y sesgos: no hay evaluacion especifica en la informacion disponible; hereda los del modelo base.
+- Idiomas soportados: no disponible; la calibracion incluye once idiomas de Wikipedia ademas del ingles, pero no se documenta cobertura oficial.
+- Requiere GPU con soporte NVFP4 o runtime con emulacion; en hardware sin esa capacidad el beneficio de memoria y velocidad no se materializa.
+- Restricciones de licencia: Apache-2.0, igual que el modelo base; el fichero LICENSE es el del origen sin cambios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Enntity/DaisyRose-27B-NVFP4-GDN-Attn
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Checkpoint NVFP4 sobre el que se superpone: https://huggingface.co/RadixArk/DaisyRose-27B-NVFP4
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Motor de inferencia SparkQwen: https://github.com/Enntity/sparkqwen
-- Referencia de layout de tensores: https://huggingface.co/0xBakeer/TandemLLM-Qwen3.8-27B-NVFP4
+- Base NVFP4: https://huggingface.co/RadixArk/DaisyRose-27B-NVFP4
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio SparkQwen: https://github.com/Enntity/sparkqwen
+- Referencia de layout NVFP4: https://huggingface.co/0xBakeer/TandemLLM-Qwen3.8-27B-NVFP4

@@ -2,109 +2,101 @@
 
 ## Resumen
 
-TRON 1 RL Locomotion Policies es una colección de políticas de locomoción entrenadas con aprendizaje por refuerzo para el robot bípedo LimX TRON 1, distribuidas en formato ONNX por LimX Dynamics. No se trata de un modelo de lenguaje, sino de un conjunto de controladores neuronales que mapean observaciones proprioceptivas del robot a consignas de posición articular, permitiendo que el robot camine, se mantenga en equilibrio y, en las variantes con brazo, realice tareas de loco-manipulación.
+`limxdynamics/tron1-rl-locomotion-policies` es una coleccion de politicas de locomocion entrenadas con aprendizaje por refuerzo (RL) para el robot bipedo LimX TRON 1, distribuidas en formato ONNX. No es un modelo de lenguaje: es un conjunto de controladores neuronales que convierten observaciones del robot en consignas de articulacion para que el robot camine y se mantenga en equilibrio. Lo publica LimX Dynamics, fabricante del propio robot, y cubre las tres configuraciones fisicas del TRON 1: punto de apoyo puntual (point-foot, `PF_*`), planta de pie (sole-foot, `SF_*`) y rueda-pie (wheel-foot, `WF_*`).
 
-El repositorio cubre las tres morfologías del TRON 1: pie puntual (point-foot, `PF_*`), pie con planta (sole-foot, `SF_*`) y pie con rueda (wheel-foot, `WF_*`). Cada familia incluye variantes de hardware (TRON1A, TRON1B, P441A, P441B, P441C, P441C2) y, para cada una, dos políticas entrenadas en simuladores distintos: Isaac Gym e Isaac Lab. Las políticas se ejecutan en CPU mediante ONNX Runtime, tanto en simulación MuJoCo como en el robot real.
+Cada familia incluye politicas entrenadas en dos entornos de simulacion distintos, Isaac Gym e Isaac Lab, y se ejecutan en CPU con ONNX Runtime tanto en simulacion MuJoCo como en el robot real mediante el repositorio de despliegue `tron1-rl-deploy-python`. Ademas, el directorio `arm/` contiene politicas de loco-manipulacion para el TRON 1 equipado con un brazo de 6 grados de libertad, donde una unica red produce simultaneamente objetivos para 8 articulaciones de piernas y 6 del brazo.
 
-La relevancia actual radica en que ejemplifica el flujo sim2real en robótica con patas: entrenamiento masivo en simulación física, exportación a ONNX para inferencia determinista de baja latencia y despliegue con un bucle de control a 500 Hz y política a 50 Hz. Todo el material se publica bajo licencia Apache 2.0 y se sincroniza desde los repositorios GitHub de LimX Dynamics, que actúan como fuente de verdad.
+Su relevancia practica es que ofrece un pipeline completo y reproducible de sim2real para robotica bipeda: modelos de robot (URDF/MJCF), simulador, codigo de entrenamiento y controladores desplegables, todo bajo licencia Apache 2.0. El bucle de control corre a 500 Hz y la politica se evalua a 50 Hz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política (MLP) entrenada con RL; en variantes con brazo incluye un encoder de historial de observaciones; exportada a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de observaciones: últimas 5 observaciones en el encoder de las políticas con brazo (405 → 64) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX sin cuantización declarada) |
-| Idiomas soportados | en, zh (documentación); las políticas no procesan lenguaje |
+| Arquitectura | Red neuronal de politica (MLP, inferida por la descripcion de entradas/salidas y el encoder de 405 a 64) para control de locomocion; no disponible el detalle de capas |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de control, no de lenguaje) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en ONNX (precision no especificada) |
+| Idiomas soportados | en, zh (documentacion; no aplica a inferencia) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`policy.onnx`, `encoder.onnx`) |
-
-Otras especificaciones operativas:
-
-| Parametro | Valor |
-|---|---|
-| Frecuencia de control | 500 Hz (bucle de control) |
-| Frecuencia de política | 50 Hz |
-| Entradas/salidas por familia | PF: 6 articulaciones / 6 acciones; SF: 8 / 8; WF: 8 / 8 |
-| Loco-manipulación | 14 / 14 (8 piernas + 6 brazo); encoder 405 → 64, política 81 + 64 → 14 |
-| Simuladores de entrenamiento | Isaac Gym, Isaac Lab |
-| Simulador de despliegue | MuJoCo (y Gazebo en la variante con brazo) |
-| Runtime de inferencia | ONNX Runtime en CPU |
-| Plataformas | Linux x86_64 y aarch64, Python 3 |
+| Formato de pesos | ONNX (`policy.onnx` y `encoder.onnx` por modelo) |
+| Frecuencia de control | 500 Hz (bucle de control), 50 Hz (politica) |
+| Familias incluidas | Point-foot (`PF_TRON1A`, `PF_TRON1B`, `PF_P441A`, `PF_P441B`, `PF_P441C`, `PF_P441C2`), sole-foot (`SF_TRON1A`, `SF_TRON1B`), wheel-foot (`WF_TRON1A`, `WF_TRON1B`) |
+| Articulaciones / acciones | 6/6 en point-foot; 8/8 en sole-foot y wheel-foot; 14/14 en variantes con brazo (8 piernas + 6 brazo) |
+| Entornos de entrenamiento | Isaac Gym e Isaac Lab (`RL_TYPE` = `isaacgym` o `isaaclab`) |
+| Tamano del repositorio | 0.0 GB (reportado por Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-Las políticas son redes neuronales compactas que implementan un controlador reactivo: reciben observaciones proprioceptivas (estado articular, velocidades, orientación, consignas de mando) y emiten consignas de posición para las articulaciones. En las variantes con brazo de 6 grados de libertad, la arquitectura se desdobla en un encoder que comprime las últimas 5 observaciones (405 dimensiones de entrada) en un vector latente de 64 dimensiones, y una política que combina 81 observaciones actuales con ese latente para producir 14 consignas articulares (8 de piernas y 6 de brazo). Esto permite que un único network coordine marcha y manipulación manteniendo el equilibrio.
+Las politicas se entrenan con aprendizaje por refuerzo en simulacion fisica, en dos pipelines paralelos: Isaac Gym e Isaac Lab. Para cada configuracion del robot (`ROBOT_TYPE`) se publica un par de ficheros ONNX: `policy.onnx` y `encoder.onnx`. En el caso de las politicas con brazo (`arm/SF_TRON1A` y `arm/WF_TRON1A`), el encoder recibe las ultimas 5 observaciones (405 entradas) y las proyecta a 64 dimensiones; la politica combina 81 entradas con esas 64 y produce 14 objetivos articulares. Una sola red controla a la vez el caminar y el movimiento del brazo (articulaciones J1-J6), manteniendo el equilibrio mientras el brazo alcanza posiciones.
 
-El entrenamiento se realizó con aprendizaje por refuerzo en dos stacks de simulación: Isaac Gym y Isaac Lab, generando un par de políticas por modelo de robot y por stack. El repositorio no detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, ya que no aplican a este dominio; tampoco se especifican hiperparámetros de entrenamiento, función de recompensa ni currículo. La innovación técnica destacable es la separación entre bucle de control (500 Hz) y política (50 Hz), junto con la exportación a ONNX para inferencia en CPU sin GPU, lo que facilita el despliegue en el hardware embebido del robot.
+El repositorio no detalla el numero de tokens, la composicion de los datos de entrenamiento ni si se emplearon tecnicas como RLHF o DPO, porque no son aplicables a un modelo de control motor. La innovacion principal es el enfoque sim2real con doble simulador de entrenamiento y despliegue unificado: las mismas politicas corren en MuJoCo y en el robot real a traves de `limxsdk`, con un bucle de control a 500 Hz y evaluacion de la politica a 50 Hz. Los ficheros se sincronizan tal cual desde los repositorios de GitHub, que se declaran como fuente de verdad.
 
 ## Capacidades
 
-- Locomoción bípeda en tres morfologías: pie puntual, pie con planta y pie con rueda.
-- Control de equilibrio y marcha en el lugar, con arranque mediante reset en simulación.
-- Teleoperación con joystick (WASD en la demo web; `robot-joystick` en simulación).
-- Loco-manipulación: en las variantes `arm/SF_TRON1A` y `arm/WF_TRON1A`, un único network mueve las 8 articulaciones de las piernas y las 6 del brazo simultáneamente.
-- Ejecución en CPU con ONNX Runtime, sin dependencia de GPU.
-- Compatibilidad con MuJoCo para simulación y con el robot real vía `limxsdk`.
-- Soporte de dos stacks de entrenamiento (Isaac Gym e Isaac Lab) seleccionables por variable de entorno.
-- Documentación bilingüe inglés/chino.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni capacidades de agente.
+- Locomocion bipeda en tres morfologias: punto de apoyo puntual (PF), planta de pie (SF) y rueda-pie (WF).
+- Control de 6 articulaciones en point-foot y 8 en sole-foot y wheel-foot, con salidas de objetivo articular.
+- Loco-manipulacion: las politicas de `arm/` generan simultaneamente objetivos para 8 articulaciones de piernas y 6 del brazo de 6 DoF.
+- Ejecucion en CPU con ONNX Runtime, sin GPU.
+- Compatibilidad con simulacion MuJoCo y con despliegue en el robot real mediante `limxsdk`.
+- Doble variante por modelo: politica entrenada en Isaac Gym y politica entrenada en Isaac Lab, seleccionables con `RL_TYPE`.
+- Demostracion interactiva en navegador (Hugging Face Spaces) con control por teclado (W A S D) y cambio entre point-foot, sole-foot y wheel-foot.
+- Control por joystick en simulacion (`robot-joystick`).
+- No incluye generacion de texto, vision, tool calling ni razonamiento multi-paso: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en locomoción bípeda: servir como línea base reproducible para comparar algoritmos de RL, ya que ofrece políticas entrenadas en dos simuladores distintos (Isaac Gym e Isaac Lab) sobre el mismo hardware.
-- Validación sim2real: ejecutar primero la política en MuJoCo y después en el robot real con el mismo binario ONNX, reduciendo la brecha entre entornos y facilitando la depuración del pipeline de despliegue.
-- Teleoperación de robots humanoides: usar el joystick o la demo web para conducir el TRON 1 en tareas de inspección o demostración, aprovechando el bucle de control a 500 Hz para respuesta ágil.
-- Loco-manipulación con brazo de 6 DoF: emplear las políticas `arm/SF_TRON1A` o `arm/WF_TRON1A` para que el robot alcance objetos mientras camina, útil en prototipos de manipulación móvil en interiores.
-- Docencia y formación en robótica: el flujo completo (clonar repos, instalar `limxsdk`, lanzar simulador y controlador) constituye un ejercicio práctico de despliegue de políticas RL sin necesidad de GPU.
-- Prototipado de controladores en entornos ROS: la variante con brazo se integra con ROS Noetic y Gazebo, lo que permite incorporar las políticas a pilas de software robótico existentes.
-- Benchmarking de hardware bípedo: comparar el comportamiento de las morfologías PF, SF y WF bajo las mismas condiciones de simulación para evaluar el impacto del diseño del pie en la estabilidad.
+- Simulacion y validacion en MuJoCo: clonar `tron1-mujoco-sim` y `tron1-rl-deploy-python`, fijar `ROBOT_TYPE` y `RL_TYPE` y lanzar `simulator.py` y `main.py` para comprobar que el robot se levanta y camina en el puesto antes de tocar hardware. Es el paso obligatorio previo a cualquier despliegue real.
+- Despliegue en el robot real TRON 1: pasar la IP del robot a `main.py` (`python main.py <robot-ip>`), esperar el estado de calibracion 0 y arrancar con L1 + Y; el controlador se detiene con L1 + X (rigidez cero, solo amortiguacion). Adecuado para laboratorios con el hardware LimX.
+- Investigacion en sim2real: comparar las politicas entrenadas en Isaac Gym frente a las de Isaac Lab sobre el mismo robot y entorno para estudiar transferencia de politica y robustez.
+- Loco-manipulacion con brazo de 6 DoF: usar `arm/SF_TRON1A` o `arm/WF_TRON1A` con `tron1-rl-deploy-arm` (ROS Noetic + Gazebo) para que el robot camine y mueva el brazo a la vez, por ejemplo para alcanzar objetos manteniendo el equilibrio.
+- Desarrollo de controladores de bajo nivel: integrar los ONNX en un pipeline propio con `limxsdk`, numpy, pyyaml, scipy y onnxruntime, a 500 Hz de control y 50 Hz de politica, para experimentar con nuevas arquitecturas de politica.
+- Demostraciones y docencia: el Space `tron1-teleop` permite manejar el robot en el navegador con W A S D y alternar entre las tres morfologias sin instalar nada, util para presentaciones y formacion de operadores.
+- Benchmarking de entornos de simulacion: usar el par de politicas por modelo como referencia reproducible para evaluar cambios en el simulador o en el modelo fisico (URDF/MJCF de `tron1-robot-description`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas de rendimiento (velocidad de marcha, consumo, tasa de exito, etc.) ni comparaciones numericas con otras politicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; la inferencia se ejecuta en CPU con ONNX Runtime.
-- GPU recomendadas: no se requiere GPU; el repositorio declara ejecución CPU only.
-- Compatibilidad con GPU de consumo: no relevante para la inferencia; el entrenamiento (Isaac Gym / Isaac Lab) sí requiere GPU, pero no se especifican modelos concretos en la información disponible.
-- Plataformas soportadas: Linux x86_64 y aarch64, Python 3.
-- Opciones de despliegue: ONNX Runtime en CPU, MuJoCo para simulación, Gazebo con ROS Noetic para la variante con brazo, y `limxsdk` para el robot real.
-- Latencia y throughput: bucle de control a 500 Hz y política a 50 Hz; no se publican cifras de latencia por inferencia.
+- Inferencia en CPU: el modelo card indica explicitamente que las politicas corren en CPU con ONNX Runtime; no se requiere GPU.
+- GPU recomendadas: no aplica para inferencia; no disponible para entrenamiento (los repositorios de entrenamiento `tron1-rl-isaacgym` y `tron1-rl-isaaclab` no detallan requisitos en la informacion proporcionada).
+- VRAM estimada: no disponible; al ejecutarse en CPU con ONNX, el consumo de memoria es minimo y no se especifica.
+- Sistemas operativos soportados: Linux x86_64 o aarch64, Python 3.
+- Dependencias: `limxsdk` (wheel de `tron1-rl-deploy-python`), numpy, pyyaml, scipy, onnxruntime y mujoco.
+- Opciones de despliegue: MuJoCo (simulacion), robot real via `limxsdk`, ROS Noetic + Gazebo para las politicas con brazo (`tron1-rl-deploy-arm`), y Hugging Face Spaces para la demo en navegador.
+- Latencia y throughput: no disponibles; se conoce la frecuencia del bucle de control (500 Hz) y de la politica (50 Hz), pero no tiempos de inferencia medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Morfologías | Formatos | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| LimX TRON 1 RL Locomotion Policies | Políticas RL de locomoción bípeda | PF, SF, WF y variantes con brazo | ONNX | Apache 2.0 | CPU, MuJoCo, Gazebo, robot real |
-| Políticas RL de otros fabricantes de bípedos | Políticas RL de locomoción | no disponible | no disponible | no disponible | no disponible |
-| Modelos de lenguaje open source (p. ej. Llama, Mistral) | LLM | no aplica | safetensors, GGUF | varía | GPU/CPU |
+No se dispone en la informacion proporcionada de datos sobre politicas de locomocion comparables de otros fabricantes o proyectos (por ejemplo, controladores RL para otros bipedos) que permitan una comparativa con parametros, contexto, rendimiento y licencia verificables. Los unicos datos ciertos son los de este repositorio: licencia Apache 2.0, formato ONNX, ejecucion en CPU y soporte para tres morfologias del TRON 1 mas variantes con brazo.
 
-No se dispone de información sobre modelos directamente comparables de otros fabricantes de robots bípedos en la documentación proporcionada; la comparación con LLM se incluye únicamente para dejar claro que esta ficha no pertenece a esa categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `limxdynamics/tron1-rl-locomotion-policies` | no disponible | no aplica | no disponible | Apache 2.0 | Hugging Face y ModelScope |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa texto, no genera código ni responde preguntas; cualquier uso en ese sentido es inadecuado.
-- Las políticas están entrenadas específicamente para el hardware LimX TRON 1 y sus variantes; no son transferibles a otros robots sin reentrenamiento.
-- El despliegue en el robot real exige un operador entrenado, el estado de calibración 0 y la parada de emergencia accesible; el propio autor recomienda probar primero en simulación.
-- El arranque y la parada se realizan con combinaciones de botones (L1 + Y para iniciar, L1 + X para detener con rigidez cero y solo amortiguación), lo que introduce riesgo operativo si no se sigue el protocolo.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de contexto porque no aplican al dominio; sin embargo, no se publican métricas de robustez ante terrenos irregulares, perturbaciones externas o fallos de sensores.
-- La licencia Apache 2.0 permite uso comercial, pero el software de despliegue (`limxsdk`, repositorios GitHub) puede tener condiciones propias que deben revisarse por separado.
-- Los archivos se sincronizan desde GitHub; pueden existir desfases entre el repositorio de Hugging Face y la fuente de verdad.
-- El tamaño del repositorio es de 0.0 GB según Hugging Face, lo que sugiere que las políticas son muy ligeras, pero no se detalla el número exacto de parámetros de cada red.
+- Especificidad de hardware: las politicas estan entrenadas para el robot LimX TRON 1 en sus configuraciones concretas (`PF_*`, `SF_*`, `WF_*`); no son transferibles sin reentrenamiento a otros robots o morfologias.
+- Riesgo en hardware real: la model card advierte de probar siempre en simulacion antes del despliegue real, contar con un operador formado y mantener el paro de emergencia al alcance. El arranque es con L1 + Y y la parada con L1 + X (rigidez cero, solo amortiguacion).
+- Dependencia de calibracion: el controlador espera el estado de calibracion 0 antes de arrancar; una calibracion incorrecta puede provocar comportamientos inseguros.
+- Sin metricas publicadas: no hay benchmarks ni datos de robustez, velocidad o consumo que permitan evaluar el rendimiento en produccion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; el software se distribuye "tal cual", sin soporte implicito.
+- Documentacion bilingue (en, zh): parte de las instrucciones estan en chino; la fuente de verdad son los repositorios de GitHub, no la copia en Hugging Face.
+- Ambito limitado: no es un modelo de lenguaje ni multimodal; no ofrece generacion de texto, vision, tool calling ni razonamiento, por lo que no debe evaluarse con los criterios habituales de un LLM.
+- Detalles de arquitectura y entrenamiento ausentes: no se especifican capas, numero de parametros, hiperparametros de RL ni composicion de los datos de simulacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/limxdynamics/tron1-rl-locomotion-policies
-- Demo web (TRON 1 Teleop en MuJoCo): https://huggingface.co/spaces/limxdynamics/tron1-teleop
-- Repositorio de despliegue Python: https://github.com/limxdynamics/tron1-rl-deploy-python
-- Repositorio de despliegue con brazo (ROS Noetic + Gazebo): https://github.com/limxdynamics/tron1-rl-deploy-arm
+- Demo en navegador (TRON 1 Teleop): https://huggingface.co/spaces/limxdynamics/tron1-teleop
+- Espejo en ModelScope: https://www.modelscope.cn/models/LimXDynamics/tron1-rl-locomotion-policies
+- Repositorio de despliegue: https://github.com/limxdynamics/tron1-rl-deploy-python
+- Repositorio de despliegue con brazo: https://github.com/limxdynamics/tron1-rl-deploy-arm
 - Simulador MuJoCo: https://github.com/limxdynamics/tron1-mujoco-sim
-- Modelos del robot (URDF / MJCF): https://github.com/limxdynamics/tron1-robot-description
+- Modelos del robot (URDF/MJCF): https://github.com/limxdynamics/tron1-robot-description
 - Entrenamiento con Isaac Gym: https://github.com/limxdynamics/tron1-rl-isaacgym
 - Entrenamiento con Isaac Lab: https://github.com/limxdynamics/tron1-rl-isaaclab
-- Espejo en ModelScope: https://www.modelscope.cn/models/LimXDynamics/tron1-rl-locomotion-policies
 - Contacto comercial: opensource@limxdynamics.com

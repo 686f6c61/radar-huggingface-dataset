@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/multi-qa-MiniLM-L6-cos-v1-QC",
+  "slug": "xylolabs-multi-qa-minilm-l6-cos-v1-qc",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/multi-qa-MiniLM-L6-cos-v1-QC",
+  "created_at": "2026-12-16T08:00:55.000Z",
+  "updated_at": "2026-12-16T08:01:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "qualcomm",
+    "hexagon",
+    "qnn",
+    "onnxruntime-qnn",
+    "feature-extraction",
+    "en",
+    "base_model:sentence-transformers/multi-qa-MiniLM-L6-cos-v1",
+    "base_model:quantized:sentence-transformers/multi-qa-MiniLM-L6-cos-v1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 44363278,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/multi-qa-MiniLM-L6-cos-v1",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,109 +2,107 @@
 
 ## Resumen
 
-LFM2.5-Embedding-350M es un modelo de embeddings denso y bilingüe-multilingüe desarrollado originalmente por LiquidAI y convertido a LiteRT (el nuevo nombre de TensorFlow Lite) por la comunidad litert-community. Se trata de un bi-encoder que produce un único vector de 1024 dimensiones por texto, pensado para recuperación de información, búsqueda semántica y RAG. Su relevancia radica en que permite ejecutar embeddings multilingües completamente offline en CPU de dispositivos móviles y de escritorio, sin necesidad de GPU ni de conexión a servicios en la nube.
+LFM2.5-Embedding-350M es un modelo de embeddings denso (bi-encoder) desarrollado por LiquidAI y convertido a LiteRT por la comunidad litert-community para su ejecución en dispositivo (on-device). Se trata de un modelo de 350 millones de parámetros construido sobre la columna vertebral híbrida LFM2, que combina convoluciones cortas con compuerta (gated short-convolutions) y atención con consultas agrupadas (grouped-query attention). Genera un vector de 1024 dimensiones por texto, con pooling CLS y normalización L2 ya integrados en el grafo, pensado para recuperación de información, búsqueda semántica y RAG completamente offline sobre CPU.
 
-La arquitectura subyacente es LFM2, un backbone híbrido que combina convoluciones cortas con compuertas (gated short-convolutions) y atención con query agrupada (GQA). El modelo tiene 350 millones de parámetros, una longitud máxima de contexto de 512 tokens y soporta 11 idiomas: inglés, español, alemán, francés, italiano, portugués, árabe, sueco, noruego, japonés y coreano.
+El modelo soporta 11 idiomas (inglés, español, alemán, francés, italiano, portugués, árabe, sueco, noruego, japonés y coreano) y una longitud máxima de contexto de 512 tokens. Su relevancia actual radica en que permite desplegar pipelines de embeddings sin conexión ni GPU, con variantes cuantizadas en int8 que ocupan 371 MB y se ejecutan en móviles y equipos de escritorio con latencias de 19 a 33 ms por texto.
 
-La conversión a LiteRT ofrece dos recetas de cuantización (int8 de rango dinámico y fp16) en formato `.tflite` y también como ficheros `.litertlm` para el motor `EmbeddingEngine` de litert-lm. El modelo base es `LiquidAI/LFM2.5-Embedding-350M` y la licencia es LFM1.0 (licencia propia de LiquidAI, marcada como "other" en Hugging Face).
+La distribución incluye archivos `.tflite` (runtime LiteRT) y `.litertlm` (runtime LiteRT-LM con EmbeddingEngine desde la versión 0.17.0), con firmas estáticas para 64, 128, 256 y 512 tokens cuyo vector de salida es bit a bit idéntico independientemente de la firma elegida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bi-encoder denso sobre backbone híbrido LFM2 (convoluciones cortas con compuertas + atención con query agrupada) |
-| Parametros totales | 350 millones |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Bi-encoder denso sobre LFM2 híbrido (convoluciones cortas con compuerta + grouped-query attention) |
+| Parametros totales | 350M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | int8 de rango dinámico (lineales y embedding en int8, convoluciones en float), fp16 con cómputo float |
-| Idiomas soportados | en, es, de, fr, it, pt, ar, sv, no, ja, ko |
-| Licencia | LFM1.0 (licencia propia, marcada como "other") |
-| Formato de pesos | `.tflite` (LiteRT) y `.litertlm` (LiteRT-LM EmbeddingEngine); modelo base original en safetensors |
-| Dimension del embedding | 1024 (CLS, L2-normalizado) |
-| Firmas de entrada | `embed_64`, `embed_128`, `embed_256`, `embed_512` (batch-1, formas estáticas con padding a la derecha) |
-| Tamano de ficheros | 371 MB (int8 `.tflite`), 712 MB (fp16 `.tflite`), 370 MB (int8 `.litertlm`), 647 MB (fp16 `.litertlm`) |
+| Tipos de cuantizacion | int8 dynamic-range (linears + embedding, convs en float) y fp16 |
+| Idiomas soportados | en, es, de, fr, it, pt, ar, sv, no, ja, ko (11 idiomas) |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | `.tflite` (LiteRT) y `.litertlm` (LiteRT-LM EmbeddingEngine) |
+| Dimension de embedding | 1024 (normalizado L2, pooling CLS) |
+| Firmas disponibles | embed_64, embed_128, embed_256, embed_512 (batch-1, shapes estáticas) |
+| Tamano del repo | 5.6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder denso construido sobre el backbone LFM2 de LiquidAI, que combina capas de convolución corta con compuertas y capas de atención con query agrupada (grouped-query attention). La conversión a LiteRT preserva el modelo PyTorch sin modificaciones: según la model card, una conversión con `litert_torch.convert` coincide con el original hasta 4e-7 en un Galaxy S26 (LiteRT 2.2.0, Android 16). La salida es el vector del token CLS (posición 0), ya L2-normalizado dentro del grafo, de modo que un producto escalar simple equivale a similitud coseno.
+El modelo es un bi-encoder denso construido sobre el backbone LFM2 de LiquidAI, una arquitectura híbrida que alterna convoluciones cortas con compuerta y capas de atención con consultas agrupadas (GQA). La conversión a LiteRT mantiene la arquitectura sin modificaciones: se ha verificado que un modelo PyTorch convertido con `litert_torch.convert` coincide con el original con un error de 4e-7 en un Galaxy S26.
 
-La innovación técnica más destacable de esta conversión es que el padding se anula dentro del grafo antes de la convolución corta y se enmascara en la atención, de modo que el mismo texto procesado con `embed_64` y con `embed_512` devuelve un vector bit a bit idéntico (verificado en Mac y en dispositivo). El modelo requiere prompts asimétricos con espacio final: prefijo `query: ` para consultas y `document: ` para pasajes, tal como está almacenado en el `config_sentence_transformers.json` del repositorio base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
+El pipeline de inferencia integra en el propio grafo el pooling CLS (se extrae el vector del token en posición 0) y la normalización L2, de modo que el producto escalar entre dos vectores equivale directamente a la similitud coseno. El modelo emplea prompts asimétricos con espacio final: `query: ` para consultas y `document: ` para pasajes, tal como se define en el `config_sentence_transformers.json` del repositorio base. El relleno (padding) se anula dentro del grafo antes de la convolución corta y se enmascara en la atención, lo que garantiza que el vector resultante sea bit a bit idéntico independientemente de la firma de longitud utilizada (64, 128, 256 o 512 tokens).
+
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de ajuste como RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings de texto: un vector de 1024 dimensiones por texto, L2-normalizado, listo para similitud coseno.
-- Recuperación de información y búsqueda semántica multilingüe en 11 idiomas.
-- Soporte para RAG (retrieval-augmented generation) con prompts asimétricos query/document.
-- Ejecución completamente offline en CPU, sin GPU ni conexión de red.
-- Inferencia en dispositivo móvil (Android, iOS) y escritorio (macOS, Linux, Windows).
-- Múltiples firmas de longitud (64, 128, 256, 512 tokens) para ajustar el coste computacional al tamaño real del texto.
-- Truncado y chunking configurables vía `EmbeddingOptions` (`TRUNCATE` o `CHUNK_AND_AVERAGE`).
-- Reducción de dimensionalidad de salida opcional (`output_size=256` conserva las primeras 256 dimensiones).
-- No dispone de tool calling, agentes, razonamiento multi-paso, visión ni audio: es exclusivamente un modelo de embeddings.
+- Generación de embeddings de texto de 1024 dimensiones, normalizados L2, para similitud semántica y recuperación.
+- Búsqueda semántica y recuperación densa (dense retrieval) con prompts asimétricos query/document.
+- Soporte de 11 idiomas: inglés, español, alemán, francés, italiano, portugués, árabe, sueco, noruego, japonés y coreano.
+- Ejecución completamente offline en CPU, sin necesidad de GPU ni conexión de red.
+- Inferencia por lotes (batch) mediante `compute_embedding_batch` en el EmbeddingEngine de LiteRT-LM.
+- Estrategias de gestión de desbordamiento de entrada: truncado (`TRUNCATE`) o troceado con promedio (`CHUNK_AND_AVERAGE`).
+- Reducción opcional de dimensionalidad de salida (por ejemplo, `output_size=256` conserva las primeras 256 dimensiones).
+- No dispone de capacidades de generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un modelo de extracción de características.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones móviles offline: el modelo int8 (371 MB) cabe en un iPhone o Android de gama alta y permite indexar y consultar documentos locales sin enviar datos a la nube, con latencias de 22-33 ms por texto en un Galaxy S26.
-- RAG en el borde para asistentes personales: usando los prefijos `query: ` y `document: ` se puede construir un índice vectorial local de notas, correos o PDFs y recuperar pasajes relevantes antes de invocar a un LLM, todo en CPU.
-- Deduplicación y agrupación de documentos multilingües: al generar vectores comparables entre 11 idiomas, se pueden detectar duplicados o agrupar artículos por temática en pipelines de procesamiento por lotes en escritorio (19 ms por texto en un M4 Max con la variante int8).
-- Moderación y clasificación de contenido en el dispositivo: los embeddings permiten comparar textos contra prototipos predefinidos para filtrar spam o contenido no deseado sin salir del terminal.
-- Búsqueda dentro de aplicaciones de productividad (notas, correo, mensajería): la firma `embed_64` o `embed_128` reduce el coste para textos cortos manteniendo vectores idénticos a los de `embed_512`, lo que simplifica el diseño del índice.
-- Sistemas de recomendación de contenido textual: similitud entre descripciones, titulares o resúmenes para sugerir artículos relacionados en aplicaciones sin backend dedicado.
-- Análisis de sentimiento o clustering de reseñas en varios idiomas: los vectores normalizados permiten k-means o clasificadores lineales ligeros directamente en el dispositivo.
+- Búsqueda semántica offline en aplicaciones móviles: el modelo se ejecuta en CPU de teléfonos (22-33 ms por texto en un Galaxy S26) y permite indexar y consultar documentos locales sin conexión, usando los prefijos `query: ` y `document: ` para maximizar la precisión de recuperación.
+- RAG en dispositivos con recursos limitados: con la variante int8 de 371 MB y un pico de memoria de 1,2 GiB, se puede integrar un pipeline completo de recuperación aumentada por generación en un móvil o portátil sin GPU, alimentando a un LLM local con los pasajes más relevantes.
+- Atención al cliente multilingüe: los 11 idiomas soportados permiten enrutar consultas de usuarios hacia bases de conocimiento o FAQ internas mediante similitud coseno entre el embedding de la consulta y los de los documentos, con contexto de hasta 512 tokens por fragmento.
+- Deduplicación y agrupación de documentos: el vector de 1024 dimensiones permite calcular similitud entre textos para eliminar duplicados en corpus de noticias, tickets de soporte o registros de CRM, ejecutándose en el propio dispositivo donde residen los datos.
+- Clasificación y moderación de contenido: los embeddings sirven como características de entrada para clasificadores ligeros (regresión logística, kNN) que detectan spam, toxicidad o categorías temáticas sin enviar datos a servicios externos.
+- Búsqueda en bases de conocimiento técnicas: con 512 tokens de contexto por fragmento, se pueden indexar documentación de API, manuales o código y recuperar los fragmentos más relevantes para un desarrollador mediante consultas en lenguaje natural.
+- Sistemas de recomendación basados en contenido: comparar el embedding de un artículo con el de los ítems del catálogo permite generar recomendaciones por similitud semántica sin necesidad de infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Calidad medida contra la referencia PyTorch fp32 (`Lfm2BidirectionalModel` + CLS + normalización) sobre las mismas entradas:
+Resultados medidos frente a la referencia PyTorch fp32 (`Lfm2BidirectionalModel` + CLS + normalize) sobre las mismas entradas:
 
 | Variante | STS17 Spearman (11 pares) | NanoSciFact nDCG@10 | recall@5 | hit@1 |
 |---|---|---|---|---|
 | PyTorch fp32 (referencia) | 0.6720 | 0.8540 | 0.920 | 0.780 |
 | fp16 | 0.6720 | 0.8540 | 0.920 | 0.780 |
-| int8 (wi8fc) | 0.6721 | 0.8490 | no disponible | no disponible |
+| int8 (wi8fc) | 0.6721 | 0.849 | no disponible | no disponible |
 
-Rendimiento de inferencia medido (CPU, texto único, conjunto de 10 textos de 6-70 tokens, mediana):
+La variante fp16 es bit a bit idéntica a la referencia en todas las métricas. La variante int8 mantiene una degradación mínima (0.6721 frente a 0.6720 en STS17; 0.849 frente a 0.8540 en NanoSciFact nDCG@10).
+
+Rendimiento medido (CPU, texto único, conjunto de comprobación de 10 textos de 6-70 tokens, mediana):
 
 | Dispositivo | Runtime | Inicialización | Por texto |
 |---|---|---|---|
-| Galaxy S26 (SM-S942Q, Android 16) | litertlm-android 0.17.0, Kotlin `EmbeddingEngine` | 1.86 s | 22-33 ms |
+| Galaxy S26 (SM-S942Q, Android 16) | litertlm-android 0.17.0, Kotlin EmbeddingEngine | 1.86 s | 22-33 ms |
 | Mac (M4 Max) | litert-lm 0.17.0, Python | 0.3 s | 19 ms (wi8fc) / 28 ms (fp16) |
-
-El consumo de memoria pico es de 1.2 GiB para la variante int8 y 5.8 GiB para fp16 (esta última carga en un iPhone de 12 GB pero con ese pico).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 1.2 GiB de pico para la variante int8; 5.8 GiB de pico para fp16.
-- GPU: no requiere GPU; está diseñado para CPU. No se han publicado requisitos para aceleración GPU.
-- Cabe en GPU de consumo: sí, pero no es su caso de uso; el objetivo es CPU de móvil y escritorio.
-- Móviles verificados: iPhone (int8 bit-exact, pico 1.2 GiB; fp16 carga en iPhone de 12 GB con pico 5.8 GiB), Galaxy S26 (Android 16).
-- Escritorio verificado: Mac M4 Max con litert-lm 0.17.0 en Python.
-- Opciones de despliegue: LiteRT (`.tflite`) vía `litert-torch`/`litert_lm`; LiteRT-LM `EmbeddingEngine` (`.litertlm`) en Python, C y Kotlin (`com.google.ai.edge.litertlm:litertlm-android:0.17.0`, requiere proyecto Kotlin 2.4).
-- Latencia: 22-33 ms por texto en Galaxy S26; 19 ms (int8) / 28 ms (fp16) en M4 Max.
-- Inicialización: 1.86 s en Galaxy S26; 0.3 s en M4 Max.
+- VRAM/memoria para inferencia: la variante int8 (wi8fc) requiere un pico de 1,2 GiB de memoria; la variante fp16 necesita 5,8 GiB de pico (carga en un iPhone de 12 GB pero con ese consumo elevado).
+- GPU: no requiere GPU; está diseñado para ejecución en CPU. No se especifican GPU recomendadas en la información disponible.
+- Cabe en GPU de consumo: no aplica como requisito; el modelo está orientado a CPU en dispositivos móviles y de escritorio.
+- Opciones de despliegue: runtime LiteRT (`.tflite`), LiteRT-LM EmbeddingEngine ≥ 0.17.0 (Python con `pip install litert-lm>=0.17.0`, C y Kotlin con `com.google.ai.edge.litertlm:litertlm-android:0.17.0`, que requiere un proyecto Kotlin 2.4).
+- Latencia y throughput: 22-33 ms por texto en Galaxy S26 con int8; 19 ms (wi8fc) y 28 ms (fp16) por texto en Mac M4 Max. Tiempo de inicialización de 1,86 s en Galaxy S26 y 0,3 s en Mac M4 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato edge |
-|---|---|---|---|---|---|
-| LFM2.5-Embedding-350M (LiteRT) | 350M | 512 | 11 | LFM1.0 | `.tflite`, `.litertlm` |
-| LFM2.5-Embedding-350M (original LiquidAI) | 350M | 512 | 11 | LFM1.0 | safetensors |
-| Otros modelos de embeddings de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base es `LiquidAI/LFM2.5-Embedding-350M`, del que esta conversión LiteRT hereda pesos y comportamiento numérico (fp16 bit a bit idéntico a la referencia PyTorch).
 
-No se dispone en la información proporcionada de resultados de benchmarks comparativos con otros modelos de embeddings de la misma categoría (por ejemplo, familia BGE, E5 o GTE), por lo que no es posible establecer una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Dimension embedding | Licencia | Formato |
+|---|---|---|---|---|---|
+| litert-community/LFM2.5-Embedding-350M | 350M | 512 tokens | 1024 | lfm1.0 | tflite, litertlm |
+| LiquidAI/LFM2.5-Embedding-350M | 350M | 512 tokens | 1024 | lfm1.0 | safetensors (PyTorch) |
+| Alternativas de otros proveedores | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Longitud máxima de contexto de 512 tokens; las entradas más largas producen error por defecto salvo que se configure `TRUNCATE` o `CHUNK_AND_AVERAGE`.
-- Requiere estrictamente los prefijos asimétricos `query: ` y `document: ` con espacio final; omitirlos degrada silenciosamente la calidad de recuperación.
-- El pooling CLS y la normalización L2 ya están dentro del grafo: volver a normalizar o hacer pooling adicional altera los resultados.
-- En el motor `EmbeddingEngine`, `insert_special_tokens` debe mantenerse en `True`; desactivarlo devuelve vectores incorrectos porque el tokenizador del runtime no ejecuta el post-procesador del tokenizador.
-- Licencia LFM1.0 (marcada como "other"): es una licencia propia de LiquidAI, no una licencia open source estándar; es necesario revisar sus términos para uso comercial.
-- No se han publicado datos sobre sesgos, tasas de alucinación (no aplica directamente al ser un modelo de embeddings) ni evaluación específica por idioma más allá de los benchmarks citados.
-- El rendimiento medido se limita a un conjunto de verificación de 10 textos de 6-70 tokens; no hay datos de throughput en lote a gran escala.
-- La variante fp16 requiere 5.8 GiB de pico, lo que la hace inviable en muchos dispositivos móviles pese a cargar en un iPhone de 12 GB.
+- Longitud máxima de contexto de 512 tokens: las entradas más largas producen error por defecto; es necesario activar `TRUNCATE` o `CHUNK_AND_AVERAGE` en `EmbeddingOptions`.
+- Los prompts asimétricos deben incluir el espacio final exacto (`query: ` y `document: `); si no coinciden con el `config_sentence_transformers.json` del repositorio base, los resultados se degradan silenciosamente.
+- El pooling CLS y la normalización L2 ya están integrados en el grafo: no deben aplicarse de nuevo, o la similitud coseno será incorrecta.
+- En la ruta `.litertlm`, la opción `insert_special_tokens` debe mantenerse en su valor por defecto (`True`); desactivarla devuelve vectores incorrectos porque el tokenizador del runtime no ejecuta el post-procesador propio del tokenizador.
+- Las firmas aceptan únicamente batch-1 con formas estáticas: `input_ids` int32 `[1, S]` y `attention_mask` int32 `[1, S]`.
+- La licencia lfm1.0 es de tipo "other": deben revisarse las restricciones de uso comercial en el archivo LICENSE antes de desplegar en producción.
+- No se dispone de información sobre sesgos conocidos ni sobre tasas de alucinación (el modelo no genera texto, solo embeddings).
+- El tamaño del repositorio (5.6 GB) incluye todas las variantes; conviene descargar solo el archivo necesario para el despliegue.
 
 ## Enlaces
 
-- Hugging Face (conversión LiteRT): https://huggingface.co/litert-community/LFM2.5-Embedding-350M
-- Modelo base original: https://huggingface.co/LiquidAI/LFM2.5-Embedding-350M
-- Benchmark de referencia en Android (LiteRT 2.2.0): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2.5-Embedding-350M
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-Embedding-350M
+- Medición de LiteRT en Galaxy S26 (LiteRT 2.2.0, Android 16, 2026-09-05): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

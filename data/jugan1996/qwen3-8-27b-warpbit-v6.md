@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-27B-WarpBit-v6 es una cuantizacion nativa de 2 bits del modelo denso Qwen/Qwen3.8-27B, publicada por el usuario Jugan1996 bajo el ecosistema WarpBit de Lishu-Technologies. El objetivo declarado es comprimir un transformer denso de 27.000 millones de parametros hasta un peso en VRAM de 7,45 GiB, permitiendo su ejecucion en una unica GPU de consumo de 12 GB (RTX 3060) sin recurrir a GPTQ, Cholesky LDLQ, datos de calibracion ni destilacion KL posterior. La tecnica combina un esquema de cuantizacion de 2,00 bits denominado F2-FastReg con una correccion de rango bajo SVD-r16 en forma cerrada y un bloqueo criptografico de pesos de 384 bytes (Native64 Key Vault).
+Qwen3.8-27B-WarpBit-v6 es una cuantizacion weight-only de 2,50 bits por peso del modelo denso Qwen/Qwen3.8-27B (~54 GiB en BF16), publicada por el usuario Jugan1996 sobre el runtime WarpBit v0.6 de Lishu Technologies. El objetivo es reducir la huella del modelo a 8,14 GiB de pesos en GPU, lo que permite ejecutar un modelo de 27.000 millones de parametros en una unica GPU de consumo como la RTX 3060 de 12 GB, manteniendo un perplexity de WikiText-2 de 8,1289 y tasas de decodificacion de 20,85-22,42 tok/s.
 
-El modelo no introduce pesos nuevos: es un artefacto de compresion sobre el checkpoint base de Qwen, por lo que hereda las capacidades del modelo original en la medida en que la cuantizacion agresiva las preserve. Su relevancia practica radica en la relacion tamano-rendimiento reportada en la model card: perplejidad de 9,8460 en WikiText-2, 84 % en GSM8K y 90 % de pass@1 en generacion de codigo Python, con un throughput de decodificacion de 16-17 tokens por segundo en una RTX 3060.
+La propuesta tecnica se apoya en una cuantizacion sin calibracion ni destilacion (100% data-free), con pre-rotacion ortogonal F2-Chirp y un kernel dual-pipeline de 256 estados De Bruijn que cabe en 32 KB de memoria compartida. El autor reporta 13,945 dB de SQNR ponderado y 225,8 GB/s de ancho de banda sostenido en el kernel. Es relevante ahora porque demuestra que un modelo de 27B puede desplegarse en hardware de gama media sin recurrir a GPTQ/LDLQ con calibracion ni a residuales de bajo rango.
 
-La ficha se basa exclusivamente en la informacion publicada por el autor; no se dispone de model card del modelo base Qwen3.8-27B ni de verificacion independiente de los resultados. El runtime de inferencia WarpBit esta licenciado bajo AGPL-3.0 o licencia comercial, mientras que los pesos heredan la licencia Apache 2.0 del modelo base.
+La model card anuncia ademas WarpInf-F2, un mecanismo de contexto "infinito" con 240K tokens residentes en GPU y 1M-10M+ en NVMe mediante `os.pread`, asi como un bloqueo criptografico de pesos con clave de 384 bytes. Conviene tratar estas cifras con cautela: no hay evaluacion independiente publicada y el repo tiene 135 descargas y 0 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3.8-27B) con cuantizacion nativa WarpBit v0.6 (F2-FastReg 2 bits + SVD-r16) |
-| Parametros totales | 27.000 millones (modelo base); el artefacto cuantizado ocupa 7,45 GiB en VRAM |
+| Arquitectura | Transformer denso (modelo base Qwen/Qwen3.8-27B) con cuantizacion WarpBit v0.6 |
+| Parametros totales | No disponible (el modelo base se describe como "27B dense") |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Hasta 4096 tokens en el ejemplo de despliegue (`--max-model-len 4096`); el maximo del modelo base no se especifica |
-| Tipos de cuantizacion | 2,00 bits nativos (F2-FastReg) con correccion SVD-r16; no compatible con GPTQ/GGUF segun la model card |
-| Idiomas soportados | No disponible |
-| Licencia | Pesos: Apache 2.0 (heredada del base). Runtime WarpBit: AGPL-3.0 o licencia comercial |
-| Formato de pesos | Formato propietario WarpBit (carga mediante `warpbit serve`); no safetensors ni GGUF |
+| Longitud de contexto | No disponible en la model card; se anuncia WarpInf-F2 con 240K tokens en GPU y 1M-10M+ en NVMe |
+| Tipos de cuantizacion | 2,50 bits/peso (2,64 bits/peso efectivos) con 256 estados De Bruijn; `lm_head` en H4-Chirp; `embed_tokens` en RAM fijada zero-copy |
+| Idiomas soportados | Ingles y chino (segun la model card) |
+| Licencia | Apache-2.0 en Hugging Face; la model card enlaza ademas una licencia AGPL 3.0 / comercial de Lishu Technologies |
+| Formato de pesos | No disponible (el repo ocupa 16,4 GB; se menciona ejecucion en vLLM 0.34+) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27.000 millones de parametros del que no se aportan detalles arquitectonicos en la informacion disponible (numero de capas, dimension oculta, atencion, etc.). Sobre el se aplica WarpBit v0.6, un esquema de cuantizacion post-entrenamiento que el autor describe como "100 % nativo": sin datos de calibracion, sin GPTQ, sin Cholesky LDLQ y sin destilacion KL posterior. La compresion combina una representacion de 2,00 bits por peso (F2-FastReg) con una descomposicion SVD de rango 16 en forma cerrada que corrige el error de cuantizacion, y un bloqueo criptografico de 384 bytes (Native64 Key Vault) que impide la carga de pesos con clave incorrecta (coseno ≈ 0,000).
+El modelo base es un transformer denso Qwen/Qwen3.8-27B en BF16 (~54,0 GiB). Sobre el se aplica una compresion weight-only sin entrenamiento ni datos de calibracion: la model card insiste en "zero calibration, zero distillation". La cuantizacion combina una pre-rotacion ortogonal F2-Chirp con un esquema de 256 estados De Bruijn implementado en el kernel `csrc/f2_256s_dualpipe.cu`. Ese kernel usa 32 KB de memoria compartida y reparte el trabajo entre un 62,5% de LSU de SMEM y un 37,5% de ALU INT32 en paralelo, con 4 hilos por grupo de 128 pesos mediante `__shfl_up_sync`.
 
-El runtime incluye kernels CUDA y Triton a nivel de registro, con un kernel GEMV fusionado que aprovecha los 64 KB de memoria compartida por SM (variante v5). El autor reporta compatibilidad con vLLM 0.34.0, PyTorch 2.14.0+cu130 y CUDA 13.0 sobre arquitectura sm_86. No se especifica el volumen de tokens de entrenamiento del modelo base ni si este recibio RLHF o DPO; esos datos corresponden a Qwen y no se incluyen en la informacion proporcionada.
+El autor reporta 13,945 dB de SQNR ponderado (92,7% del limite de Shannon) y 225,8 GB/s de ancho de banda sostenido en los 64 capas sobre una RTX 3060. Adicionalmente se describe un bloqueo criptografico de pesos con una clave nativa de 384 bytes ("384-Byte Native64 Vault"), que segun la model card produce una similitud coseno de ~0,013 con una clave incorrecta. No se detalla en la informacion disponible la composicion del dataset de entrenamiento original del modelo base, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el pipeline `text-generation`.
-- Razonamiento aritmetico de varios pasos: 84 % en GSM8K segun el autor.
-- Generacion de codigo Python: 90 % de pass@1 reportado.
-- Razonamiento de sentido comun y comprension lectora: 100 % en ARC-Easy y 94 % en ARC-Challenge (n=50), 88 % en BoolQ.
-- Capacidades multilingues: no disponibles (los idiomas no se declaran; el benchmark de decodificacion cita "CN" como caso de prueba, lo que sugiere uso en chino, pero no se confirma).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
-- Vision, audio o multimodalidad: no disponible; el flag `--language-model-only` del ejemplo de despliegue sugiere que se usa solo la torre de lenguaje.
+- Generacion de texto conversacional en ingles y chino, con plantilla de chat oficial de Qwen.
+- Razonamiento y respuesta a preguntas de opcion multiple (ARC-Challenge y ARC-Easy reportados al 98%).
+- Razonamiento matematico de varios pasos (GSM8K reportado al 80%).
+- Generacion de codigo Python con verificacion de ejecucion real (pass@1 del 100% en 10 casos).
+- Ejecucion en vLLM 0.34+ con CUDA Graphs.
+- Contexto extendido mediante WarpInf-F2: 240K tokens residentes en GPU y desbordamiento a NVMe con `os.pread` a VRAM constante O(1).
+- No se mencionan tool calling ni function calling en la model card.
+- No se mencionan capacidades de vision ni audio, ni un modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo para prototipado: con 7,45 GiB de peso, el modelo cabe en una RTX 3060 de 12 GB y deja margen para el KV cache a 4096 tokens, lo que permite experimentar con un modelo de 27B en hardware de gama media sin cuantizacion de 4 bits.
-- Generacion de codigo en local: el 90 % de pass@1 en Python reportado y el throughput de 17,60 tok/s en tareas de codigo lo hacen util para autocompletado y generacion de scripts en estaciones de trabajo sin GPU de datacenter.
-- Razonamiento matematico asistido: con 84 % en GSM8K, puede emplearse en tutoria o resolucion de problemas aritmeticos donde no se requiera el modelo completo en precision alta.
-- Procesamiento por lotes en un solo nodo: al reducir la huella a 7,45 GiB, es posible ejecutar varias instancias o servir peticiones concurrentes en una GPU de 24 GB (RTX 4090, A10) con mayor margen de KV cache.
-- Investigacion sobre cuantizacion extrema: sirve como referencia practica para estudiar el impacto de 2 bits en tareas de razonamiento, comparando sus metricas con el modelo base en FP16/BF16.
-- Entornos con requisitos de integridad de pesos: el bloqueo Native64 Key Vault permite verificar que los pesos cargados son los esperados, util en pipelines donde la cadena de custodia del modelo importa.
-- Evaluacion de latencia en edge: 16,13 tok/s en decodificacion B=1 sobre sm_86 permite estimar si el modelo cumple requisitos de tiempo real en asistentes locales.
+- Asistente conversacional en estaciones de trabajo con una sola GPU de consumo: el modelo cabe en 8,14 GiB de VRAM, por lo que una RTX 3060 de 12 GB puede servir turnos multi-turno sin cuantizacion adicional en tiempo de ejecucion.
+- Generacion de codigo en pipelines locales de CI/CD: el autor reporta 10/10 en una suite de tests Python ejecutados, lo que lo hace apto para autocompletado y generacion de funciones en entornos sin acceso a GPU de datacenter.
+- Razonamiento matematico asistido en entornos educativos o de prototipado: con un 80% en GSM8K sobre 25 casos, puede emplearse para resolver problemas aritmeticos de varios pasos con verificacion humana.
+- Analisis de documentos largos con WarpInf-F2: el desbordamiento a NVMe permitiria procesar contextos de mas de 240K tokens en hardware con poca VRAM, util para resumenes de corpus extensos.
+- Despliegue en edge o en portatiles con GPU: el runtime WarpBit y la etiqueta edge-deployment apuntan a escenarios sin conectividad o con requisitos de privacidad, donde el modelo se ejecuta localmente.
+- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden reproducir las metricas de WikiText-2, ARC y GSM8K del autor frente al modelo base en BF16.
+- Prototipado de asistentes bilingues ingles-chino: la model card declara soporte para ambos idiomas, adecuado para demos internas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en una RTX 3060 12 GB (sm_86), CUDA 13.0, PyTorch 2.14.0+cu130, vLLM 0.34.0:
+| Benchmark | Resultado | Protocolo |
+|---|---|---|
+| WikiText-2 Test PPL | 8,1289 | Split oficial `wikitext-2-raw-v1`, 32 x 512 = 16.352 tokens |
+| ARC-Challenge | 98,0% (49/50) | Split de test oficial, n = 50 |
+| ARC-Easy | 98,0% (49/50) | Split de test oficial, n = 50 |
+| BoolQ | 92,0% (46/50) | Split de validacion oficial, n = 50 |
+| GSM8K | 80,0% (20/25) | Split de test principal oficial, n = 25 |
+| Python pass@1 | 100,0% (10/10) | Suite de tests con `exec()` real |
 
-| Benchmark | Resultado |
+| Metrica de sistema | Valor |
 |---|---|
-| WikiText-2 PPL (16.352 tokens) | 9,8460 |
-| ARC-Easy (n=50) | 100,0 % |
-| ARC-Challenge (n=50) | 94,0 % |
-| BoolQ | 88,0 % |
-| GSM8K | 84,0 % |
-| Python pass@1 | 90,0 % |
-| Decodificacion vLLM B=1 (chino) | 16,13 tok/s |
-| Decodificacion vLLM B=1 (codigo) | 17,60 tok/s |
-| Huella de pesos en GPU | 7,45 GiB |
+| Velocidad de decodificacion (B=1) | 20,85-22,42 tok/s |
+| VRAM de pesos | 8,14 GiB |
+| Reduccion frente a BF16 | 6,63x |
+| Ancho de banda sostenido del kernel | 225,8 GB/s |
+| SQNR ponderado | 13,945 dB (92,7% del limite de Shannon) |
+| Tokens KV libres en 12 GB | 5.802 |
 
-No se aportan resultados del modelo base sin cuantizar para calcular la degradacion, ni comparaciones con otros modelos. Las muestras de ARC son de n=50, insuficientes para conclusions robustas.
+Todas las cifras proceden de la model card del autor y no consta evaluacion independiente. Los tamanos de muestra (n = 25 a 50) son muy reducidos, por lo que la incertidumbre estadistica es alta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,45 GiB de pesos; con KV cache a 4096 tokens y overhead del runtime, el autor indica que cabe en 12 GB con `--gpu-memory-utilization 0.95`.
-- GPU recomendadas: RTX 3060 12 GB (verificada por el autor); por huella, deberia caber tambien en RTX 4060 Ti 16 GB, RTX 4070/4080/4090, A10, L4, A100 y H100, aunque no hay verificacion publicada en esas tarjetas.
-- GPU de consumo: si, en cualquier tarjeta con al menos 12 GB de VRAM efectiva.
-- Opciones de despliegue: exclusivamente el runtime WarpBit (`warpbit serve`), que envuelve vLLM 0.34.0. No hay soporte declarado para llama.cpp, Ollama, TGI ni transformers estandar.
-- Latencia y throughput: 16,13 tok/s (texto en chino) y 17,60 tok/s (codigo) en decodificacion B=1 sobre RTX 3060; no se reportan metricas de prefill ni de batching concurrente.
-- Requisitos de software: CUDA 13.0, PyTorch 2.14.0+cu130, compilacion de kernels con `pip install --no-build-isolation -e . && warpbit build`.
+- VRAM estimada para inferencia: 8,14 GiB de pesos en GPU; con 12 GB totales el autor indica 5.802 tokens KV disponibles.
+- GPU verificada: NVIDIA RTX 3060 de 12 GB (360 GB/s teoricos, ~290 GB/s practicos).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por huella de memoria, cualquier GPU con 10-12 GB o mas deberia poder alojar los pesos.
+- Cabe en GPU de consumo: si, verificado en RTX 3060 12 GB.
+- Opciones de despliegue: vLLM 0.34+ con CUDA Graphs; el runtime WarpBit de Lishu Technologies es necesario para el kernel dual-pipeline. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 20,85-22,42 tok/s en decodificacion con B=1 sobre RTX 3060.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de modelos comparables en la informacion proporcionada. Como referencia estructural, el unico punto de comparacion documentado es el propio modelo base Qwen/Qwen3.8-27B en precision completa, del que no se aportan metricas en esta ficha. Cualquier comparacion con otras cuantizaciones de 2 bits (por ejemplo, variantes GGUF Q2_K o IQ2) requeriria datos que no estan disponibles.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Precisión / huella | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-WarpBit-v6 | 27B (2 bits) | 4096 en ejemplo | Apache 2.0 (pesos) + AGPL-3.0 (runtime) | WarpBit | Ver tabla de benchmarks |
-| Qwen/Qwen3.8-27B (base) | 27B | No disponible | Apache 2.0 | Safetensors | No disponible |
-| Otras cuantizaciones de 2 bits | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen/Qwen3.8-27B (base) | ~27B denso | No disponible | BF16, ~54,0 GiB | No disponible | Hugging Face |
+| Jugan1996/Qwen3.8-27B-WarpBit-v6 | ~27B denso | 240K en GPU (segun autor) | 2,50 b/w, 8,14 GiB | Apache-2.0 / AGPL 3.0 comercial | Hugging Face, ModelScope |
+| Alternativas de cuantizacion de 27B (GPTQ, AWQ, GGUF Q4) | ~27B denso | Depende del modelo base | 4-5 b/w tipico | Depende del modelo base | No disponible en la informacion proporcionada |
+
+No se dispone de datos de benchmarks de terceros para comparar directamente con otras cuantizaciones del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,00 bits es extremadamente agresiva; aunque el autor reporta metricas altas, no hay evaluacion independiente ni comparacion con el modelo base que permita medir la degradacion real.
-- Las muestras de ARC (n=50) son demasiado pequenas para extraer conclusiones estadisticamente solidas.
-- El modelo solo es cargable con el runtime WarpBit, licenciado bajo AGPL-3.0; su uso en productos propietarios requiere licencia comercial de Lishu-Technologies. Los pesos por si solos no son utilizables con vLLM, transformers, llama.cpp u Ollama estandar.
-- Riesgo de alucinacion: inherente al modelo base y potencialmente amplificado por la cuantizacion; no se aportan evaluaciones de fidelidad factual ni de calibracion.
-- Idiomas soportados no declarados; el unico indicio es el uso de chino en el benchmark de decodificacion, sin confirmacion oficial.
-- No se documentan sesgos conocidos, comportamiento en tool calling, modo thinking ni capacidades multimodales; no deben asumirse.
-- La fecha de creacion del repositorio (2026-12-13) y el modelo base Qwen3.8-27B no se pueden verificar de forma independiente con la informacion disponible; conviene contrastar antes de usarlo en produccion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El contexto maximo practico en el ejemplo de despliegue es de 4096 tokens; no se especifica el limite del modelo base ni el impacto de la cuantizacion en contextos largos.
+- Las metricas publicadas provienen unicamente del autor, con muestras muy pequenas (n = 25 a 50) y sin evaluacion independiente; el repo tiene 135 descargas y 0 likes.
+- La model card declara licencia Apache-2.0 en los metadatos de Hugging Face, pero el badge y los enlaces apuntan a AGPL 3.0 / comercial de Lishu Technologies; hay que verificar la licencia aplicable antes de uso comercial.
+- El modelo depende del runtime WarpBit y de su kernel CUDA especifico; no es un checkpoint estandar cargable en llama.cpp, Ollama o TGI segun la informacion disponible.
+- El bloqueo criptografico de pesos con clave de 384 bytes implica una dependencia adicional de gestion de claves en produccion.
+- Riesgo de alucinacion no evaluado en la informacion proporcionada; los benchmarks disponibles son de opcion multiple, matematicas y codigo, no de fidelidad factual.
+- Soporte de idiomas limitado a ingles y chino segun la model card; el rendimiento en castellano no esta medido.
+- Las afirmaciones de contexto "infinito" (240K en GPU, 1M-10M+ en NVMe) no tienen verificacion publicada y dependen de `os.pread`, lo que puede introducir latencia variable.
+- No se documentan sesgos conocidos ni resultados de evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jugan1996/Qwen3.8-27B-WarpBit-v6
-- Repositorio del runtime WarpBit: https://github.com/Lishu-Technologies/WarpBit
-- Mirror en ModelScope: https://modelscope.cn/models/jugan96/Qwen3.8-27B-WarpBit-v6
+- Modelo en Hugging Face: https://huggingface.co/Jugan1996/Qwen3.8-27B-WarpBit-v6
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Contacto comercial del autor del runtime: founder@lishudijun.com
+- Repositorio WarpBit en GitHub: https://github.com/Lishu-Technologies/WarpBit
+- Documentacion de arquitectura v6: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/ARCHITECTURE_V6.md
+- Licencia comercial: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Mirror en ModelScope: https://modelscope.cn/models/jugan96/Qwen3.8-27B-WarpBit-v6

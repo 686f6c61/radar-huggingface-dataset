@@ -2,121 +2,118 @@
 
 ## Resumen
 
-Deem-4B-GGUF es la distribucion cuantizada en formato GGUF de Deem-4B, un modelo de lenguaje pequeno (4.205.751.296 parametros) desarrollado por Eschatia Labs, un laboratorio independiente sin animo de lucro, y publicado por el usuario mertkayacs. A diferencia de los modelos generativos convencionales, Deem-4B esta disenado especificamente como modelo de decision: recibe un estado estructurado (JSON) con una pregunta de opcion multiple y devuelve probabilidades calibradas sobre cada opcion, lo que lo hace adecuado para tareas de clasificacion, enrutado y triaje sobre CPU.
+Deem-4B-GGUF es la version cuantizada en formato GGUF de Deem-4B, un modelo de lenguaje pequeno (4.205.751.296 parametros) desarrollado por Eschatia Labs, un laboratorio de investigacion open source independiente y sin animo de lucro. El modelo esta disenado especificamente para tareas de clasificacion de texto y toma de decisiones ("decision model") en ingles, con soporte adicional para turco y aleman, y esta pensado para ejecutarse en CPU en entornos locales.
 
-El modelo resuelve el problema de tomar decisiones discretas y auditables en local, sin depender de APIs en la nube. Su caso de uso principal es el enrutado de tickets de soporte (facturacion, soporte tecnico, ventas, cuenta), pero el mismo esquema de pregunta con criterios se aplica a etiquetado y triaje. La version GGUF anade la ventaja de ejecucion en llama.cpp, Ollama y LM Studio, con un pico de RAM de 3,04 GB en Q4_K_M con contexto de 4k, lo que permite desplegarlo en hardware de consumo.
+A diferencia de los LLM generativos al uso, Deem-4B se utiliza como motor de decision: recibe un estado y un conjunto de opciones etiquetadas, y selecciona la siguiente accion en una sola pasada, devolviendo probabilidades calibradas por opcion. Es la pieza central de JevAlt, un framework open source para modelos de decision pequenos, y puede servir como modelo de decision en localdive, una alternativa local a OpenAI Skydive.
 
-La relevancia actual reside en su enfoque: un modelo de 4B con calibracion explicita (`calibration.json`) y una API dedicada (`/v1/systemone`) que expone probabilidades de decision en lugar de texto generado. Frente a la generacion libre, esto reduce el riesgo de alucinacion en tareas de clasificacion y facilita umbrales de abandono (abstain). La licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
+La relevancia actual del modelo radica en su enfoque: demuestra que un modelo de 4B puede lograr un 94,7% de precision en decisiones retenidas de su pipeline de entrenamiento (frente al 84,7% de Kev-4B) ejecutandose en CPU con solo 3,04 GB de RAM pico en cuantizacion Q4_K_M y contexto de 4k. La licencia Apache 2.0 y su disponibilidad en multiples formatos y plataformas (Ollama, LM Studio, Docker Hub, ModelScope, Kaggle) facilitan su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla variante en la informacion disponible) |
+| Arquitectura | Transformer (no se especifica variante concreta; modelo base mertkayacs/Deem-4B) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | 4k (valor de referencia usado en las mediciones de RAM) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4k (contexto de referencia usado en las mediciones de RAM) |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (con imatrix) |
 | Idiomas soportados | en, tr, de |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que el modelo base es un transformer de 4B parametros. El modelo se ha entrenado con el pipeline JevAlt, orientado a modelos de decision pequenos para ingles, turco y aleman, y utiliza el dataset `mertkayacs/jevalt-data` (tambien publicado como `eschatialabs/jevalt-data`). El entrenamiento esta disenado para producir distribuciones de probabilidad calibradas sobre opciones discretas, no texto libre.
+Deem-4B es un modelo de lenguaje de 4.205.751.296 parametros construido sobre una arquitectura transformer, cuantizado a GGUF con tecnicas de imatrix para su ejecucion en llama.cpp. El modelo base es mertkayacs/Deem-4B, y la cuantizacion ha sido realizada por mertkayacs. El pipeline declarado es text-classification, y el modelo se presenta como un "decision model" con capacidades de calibracion.
 
-La innovacion tecnica destacable es el sistema de calibracion: el servidor JevAlt lee las probabilidades del siguiente token a traves de llama-cpp-python y aplica `calibration.json` para transformar esas probabilidades en decisiones calibradas. La model card advierte explicitamente que la calibracion debe reajustarse con datos propios antes de fijar umbrales. El modelo soporta un modo de razonamiento opcional (`reasoning: "off"` en el ejemplo) y un flag `abstain` para permitir que el modelo decline decidir.
+El entrenamiento se realizo sobre el dataset mertkayacs/jevalt-data (tambien referenciado como eschatialabs/jevalt-data). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el uso de probabilidades de decision calibradas: el servidor JevAlt lee las probabilidades del siguiente token a traves de llama-cpp-python y aplica un fichero calibration.json para producir decisiones calibradas. El modelo esta disenado para seleccionar una opcion entre una lista etiquetada en una sola pasada, en lugar de generar texto libre.
 
 ## Capacidades
 
-- Clasificacion de texto y toma de decisiones sobre opciones discretas con criterios definidos por el usuario.
-- Enrutado y triaje: asignacion de tickets o casos a equipos o categorias (facturacion, soporte tecnico, ventas, cuenta).
-- Etiquetado multietiqueta mediante preguntas de eleccion con puntuaciones por opcion.
-- Salida de probabilidades calibradas por opcion (por ejemplo, 0,947664 para Billing en el ejemplo de la model card).
-- Modo de razonamiento opcional y flag de abandono (`abstain`).
-- Soporte multilingue limitado a ingles, turco y aleman.
-- Compatibilidad con llama.cpp, Ollama, LM Studio, Docker Hub y ModelScope.
-- API compatible con el servidor JevAlt (`/v1/systemone`) para decisiones calibradas.
-- No se documentan capacidades de generacion libre, codigo, matematicas, vision, audio ni tool calling.
+- Clasificacion de texto y toma de decisiones: selecciona la opcion mas probable entre un conjunto de opciones etiquetadas con criterios definidos, devolviendo puntuaciones de probabilidad calibradas.
+- Razonamiento de un solo paso: el modelo elige la siguiente accion en una sola pasada (modo "systemone"), con soporte para un parametro de razonamiento configurable ("reasoning": "off" en el ejemplo de la model card).
+- Soporte de abstenimiento: incluye un parametro "abstain" que permite al modelo no seleccionar ninguna opcion cuando ninguna es adecuada.
+- Capacidades multilingues: entrenado y evaluado para ingles, turco y aleman (variantes especificas: Deem-4B para ingles, Karar-4B para turco, Wahler-4B para aleman).
+- Integracion con tool calling a nivel de framework: el modelo se integra en localdive, donde recibe una lista corta de acciones etiquetadas y elige la siguiente, lo que equivale a un mecanismo de seleccion de acciones para agentes.
+- Ejecucion en CPU: disenado para inferencia local en CPU sin GPU, con huella de memoria reducida.
+- Compatibilidad con endpoints: etiquetado como endpoints_compatible en el Hub.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de criterios por equipo y devuelve la opcion mas probable con su probabilidad; es adecuado porque la decision es discreta, calibrada y auditable.
-- Triaje de incidencias en produccion: clasificar alertas en categorias (bug, outage, consulta de cuenta) antes de escalar a un humano, con umbral de abandono si la probabilidad maxima es baja.
-- Etiquetado de datos para entrenamiento: usar el modelo como anotador automatico en ingles, turco o aleman, revisando manualmente los casos con baja confianza.
-- Moderacion de contenido por categorias: definir criterios de politica y obtener una distribucion de probabilidad sobre las categorias permitidas.
-- Clasificacion de correos entrantes: separar consultas de facturacion, ventas y soporte en un buzon compartido, ejecutando el modelo en CPU local.
-- Despliegue en dispositivo: integracion en aplicaciones de escritorio o entornos sin GPU mediante Q4_K_M (2,71 GB de archivo, 3,04 GB de RAM pico a 4k de contexto).
-- Filtrado previo en pipelines RAG: decidir si una consulta requiere recuperacion documental o puede responderse directamente, usando el flag `abstain`.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de equipos etiquetados (Billing, Technical support, Sales, Account) con sus criterios, y devuelve la opcion mas probable con puntuaciones calibradas. El ejemplo de la model card muestra una decision de facturacion con 0,947664 de confianza, lo que permite automatizar el triaje con umbrales ajustables.
+- Clasificacion y etiquetado de documentos en local: al ejecutarse en CPU con 3,04 GB de RAM pico (Q4_K_M), es adecuado para pipelines de etiquetado por lotes en entornos sin GPU, como servidores pequenos o estaciones de trabajo.
+- Toma de decisiones en agentes locales: integrado en localdive, el modelo elige la siguiente accion de una lista etiquetada en cada paso, lo que permite construir agentes que operan completamente en local sin depender de APIs externas.
+- Moderacion y triaje de contenido: con su capacidad de clasificacion multietiqueta y abstenimiento, puede usarse para categorizar contenido y derivar casos ambiguos a revision humana cuando la confianza es baja.
+- Sistemas de atencion al cliente automatizada: el modelo puede gestionar la clasificacion de conversaciones multi-turno en ingles, turco o aleman, derivando cada consulta al departamento adecuado con probabilidades calibradas que permiten fijar umbrales de escalado.
+- Clasificacion de intenciones en asistentes de voz o chat: al ser un modelo de 4B ejecutable en CPU, puede desplegarse en dispositivos con recursos limitados para detectar la intencion del usuario entre un conjunto predefinido de acciones.
+- Control de calidad en pipelines de datos: el modelo puede usarse para validar o etiquetar registros en procesos ETL, seleccionando categorias predefinidas con calibracion que puede reajustarse sobre datos propios.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son comprobaciones de cuantizacion y una comparacion de precision completa, no benchmarks estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Los datos disponibles en la model card son los siguientes:
 
 | Metrica | Valor |
 |---|---|
-| Precision de Deem-4B a precision completa (decisiones en ingles retenidas) | 94,7% |
-| Precision de Kev-4B (comparacion) | 84,7% |
-| Acuerdo de opcion seleccionada Q4_K_M vs precision completa | 95,2% |
-| Acuerdo de opcion seleccionada Q5_K_M vs precision completa | 100,0% |
-| Acuerdo de opcion seleccionada Q8_0 vs precision completa | 100,0% |
+| Precision en decisiones retenidas (Deem-4B full-precision) | 94,7% |
+| Precision en decisiones retenidas (Kev-4B) | 84,7% |
+| Acuerdo de opcion seleccionada Q4_K_M vs full-precision | 95,2% (62 decisiones de validacion) |
+| Acuerdo de opcion seleccionada Q5_K_M vs full-precision | 100,0% (62 decisiones de validacion) |
+| Acuerdo de opcion seleccionada Q8_0 vs full-precision | 100,0% (62 decisiones de validacion) |
 | Brecha maxima de probabilidad Q4_K_M | 0,1463 |
 | Brecha maxima de probabilidad Q5_K_M | 0,1397 |
 | Brecha maxima de probabilidad Q8_0 | 0,0236 |
-| Muestra de validacion por cuantizacion | 62 decisiones |
+| Segundos por peticion Q4_K_M | 7,33 |
+| Segundos por peticion Q5_K_M | 12,89 |
+| Segundos por peticion Q8_0 | 8,36 |
 
-| Archivo | Tamano | Segundos por peticion | RAM pico |
-|---|---|---|---|
-| Q4_K_M | 2,71 GB | 7,33 | 3,04 GB |
-| Q5_K_M | 3,08 GB | 12,89 | 3,39 GB |
-| Q8_0 | 4,48 GB | 8,36 | 4,77 GB |
-
-Las mediciones de RAM se realizaron en una maquina HF de 8 vCPU, 4 hilos, contexto de 4k, sin mmap y con repacking activado.
+Nota: el acuerdo de opcion seleccionada es una comprobacion de cuantizacion, no una puntuacion de benchmark. Las mediciones de RAM y velocidad se realizaron en una maquina HF de 8 vCPU, 4 hilos, contexto de 4k, sin mmap y con repacking activado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 3,04 GB pico en Q4_K_M, 3,39 GB en Q5_K_M y 4,77 GB en Q8_0, con contexto de 4k.
-- GPU recomendadas: no se especifican; el modelo esta pensado para CPU. Cualquier GPU consumer con al menos 4 GB de VRAM podria alojar las cuantizaciones, pero no hay datos de rendimiento en GPU.
-- Cabe en GPU de consumo: si, en cualquier GPU con 4-5 GB de VRAM libres (por ejemplo, GTX 1650, RTX 3050, RTX 4060), aunque la model card no documenta pruebas en GPU.
-- Opciones de despliegue: llama.cpp, Ollama (`ollama run mertkayacs/deem-4b`), LM Studio, Docker Hub, ModelScope, servidor JevAlt (`jevalt serve`).
-- Latencia: 7,33 s por peticion en Q4_K_M, 12,89 s en Q5_K_M y 8,36 s en Q8_0, medidos en una maquina de 8 vCPU con 4 hilos. El throughput no se documenta.
+- VRAM/RAM estimada para inferencia (Q4_K_M): 3,04 GB de RAM pico con contexto de 4k; el fichero Q4_K_M ocupa 2,71 GB.
+- VRAM/RAM estimada para inferencia (Q5_K_M): 3,39 GB de RAM pico; fichero de 3,08 GB.
+- VRAM/RAM estimada para inferencia (Q8_0): 4,77 GB de RAM pico; fichero de 4,48 GB.
+- GPU recomendadas: no se especifican; el modelo esta disenado para ejecucion en CPU. Cualquier GPU consumer con al menos 4 GB de VRAM puede alojar las cuantizaciones Q4_K_M y Q5_K_M, y con 5 GB la Q8_0.
+- Cabe en consumer GPU: si, en tarjetas con 4 GB o mas de VRAM (Q4_K_M, Q5_K_M) o 5 GB o mas (Q8_0). Tambien cabe en CPU sin GPU.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run mertkayacs/deem-4b`), LM Studio, Docker Hub (`mertkayacs/deem-4b`), servidor JevAlt (`jevalt serve --model mertkayacs/Deem-4B-GGUF --file Deem-4B-Q4_K_M.gguf`), ModelScope y Kaggle.
+- Latencia y throughput estimados: 7,33 s por peticion con Q4_K_M, 12,89 s con Q5_K_M y 8,36 s con Q8_0, medidos en 8 vCPU con 4 hilos y contexto de 4k.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada solo menciona Kev-4B como comparacion directa de precision (84,7% frente a 94,7% de Deem-4B a precision completa). No se dispone de datos de parametros, contexto, licencia ni disponibilidad de Kev-4B, ni de otras alternativas comparables.
-
-| Modelo | Parametros | Contexto | Precision (decisiones en ingles) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Deem-4B | 4,2B | 4k | 94,7% | Apache-2.0 | Hugging Face, Ollama, LM Studio |
-| Kev-4B | no disponible | no disponible | 84,7% | no disponible | no disponible |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Deem-4B-GGUF | 4.205.751.296 | 4k | 94,7% precision en decisiones retenidas (full-precision) | Apache-2.0 | GGUF, Ollama, LM Studio, Docker Hub, ModelScope, Kaggle |
+| Kev-4B | no disponible | no disponible | 84,7% precision en decisiones retenidas | no disponible | no disponible |
+| Karar-4B | no disponible | no disponible | no disponible | no disponible | variante para turco del mismo proyecto |
+| Wahler-4B | no disponible | no disponible | no disponible | no disponible | variante para aleman del mismo proyecto |
+
+Los modelos comparables identificados en la informacion disponible son Kev-4B (mencionado como referencia de precision en la model card) y las variantes linguisticas del mismo proyecto (Karar-4B para turco y Wahler-4B para aleman). No se dispone de datos de parametros, contexto ni licencia de estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calibracion debe reajustarse con datos propios antes de fijar umbrales; los valores por defecto pueden no transferirse a otros dominios.
-- Casos de fallo documentados: instrucciones plantadas (prompt injection), texto largo irrelevante y aritmetica de fechas.
-- La autorizacion debe mantenerse fuera del modelo; no debe usarse como unico mecanismo de control de acceso.
-- El soporte de idiomas se limita a ingles, turco y aleman; no se garantiza calidad en castellano.
-- El modelo esta disenado para clasificacion y decision, no para generacion libre; los endpoints de chat de llama.cpp, Ollama y LM Studio devuelven texto generado sin calibracion.
-- El acuerdo de cuantizacion se midio sobre solo 62 decisiones de validacion, una muestra pequena; la model card advierte que mas precision no garantiza mayor acuerdo en esa muestra.
-- Riesgo de alucinacion en tareas fuera del esquema de decision disenado; no se documentan sesgos especificos.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda conservar los avisos de atribucion.
+- Sesgos conocidos: no se han documentado sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: el modelo esta orientado a clasificacion y seleccion de opciones, no a generacion libre; no obstante, la model card advierte de casos de fallo concretos: instrucciones plantadas ("planted instructions"), texto largo irrelevante y aritmetica de fechas.
+- Limitaciones de contexto o idioma: el contexto de referencia es de 4k; el modelo esta disenado para ingles (Deem-4B), turco (Karar-4B) y aleman (Wahler-4B), y no se garantiza su rendimiento en otros idiomas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y distribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Calibracion: la model card recomienda reajustar la calibracion sobre datos propios antes de fijar umbrales de decision.
+- Cuantizacion: el acuerdo de opcion seleccionada se midio sobre una muestra pequena (62 decisiones de validacion por cuantizacion); mas precision no garantiza mayor acuerdo en muestras pequenas.
+- Endpoints de chat: llama.cpp, Ollama y LM Studio devuelven texto generado; para la API Jev y decisiones calibradas es necesario usar el servidor JevAlt.
+- Uso previsto: la model card indica usarlo para routing, tagging y triage en ingles; no esta pensado como modelo generativo generalista.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/eschatialabs/Deem-4B-GGUF
-- Modelo base a precision completa: https://huggingface.co/eschatialabs/Deem-4B
+- Hugging Face (full-precision): https://huggingface.co/eschatialabs/Deem-4B
+- Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
+- Repositorio GitHub localdive: https://github.com/EschatiaLabs/localdive
+- Pagina del proyecto: https://jevalt.mertkayacs.com/models/deem-4b/
+- Sitio de localdive: https://localdive.mertkayacs.com
 - Dataset de entrenamiento: https://huggingface.co/datasets/eschatialabs/jevalt-data
 - Resultados de benchmark: https://huggingface.co/datasets/eschatialabs/jevalt-bench
 - Pagina de benchmarks: https://eschatialabs.com/benchmarks/jevalt-bench/
-- Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
-- Pagina del proyecto: https://jevalt.mertkayacs.com/models/deem-4b/
 - Ollama: https://ollama.com/mertkayacs/deem-4b
 - LM Studio: https://lmstudio.ai/mertkayaai/deem-4b
 - Docker Hub: https://hub.docker.com/r/mertkayacs/deem-4b
 - ModelScope: https://www.modelscope.ai/models/mertkayaai/Deem-4B-GGUF
 - Kaggle: https://www.kaggle.com/models/mertilovski/jevalt
-- Demo Emberwick: https://emberwick.mertkayacs.com
-- Eschatia Labs: https://eschatialabs.com
-- Sitio del autor: https://mertkayacs.com
+- Play Emberwick: https://emberwick.mertkayacs.com
 - Informe de exportacion: https://huggingface.co/eschatialabs/Deem-4B-GGUF/blob/main/export-report.json

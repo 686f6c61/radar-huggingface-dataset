@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Hy-MT2-1.8B es un modelo de traducción automática multilingüe desarrollado por Tencent, distribuido en este repositorio por la comunidad `litert-community` en formato LiteRT-LM (`.litertlm`) para inferencia en dispositivo. El modelo base es `tencent/Hy-MT2-1.8B`, un transformer denso de 2.040 millones de parámetros con arquitectura `hunyuan_v1_dense` que cubre 33 idiomas y está afinado específicamente para seguir instrucciones de traducción, no para mantener conversaciones generales.
+Hy-MT2-1.8B es un modelo de traduccion multilingue desarrollado por Tencent, disenado especificamente para seguir instrucciones de traduccion y no como modelo conversacional generico. Esta ficha corresponde a la conversion realizada por la comunidad litert-community al formato LiteRT-LM (`.litertlm`), pensada para inferencia en dispositivo (on-device) y entornos edge mediante el runtime LiteRT-LM de Google. El modelo cubre 33 idiomas y esta construido sobre una pila densa `hunyuan_v1_dense` de 2.04B parametros con 32 capas, hidden size 2048, atencion con 16 cabezas de consulta y 4 de KV (GQA) con QK-norm, head_dim 128 y vocabulario de 120,818 tokens con embeddings atados.
 
-La relevancia de esta ficha concreta reside en el formato: la conversión a LiteRT-LM permite ejecutar el modelo en GPUs y CPUs de dispositivos móviles y equipos de sobremesa sin infraestructura de servidor, con cuantización int8 dinámica en tiempo de exportación. El bundle ocupa 1,83 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su integración en aplicaciones de traducción local con requisitos de privacidad.
-
-El repositorio incluye mediciones de rendimiento en hardware real (Galaxy S26 y Mac Studio M4 Max) y verificaciones de correctitud frente a la referencia en PyTorch bf16, lo que permite evaluar el compromiso entre velocidad y fidelidad de la cuantización antes de desplegarlo.
+Su relevancia actual radica en que ofrece traduccion de calidad en un tamano que cabe en moviles y equipos de escritorio: la version cuantizada int8 ocupa 1.83 GB y se ejecuta en un Galaxy S26 a 27.4 tok/s en GPU y 14.4 tok/s en CPU, y en un Mac Studio M4 Max a 150.7 tok/s. La licencia Apache 2.0 y la disponibilidad de un demo web con WebGPU lo hacen accesible para prototipado rapido y despliegue en produccion sin dependencia de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (`hunyuan_v1_dense`), 32 capas, hidden 2048, GQA 16 query / 4 KV heads, QK-norm, head_dim 128, embeddings atados |
-| Parametros totales | 2.040 millones (2.04B) |
+| Arquitectura | Transformer denso (`hunyuan_v1_dense`), 32 capas, hidden 2048, GQA 16Q/4KV con QK-norm, head_dim 128 |
+| Parametros totales | 2.04B |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el bundle incluye firmas de prefill de 16 y 128 tokens) |
-| Tipos de cuantizacion | int8 dinamica en tiempo de exportacion (lineales y embedding); el bundle distribuido es `Hy-MT2-1.8B_int8.litertlm` |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 dinamico en tiempo de exportacion (linears + embedding) |
 | Idiomas soportados | 33: zh, en, fr, pt, es, ja, tr, ru, ar, ko, th, it, de, vi, ms, id, tl, hi, pl, cs, nl, km, my, fa, gu, ur, te, mr, he, bn, ta, uk, bo, kk, mn, ug |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base original en formato Hugging Face (safetensors) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en safetensors (tencent/Hy-MT2-1.8B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Hunyuan, con 32 capas, dimensión oculta de 2048, atención con grouped-query attention (16 cabezas de query y 4 de clave/valor), normalización QK, `head_dim` de 128, vocabulario de 120.818 tokens y embeddings atados. Esta configuración es la habitual en modelos de traducción de tamaño medio, donde el equilibrio entre capacidad multilingüe y latencia en dispositivo es crítico.
+El modelo es un transformer denso de la familia `hunyuan_v1_dense` con 32 capas, dimension oculta de 2048, atencion con 16 cabezas de consulta y 4 de clave/valor (GQA), normalizacion QK, head_dim de 128 y vocabulario de 120,818 tokens con embeddings atados, sumando 2.04B parametros. Esta afinado especificamente para tareas de traduccion: sigue instrucciones de traduccion en lugar de mantener conversaciones abiertas, lo que se refleja en su plantilla de chat y en el comportamiento medido (por ejemplo, falla en preguntas de sentido comun como el opuesto de "hot" o rimas, pero acierta en aritmetica, datos factuales y traduccion).
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El modelo está descrito como "fast-thinking" y afinado para seguir instrucciones de traducción en lugar de mantener diálogo libre, lo que sugiere un ajuste supervisado orientado a tareas de traducción. La innovación técnica destacable de este repositorio es la conversión a LiteRT-LM con reescritura del grafo GPU: las dos escrituras de caché KV `DYNAMIC_UPDATE_SLICE` por capa se consolidan en un único `STABLEHLO_COMPOSITE odml.cache_update`, y los productos de atención `BATCH_MATMUL(adjY)` pasan a `odml.runtime_bmm`, lo que mejoró el decode de 103,5 a 150,7 tok/s en el Mac Studio M4 Max.
+La conversion a LiteRT-LM aplica cuantizacion int8 dinamica en tiempo de exportacion sobre linears y embedding, generando un unico archivo `Hy-MT2-1.8B_int8.litertlm` de 1.83 GB (1,827,026,224 bytes). La version del 2026-10-06 incorpora una reescritura del grafo GPU: las dos escrituras `DYNAMIC_UPDATE_SLICE` de KV-cache por capa se fusionan en una `STABLEHLO_COMPOSITE` `odml.cache_update`, los productos de atencion `BATCH_MATMUL(adjY)` pasan a `odml.runtime_bmm`, se anade una entrada de firma `param_tensor` INT32[1,1,1,7] y una firma `prefill_16` que comparte buffers de pesos con `prefill_128`. Ademas, el bundle elimina el token de inicio duplicado que el runtime anadia junto al BOS de la plantilla, alineando el flujo de tokens en dispositivo con el de entrenamiento. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Traducción multilingüe entre 33 idiomas, incluyendo pares poco frecuentes como bo (tibetano), ug (uigur), mn (mongol), kk (kazajo) y km (jemer).
-- Seguimiento de instrucciones de traducción: el modelo espera la instrucción y el texto en un único mensaje, con formato definido por la plantilla de chat.
-- Generación de texto condicionada a la tarea de traducción; no es un modelo conversacional.
-- Ejecución en dispositivo mediante LiteRT-LM con delegación completa de operaciones a GPU (1518 operaciones delegadas en Galaxy S26 y Mac Studio M4 Max).
-- Soporte de WebGPU para ejecución en navegador a través de la demo web de LiteRT-LM.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la información disponible.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Traduccion multilingue entre 33 idiomas, incluyendo pares poco frecuentes como tibetano (bo), kazajo (kk), mongol (mn) y uigur (ug).
+- Seguimiento de instrucciones de traduccion (tono, estilo, idioma destino) en lugar de conversacion abierta.
+- Razonamiento basico y aritmetica: en la comprobacion de 8 preguntas acierta items aritmeticos y factuales.
+- Generacion de texto en el idioma destino con decodificacion greedy reproducible.
+- Ejecucion on-device en GPU y CPU mediante LiteRT-LM, con todas las operaciones delegadas (1518 ops en GPU).
+- Soporte de plantilla de chat compatible con la forma de content-parts 0.18 (forma string sin cambios).
+- No dispone de tool calling, modo thinking, vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Traducción local en aplicaciones móviles: el bundle int8 de 1,83 GB cabe en el almacenamiento de un smartphone moderno y se ejecuta a 27,4 tok/s de decode en GPU de Galaxy S26, lo que permite traducir párrafos completos sin conexión y sin enviar texto a servidores externos.
-- Traducción de documentos con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo, el texto no abandona el equipo, lo que encaja en entornos sanitarios, legales o corporativos con restricciones de tratamiento de datos.
-- Traducción en navegador mediante WebGPU: la demo oficial carga el modelo en el navegador y permite integrar traducción en aplicaciones web sin backend, útil para herramientas de productividad o extensiones.
-- Localización de contenido en pipelines de publicación: el modelo puede traducir cadenas de interfaz, descripciones de producto o artículos entre los 33 idiomas soportados, con la salvedad de iniciar una sesión nueva por cada texto.
-- Traducción en dispositivos de bajo consumo: las mediciones en Raspberry Pi 5 (sobre el bundle anterior) y en CPU de Galaxy S26 (14,4 tok/s de decode) indican viabilidad en hardware embebido para traducción de mensajes cortos.
-- Traducción de correspondencia multilingüe en aplicaciones de mensajería: la latencia de TTFT de 1,80 s en GPU móvil permite respuestas interactivas en conversaciones de chat traducidas.
-- Investigación en eficiencia de inferencia: el repositorio documenta comparativas byte a byte entre versiones del grafo y recetas de exportación, lo que lo convierte en un caso de estudio para evaluar cuantización int8 y reescritura de grafos en LiteRT-LM.
+- Traduccion en tiempo real en movil sin conexion: el modelo cabe en un telefono (1.83 GB) y corre a 27.4 tok/s en GPU de Galaxy S26, adecuado para subtitular o traducir mensajes localmente sin enviar datos a la nube.
+- Traduccion de documentos en el navegador: el demo web con WebGPU carga el `.litertlm` y permite traducir texto directamente en el cliente, util para herramientas de privacidad donde el contenido no debe salir del dispositivo.
+- Localizacion de interfaces y contenido de producto: con 33 idiomas y licencia Apache 2.0, se puede integrar en pipelines de localizacion para generar borradores de traduccion de cadenas de UI, descripciones y documentacion.
+- Traduccion de soporte al cliente en edge: en un Mac Studio M4 Max el modelo alcanza 150.7 tok/s con TTFT de 116 ms, suficiente para traducir tickets y conversaciones en tiempo real en un servidor local.
+- Traduccion de contenidos para comunidades linguisticas de bajos recursos: el soporte de bo, kk, mn, ug, km, my, gu, ur, te y mr lo hace util para proyectos de preservacion y accesibilidad linguistica.
+- Prototipado rapido de funciones de traduccion: el demo web y la disponibilidad en LiteRT-LM permiten evaluar calidad de traduccion antes de comprometerse con un despliegue en produccion.
+- Traduccion por lotes en Raspberry Pi 5: el modelo se ha medido en Raspberry Pi 5 (datos de rendimiento en la model card), adecuado para dispositivos de bajo consumo en tareas de traduccion offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, BLEU, COMET) en la información disponible. Los datos publicados son mediciones de rendimiento de inferencia y verificaciones de correctitud:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BLEU/COMET) en la informacion disponible. La model card reporta mediciones de rendimiento en dispositivo y una comprobacion de correccion:
 
-| Medicion | Galaxy S26 GPU | Galaxy S26 CPU | Mac Studio M4 Max GPU |
-|---|---|---|---|
-| Decode | 27,4 tok/s | 14,4 tok/s | 150,7 tok/s |
-| Prefill | 579 tok/s | 237 tok/s | 2332 tok/s |
-| TTFT | 1,80 s | 4,43 s | 116 ms |
-| Operaciones delegadas | 1518/1518 | No disponible | 1518/1518 |
-
-| Verificacion de correctitud | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Sanity check de 8 preguntas (CPU y GPU) | 6/8 en ambos backends, con los mismos dos fallos |
-| Traduccion greedy frente a referencia HF bf16 | Identica byte a byte en 1 de 3 entradas; las otras dos, alternativas fluidas propias del int8 |
-| Plantilla de chat frente al repositorio original | 654/654 bytes identicos |
-| Comparativa de grafos (Mac GPU, 8 preguntas) | 6/8 respuestas correctas en version anterior y nueva |
+| Sanity check 8 preguntas (CPU y GPU) | 6/8, mismos dos fallos en ambos backends |
+| Traduccion greedy A/B vs referencia HF (bf16) | Identico byte a byte en 1 de 3 entradas; las otras dos son alternativas fluidas propias de int8 vs bf16 |
+| Duplicado de token BOS | Eliminado; el flujo en dispositivo coincide con el de entrenamiento |
+
+Rendimiento medido en dispositivo (2026-10-05, archivo previo salvo indicacion):
+
+| Dispositivo | Backend | Decode (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|---|
+| Galaxy S26 | GPU | 27.4 | 579 | 1.80 s |
+| Galaxy S26 | CPU | 14.4 | 237 | 4.43 s |
+| Mac Studio M4 Max | GPU | 150.7 | 2332 | 116 ms |
+
+En el Mac Studio M4 Max con el archivo nuevo (2026-10-06), prefill de 256 tokens: 2332 tok/s; decode de 256 tokens: 150.7 tok/s; TTFT con prefill de 16 tokens: 0.031 s (frente a 0.076 s del archivo anterior). En GPU todas las operaciones (1518) estan delegadas.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el bundle int8 ocupa 1,83 GB (1.827.026.224 bytes), por lo que requiere al menos ~2 GB de memoria para los pesos, más el espacio de activaciones y caché KV.
-- GPU recomendadas: Mac Studio M4 Max (GPU, 150,7 tok/s de decode), GPU de Galaxy S26 (27,4 tok/s); no se especifican modelos de GPU de escritorio NVIDIA en la información disponible.
-- Compatibilidad con GPU de consumo: el modelo cabe en cualquier GPU con 4 GB o más de memoria; las mediciones publicadas se limitan a hardware Apple y móvil.
-- Despliegue: runtime LiteRT-LM (versión 0.17.1 en Mac, prebuilt-adac974b en Galaxy S26), con soporte de GPU, CPU y WebGPU en navegador.
-- Latencia: TTFT de 116 ms en Mac Studio M4 Max con prefill de 16 tokens (0,031 s en la versión nueva del grafo) y 1,80 s en Galaxy S26 GPU.
-- Nota: en CPU de Mac sin caché de pesos, la versión nueva del bundle tarda más en cargar y consume más memoria que la anterior.
+- VRAM/RAM estimada: 1.83 GB para el archivo int8; el modelo base en bf16 requiere aproximadamente 4 GB.
+- GPU recomendadas: Mac Studio M4 Max (GPU, 150.7 tok/s decode), Galaxy S26 (GPU, 27.4 tok/s decode). No se especifican GPUs de datacenter como A100 o H100 en la informacion disponible.
+- Cabe en GPU de consumo y en moviles: si, el archivo int8 de 1.83 GB es apto para telefonos de gama alta y equipos de escritorio con GPU integrada o dedicada.
+- Opciones de despliegue: LiteRT-LM (runtime oficial), demo web con WebGPU, y el modelo base `tencent/Hy-MT2-1.8B` puede ejecutarse con frameworks estandar de Hugging Face (PyTorch bf16 como referencia).
+- Latencia y throughput: TTFT de 116 ms en Mac Studio M4 Max GPU y 1.80 s en Galaxy S26 GPU; en CPU de Galaxy S26, TTFT de 4.43 s. En Raspberry Pi 5 se midio el archivo anterior (datos en la model card).
+- Nota: en Mac CPU sin cache de pesos, el archivo nuevo tarda mas en cargar y usa mas memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Hy-MT2-1.8B (este) | 2,04B | No disponible | 33 | Apache 2.0 | `.litertlm`, safetensors (base) |
-| tencent/Hy-MT2-1.8B | 2,04B | No disponible | 33 | Apache 2.0 | Safetensors (Hugging Face) |
-| Alternativas de traduccion de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de traducción en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de calidad.
+No se dispone de datos de benchmarks ni de comparativas directas con modelos de traduccion comparables en la informacion proporcionada. Como referencia estructural, el modelo base `tencent/Hy-MT2-1.8B` es el unico punto de comparacion documentado (misma arquitectura, misma licencia Apache 2.0, formato safetensors frente a `.litertlm`). No se han encontrado en la informacion disponible alternativas como NLLB, M2M-100 o SeamlessM4T con datos que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional: solo admite un mensaje por sesión; un segundo mensaje en el mismo chat falla, por lo que hay que iniciar una sesión nueva por cada texto a traducir.
-- El sanity check de 8 preguntas arroja 6/8 aciertos, con fallos en tareas de opuestos ("Cool" en lugar de "cold") y rimas ("pink"), atribuidos al ajuste del modelo a traducción y no al backend.
-- La cuantización int8 introduce divergencias frente a la referencia bf16: solo 1 de 3 traducciones de prueba fue idéntica byte a byte, aunque las alternativas fueron fluidas y sin degeneración.
-- La ventana de contexto no está documentada; el bundle incluye firmas de prefill de 16 y 128 tokens, lo que sugiere un soporte limitado para entradas largas.
-- No se documentan sesgos lingüísticos específicos, pero al cubrir 33 idiomas con 2,04B parámetros es previsible un rendimiento desigual entre pares de alta y baja representación (por ejemplo, bo, ug o my frente a en, zh o es).
-- Riesgo de alucinación en contenido factual dentro de las traducciones; no se han publicado evaluaciones de fidelidad semántica con métricas estándar (COMET, BLEU).
-- Licencia Apache 2.0, que permite uso comercial y modificación, pero conviene verificar las condiciones del modelo base original de Tencent.
-- El bundle distribuido es específico para LiteRT-LM; para otros runtimes (vLLM, llama.cpp, TGI) sería necesario usar el modelo base en safetensors, no este repositorio.
+- Es un modelo de traduccion, no de chat: no mantiene conversaciones multi-turno; un segundo mensaje en el mismo chat falla. Cada texto debe enviarse en un mensaje nuevo con la instruccion y el texto juntos.
+- Sesgos y errores de sentido comun: falla en preguntas simples como el opuesto de "hot" o rimas, segun la sanity check de 8 preguntas (6/8).
+- Riesgo de alucinacion en tareas fuera de traduccion: el modelo esta afinado para traducir, por lo que su uso como generador general no es recomendable.
+- Diferencias int8 vs bf16: la traduccion greedy puede diferir de la referencia bf16 en alternativas fluidas (por ejemplo, "spectaculaire" frente a "significative").
+- Longitud de contexto no documentada: no se especifica en la informacion disponible, lo que limita el diseno de pipelines con entradas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `tencent/Hy-MT2-1.8B` en su repositorio original.
+- Caveat de despliegue: en Mac CPU sin cache de pesos, el archivo nuevo tiene mayor tiempo de carga y consumo de memoria; en Raspberry Pi 5 los datos de rendimiento corresponden al archivo anterior.
+- El bundle elimina el token de inicio de metadata para evitar BOS duplicado; si se integra con otro runtime, hay que replicar ese comportamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/Hy-MT2-1.8B
-- Modelo base: https://huggingface.co/tencent/Hy-MT2-1.8B
-- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Hy-MT2-1.8B
+- Repositorio Hugging Face (conversion LiteRT-LM): https://huggingface.co/litert-community/Hy-MT2-1.8B
+- Modelo base original: https://huggingface.co/tencent/Hy-MT2-1.8B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Ficha de compatibilidad edge (edge-compat): https://github.com/john-rocky/edge-compat/blob/main/cards/hy-mt2-1.8b-int8/CARD.md
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Hy-MT2-1.8B
+- Registro edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/hy-mt2-1.8b-int8/CARD.md

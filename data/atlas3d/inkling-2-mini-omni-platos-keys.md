@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini-Omni-Platos-Keys es un conjunto de proyecciones lineales en forma cerrada ("Plato's Keys") publicadas por Atlas3D que actúan como puente entre el tronco congelado del modelo de lenguaje `thinkingmachines/Inkling-2-Mini` y diversos decodificadores externos de imagen, audio-vídeo, música simbólica y estilo de voz. El tronco base no se entrena ni se modifica: el autor declara explícitamente `0` pasos de gradiente y `0` actualizaciones de pesos, de modo que el artefacto no es un modelo generativo autónomo sino un conjunto de matrices de proyección serializadas en FP16 y ajustadas en FP64.
+Inkling-2-Mini-Omni-Platos-Keys es un repositorio de pesos publicado por Atlas3D bajo licencia Apache-2.0 que contiene 16 ficheros `.safetensors` de proyecciones lineales obtenidas a partir del modelo base `thinkingmachines/Inkling-2-Mini`. No es un modelo completo: es un conjunto de "claves" (keys) que permiten injertar las representaciones del modelo multimodal de Thinking Machines en decodificadores de otros modelos, siguiendo la metodología denominada "zero-gradient" y "platos-key" del proyecto Atlas Ingine.
 
-La propuesta técnica consiste en eliminar los codificadores de texto de los pipelines de difusión sustituyéndolos por proyecciones derivadas del espacio latente de Inkling-2-Mini. Según la model card, esto permite prescindir de codificadores como `Qwen3-VL-32B` (27,14 GB), `Mistral-Small-3.1-24B` (44,7 GiB) o `T5-XXL`, con una reducción de hasta 44,7 GiB de memoria. El repositorio ocupa 1,8 GB y contiene los ficheros `.safetensors` correspondientes a cada ruta de proyección.
+El repositorio ocupa 2,9 GB y se distribuye como pesos únicamente, sin código de carga, scripts de evaluación ni generador local. Su interés radica en que propone una vía de transferencia de capacidades multimodales mediante proyecciones lineales en forma cerrada, sin entrenamiento por gradiente, hacia decodificadores como MiniMax-H3, Flux, Krea-2, Z-Image, Qwen-Image o YuE2, entre otros.
 
-Es relevante ahora por su enfoque poco habitual: en lugar de un fine-tuning convencional, propone un método de "injerto" omni-modal sin gradientes, con métricas de retención declaradas por el autor y, de forma destacable, con límites de fallo publicados explícitamente (por ejemplo, SDXL y el codificador de estilo de Qwen3-TTS). La información disponible sobre el tronco base, la arquitectura interna o los datos de entrenamiento es muy limitada.
+La propia model card es explícitamente escéptica respecto a sus resultados: documenta condiciones de falsación binarias, reconoce métricas mixtas, coberturas incompletas y varios casos de fallo ya medidos (SDXL/CLIP-L, Qwen3-TTS y Flux1). Es, por tanto, un artefacto de investigación más que un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Proyecciones lineales en forma cerrada ("Plato's Keys") sobre un tronco transformer congelado (`thinkingmachines/Inkling-2-Mini`); arquitectura interna del tronco no disponible |
-| Parámetros totales | no disponible (el repositorio contiene matrices de proyección, no un modelo completo; tamaño del repo: 1,8 GB) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos serializados en FP16, ajuste en FP64) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP16); manifiesto `MANIFEST.sha256.json` con digests SHA-256 por fichero |
+| Arquitectura | Proyecciones lineales (16 ficheros `.safetensors`) derivadas de un modelo base multimodal; no es un modelo completo |
+| Parametros totales | No disponible (el repositorio contiene únicamente matrices de proyección; el tamaño total del repo es de 2,9 GB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en este repositorio; la model card menciona cinco repositorios Brain asociados (EXL3, FP8, 12g, 10g, GGUF) sin especificar cuál generó cada métrica |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (solo para las claves de proyección de este repositorio; cada decodificador destino requiere su propia licencia) |
+| Formato de pesos | safetensors (16 ficheros) más 2 PNG de hojas de contacto Krea-2, `MANIFEST.sha256.json`, `.gitattributes` y `README.md` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena el modelo base. Según la model card, las claves se obtienen mediante un ajuste en forma cerrada en FP64 que posteriormente se serializa en FP16, mapeando el espacio de representación del tronco `Inkling-2-Mini` (congelado, sin pasos de gradiente ni actualizaciones de pesos) hacia los espacios de condicionamiento que esperan distintos decodificadores. El método se describe en el documento "Zero-Gradient Omni-Modal Grafting" (v0.9) del repositorio `Atlas3DSS/atlas-ingine`.
+El repositorio no contiene un modelo entrenado de extremo a extremo, sino un conjunto de proyecciones lineales en forma cerrada ("closed-form linear projection") que mapean representaciones del modelo base `thinkingmachines/Inkling-2-Mini` hacia los espacios latentes de distintos decodificadores. La metodología se etiqueta como "zero-gradient" y "platos-key" dentro del proyecto Atlas Ingine, y no implica ajuste fino por descenso de gradiente.
 
-Las rutas cubiertas incluyen decodificadores de imagen (Z-Image Turbo/Base, FLUX.2-klein-4B/9B, FLUX.2-dev, Qwen-Image-2.1, p_image_oss, moss_image, FLUX.1-dev/schnell, SDXL), vídeo con audio nativo (`MiniMax-H3 FL2VA/Ref2VA`), música simbólica en formato ABC (`YuE2-3B`) y estilo de voz (`Qwen3-TTS`). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, dado que el procedimiento declarado no implica entrenamiento por gradiente.
+Los destinos cubiertos incluyen `minimax_h3`, `flux2_dev`, `flux2_klein_9b`, `flux2_klein_4b`, `krea_2`, `qwen_image_2.1`, `z_image_turbo`, `moss_image`, `p_image_oss`, `flux1`, `sdxl` (CLIP-L) y `qwen3_tts_speech`, además de `yue2_music`. La model card indica que la proyección lineal no generaliza de forma uniforme entre decodificadores ni modalidades, y documenta explícitamente fronteras de fallo conocidas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que no existe entrenamiento por gradiente en este repositorio.
 
 ## Capacidades
 
-- Proyección del espacio latente de `Inkling-2-Mini` hacia el espacio de condicionamiento de decodificadores de imagen de difusión, sustituyendo al codificador de texto original.
-- Condicionamiento de vídeo con audio nativo para `MiniMax-H3` en las variantes FL2VA y Ref2VA.
-- Condicionamiento de generación de música simbólica en notación ABC para `YuE2-3B`.
-- Intento de transferencia de estilo de voz hacia `Qwen3-TTS` VoiceDesign (con resultado declarado como fallo parcial).
-- No se documentan en la información disponible capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo propias: el artefacto es un conjunto de puentes de proyección, no un modelo conversacional.
-- No se documentan modos especiales como thinking mode, visión nativa o audio de entrada en el propio artefacto.
+- Transferencia de representaciones multimodales desde `Inkling-2-Mini` hacia decodificadores de imagen, vídeo y audio mediante proyecciones lineales.
+- Inyección de condiciones de texto en decodificadores de imagen: la model card reporta métricas de retención de margen SigLIP2 y de "word-bar" (`cos`, `R^2`) para varios destinos.
+- Soporte declarado para decodificadores de imagen: MiniMax-H3, Flux2 (Dev, Klein 9B, Klein 4B), Krea-2, Qwen-Image 2.1, Z-Image Turbo, Moss Image, P-Image OSS y Flux1.
+- Soporte declarado para decodificadores de audio y música: Qwen3-TTS (voz) y YuE2-3B (música en notación ABC simbólica).
+- Capacidad de vídeo/audio declarada para `FL2VA/Ref2VA`, aunque sin tabla de benchmarks temporales ni de sincronía audio-vídeo en la información disponible.
+- No se declaran capacidades de tool calling, function calling, agentes ni razonamiento multi-paso propias, al no ser un modelo de chat.
 
 ## Casos de uso
 
-- Sustitución del codificador de texto en pipelines de difusión para reducir memoria: en `FLUX.2-dev`, la clave reemplaza a `Mistral-Small-3.1-24B` (44,7 GiB) según la model card, lo que permitiría ejecutar el pipeline en GPUs con menos VRAM.
-- Generación de imagen con `Z-Image` Turbo y Base sin cargar el codificador de texto original, con un ahorro declarado de 8,10 GB de VRAM.
-- Generación de vídeo con audio mediante `MiniMax-H3` en FL2VA/Ref2VA sin cargar `Qwen3-VL-32B` (27,14 GB) como codificador.
-- Composición musical simbólica: condicionar `YuE2-3B` para generar notación ABC a partir de representaciones de Inkling-2-Mini, con métricas declaradas de `cos = 0,9400` y `R² = 0,9048` en 32 canciones reservadas.
-- Investigación en transferencia de representaciones: usar las claves como banco de pruebas para estudiar la alineación entre espacios latentes de un LLM y decodificadores multimodales, con límites de fallo publicados (SDXL, Qwen3-TTS).
-- Validación de reproducibilidad en pipelines de CI: los digests SHA-256 de `MANIFEST.sha256.json` permiten verificar la integridad de cada fichero antes de cargarlo en producción.
-- Prototipado de pipelines de imagen ligeros en GPUs de consumo: las claves de `Z-Image`, `FLUX.2-klein-4B` o `Qwen-Image-2.1` están pensadas para evitar cargar codificadores de decenas de GB, aunque no se especifican requisitos exactos de VRAM.
+- Investigación en transferencia de capacidades multimodales: usar las claves como punto de partida para reproducir los protocolos de `PAPER.md` del proyecto Atlas Ingine y verificar o falsar las métricas reportadas.
+- Sustitución de codificadores de texto pesados en pipelines de difusión: la model card reporta que `minimax_h3/inkling_to_minimax_h3_best_concat4.safetensors` reemplaza a `Qwen3-VL-32B` (27,14 GB) con una retención del 97,50 % en Confirm-160, lo que interesa en despliegues con restricciones de memoria.
+- Estudio de robustez entre cuantizaciones: los cinco repositorios Brain asociados (EXL3, FP8, 12g, 10g, GGUF) permiten analizar la paridad numérica entre cuantizaciones, aunque la model card no certifica dicha paridad.
+- Evaluación de fronteras de fallo: los ficheros `sdxl_known_failure_boundary.safetensors` y `qwen3_tts_speech` sirven como casos negativos documentados para estudiar cuándo la proyección lineal deja de generalizar.
+- Integración en decodificadores de música simbólica: `yue2_music` se evaluó en 2 canciones en vivo (32 pasos cada una) en notación ABC, útil para experimentos de generación musical simbólica condicionada.
+- Auditoría de integridad de artefactos: `MANIFEST.sha256.json` permite verificar los 18 ficheros (16 `.safetensors` y 2 PNG, 2.947.215.196 bytes) en el commit `bd237aa5439f54fb27b772fd9f561fa1104ff80e`.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card del autor; no son benchmarks estándar (MMLU, HumanEval, GSM8K) sino métricas de retención de las proyecciones.
-
-| Ruta / decodificador | Codificador reemplazado | Resultado declarado |
+| Metrica | Valor reportado | Ambito |
 |---|---|---|
-| MiniMax-H3 (imagen + FL2VA/Ref2VA) | `Qwen3-VL-32B` (27,14 GB) | 97,50 % de retención de margen SigLIP2 en Sealed Confirm-160 (640 imágenes, 16/16 victorias ortogonales DINOv3, p = 3,05e-5) |
-| YuE2-3B (música ABC) | ruta de prompt de YuE2 | cos = 0,9400, R² = 0,9048 en 32 canciones reservadas; rollout de 32 pasos: 31/32 (96,9 %) y 29/32 (90,6 %) |
-| Z-Image Turbo y Base | codificador de texto upstream (−8,10 GB VRAM) | Turbo 98,88 %, Base 101,19 % (16/16, p = 3,05e-5); cos V100↔Blackwell = 0,99999998 |
-| FLUX.2-klein-4B Turbo y Base | codificador de texto upstream | Turbo 97,73 %, Base 83,49 % (16/16, p = 3,05e-5); cos V100↔Blackwell = 0,99999993 |
-| Qwen-Image-2.1 Turbo y Base | `Qwen3-VL-8B` | Turbo 96,37 %, Base 98,80 % (16/16, p = 3,05e-5) |
-| FLUX.2-dev | `Mistral-Small-3.1-24B` (44,7 GiB) | 99,65 % de retención nativa (16/16, p = 3,05e-5) |
-| p_image_oss | codificador de texto upstream | Dev-24: 99,09 %; Confirm-160: cos = 0,9746, R² = 0,8449 |
-| FLUX.2-klein-9B | codificador de texto upstream | Dev-24 Base 97,17 %; Confirm-160: cos = 0,9426, R² = 0,7197 |
-| moss_image Base y Turbo | codificador de texto upstream | Dev-24 Base 98,25 % / Turbo 95,38 %; Confirm-160: cos = 0,9191, R² = 0,6869 |
-| FLUX.1-dev y FLUX.1-schnell | `T5-XXL` | Mixto: Dev-24 93,07 % / 91,44 %; Confirm-160 R² = 0,5296 (por debajo del umbral de 0,55) |
-| SDXL Base y Turbo | `CLIP-L` | Fallo declarado: Dev-24 57,69 % / 42,66 %; Confirm-160 R² = 0,5403 |
-| Qwen3-TTS VoiceDesign | codificador de estilo de Qwen3-TTS | Fallo declarado: estilo 21/32 frente a 11/32 (p = 0,1102); injerto léxico continuo directo 0/32 |
+| Retención de margen SigLIP2 (MiniMax-H3, `best_concat4`) | 97,50 % | Sealed Confirm-160 (640 imágenes), 16/16 victorias DINOv3 ortogonales, p = 3,05e-5 |
+| Dev-24 Krea-2 Base | 100,90 % | 24 prompts (varianza de muestra pequeña) |
+| Dev-24 Z-Image Base | 101,19 % | 24 prompts (varianza de muestra pequeña) |
+| Dev-24 Flux2 Klein 4B | 97,73 % (Turbo) / 83,49 % (Base) | 24 prompts |
+| Confirm-160 word-bar `R^2` Flux1 | 0,5296 (por debajo del umbral 0,55) | Confirm-160 |
+| Confirm-160 `R^2` SDXL (CLIP-L) | 0,5403 | Confirm-160 |
+| Dev-24 SDXL (CLIP-L) | 57,69 % (Base) / 42,66 % (Turbo) | 24 prompts |
+| Qwen3-TTS estilo one-shot | 4/6 (p = 0,1102); inyección léxica continua 0/32 | Reserva de confirmación |
+| YuE2-3B | 2 canciones (32 pasos), notación ABC | Sin evaluación perceptiva |
+
+La model card advierte de que las métricas son mixtas: solo `minimax_h3/inkling_to_minimax_h3_best_concat4.safetensors` reporta retención de imagen renderizada en Confirm-160; `p_image_oss`, `flux2_klein_9b`, `moss_image` y `flux1` reportan métricas de embedding/word-bar, y `flux2_dev`, `krea_2`, `z_image_turbo`, `flux2_klein_4b` y `qwen_image_2.1` solo Dev-24. `minimax_h3/inkling_to_minimax_h3_small_single_tap.safetensors` no tiene puntuación reportada. Las métricas superiores al 100 % en Dev-24 se atribuyen a varianza de muestra pequeña y no establecen superioridad general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el repositorio de claves ocupa 1,8 GB y el tronco `Inkling-2-Mini` debe cargarse aparte, con requisitos no especificados.
-- Ahorro declarado de VRAM: hasta 44,7 GiB al sustituir `Mistral-Small-3.1-24B` en FLUX.2-dev; 27,14 GB al sustituir `Qwen3-VL-32B` en MiniMax-H3; 8,10 GB en Z-Image.
-- GPUs mencionadas en la model card: Blackwell (Dev-24) para las validaciones de imagen y V100 para la comprobación de consistencia entre dispositivos (cos ≈ 0,99999998).
-- GPU de consumo: no se especifica compatibilidad con RTX 4090 u otras GPUs de consumo; el ahorro de VRAM sugiere viabilidad en algunos pipelines, pero no hay datos confirmados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el formato es safetensors para cargar en los pipelines de los decodificadores correspondientes.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 2,9 GB en disco, pero el consumo en inferencia depende del decodificador destino y del modelo base.
+- GPU recomendadas: no disponibles. La model card solo menciona paridad numérica entre V100 y Blackwell para `z_image_turbo` y `flux2_klein_4b`.
+- Cabe en GPU de consumo: no confirmado. La model card cita afirmaciones externas de "1M ctx en GPU de 6–24 GB" asociadas a los repositorios Brain, pero indica explícitamente que no las certifica.
+- Opciones de despliegue: no hay loader en este repositorio; se requiere un cargador externo compatible con cada decodificador. Se mencionan repositorios Brain en formatos EXL3, FP8, 12g, 10g y GGUF, sin detallar el runtime.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Omni-Platos-Keys | Proyecciones lineales sobre tronco congelado | no disponible (repo 1,8 GB) | no disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| `thinkingmachines/Inkling-2-Mini` | Modelo base (tronco) | no disponible | no disponible | no disponible | Hugging Face |
-| Codificadores reemplazados (`Qwen3-VL-32B`, `Mistral-Small-3.1-24B`, `T5-XXL`, `CLIP-L`) | Codificadores de texto para difusión | 32B / 24B / ~11B / ~123M (según variante) | no disponible | según modelo | Hugging Face / upstream |
+| Inkling-2-Mini-Omni-Platos-Keys | No disponible (16 proyecciones lineales, repo de 2,9 GB) | No disponible | Métricas mixtas; 97,50 % en Confirm-160 solo para MiniMax-H3 | Apache-2.0 (solo claves) | Hugging Face, pesos únicamente |
+| `thinkingmachines/Inkling-2-Mini` (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Repositorios Brain de Inkling-2-Mini (EXL3, FP8, 12g, 10g, GGUF) | No disponible | No disponible | No disponible | No disponible | Hugging Face (mencionados en la model card) |
+| `Qwen3-VL-32B` (codificador sustituido en MiniMax-H3) | 32B (27,14 GB) | No disponible | Referencia nativa | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks estándar ni de alternativas directamente comparables en la información proporcionada.
+No se dispone de datos suficientes para comparar rendimiento entre alternativas más allá de la sustitución declarada de `Qwen3-VL-32B` por la clave `minimax_h3_best_concat4`.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: requiere el tronco `Inkling-2-Mini` y el decodificador correspondiente; no genera texto, código ni razonamiento por sí mismo.
-- Límites de fallo publicados por el autor: SDXL (R² = 0,5403, por debajo del umbral) y Qwen3-TTS VoiceDesign (p = 0,1102, sin significación; injerto léxico directo 0/32). No deben usarse esas rutas en producción.
-- FLUX.1-dev/schnell queda en resultado mixto (R² = 0,5296, por debajo del umbral de 0,55 en Confirm-160).
-- Las métricas son autoinformadas por el autor y no han sido replicadas de forma independiente en la información disponible; los tamaños de muestra (Confirm-160, 32 canciones) son limitados.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas del artefacto; al heredar el tronco de Inkling-2-Mini, podrían propagarse los sesgos de este, pero no hay datos disponibles.
-- La licencia Apache 2.0 permite uso comercial del artefacto, pero los decodificadores y el tronco base tienen sus propias licencias que deben verificarse por separado.
-- La fecha de creación del repositorio (2026-11-27) y la referencia a modelos como `MiniMax-H3`, `FLUX.2` o `Qwen-Image-2.1` no pueden contrastarse con la información disponible; conviene verificar la vigencia de cada componente antes de usarlo en producción.
+- El repositorio no contiene código de carga, scripts de evaluación, conjuntos de prompts ni salidas crudas: las métricas provienen de ejecuciones externas referenciadas en `PAPER.md` y no pueden re-ejecutarse solo con este repositorio.
+- `certifies_zero_unknowns: false`: el propio autor declara que no certifica la ausencia de incógnitas.
+- Cobertura incompleta de Confirm-160 y métricas mixtas entre destinos; varias puntuaciones son solo Dev-24 con 24 prompts, por lo que la varianza es alta.
+- Fronteras de fallo conocidas y ya falsadas: SDXL (CLIP-L) con Dev-24 de 57,69 %/42,66 % y `R^2 = 0,5403`; Qwen3-TTS con 4/6 en estilo one-shot (p = 0,1102) y 0/32 en inyección léxica continua; Flux1 por debajo del umbral 0,55 (`R^2 = 0,5296`); Flux2 Klein 4B cae de 97,73 % (Turbo) a 83,49 % (Base).
+- No hay benchmarks cuantitativos de vídeo temporal ni de sincronía audio-vídeo para `FL2VA/Ref2VA`; YuE2-3B solo se evaluó en 2 canciones en notación ABC, sin evaluación perceptiva.
+- No se identifica qué cuantización Brain produjo cada puntuación ni se certifica paridad entre cuantizaciones.
+- La paridad numérica entre GPUs solo se reporta para `z_image_turbo` y `flux2_klein_4b` (V100 frente a Blackwell).
+- No se han medido prompts fuera de distribución, texto no inglés, tipografía densa u OCR, comportamiento de seguridad/alineación ni preferencias humanas.
+- Riesgo de deriva futura en cargadores y decodificadores de repositorios externos.
+- La licencia Apache-2.0 cubre solo las claves de proyección; cada decodificador destino exige adquisición separada bajo su propia licencia (por ejemplo, `m-a-p/YuE2-3B` es CC-BY-NC-4.0, lo que restringe el uso comercial).
+- No es un modelo de chat: no se declaran capacidades de tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-Omni-Platos-Keys
+- Repositorio en Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-Omni-Platos-Keys
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper (v0.9): https://github.com/Atlas3DSS/atlas-ingine/blob/feat/zero-gradient-omni-modal-grafting/modules/zero_gradient_omni_modal_grafting/PAPER.md
-- Tutorial: https://github.com/Atlas3DSS/atlas-ingine/blob/feat/zero-gradient-omni-modal-grafting/modules/zero_gradient_omni_modal_grafting/TUTORIAL.md
-- Colección "Omni by Atlas": https://huggingface.co/collections/Atlas3D/omni-by-atlas-6b09daccd0f65e23233163b3
+- Proyecto Atlas Ingine (referenciado en la model card): https://github.com/Atlas3DSS/atlas-ingine
+- Decodificador YuE2-3B (mencionado): https://huggingface.co/m-a-p/YuE2-3B

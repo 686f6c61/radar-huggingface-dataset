@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Mistral-7B-v0.1-entier-W4 es una derivacion cuantizada a 4 bits del modelo base mistralai/Mistral-7B-v0.1, publicada por el usuario muquanta-axel-v17. Su particularidad no es solo la cuantizacion de pesos, sino que toda la ruta de inferencia (RMSNorm, rotary embeddings, atencion y softmax, SwiGLU y cabeza de salida) se ejecuta sin ninguna operacion en coma flotante: productos en int8, acumuladores en int32/int64, tablas de busqueda enteras y reescalado en punto fijo. El siguiente token se obtiene como argmax de logits enteros. Esto lo convierte en una pieza poco habitual, orientada a inferencia determinista y reproducible bit a bit entre CPU y GPU.
+Mistral-7B-v0.1-entier-W4 es una versión cuantizada a 4 bits del modelo base Mistral-7B-v0.1 de Mistral AI, publicada por el usuario muquanta-axel-v17. Su rasgo diferencial no es solo la cuantización, sino que la inferencia se ejecuta íntegramente con aritmética entera: pesos empaquetados en 4 bits, productos en int8, acumuladores int32/int64, tablas de búsqueda enteras y reescalado en punto fijo. Todas las capas (RMSNorm, embeddings rotatorios, atención y softmax, SwiGLU y la cabeza de salida) operan sobre enteros, y el siguiente token se obtiene como el argmax de logits enteros.
 
-El modelo conserva la arquitectura transformer decoder-only del Mistral-7B original, con 7.242 millones de parametros nominales, aunque el checkpoint publicado en safetensors declara 4.205.794.289 parametros, coherente con pesos empaquetados a 4 bits. El repositorio ocupa 4,9 GB y el propio autor reporta un tamano de pesos de 4,6 GB frente a los 13,5 GB de la version BF16. La ventana de contexto probada es de 2048 tokens, aunque el modelo base soporta contextos mayores; el autor solo documenta resultados hasta esa longitud.
+La versión actual, v1.2, incorpora un kernel de atención Triton fusionado con Split-T para decodificación, que elimina el cuello de botella en contextos largos. Según la model card, alcanza 79,3 tok/s en A100-SXM4-40GB a 16 tokens y 69,6 tok/s a 4.031 tokens (×2,46 frente a BF16), con salidas verificadas bit a bit idénticas entre GPUs y frente a la ruta CPU en PyTorch puro.
 
-La relevancia de esta ficha es doble. Por un lado, muestra una via alternativa a la cuantizacion convencional (GPTQ, AWQ, GGUF) centrada en eliminar por completo la aritmetica flotante, lo que interesa en entornos con requisitos de determinismo estricto o hardware sin FPU rapida. Por otro, el propio autor reconoce una perdida de calidad medible (+1,6 % de perplejidad en WikiText-2) y una penalizacion severa de velocidad en GPU (9-10 tokens/s frente a 25 tokens/s en BF16). Es, por tanto, un modelo de investigacion y validacion, no una opcion de produccion generalista.
+El modelo conserva los 7.241.732.096 parámetros completos de Mistral-7B, aunque el Hub muestre unos 4,2 B porque dos pesos de 4 bits comparten un byte. El artefacto en disco ocupa 4,94 GB (4,60 GiB) con 1.707 tensores enteros y cero tensores en coma flotante, lo que supone 5,4537 bits por parámetro efectivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral-7B), inferencia integer-only con pesos int4 |
-| Parametros totales | 7.242 millones (nominales del base); 4.205.794.289 declarados en safetensors (pesos empaquetados int4) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens probados por el autor; contexto nativo del base no confirmado en esta version |
-| Tipos de cuantizacion | Pesos int4; cache KV int8; activaciones y acumuladores enteros (int8/int32/int64); sin operaciones en coma flotante |
-| Idiomas soportados | Ingles (segun model card y tags) |
+| Arquitectura | Transformer decoder-only (Mistral-7B-v0.1) con cuantizacion entera W4 |
+| Parametros totales | 7.241.732.096 (el Hub muestra ~4,2 B por el empaquetado de 2 pesos por byte) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Mistral-7B-v0.1 soporta 8.192 tokens; se han evaluado ventanas de hasta 4.096 tokens) |
+| Tipos de cuantizacion | W4 empaquetado en uint8 (2 pesos/byte), componentes int8 (v_proj, wte, lm_head, correcciones de bajo rango), multiplicadores int32/int64 por grupo de 32 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con codigo de inferencia propio en Python: `noyau_entier.py`, `mistral_entier.py`) |
+| Formato de pesos | safetensors (1.707 tensores enteros, 0 tensores en coma flotante) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Mistral-7B-v0.1: transformer decoder-only con atencion de multiples cabezas, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios. Sobre esa base, el autor ha sustituido toda la aritmetica de inferencia por una ruta entera: los productos se realizan en int8, las acumulaciones en int32/int64, el softmax y las normalizaciones se implementan con tablas de busqueda y reescalado en punto fijo, y la seleccion del siguiente token es un argmax sobre logits enteros. Los kernels de GPU personalizados estan escritos en Triton y su codigo PTX no contiene instrucciones de coma flotante, segun verifica el autor.
+El modelo parte de mistralai/Mistral-7B-v0.1, un transformer decoder-only con atención de ventana deslizante, RMSNorm, embeddings rotatorios (RoPE) y activación SwiGLU. Sobre esa arquitectura, el autor aplica una cuantización entera de 4 bits con correcciones de bajo rango y multiplicadores de grupo de 32, de modo que toda la pila de cómputo se ejecuta sin operaciones en coma flotante: productos en int8, acumulación en int32/int64, tablas enteras para SiLU, exp y RoPE, y reescalado en punto fijo.
 
-No se documenta el proceso de entrenamiento ni de cuantizacion. El modelo es una cuantizacion post-entrenamiento del base, sin fine-tuning adicional ni RLHF/DPO; el autor indica explicitamente que el metodo de cuantizacion empleado para producir estos pesos no esta publicado. Las validaciones reportadas incluyen un detector a nivel de dispatch de PyTorch que aborta ante cualquier tensor flotante (851.255 operaciones comprobadas en un prompt de 37 tokens), comparacion SHA-256 de logits identicos entre CPU y GPU, y verificacion de que la generacion con CUDA graph replay produce exactamente los mismos tokens que la ruta de referencia.
+No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO, ya que se trata de una cuantización post-entrenamiento del modelo base y no de un modelo entrenado desde cero. La innovación técnica destacable es el kernel de atención Triton fusionado con Split-T (SPLIT_T = 16) introducido en v1.2, que acelera la decodificación en contextos largos y mantiene salidas bit a bit idénticas a la versión anterior. El artefacto incluye 192 tensores de pesos W4 empaquetados (3.422,55 MB, 69,33 % del total), 288 tensores de multiplicadores de grupo y requantización (859,31 MB), 1.024 tensores de correcciones de bajo rango (179,14 MB) y componentes int8 para v_proj, lm_head y wte.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, en modo continuacion (modelo base, no instruction-tuned).
-- Inferencia determinista y bit-exacta entre dispositivos: mismos logits en CPU y GPU verificados por SHA-256.
-- Ejecucion sin coma flotante en toda la ruta: util para entornos con requisitos de reproducibilidad estricta.
-- Cache KV en int8 con generacion acelerada por CUDA graph replay.
-- Ruta pura en PyTorch entera que funciona en CPU y en cualquier GPU; ruta optimizada con kernels Triton que requiere GPU NVIDIA con compute capability 8.0 o superior.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso de forma nativa (no es un modelo instruido).
-- No soporta vision, audio ni modos de pensamiento extendido.
+- Generación de texto autoregresiva en inglés con decodificación greedy determinista (el siguiente token es el argmax de logits enteros).
+- Razonamiento y conocimiento general evaluados en MMLU (5-shot, 57 materias) y en las 6 tareas del Open LLM Leaderboard v1.
+- Generación de código, evaluada en dominios de código Python dentro de la campaña W4-BENCH-001.
+- Razonamiento matemático, evaluado en GSM8K dentro de la misma campaña.
+- Inferencia con aritmética exclusivamente entera, sin operaciones en coma flotante en ninguna capa.
+- Salidas deterministas y verificadas bit a bit entre GPUs (A100 = L4) y frente a la ruta CPU en PyTorch puro (CPU = GPU).
+- No se menciona soporte de tool calling, function calling, agentes, modo thinking, visión ni audio en la información disponible.
+- Capacidad multilingüe limitada al inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Validacion de tecnicas de cuantizacion entera: el modelo sirve como referencia reproducible para investigar hasta que punto se puede eliminar la aritmetica flotante en un transformer de 7B sin colapsar la calidad, comparando perplejidad y generaciones frente al BF16.
-- Inferencia determinista en entornos auditables: cuando se necesita que dos ejecuciones en hardware distinto produzcan exactamente los mismos tokens (verificado por SHA-256), este modelo ofrece una garantia que las rutas flotantes no dan.
-- Despliegue en CPU sin FPU rapida: la ruta pura en PyTorch entera funciona en CPU, lo que permite ejecutar un 7B cuantizado en maquinas sin acelerador, a costa de velocidad.
-- Experimentos de investigacion sobre kernels enteros: los kernels Triton y el codigo `noyau_entier.py`/`mistral_entier.py` son material directo para estudiar implementaciones integer-only de atencion, softmax y SwiGLU.
-- Generacion de texto en ingles de proposito general con huella de memoria reducida: 4,6 GB de pesos frente a 13,5 GB en BF16 permiten cargar el modelo en GPU de menor VRAM, aunque la velocidad en GPU es baja (9-10 tokens/s en A100).
-- Benchmarking de perdida de calidad por cuantizacion: la diferencia de +1,6 % en WikiText-2 y +1,7 % en C4 documentada por el autor sirve como caso de estudio para comparar metodos de cuantizacion.
+- Despliegue en GPU de gama media con requisitos de memoria reducidos: el modelo ocupa 4,94 GB en disco frente a 14,48 GB de BF16 (−65,9 %), lo que permite ejecutarlo en una NVIDIA L4 de 24 GB con un pico de memoria de 5,12 GB a 16 tokens y 5,48 GB a 512 tokens, dejando margen para otras cargas en la misma GPU.
+- Servicio de generación de texto en inglés con latencia baja y contexto largo: en A100-SXM4-40GB alcanza 79,32 tok/s a 16 tokens y 69,6 tok/s a 4.031 tokens, con una ganancia de ×2,46 frente a BF16 a 4K, adecuado para asistentes conversacionales o resumen de documentos largos.
+- Pipelines que exigen reproducibilidad bit a bit: al ser determinista y verificado bit a bit entre GPUs y CPU, es apto para entornos de auditoría, pruebas de regresión o sistemas donde la misma entrada debe producir exactamente la misma salida.
+- Evaluación comparativa de cuantización: sirve como referencia para estudiar el impacto de la cuantización entera W4 frente a BF16, con métricas publicadas de perplejidad en WikiText-2 (5,3380 frente a 5,2527, +1,62 %) y C4 (8,3895 frente a 8,2644, +1,51 %).
+- Generación de código en dominios Python: la campaña W4-BENCH-001 evalúa el modelo en código Python con una tasa de acuerdo top-1 con BF16 entre el 91,3 % y el 96,9 % según dominio y longitud.
+- Investigación en inferencia entera: el código mistral_entier.py y el kernel Triton Split-T permiten estudiar técnicas de atención y decodificación sin coma flotante en GPUs NVIDIA.
+- Prototipado en entornos con restricciones de memoria: al caber en 5,12 GB de VRAM en A100 o L4, permite ejecutar Mistral-7B en GPUs donde BF16 (14,50 GB de pico) no dejaría espacio suficiente.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor, medidos en NVIDIA A100 40 GB con ventanas de 2048 tokens; referencia = pesos BF16 publicados.
+Resultados de calidad y huella (campaña W4-BENCH-001, referencia BF16 = mistralai/Mistral-7B-v0.1):
 
-| Metrica | BF16 (original) | Este modelo (int4 entero) | Variacion |
+| Metrica | BF16 (original) | Este modelo (W4) | Diferencia (IC 95 %) |
 |---|---|---|---|
-| Perplejidad WikiText-2 | 5,253 | 5,338 | +1,6 % |
-| Perplejidad C4 (64 ventanas) | 7,857 | 7,991 | +1,7 % |
-| Tamano de pesos | 13,5 GB | 4,6 GB | -66 % |
-| Tiempo por ventana de 2048 tokens (A100) | 0,17 s | 1,1 s | ~6,5x mas lento |
-| Generacion (A100, `generate`) | ~25 tokens/s | ~9-10 tokens/s | ~2,5-2,8x mas lento |
+| Pesos en disco | 14,48 GB (13,49 GiB) | 4,94 GB (4,60 GiB) | −65,9 % |
+| Perplejidad WikiText-2 (ventanas de 2.048 tokens) | 5,2527 | 5,3380 (+1,62 %) | +0,0161 log-ppl [+0,0151; +0,0171] |
+| Perplejidad WikiText-2 (ventanas de 4.096 tokens) | 4,9079 | 4,9870 (+1,61 %) | +0,0160 log-ppl [+0,0149; +0,0172] |
+| Perplejidad C4 (1.024 × 2.048 ventanas) | 8,2644 | 8,3895 (+1,51 %) | +0,0150 log-ppl [+0,0144; +0,0157] |
+| Media grupo 1 (6 tareas Open LLM Leaderboard v1) | 61,13 | 60,58 | −0,56 pts [−1,04; −0,06] |
+| MMLU (5-shot, 57 materias) | 62,51 | 61,48 | −1,03 pts [−1,50; −0,56] |
+| KL media frente a BF16 (2.048 tokens, 5 dominios) | 0 | 0,0181 nats | [0,0166; 0,0196] |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En las 20 celdas de dominio × longitud evaluadas (Wikipedia en inglés y francés, C4, código Python, GSM8K; longitudes de 128 a 4.096), el acuerdo top-1 con BF16 oscila entre el 91,3 % y el 96,9 %, y el token top-1 de BF16 permanece en el top-5 del modelo entero en el 99,46 %–100,00 % de las posiciones.
+
+Rendimiento de generación en NVIDIA A100-SXM4-40GB (SPLIT_T = 16, batch 1, greedy, mediana de 5 ejecuciones):
+
+| Contexto | BF16 (sdpa) | v1.1 (PyTorch attn) | v1.2 (Split-T Triton) | Ganancia v1.2 / BF16 | Pico GPU (v1.2 / BF16) |
+|---|---|---|---|---|---|
+| 16 tokens | 28,41 tok/s | 69,34 tok/s | 79,32 tok/s | ×2,79 | 5,12 GB / 14,50 GB |
+| 512 tokens | 28,50 tok/s | 59,81 tok/s | 78,05 tok/s | ×2,74 | 5,48 GB / 14,62 GB |
+
+En NVIDIA L4 (24 GB): 39,5 tok/s a 16 tokens y 34,3 tok/s a 4.031 tokens (×4,34 frente a v1.1 y ×2,20 frente a BF16 a 4K).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,6 GB de pesos mas cache KV int8 y overhead; en la practica, cabe en GPU con 8 GB o mas.
-- GPU recomendadas: NVIDIA A100, H100 o L4 para la ruta con kernels Triton (compute capability 8.0 o superior). Cualquier GPU NVIDIA moderna sirve para la ruta lenta en PyTorch.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060, RTX 3070), siempre que se use la ruta PyTorch entera; los kernels Triton requieren compute capability 8.0, por lo que las RTX 30xx/40xx no los aprovecharian.
-- Opciones de despliegue: el modelo no usa `transformers` de forma estandar; requiere el codigo propio del repositorio (`noyau_entier.py`, `mistral_entier.py`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en A100, 1,1 s por ventana de 2048 tokens y 9-10 tokens/s en generacion. En CPU, la ruta pura en PyTorch es mas lenta, sin cifras publicadas.
+- VRAM estimada para inferencia: pico de 5,12 GB en A100 a 16 tokens y 5,48 GB a 512 tokens; el artefacto en disco ocupa 4,94 GB (4,60 GiB).
+- GPU recomendadas: NVIDIA A100-SXM4-40GB (79,32 tok/s a 16 tokens, 69,6 tok/s a 4.031 tokens) y NVIDIA L4 de 24 GB (39,5 tok/s a 16 tokens, 34,3 tok/s a 4.031 tokens).
+- Cabe en GPU de consumo: no se especifican resultados en GPUs de consumo (RTX 4090 u otras); la información disponible solo cubre A100 y L4.
+- Opciones de despliegue: motor propio mistral_entier.py con kernel Triton Split-T y CUDA graph (Generateur(..., graphe=True)); ruta CPU en PyTorch puro verificada bit a bit frente a GPU. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: medidos en condición de sesión única, batch 1, decodificación greedy, sobre prompts de WikiText-2, con la ventana de 64 tokens 64 / (t_65 − t_1) para excluir el prefill; pila software PyTorch 2.14.1+cu130, CUDA 13.0, Triton 3.8.0, Transformers 5.24.1 y driver NVIDIA 580.82.07.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Perplejidad WikiText-2 | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Mistral-7B-v0.1-entier-W4 (este) | 7,2B (4,2B en safetensors) | 2048 probados | int4 entero, sin FP | 5,338 | Apache 2.0 | safetensors + codigo propio |
-| mistralai/Mistral-7B-v0.1 (BF16) | 7,2B | 8k nativo | ninguna | 5,253 | Apache 2.0 | safetensors |
-| Mistral-7B-Instruct-v0.2 | 7,2B | 32k | ninguna | no disponible | Apache 2.0 | safetensors |
-| Mistral-7B-v0.1 en GGUF Q4_K_M (llama.cpp) | 7,2B | 8k | int4 con escalas FP | no disponible | Apache 2.0 | GGUF |
-
-La comparacion con variantes GGUF es la mas directa en cuanto a tamano y licencia, pero este modelo se diferencia por eliminar por completo la aritmetica flotante y por su garantia de determinismo bit-exacto, a cambio de un ecosistema de despliegue mucho mas limitado y una penalizacion de velocidad en GPU.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento / notas |
+|---|---|---|---|---|---|
+| Mistral-7B-v0.1-entier-W4 (este modelo) | 7,24 B (4,2 B visibles en el Hub por empaquetado W4) | No disponible (evaluado hasta 4.096 tokens) | Apache 2.0 | Hugging Face, repo de 5,0 GB | 79,32 tok/s en A100 a 16 tokens; MMLU 61,48; perplejidad WikiText-2 5,3380 |
+| mistralai/Mistral-7B-v0.1 (BF16, referencia) | 7,24 B | 8.192 tokens (modelo base) | Apache 2.0 | Hugging Face | 28,41 tok/s en A100 a 16 tokens; MMLU 62,51; perplejidad WikiText-2 5,2527; 14,48 GB en disco |
+| Otras cuantizaciones W4 de Mistral-7B (p. ej. GPTQ/AWQ) | 7,24 B | Depende de la implementación | Apache 2.0 (heredada) | Hugging Face | No disponible en la información proporcionada; no se han comparado en la campaña W4-BENCH-001 |
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad real: +1,6 % de perplejidad en WikiText-2 y +1,7 % en C4. El autor documenta un fallo concreto: ante una pregunta sobre numeros de Pell, el modelo BF16 da la recurrencia correcta P(n) = 2P(n-1) + P(n-2) y este modelo escribe la de Fibonacci.
-- Velocidad muy reducida en GPU: 9-10 tokens/s frente a 25 tokens/s en BF16 en A100, y 1,1 s por ventana de 2048 tokens frente a 0,17 s. No es adecuado para cargas de produccion con latencia exigente.
-- Modelo base, no instruction-tuned: no sigue instrucciones de forma fiable, no soporta tool calling ni agentes; solo continua texto.
-- Solo ingles documentado; no hay evaluacion multilingue.
-- Contexto probado limitado a 2048 tokens; no se confirma el comportamiento mas alla de esa longitud en esta version.
-- Metodo de cuantizacion no publicado: dificulta reproducir los pesos o auditar el proceso.
-- Ecosistema de despliegue restringido: requiere el codigo propio del repositorio; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que complica integraciones en produccion.
-- Kernels Triton limitados a GPU NVIDIA con compute capability 8.0 o superior; en GPUs de consumo se recurre a la ruta PyTorch entera, mas lenta.
-- Proyecto independiente no afiliado a Mistral AI; con 0 descargas y 0 likes en el momento de la ficha, sin validacion externa de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero las limitaciones de calidad y velocidad hacen desaconsejable su uso en produccion sin evaluacion previa.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Mistral-7B-v0.1, hereda los sesgos del modelo base.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad o alucinación en la información disponible; la cuantización introduce una degradación medible (MMLU −1,03 puntos, perplejidad +1,5 % a +1,6 %).
+- Limitaciones de contexto o idioma: el modelo está etiquetado solo para inglés; no se especifica la longitud de contexto máxima soportada, aunque se han evaluado ventanas de hasta 4.096 tokens.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribución y sin restricciones copyleft; el modelo base también es Apache 2.0.
+- Caveats para producción: el motor de inferencia es propio (mistral_entier.py) y no se declara compatibilidad con frameworks estándar como vLLM, llama.cpp, Ollama o TGI; la etiqueta automática "8-bit" del Hub es engañosa, ya que los pesos lineales son de 4 bits y solo algunos componentes son int8; el número de parámetros mostrado por el Hub (~4,2 B) no refleja los 7,24 B reales; el modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- El modelo tiene `inference: false` en los metadatos de la model card, lo que puede afectar a la carga automática en algunas herramientas del ecosistema Transformers.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muquanta-axel-v17/Mistral-7B-v0.1-entier-W4
+- Repositorio en Hugging Face: https://huggingface.co/muquanta-axel-v17/Mistral-7B-v0.1-entier-W4
 - Demo (Space): https://huggingface.co/spaces/muquanta-axel-v17/Mistral-7B-entier-W4
+- Informe completo de evaluación: https://huggingface.co/muquanta-axel-v17/Mistral-7B-v0.1-entier-W4/blob/main/evaluation/W4-BENCH-001/report.md
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-v0.1

@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Bybyai-spectron es un modelo publicado en Hugging Face por el usuario bobbydeveloper2014 bajo licencia MIT. Segun la model card, se presenta como "una nueva arquitectura de modelo de IA" que combina Mamba 2 con una atencion lineal denominada "linear++ attention". El autor indica que la inferencia debe realizarse mediante su propio framework, `bobbyshop-vui/nimformers-framework`, alojado en GitHub, usando el script `test_inferencespectron.nim`, lo que sugiere una implementacion en el lenguaje Nim.
+Spectron (`test_nimformer`) es un modelo de lenguaje entrenado dentro del marco de trabajo nimformers-framework, un proyecto de código abierto en Nim orientado a la experimentación con arquitecturas de atención y modelos secuenciales. El autor, bobbydeveloper2014, lo publica en Hugging Face bajo licencia MIT con un repositorio de 6,9 GB que contiene un checkpoint en formato propio (`.nimq`) y un tokenizador BPE específico.
 
-La informacion disponible es extremadamente escasa: el repositorio tiene un tamano de 0.0 GB, no se declara pipeline, no se listan idiomas soportados y no hay resultados de benchmarks ni detalles sobre el dataset de entrenamiento, el numero de parametros o la longitud de contexto. El modelo registra 0 descargas y 1 like en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+La arquitectura combina Mamba2SSD (State Space Duality de Mamba 2) con Linear++ attention, lo que sitúa al modelo en la categoría de arquitecturas híbridas SSM-transformer. Este enfoque busca reducir el coste cuadrático de la atención clásica manteniendo capacidad de modelado de dependencias largas, una tendencia consolidada en la investigación de modelos eficientes (Mamba, Jamba, Zamba).
 
-Por tanto, esta ficha debe interpretarse como una descripcion de un artefacto experimental y no como una evaluacion de un modelo listo para produccion. Cualquier dato no confirmado por el autor se marca explicitamente como "no disponible".
+El modelo tiene un uso muy restringido en la práctica: no se publican parámetros, contexto, idiomas ni benchmarks, y la inferencia requiere clonar el repositorio del framework y ejecutar un target concreto (`run-spectron`). Es relevante como ejemplo de implementación educativa o experimental de una arquitectura híbrida en un lenguaje poco habitual para IA (Nim), no como alternativa de producción a modelos establecidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida segun el autor: Mamba 2 con "linear++ attention" (detalles no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Híbrida: Mamba2SSD + Linear++ attention (transformer con componentes SSM) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoint en formato propietario `.nimq`) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio tiene 0.0 GB, no se observan safetensors ni GGUF) |
+| Formato de pesos | `.nimq` (formato propio del framework nimformers-framework) |
 
 ## Arquitectura y entrenamiento
 
-La model card afirma que el modelo emplea Mamba 2 combinado con una atencion lineal llamada "linear++ attention". Mamba 2 es una familia de modelos de espacio de estados (SSM) selectivos con mecanica de atencion paralelizable, pero no se proporciona ningun detalle sobre como se integra en este modelo concreto: ni el numero de capas, ni la dimension oculta, ni la ratio entre bloques SSM y bloques de atencion.
+La model card indica que el modelo combina Mamba2SSD con Linear++ attention. Mamba2SSD corresponde a la formulación de State Space Duality introducida en Mamba 2, que unifica la recurrencia selectiva con mecanismos de atención estructurada y permite entrenamiento paralelo con coste subcuadrático en secuencia. Linear++ attention se refiere a una variante de atención lineal con mejoras de expresividad sobre la atención lineal estándar. La combinación de ambas sugiere un diseño orientado a eficiencia en contexto largo.
 
-No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones adicionales como decodificacion especulativa. El autor remite a su framework `nimformers-framework` para ejecutar la inferencia, pero no se documenta el proceso de entrenamiento ni se publican pesos verificables en el repositorio.
+No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO, ni detalles del procedimiento de ajuste. El checkpoint se describe como "trained model" obtenido desde `test/spectron/test_nimformer.nim`, es decir, un script de entrenamiento del propio repositorio del framework. El tokenizador asociado es BPE y debe descargarse junto al checkpoint (`spectron_bpe_tokenizer.json`), lo que indica que el vocabulario no es compatible con tokenizadores estándar de Llama, GPT o Mistral.
 
 ## Capacidades
 
-- Generacion de texto: capacidad declarada implicitamente por tratarse de un modelo de lenguaje, aunque no se documenta ningun ejemplo de salida.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Inferencia mediante framework propio en Nim (`nimformers-framework`), segun la model card.
+- Generación de texto autoregresiva, en principio, dado que el checkpoint es un modelo de lenguaje entrenado.
+- No se documentan capacidades de razonamiento, código, matemáticas o visión.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; el campo de idiomas del repositorio está vacío.
+- No se mencionan modos especiales (thinking, visión, audio).
+- La única vía de inferencia documentada es ejecutar el target `run-spectron` del repositorio nimformers-framework, tras copiar el checkpoint y el tokenizador a `test/spectron/models/`.
 
 ## Casos de uso
 
-- Investigacion sobre arquitecturas hibridas SSM-atencion: el modelo puede servir como referencia para estudiar la combinacion de Mamba 2 con atencion lineal, siempre que se validen los pesos y el codigo de inferencia.
-- Experimentacion academica con frameworks alternativos: permite probar el ecosistema `nimformers-framework` en Nim frente a stacks habituales como PyTorch o JAX.
-- Pruebas de concepto de decodificacion en entornos con recursos limitados: si la atencion lineal reduce el coste cuadratico, podria explorarse en escenarios de contexto largo, aunque no hay mediciones que lo confirmen.
-- Reproduccion de resultados por parte de la comunidad: el autor invita explicitamente a contribuir con pull requests, por lo que el modelo encaja en flujos de revision colaborativa.
-- Docencia sobre arquitecturas de espacio de estados: util como material didactico para comparar SSM y transformers clasicos.
-- Evaluacion comparativa de robustez: puede incluirse en baterias de pruebas para detectar fallos en modelos no validados antes de considerarlos en produccion.
-
-En ninguno de estos casos existe evidencia publicada de calidad de salida, latencia o estabilidad, por lo que no se recomienda su uso en aplicaciones con usuarios finales.
+- Investigación sobre arquitecturas híbridas SSM-attention: el modelo sirve como referencia reproducible para estudiar cómo se comporta una combinación Mamba2SSD + Linear++ attention en tareas de modelado de lenguaje, siempre que se disponga del framework nimformers.
+- Docencia y aprendizaje de implementaciones en Nim: permite a desarrolladores ver un pipeline completo (tokenizador BPE, checkpoint `.nimq`, script de inferencia) en un lenguaje distinto de Python, útil para cursos o talleres sobre sistemas de IA de bajo nivel.
+- Experimentación con tokenizadores BPE personalizados: el repositorio incluye `spectron_bpe_tokenizer.json`, lo que facilita probar tokenizadores propios frente a los estándar en tareas controladas.
+- Pruebas de integración de frameworks no convencionales: útil para evaluar el coste de portar un modelo a un runtime en Nim frente a ecosistemas como PyTorch o llama.cpp.
+- Benchmarking interno de eficiencia de atención: al combinar dos mecanismos de atención/SSM, puede emplearse para medir latencia y memoria en secuencias largas dentro de un entorno de laboratorio.
+- Prototipado de ideas de arquitectura antes de reimplementarlas en Python: el script `test_nimformer.nim` puede servir como plantilla para validar variantes de Mamba2SSD o Linear++ attention.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card solo menciona el framework propio `nimformers-framework` con el script `test_inferencespectron.nim`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 6,9 GB, lo que sugiere un checkpoint en precisión completa o media (por ejemplo, un modelo de ~1,5-3 mil millones de parámetros en fp16/bf16), pero no se confirma el número de parámetros ni la precisión.
+- GPU recomendadas: no disponibles. No se indica hardware de referencia ni requisitos mínimos.
+- Cabe en GPU de consumo: no confirmado. Si el tamaño real ronda los 3.000 millones de parámetros en fp16, cabría en GPUs con 8-12 GB de VRAM, pero es una estimación no verificada.
+- Opciones de despliegue: únicamente el target `run-spectron` de nimformers-framework. No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni transformers de Hugging Face, ya que el formato `.nimq` y la implementación son propios.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto y el rendimiento del modelo. Como referencia de categoria (hibridos SSM-atencion), podrian citarse familias como Jamba (AI21) o Zamba, pero no se dispone de datos de bybyai-spectron para confrontarlos.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| Spectron (bybyai) | No disponible | No disponible | Mamba2SSD + Linear++ attention | MIT | `.nimq` (runtime propio en Nim) |
+| Mamba-2 (state-spaces) | 130M a 2,7B | Hasta 16K en versiones publicadas | SSM puro (SSD) | Apache 2.0 | PyTorch / safetensors |
+| Jamba (AI21) | ~52B (12B activos, MoE) | 256K | Híbrida Transformer + Mamba | Apache 2.0 | safetensors, vLLM |
+| Zamba (Zyphra) | 7B | 8K | Híbrida Mamba + atención compartida | Apache 2.0 | safetensors, transformers |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| bybyai-spectron | no disponible | no disponible | MIT | Repositorio de 0.0 GB, 0 descargas |
-| Jamba (referencia de categoria) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
-| Zamba (referencia de categoria) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
+La comparativa es aproximada: Spectron no publica parámetros ni contexto, por lo que la equiparación con Mamba-2, Jamba o Zamba se basa únicamente en la familia arquitectónica (híbridos SSM-attention), no en prestaciones medidas.
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos verificables: el repositorio ocupa 0.0 GB, por lo que no se confirma que se hayan subido safetensors, GGUF ni ningun otro artefacto.
-- Documentacion minima: la model card no incluye parametros, contexto, dataset ni instrucciones reproducibles mas alla de remitir a un framework externo.
-- Sin validacion comunitaria: 0 descargas y 1 like indican que el modelo no ha sido probado de forma independiente.
-- Riesgo de alucinacion y sesgos: no evaluado; al no existir benchmarks ni analisis de sesgos, no puede descartarse un comportamiento deficiente.
-- Idiomas: no se declara soporte de ningun idioma, incluido el castellano.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el funcionamiento del modelo ni sobre los derechos de los datos de entrenamiento, que no se documentan.
-- Dependencia de un framework propio en Nim: la integracion en pipelines estandar de Python (Transformers, vLLM) no esta soportada segun la informacion disponible.
-- No apto para produccion: sin datos de latencia, robustez ni calidad, su uso en entornos reales conlleva un riesgo elevado.
+- Ausencia total de datos de entrenamiento: no se conoce el corpus, el número de tokens ni si hubo filtrado o alineación, lo que impide evaluar sesgos y calidad.
+- Riesgo de alucinación desconocido: sin benchmarks ni evaluación cualitativa publicada, no hay evidencia de fiabilidad en generación de texto.
+- Idiomas no especificados: el campo de idiomas del repositorio está vacío; no se garantiza soporte de castellano ni de ningún idioma concreto.
+- Formato de pesos propietario (`.nimq`): no es convertible de forma estándar a GGUF o safetensors, lo que bloquea su uso en herramientas habituales (llama.cpp, vLLM, Ollama, transformers).
+- Dependencia de un framework externo: la inferencia exige clonar nimformers-framework y ejecutar el target `run-spectron`; no hay API de Hugging Face ni pipeline declarado.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte, y la ausencia de documentación técnica dificulta su integración en producción.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso comunitario ni de mantenimiento activo.
+- Longitud de contexto desconocida: aunque la arquitectura híbrida sugiere capacidad para secuencias largas, no hay dato publicado que lo confirme.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bobbydeveloper2014/bybyai-spectron
-- Framework de inferencia citado por el autor: `bobbyshop-vui/nimformers-framework` en GitHub (URL exacta no disponible en la informacion proporcionada)
-- Script de inferencia citado: `test_inferencespectron.nim` (no disponible como enlace directo)
-- Paper de Mamba 2: no disponible en la informacion proporcionada
-- Blog o demo oficial: no disponible
+- Repositorio del framework: https://github.com/bobbyshop-vui/nimformers-framework
+- Script de entrenamiento referenciado: `test/spectron/test_nimformer.nim` (dentro del repositorio anterior)
+- Tokenizador: `spectron_bpe_tokenizer.json` (incluido en el repositorio de Hugging Face)

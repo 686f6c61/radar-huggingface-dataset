@@ -2,91 +2,105 @@
 
 ## Resumen
 
-NeuralFTW Model Zoo es un repositorio de 26 codificadores de localizacion geografica (location encoders) republicados por taylor-geospatial para su uso directo con la libreria NeuralFTW. Un location encoder es una red neuronal que transforma un par de coordenadas (longitud, latitud) en un vector denso de embedding que captura las caracteristicas ambientales, climaticas y de uso del suelo asociadas a ese punto del planeta. Estos embeddings se usan como entrada en modelos de observacion de la Tierra, modelado de biodiversidad, interpolacion climatica y tareas de aprendizaje automatico geoespacial.
+NeuralFTW Model Zoo es un repositorio de 29 codificadores de localización geográfica (location encoders) empaquetados para la librería NeuralFTW, desarrollada por taylor-geospatial. No es un modelo de lenguaje generativo, sino una colección de modelos que transforman coordenadas geográficas `(lon, lat)` en WGS84 en vectores de embedding de dimensión variable (256, 512, 768 o 3072), útiles como componente de entrada en pipelines de observación de la Tierra, visión por satélite y clasificación de especies.
 
-El repositorio no contiene un modelo unico, sino una coleccion curada de arquitecturas heterogeneas: SatCLIP (en variantes ViT16, ResNet18 y ResNet50), GeoCLIP, SINR, CLIMPLICIT y GAIR, entre otras. Cada entrada se distribuye como pesos `safetensors` que contienen exclusivamente el codificador de localizacion, con todos los componentes auxiliares (codificadores de satelite, audio, texto, cabezas de clasificacion de especies y decodificadores de tarea) eliminados. Esto reduce el peso por modelo a entre 1,7 MiB y 54 MiB, frente a los cientos de megabytes o gigabytes de los repositorios originales.
+El repositorio reempaqueta pesos procedentes de fuentes como SatCLIP (Microsoft), GeoCLIP (MVRL), SLED (geohai), SINR, MIND, CSP y NeRF-Earth, eliminando todos los componentes no relacionados con la localización (encoders de visión, audio, texto, cabezas de clasificación y wrappers legacy). Cada modelo se distribuye en `safetensors` y en grafos ONNX dinámicos con variantes cuantizadas FP16, INT8 e INT4, lo que permite ejecución standalone en `onnxruntime` sin dependencias de `transformers`, `timm` ni `open_clip_torch`.
 
-La relevancia actual del proyecto reside en la estandarizacion de interfaces: todas las entradas aceptan coordenadas WGS84 en orden GeoJSON `(lon, lat)` como tensor float32 de forma `(batch, 2)` y devuelven embeddings de dimension configurable segun el modelo. Ademas, cada modelo se exporta a ONNX dinamico autocontenido y a variantes cuantizadas FP16, INT8 e INT4, lo que permite ejecucion en navegador y en entornos sin dependencias de PyTorch, `transformers`, `timm` ni `open_clip_torch`.
+Su relevancia radica en que unifica 29 modelos geospaciales bajo una interfaz común de coordenadas y ofrece una benchmark propia, CoordBench (60 datasets × 40 configuraciones × 12 splits), además de una demo WebGPU en navegador. El tamaño total del repositorio es de 16,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coleccion heterogenea: SatCLIP, GeoCLIP, SINR, CLIMPLICIT, GAIR, TTE (codificadores de localizacion) |
-| Parametros totales | No disponible (no se declara recuento por modelo; el rango de pesos va de 1,70 MiB a 54,05 MiB en `safetensors`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada fija de coordenadas `(batch, 2)`) |
-| Tipos de cuantizacion | FP32 (ONNX base), FP16 (hidden-only mixto), INT8 (`MatMulNBits`, `block_size=128`), INT4 (`MatMulNBits`, `block_size=32`) |
-| Idiomas soportados | No disponible (modelo no linguistico) |
-| Licencia | Mixta por modelo: MIT, Apache-2.0, CC-BY-4.0 y sin licencia (CSP) |
-| Formato de pesos | `safetensors` y ONNX (opset 17 y 18) |
+| Arquitectura | Diversas: `satclip`, `geoclip`, `sinr`, `csp`, `mind`, `nerf-earth` (codificadores de localización, no transformers generativos) |
+| Parametros totales | No disponible de forma agregada; los checkpoints individuales oscilan entre 1,70 MiB y ~216,5 MiB (MIND fp16) |
+| Parametros activos | No aplica (no son modelos MoE) |
+| Longitud de contexto | No aplica (entrada: tensor `(batch, 2)` de coordenadas) |
+| Tipos de cuantizacion | FP32, FP16 (hidden-only mixto), INT8 (`MatMulNBits`, `block_size=128`), INT4 (`MatMulNBits`, `block_size=32`) |
+| Idiomas soportados | No disponible (modelos geoespaciales, no linguisticos) |
+| Licencia | Mixta por modelo (`mixed-per-model-licenses`): MIT, Apache-2.0 y modelos sin licencia explícita (CSP) |
+| Formato de pesos | `safetensors`, ONNX (opset 17/18), con sidecar `.onnx.data` en modelos > 2 GiB |
+| Dimension de embedding | 256, 512, 768 o 3072 según modelo |
+| Entrada espacial | `(lon, lat)` en grados WGS84 (`EPSG:4326`, orden GeoJSON), float32 |
+| Entrada temporal | Time-invariant en todos los modelos listados |
+| Tamano del repositorio | 16,1 GB |
+| Numero de modelos | 29 |
 
 ## Arquitectura y entrenamiento
 
-Los modelos del zoo no comparten una arquitectura unica. SatCLIP emplea un codificador posicional seguido de un perceptron multicapa y se entrena con aprendizaje contrastivo entre ubicaciones y imagenes satelitales; sus variantes ViT16, ResNet18 y ResNet50 hacen referencia al codificador visual usado durante el preentrenamiento, pero en este repositorio solo se conserva la parte que mapea coordenadas a embeddings de dimension 256. GeoCLIP, en cambio, proyecta coordenadas mediante codificacion posicional esferica y produce embeddings de 512 dimensiones; sus variantes `sled-s1-s2-ls`, `sled-s2-ls` y `gair` elevan la dimension a 768. SINR usa una representacion implicita de la superficie terrestre con embeddings de 256 dimensiones, y CLIMPLICIT incorpora una dimension temporal opcional (mes 1-12) que, al omitirse, concatena los embeddings de los meses 3, 6, 9 y 12 para dar 1024 dimensiones.
+Los modelos del zoo no comparten una única arquitectura: cada uno proviene de un repositorio upstream distinto y conserva su diseño original. Los grupos identificables son `satclip` (6 variantes ViT16/ResNet18/ResNet50 con dos niveles de longitud de entrenamiento, L10 y L40), `geoclip` (GeoCLIP, TaxaBind, SLED S1-S2-LS y SLED S2-LS), `sinr`, `csp` (CSP-iNat y CSP-FMoW), `mind` y `nerf-earth-n10`. Todos son codificadores de localización que proyectan coordenadas a un espacio de embedding; no incluyen decodificadores ni cabezas de tarea.
 
-El entrenamiento original de cada modelo es el de su repositorio de origen (indicado en la columna «Upstream Source» de la model card y en el campo `source_repo` de cada `config.json`). Este repositorio no reentrena ni ajusta los pesos: solo extrae el subgrafo del codificador de localizacion y lo reempaqueta. Las innovaciones tecnicas destacables son de ingenieria de despliegue: exportacion ONNX con lote dinamico verificada contra PyTorch para `B = 1, 7, 32`, cuantizacion post-entrenamiento con `MatMulNBits` para INT8 e INT4, y eliminacion total de dependencias de librerias de vision y texto. Los scripts `scripts/export_zoo.py` y `scripts/export_onnx.py` permiten reproducir tanto los pesos como los grafos.
+El reempaquetado elimina encoders de satélite/visión, audio, texto, cabezas de clasificación de especies, decodificadores de tarea y wrappers legacy en pickle (`.pth`/`.ckpt`). Los grafos ONNX se verifican frente a PyTorch con `onnxruntime` en lotes `B = 1, 7, 32`, y las variantes cuantizadas usan `MatMulNBits` para INT8 e INT4. Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no son aplicables ni están disponibles para estos modelos. Los papers de referencia citados en las etiquetas son arXiv:2311.17179, 2309.16020, 2306.02564, 2504.05089, 2503.16683, 2608.06612, 2607.29527, 2305.01118, 2606.08046, 2410.10931, 2507.10473 y 2507.10403.
 
 ## Capacidades
 
-- Codificacion de coordenadas geograficas: transforma pares `(lon, lat)` en WGS84 a vectores densos de 256, 512, 768 o 1024 dimensiones segun el modelo.
-- Entrada temporal opcional en CLIMPLICIT: acepta un mes (1-12) para producir embeddings estacionales de 256 dimensiones, o los concatena para 1024 dimensiones.
-- Inferencia por lote dinamico: los grafos ONNX aceptan tamanos de lote arbitrarios (verificados con `B = 1, 7, 32`).
-- Ejecucion sin dependencias pesadas: funciona en `onnxruntime` puro o en PyTorch con `safetensors`, sin `rshf`, `geoclip`, `transformers`, `timm` ni `open_clip_torch`.
-- Compatibilidad con navegador: 24 de los 26 modelos tienen variantes ONNX aptas para entornos web.
-- Normalizacion de orden de coordenadas: acepta `(lon, lat)` de forma universal y gestiona internamente el intercambio a `(lat, lon)` nativo de cada arquitectura.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un codificador de localizacion.
+- Codificación de coordenadas geográficas `(lon, lat)` a embeddings de dimensión fija (256, 512, 768 o 3072).
+- Manejo interno de intercambio de orden `(lat, lon)` nativo cuando el modelo upstream lo requiere.
+- Inferencia con lotes dinámicos en ONNX (`B = 1, 7, 32` verificados).
+- Ejecución standalone en `onnxruntime` sin dependencias de `transformers`, `timm`, `open_clip_torch`, `geoclip` ni `rshf`.
+- Carga directa en PyTorch puro mediante `safetensors`.
+- Variantes cuantizadas FP16, INT8 e INT4 para despliegue con menor huella de memoria.
+- Demo interactiva en navegador con WebGPU.
+- Evaluación reproducible mediante CoordBench (60 datasets, 40 configuraciones, 12 splits).
+- No soporta generación de texto, tool calling, agentes, visión ni capacidades multilingües: es un componente de representación espacial.
 
 ## Casos de uso
 
-- Modelado de biodiversidad: usar el embedding de una coordenada como covariable ambiental en modelos de distribucion de especies (SDM), sustituyendo o complementando variables climaticas tabulares con un vector aprendido de 256 a 1024 dimensiones.
-- Interpolacion climatica: CLIMPLICIT permite generar representaciones por mes y comparar estacionalidad entre puntos, util para reconstruir series climaticas en estaciones con datos incompletos.
-- Enriquecimiento de datasets geoespaciales: añadir la columna de embedding a registros con latitud y longitud para alimentar modelos posteriores de prediccion (rendimiento agricola, riesgo de incendio, calidad del aire).
-- Busqueda por similitud geografica: indexar embeddings de ubicaciones en una base vectorial para recuperar puntos con caracteristicas ambientales parecidas, util en recomendacion de rutas o analisis de corredores ecologicos.
-- Aprendizaje contrastivo multimodal: usar el codificador como torre de localizacion en pipelines que alinean imagenes satelitales con coordenadas, ya que SatCLIP y GeoCLIP se entrenaron originalmente con ese objetivo.
-- Despliegue en navegador o edge: las variantes ONNX INT8 e INT4 permiten calcular embeddings en el cliente sin backend, por ejemplo en visores de mapas que colorean regiones por similitud ambiental.
-- Preprocesado en pipelines de teledeteccion: generar embeddings de localizacion para cada tesela de un mosaico satelital y usarlos como contexto posicional en tareas de segmentacion o clasificacion.
+- Emparejamiento de imágenes satelitales con ubicación: usar los embeddings de SatCLIP o GeoCLIP como vector de consulta para recuperar la coordenada probable de una imagen o, inversamente, recuperar imágenes candidatas dada una coordenada, integrándolo en un índice vectorial.
+- Clasificación de especies con contexto geográfico: combinar el embedding de localización de TaxaBind o CSP con características visuales para mejorar la predicción de especies en modelos de biodiversidad.
+- Modelado de variables ambientales por ubicación: alimentar un modelo posterior (clima, cobertura vegetal, riesgo de incendio) con el embedding de coordenadas como feature adicional en lugar de usar latitud y longitud crudas.
+- Enriquecimiento de datasets tabulares geoespaciales: añadir columnas de embedding de localización a registros con coordenadas para tareas de regresión o clustering espacial.
+- Despliegue en edge o navegador: exportar las variantes ONNX INT8/INT4 (por ejemplo, `mind/model_int4_bs32.onnx`, 69,46 MiB) para inferencia de baja latencia en dispositivos con recursos limitados o en WebGPU.
+- Evaluación comparativa de codificadores de localización: emplear CoordBench para seleccionar el codificador adecuado por tarea y resolución antes de integrarlo en producción.
+- Sistemas de geolocalización asistida: usar el embedding de coordenadas como señal auxiliar en pipelines de georreferenciación de imágenes o metadatos.
+- Investigación en representaciones implícitas neuronales: los modelos `nerf-earth-n10` permiten experimentar con representaciones de la Tierra basadas en coordenadas con grafos ONNX listos para usar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la existencia de CoordBench (60 datasets × 40 configuraciones × 12 splits) y un leaderboard interactivo, pero no incluye cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en todos los casos. Los pesos van de 1,70 MiB (`satclip-*-l10`) a 54,05 MiB (`sled-*`); las variantes INT4 de MIND ocupan 69,46 MiB y las INT8 112,49 MiB.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el modelo es tan pequeno que la latencia vendra dominada por el overhead de lanzamiento de kernels.
-- Consumer GPU: cabe holgadamente en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en CPU.
-- Despliegue: `onnxruntime` (CPU, CUDA, WebGPU/WASM), PyTorch con `safetensors`, y potencialmente `vLLM` o `TGI` no aplican porque no es un modelo generativo.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano de los grafos, se espera que el cuello de botella sea el preprocesado de coordenadas y no el calculo.
+- VRAM estimada: muy baja para los checkpoints individuales; los `safetensors` oscilan entre 1,70 MiB y ~216,5 MiB (MIND fp16), y los ONNX entre 2,04 MiB y ~453 MB (MIND fp32). Las variantes INT4/INT8 reducen aún más la huella (por ejemplo, MIND INT4: 69,46 MiB; INT8: 112,49 MiB).
+- GPU recomendadas: cualquier GPU con soporte de `onnxruntime` o PyTorch; no se requiere A100 ni H100. Una GPU consumer (RTX 4090, RTX 3060 o incluso iGPU) es suficiente para todos los modelos del zoo.
+- Cabe en GPU consumer: sí, con amplio margen; también en CPU y en navegador vía WebGPU.
+- Opciones de despliegue: `onnxruntime` (recomendado para los grafos ONNX), PyTorch puro con `safetensors`, y la librería `neuralftw` (`pip install neuralftw`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Dimension de embedding | Entrada temporal | Licencia | Formato |
+| Modelo | Tipo | Dimension de embedding | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `satclip-vit16-l40` (este zoo) | 4,63 MiB | 256 | No | MIT | safetensors, ONNX |
-| `geoclip` (este zoo) | 36,05 MiB | 512 | No | MIT | safetensors, ONNX |
-| `sled-s2-ls` (este zoo) | 54,05 MiB | 768 | No | Apache-2.0 | safetensors, ONNX |
-| `climplicit` (este zoo) | 15,55 MiB | 1024 | Si (mes) | CC-BY-4.0 | safetensors, ONNX |
-| MIND (`taylor-geospatial/MIND`) | 216,5 MiB fp16 | 3072 | No | MIT | safetensors, ONNX |
+| `satclip-vit16-l40` (en este zoo) | SatCLIP | 256 | `(lon, lat)` | MIT | Incluido en el zoo y en `microsoft/SatCLIP-ViT16-L40` |
+| `satclip-vit16-l10` (en este zoo) | SatCLIP | 256 | `(lon, lat)` | MIT | Incluido en el zoo y en `microsoft/SatCLIP-ViT16-L10` |
+| `geoclip` (en este zoo) | GeoCLIP | 512 | `(lon, lat)` | MIT | Incluido en el zoo y en `MVRL/geoclip-location-encoder` |
+| `sinr` (en este zoo) | SINR | 256 | `(lon, lat)` | No disponible | Incluido en el zoo y en `MVRL/sinr-location-encoder-1000-cls` |
+| `mind` | MIND | 3072 (pooled) / 64 (head) | `(lon, lat)` | MIT | `taylor-geospatial/MIND` (fp16 216,5 MiB) y variantes ONNX en este zoo |
+| `sled-s1-s2-ls` (en este zoo) | GeoCLIP/SLED | 768 | `(lon, lat)` | Apache-2.0 | Incluido en el zoo y en `geohai/sled-s1-s2-ls` |
 
-La comparativa interna muestra que el zoo cubre un rango amplio de dimensiones de embedding con un coste de almacenamiento muy bajo. Frente a MIND, el modelo de mayor dimension del ecosistema (3072), los codificadores del zoo son entre 4 y 30 veces mas pequenos, a costa de una representacion menos rica. No se dispone de datos de rendimiento comparativo entre estas arquitecturas en la informacion proporcionada.
+La comparativa entre modelos del mismo zoo se reduce a dimensión de embedding, tamaño de checkpoint y licencia; no hay datos de rendimiento comparativo disponibles en la información proporcionada. Frente a modelos de lenguaje de tamaño similar, estos codificadores no son comparables en tarea ni en métricas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde preguntas ni soporta tool calling; cualquier uso conversacional es un error de categoria.
-- Cobertura geografica desigual: al derivarse de预entrenamientos con imagenes satelitales, la calidad del embedding puede degradarse en zonas con poca cobertura (oceanos, polos, regiones con nubosidad persistente).
-- Sin garantias de calibracion: los embeddings no estan normalizados de forma uniforme entre arquitecturas; no se deben comparar directamente vectores de modelos distintos sin una capa de alineacion.
-- Licencias heterogeneas: cada modelo conserva la licencia de su origen (MIT, Apache-2.0, CC-BY-4.0). Los modelos CSP (`csp-inat`, `csp-fmow`) no tienen fichero de licencia en el repositorio upstream, lo que impide un uso comercial claro sin consultar al autor original.
-- RANGE y RANGE+ estan excluidos deliberadamente por ser bases de datos de recuperacion y no codificadores independientes.
-- Los pesos de MIND en precision completa siguen en su repositorio canonico; las variantes cuantizadas de este zoo pueden perder precision en la representacion de coordenadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- Fechas de creacion y actualizacion (2026) y algunos identificadores arXiv del listado de tags no son verificables en la informacion disponible; conviene contrastarlos antes de citarlos.
+- Licencias mixtas por modelo: aunque la mayoría son MIT o Apache-2.0, los modelos CSP (`csp-inat`, `csp-fmow`) no tienen archivo de licencia en su repositorio upstream (`gengchenmai/csp`), lo que introduce incertidumbre para uso comercial.
+- Los modelos RANGE y RANGE+ están excluidos del zoo porque son bases de datos de recuperación, no codificadores de localización standalone.
+- Los modelos son time-invariant: no capturan variación temporal, lo que limita su uso en tareas que dependan de la fecha.
+- La entrada debe ser `(lon, lat)` en WGS84 (`EPSG:4326`, orden GeoJSON); un orden incorrecto o un sistema de coordenadas distinto produce embeddings inválidos sin aviso.
+- No son modelos generativos: no producen texto, código ni respuestas; no soportan tool calling ni agentes.
+- Los grafos ONNX con pesos > 2 GiB requieren sidecar `.onnx.data` (limitación de protobuf), lo que complica el empaquetado en algunos entornos.
+- No se dispone de cifras de benchmarks en la información proporcionada, por lo que la selección entre modelos del zoo debe basarse en CoordBench o en evaluación propia.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- El tamaño total de 16,1 GB implica que descargar el zoo completo no es práctico para la mayoría de despliegues; conviene descargar solo los modelos necesarios.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/taylor-geospatial/neuralftw-zoo
-- Repositorio MIND: https://huggingface.co/taylor-geospatial/MIND
-- Libreria NeuralFTW: https://github.com/taylor-geospatial/neuralftw
+- Repositorio Hugging Face: https://huggingface.co/taylor-geospatial/neuralftw-zoo
+- GitHub: https://github.com/taylor-geospatial/neuralftw
+- PyPI: https://pypi.org/project/neuralftw/
+- Leaderboard CoordBench: https://research.taylorgeospatial.org/neuralftw/
+- Demo WebGPU: https://research.taylorgeospatial.org/neuralftw/demo.html
+- Dataset CoordBench: https://huggingface.co/datasets/taylor-geospatial/CoordBench
+- MIND (repo canónico): https://huggingface.co/taylor-geospatial/MIND
 - SatCLIP ViT16-L40: https://huggingface.co/microsoft/SatCLIP-ViT16-L40
 - SatCLIP ViT16-L10: https://huggingface.co/microsoft/SatCLIP-ViT16-L10
 - SatCLIP ResNet18-L40: https://huggingface.co/microsoft/SatCLIP-ResNet18-L40
@@ -94,10 +108,9 @@ La comparativa interna muestra que el zoo cubre un rango amplio de dimensiones d
 - SatCLIP ResNet50-L40: https://huggingface.co/microsoft/SatCLIP-ResNet50-L40
 - SatCLIP ResNet50-L10: https://huggingface.co/microsoft/SatCLIP-ResNet50-L10
 - GeoCLIP location encoder: https://huggingface.co/MVRL/geoclip-location-encoder
-- Ecogeo (TaxaBind): https://huggingface.co/MVRL/ecogeo
-- SINR location encoder: https://huggingface.co/MVRL/sinr-location-encoder-1000-cls
+- TaxaBind / ecogeo: https://huggingface.co/MVRL/ecogeo
 - SLED S1-S2-LS: https://huggingface.co/geohai/sled-s1-s2-ls
 - SLED S2-LS: https://huggingface.co/geohai/sled-s2-ls
-- CLIMPLICIT: https://huggingface.co/Jobedo/climplicit
-- GAIR: https://huggingface.co/PingL/GAIR
-- CSP (upstream): https://github.com/gengchenmai/csp
+- SINR location encoder: https://huggingface.co/MVRL/sinr-location-encoder-1000-cls
+- CSP (upstream sin licencia): https://github.com/gengchenmai/csp
+- Papers citados en etiquetas: arXiv:2311.17179, arXiv:2309.16020, arXiv:2306.02564, arXiv:2504.05089, arXiv:2503.16683, arXiv:2608.06612, arXiv:2607.29527, arXiv:2305.01118, arXiv:2606.08046, arXiv:2410.10931, arXiv:2507.10473, arXiv:2507.10403

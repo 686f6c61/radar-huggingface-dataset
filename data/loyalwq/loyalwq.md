@@ -2,11 +2,9 @@
 
 ## Resumen
 
-El repositorio `Loyalwq/Loyalwq` alojado en Hugging Face no contiene un modelo de inteligencia artificial, sino una tarjeta de presentación personal. El autor, identificado como Loyalwq, se describe como CEO de QWNG AI y utiliza el espacio para enumerar sus áreas de interes: desarrollo de IA, contribucion al ecosistema open source e innovacion aplicada. No se publica ningun artefacto de pesos, configuracion de arquitectura ni tokenizador asociado.
+Loyalwq/Loyalwq es un repositorio de modelo alojado en Hugging Face bajo el identificador `Loyalwq/Loyalwq`, publicado por el usuario Loyalwq. La informacion disponible en la ficha de Hugging Face es minima: se trata de un repositorio con acceso restringido (gated), lo que obliga a aceptar condiciones antes de poder descargar los pesos. Los metadatos lo etiquetan con los descriptores `qwng-ai`, `artificial-intelligence` y `open-source`, y declaran los idiomas `en` e `hi` en las etiquetas, aunque el campo de idiomas de la ficha figura como no disponible.
 
-La ficha se ha elaborado a partir de los metadatos publicos del repositorio (fecha de creacion el 14 de noviembre de 2026, cero descargas, cero likes, sin pipeline declarado) y del contenido del README. Al no existir informacion tecnica verificable, la mayoria de los campos de especificacion se marcan como no disponibles, tal y como exige la politica editorial de esta publicacion.
-
-El interes de esta entrada es, por tanto, documental: sirve para dejar constancia de que el identificador existe en Hugging Face pero no constituye un modelo evaluable. Cualquier lector que busque un modelo para inferencia, fine-tuning o despliegue en produccion debe descartar este repositorio y acudir a otras fuentes.
+No se ha publicado informacion sobre la arquitectura, el numero de parametros, la longitud de contexto ni los datos de entrenamiento. El repositorio no registra descargas ni "likes" en el momento de redactar esta ficha, y no consta pipeline asociado, lo que sugiere un proyecto incipiente o de caracter experimental. Su relevancia actual es limitada para produccion, pero puede resultar de interes como objeto de evaluacion para quienes rastrean nuevos repositorios open source con licencia permisiva.
 
 ## Especificaciones tecnicas
 
@@ -17,36 +15,33 @@ El interes de esta entrada es, por tanto, documental: sirve para dejar constanci
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Idiomas soportados | no disponible (etiquetas: en, hi) |
+| Licencia | apache-2.0 |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna descripcion de arquitectura, configuracion de capas, dimension de embeddings ni mecanismo de atencion. El README no menciona transformer, MoE, SSM ni arquitectura hibrida alguna, y no hay ficheros de configuracion (`config.json`) ni pesos asociados al repositorio.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un modelo de espacio de estados. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT.
 
-Tampoco existe informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning. No hay evidencia de innovaciones tecnicas como decodificacion especulativa, atencion lineal o cuantizacion nativa.
+La unica informacion tecnica indirecta son las etiquetas del repositorio (`qwng-ai`, `artificial-intelligence`, `open-source`) y los codigos de idioma `en` e `hi`, que sugieren un enfoque multilingue ingles-hindi, sin que exista documentacion que lo confirme. Cualquier afirmacion sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal seria especulativa y no se incluye.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo o matematicas.
-- No hay referencia a soporte de tool calling ni function calling.
-- No se describe comportamiento agentico ni razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se mencionan modos especiales (thinking mode, vision, audio).
-
-El contenido del repositorio es una presentacion profesional del autor, no una especificacion funcional de un modelo.
+- No se han documentado capacidades especificas en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta capacidad multilingue verificada, mas alla de las etiquetas `en` e `hi`.
+- No consta modo de razonamiento extendido, vision, audio ni otras capacidades especiales.
+- El acceso restringido (gated) impide verificar el comportamiento real del modelo sin aceptar previamente las condiciones en Hugging Face.
 
 ## Casos de uso
 
-No es posible proponer casos de uso tecnicos concretos porque no existe un modelo subyacente que ejecutar. Los unicos escenarios plausibles son de caracter documental:
-
-- Verificacion de identidad de autor: consultar el repositorio para confirmar la existencia del perfil de Loyalwq en Hugging Face y su vinculacion declarada con QWNG AI.
-- Seguimiento de publicaciones futuras: monitorizar el repositorio por si el autor publica en el futuro pesos o tarjetas de modelos reales bajo el mismo identificador.
-- Auditoria de repositorios vacios: usar este caso como ejemplo en tareas de limpieza de catalogos de modelos, ya que un repositorio sin pipeline ni pesos no deberia indexarse como modelo desplegable.
-- Analisis de ecosistema open source: estudiar patrones de publicacion en Hugging Face donde el espacio de nombre se emplea como perfil personal en lugar de como contenedor de artefactos.
-- Referencia para documentacion interna: incluir la entrada en un registro de repositorios descartados para evitar reevaluaciones redundantes.
-- Formacion: emplear el caso como ejemplo didactico de que la presencia de un identificador en Hugging Face no implica la existencia de un modelo funcional.
+- Evaluacion exploratoria de repositorios nuevos: un equipo de investigacion puede solicitar acceso al repositorio gated y ejecutar una bateria de pruebas (perplejidad, generacion cualitativa, evaluacion en ingles e hindi) para decidir si el modelo merece seguimiento. Es adecuado porque el coste de acceso es bajo y la licencia Apache 2.0 permite uso comercial.
+- Experimentacion academica con modelos multilingues ingles-hindi: si se confirma el soporte de ambos idiomas, el modelo podria servir como linea base en estudios comparativos de traduccion o generacion en hindi, dado que la oferta de modelos Apache 2.0 para ese par de idiomas es reducida.
+- Integracion en prototipos internos con licencia permisiva: la licencia Apache 2.0 permite modificar y redistribuir el modelo, por lo que encaja en pruebas de concepto internas donde se quiera evitar licencias con clausulas de uso.
+- Fine-tuning experimental: al no haber restricciones de licencia comercial, un equipo podria aplicar SFT o LoRA sobre el modelo para una tarea concreta, siempre que el acceso gated se conceda y los pesos sean tecnicamente utilizables.
+- Analisis de seguridad y sesgos: un grupo de auditoria puede estudiar el comportamiento del modelo en ingles e hindi para detectar sesgos o alucinaciones, contribuyendo a la transparencia del ecosistema open source.
+- Docencia y formacion: el modelo puede emplearse en talleres sobre despliegue de modelos en Hugging Face, ilustrando el flujo de acceso gated, descarga de pesos y evaluacion basica, sin necesidad de infraestructura de gran escala si el tamano resulta manejable.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +49,25 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos ni arquitectura declarada.
+- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplicable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): ninguna, no hay artefactos que cargar.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
+- Opciones de despliegue: no documentadas; al no constar formato de pesos, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No procede comparacion tecnica con modelos de la misma categoria porque el repositorio no contiene un modelo. A modo de referencia estructural, se contrasta con repositorios que si publican artefactos:
-
-| Aspecto | Loyalwq/Loyalwq | Repositorio de modelo tipico en HF |
-|---|---|---|
-| Pesos publicados | No | Si (safetensors, GGUF) |
-| Configuracion de arquitectura | No | Si (`config.json`) |
-| Licencia declarada | No disponible | Si |
-| Pipeline declarado | No disponible | Si (text-generation, etc.) |
-| Descargas | 0 | Variable, habitualmente > 0 |
-| Utilidad para inferencia | Nula | Alta |
+No disponible. La ausencia de datos sobre arquitectura, parametros y rendimiento impide establecer una comparativa fundamentada con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no puede descargarse, cargarse ni ejecutarse.
-- Ausencia total de licencia: no hay base legal para reutilizar el contenido con fines comerciales ni no comerciales.
-- Sin idiomas declarados: no es posible evaluar cobertura linguistica.
-- Sin pipeline asignado: los sistemas de descubrimiento de Hugging Face no lo clasificaran como modelo de ninguna tarea.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion por parte de la comunidad.
-- Riesgo de confusion: el identificador del repositorio coincide con el nombre de usuario, lo que puede llevar a error a herramientas que resuelvan modelos por nombre.
-- No debe incluirse en pipelines de produccion, evaluaciones comparativas ni procesos de seleccion de modelos.
+- Sesgos conocidos: no documentados; al no haber evaluacion publicada, no puede descartarse la presencia de sesgos en ingles o hindi.
+- Riesgo de alucinacion: no evaluado; sin benchmarks ni model card detallada, el riesgo es desconocido.
+- Limitaciones de contexto o idioma: la longitud de contexto es no disponible; los idiomas solo aparecen como etiquetas (`en`, `hi`), sin confirmacion en la ficha.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion, pero el acceso gated anade una condicion contractual previa que debe aceptarse en Hugging Face.
+- Caveat para produccion: el repositorio no registra descargas ni "likes", no tiene pipeline asociado y carece de documentacion tecnica; no es recomendable para entornos de produccion sin una evaluacion exhaustiva previa.
+- La fecha de creacion y actualizacion del repositorio (noviembre de 2026) indica un proyecto muy reciente, con posible inestabilidad en los artefactos publicados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Loyalwq/Loyalwq
-- Perfil del autor en Hugging Face: https://huggingface.co/Loyalwq
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/Loyalwq/Loyalwq

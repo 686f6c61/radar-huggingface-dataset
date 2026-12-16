@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "nuvoid/radiance-nomic-embed-text-v2-moe-bf16",
+  "slug": "nuvoid-radiance-nomic-embed-text-v2-moe-bf16",
+  "author": "nuvoid",
+  "url": "https://huggingface.co/nuvoid/radiance-nomic-embed-text-v2-moe-bf16",
+  "created_at": "2026-12-16T06:43:23.000Z",
+  "updated_at": "2026-12-16T06:43:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "radiance",
+    "embeddings",
+    "nomic",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 959270912,
+  "storage_human": "959 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Proof of Work vs Proof of Stake: Complete Consensus Guide",
+      "url": "https://bsc.news/post/cryptonomics-whats-the-difference-between-proof-of-work-and-proof-of-stake",
+      "snippet": "Oct 3, 2021 · Compare Proof of Work vs Proof of Stake blockchain consensus mechanisms. Learn energy use, security, and speed …Read more"
+    }
+  ]
+}

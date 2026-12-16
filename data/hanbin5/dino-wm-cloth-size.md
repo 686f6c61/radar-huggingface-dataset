@@ -2,82 +2,89 @@
 
 ## Resumen
 
-DINO-WM (cloth size) es una coleccion de checkpoints de modelos del mundo (world models) entrenados sobre simulaciones de movimiento de tela generadas con PyFleX. El autor, hanbin5, publica en este repositorio los pesos resultantes de varias ejecuciones de entrenamiento que difieren en el tamano de la tela utilizada como datos de entrenamiento y en la semilla aleatoria. No se trata de un modelo de lenguaje, sino de un modelo predictivo de dinamica visual orientado a investigacion en planificacion y control basado en modelos.
+DINO-WM (world model basado en representaciones de DINOv2) es una colección de checkpoints de modelos del mundo entrenados para predecir la evolución de telas en simulación física (PyFleX). El repositorio, publicado por el usuario hanbin5, agrupa múltiples ejecuciones de entrenamiento que difieren en el tamaño de tela usado durante el entrenamiento, la semilla, el número de épocas y el esquema de tasa de aprendizaje, lo que permite estudiar generalización fuera de distribución (OOD) en tareas de manipulación deformable.
 
-La arquitectura subyacente es DINO-WM, un world model que utiliza un encoder visual congelado DINOv2 ViT-S/14 para extraer representaciones de las observaciones y aprender la dinamica del entorno en ese espacio latente. El repositorio no incluye ni los datos de entrenamiento (simulacion `cloth_sim`) ni el encoder congelado, por lo que los checkpoints publicados solo son utiles si se dispone del pipeline completo de DINO-WM y del dataset original.
+El modelo no predice píxeles directamente: opera sobre tokens congelados de un encoder DINOv2 ViT-S/14 (no incluido en el repositorio) y entrena un predictor, un encoder de acciones y un encoder de estado propioceptivo desde pesos aleatorios. Un decoder entrenado aparte reconstruye observaciones. El contexto temporal es de un frame de historia con frameskip 5 y resolución de 224×224.
 
-El interes del modelo es acotado: es un artefacto de investigacion reproducibilidad-oriented, con cero descargas y cero likes en el momento de la consulta, sin model card detallada (la tabla de ejecuciones queda truncada en el README) y sin licencia declarada. Resulta relevante unicamente para quienes trabajen en world models con DINOv2, manipulacion de tejidos deformables o simulacion con PyFleX.
+Su relevancia radica en que expone sistemáticamente el efecto del tamaño de tela (desde 0,26× hasta 2,48× del área base) sobre el rendimiento del world model, algo poco habitual en repositorios de modelos del mundo. El repositorio ocupa 21,3 GB y contiene checkpoints `.pth` en formato PyTorch, no pesos estándar de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINO-WM (world model sobre encoder congelado DINOv2 ViT-S/14) |
+| Arquitectura | World model sobre tokens de DINOv2 ViT-S/14 congelado; predictor, encoder de acciones y encoder propioceptivo entrenados desde cero |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1 frame de historia, frameskip 5, resolución 224×224 |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo visomotor, no linguistico) |
+| Idiomas soportados | no disponible (modelo de visión, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `.pth` (PyTorch), un fichero `checkpoints/model_<epoch>.pth` por ejecucion |
+| Formato de pesos | PyTorch `.pth` (checkpoints por época) y `hydra.yaml` de configuración |
 
 ## Arquitectura y entrenamiento
 
-DINO-WM es un world model que aprende la dinamica de un entorno a partir de observaciones visuales. La arquitectura combina un encoder visual congelado (DINOv2 ViT-S/14, que en este repositorio no se distribuye) con un modulo de prediccion de dinamica entrenado sobre las representaciones latentes que produce dicho encoder. Cada ejecucion se define mediante un fichero `hydra.yaml` que actua como configuracion base para construir la red; los hiperparametros especificos de cada run se recogen en la tabla de ejecuciones del README, que en la informacion disponible aparece truncada.
+El modelo sigue el paradigma DINO-WM: un encoder visual congelado (DINOv2 ViT-S/14) transforma cada observación en tokens latentes, y sobre ese espacio latente se entrena un predictor que modela la dinámica condicionada por acciones. El predictor, el encoder de acciones y el encoder propioceptivo se inicializan aleatoriamente y se entrenan sobre tokens de DINOv2 precomputados una sola vez. El decoder es idéntico en todos los checkpoints y se entrenó una única vez con frames de los episodios de entrenamiento de tamaño 1,00×.
 
-Los datos de entrenamiento provienen de una simulacion de movimiento de tela generada con PyFleX, almacenada en una carpeta `cloth_sim` referenciada por la variable de entorno `DATASET_DIR`. Las distintas ejecuciones varian en el tamano de la tela simulada y en la semilla. No se especifican en la informacion disponible el numero de tokens, episodios, pasos de simulacion, ni si se emplearon tecnicas de RL, imitation learning o supervision puramente auto-supervisada sobre transiciones.
+Los ajustes comunes son: batch 24, frameskip 5, un frame de historia, frames de 224×224, AdamW con tasa 5e-5 para el predictor y 5e-4 para los dos encoders, con autocast TF32 y bf16. Una época equivale a 4.125 pasos de optimizador (una pasada sobre los 1.800 episodios de entrenamiento del tamaño 1,00×), independientemente del conjunto de datos de cada ejecución. Se registran pérdidas de validación sobre 200 episodios retenidos del split 1,00× y sobre los primeros 20 episodios de test de cada tamaño. Los checkpoints se guardan en épocas fijas, no seleccionados por validación.
+
+Las ejecuciones cubren distintos regímenes: `a026a248` (extremos 0,26× y 2,48× más 1,00×), `mid4` (tamaños intermedios 0,60×, 0,80×, 1,25× y 1,60×), `all9` (los nueve tamaños), `ends2` (solo extremos), `ends2k100` y `ends2k400` (extremos con 106 y 404 episodios de 1,00× sustituidos). Los entrenamientos se realizaron en NVIDIA L4 y RTX 3090/3090 Ti.
 
 ## Capacidades
 
-- Prediccion de la dinamica futura de una tela deformable en el espacio latente de DINOv2.
-- Modelado del mundo para planificacion y control basado en modelos (model-based planning) en entornos simulados.
-- Generalizacion potencial a distintos tamanos de tela, segun la ejecucion concreta seleccionada.
-- Extraccion de representaciones visuales mediante el encoder DINOv2 ViT-S/14 (no incluido en el repositorio).
-- No soporta generacion de texto, codigo, matematicas, tool calling, agentes linguisticos ni capacidades multilingues.
-- No dispone de modo thinking, vision de proposito general, audio ni ninguna capacidad de proposito general fuera del dominio de simulacion de telas.
+- Predicción de dinámica futura de telas deformables en espacio latente DINOv2.
+- Modelado condicionado por acciones (encoder de acciones entrenado).
+- Modelado de estado propioceptivo (encoder propioceptivo entrenado).
+- Reconstrucción de observaciones mediante decoder (entrenado aparte, no incluido en las ejecuciones).
+- Evaluación sistemática de generalización OOD por tamaño de tela.
+- No soporta generación de texto, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigacion en world models: utilizar los checkpoints como linea base reproducible para comparar metodos de aprendizaje de dinamica latente sobre DINOv2 en tareas de deformacion.
-- Planificacion en manipulacion robotica de tejidos: emplear el modelo para predecir la evolucion de una tela y seleccionar acciones en un bucle de control basado en modelo (MPC) dentro de simulacion.
-- Reproduccion de experimentos: cargar `outputs/<run>/hydra.yaml` y el checkpoint correspondiente para replicar los resultados del autor sobre el dataset `cloth_sim`.
-- Estudio de sensibilidad al tamano del objeto: comparar ejecuciones entrenadas con telas de distinto tamano para analizar como escala la capacidad predictiva del world model.
-- Analisis de sensibilidad a la semilla: evaluar la varianza entre ejecuciones con distinta semilla para estimar la robustez del entrenamiento.
-- Transferencia a otros simuladores: usar las representaciones DINOv2 y el modulo de dinamica como punto de partida para fine-tuning en entornos fisicos distintos de PyFleX.
+- Investigación en world models para manipulación deformable: usar los checkpoints para comparar cómo el tamaño de tela en entrenamiento afecta la predicción de dinámica, aprovechando las ejecuciones `mid4`, `all9` y `ends2` con semillas múltiples.
+- Planificación basada en modelo (MPC): el predictor latente permite simular rollouts condicionados por acciones para planificar trayectorias de agarre y arrastre sobre tela.
+- Aprendizaje por refuerzo con modelo: usar el world model como entorno latente para entrenar políticas sin interactuar con el simulador PyFleX en cada paso.
+- Estudio de escalado de datos OOD: los pares `ends2k100`/`ends2k400` permiten medir el efecto de mezclar episodios del tamaño base en el rendimiento sobre tamaños extremos.
+- Reproducibilidad de experimentos: las semillas 0–3 y los checkpoints por época fija permiten reproducir curvas de entrenamiento y validación.
+- Evaluación de esquemas de tasa de aprendizaje: comparar `mid4L` (constante) frente a `mid4S` (drop en época 16) sobre el mismo presupuesto de pasos.
+- Benchmark de generalización de encoders visuales congelados: usar DINOv2 ViT-S/14 como encoder fijo y medir la calidad de las dinámicas aprendidas en el espacio latente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe pérdidas de validación registradas durante el entrenamiento, pero no incluye valores numéricos de MMLU, HumanEval, GSM8K ni métricas equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,8 GB y el encoder es un ViT-S/14 (aproximadamente 21-22 M de parametros), por lo que la inferencia cabe holgadamente en GPUs de consumo, aunque el modulo de dinamica anade overhead no cuantificado.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM deberia bastar para inferencia; para reentrenamiento se recomienda A100 o H100 por el coste de generar y procesar simulaciones.
-- Cabe en GPU de consumo: previsiblemente si (RTX 3060, 4060, 4090), aunque el dato no esta confirmado en la informacion disponible.
-- Opciones de despliegue: carga directa con PyTorch (`.pth`) y Hydra para la configuracion; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 21,3 GB, pero cada checkpoint individual es mucho menor.
+- GPU recomendadas: los entrenamientos se realizaron en NVIDIA L4 y RTX 3090/3090 Ti, lo que indica que el modelo cabe en GPUs de gama alta de consumo.
+- Cabe en consumer GPU: sí, según la evidencia de entrenamiento en RTX 3090 y RTX 3090 Ti.
+- Opciones de despliegue: carga directa de checkpoints `.pth` con PyTorch y la configuración `hydra.yaml`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Encoder | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DINO-WM (cloth size) | World model visual | DINOv2 ViT-S/14 congelado | no aplica | no disponible | Hugging Face (hanbin5) |
-| DINO-WM (original) | World model visual | DINOv2 ViT | no aplica | no disponible en esta ficha | Referencia academica |
-| DreamerV3 | World model RL | CNN/RNN propio | no aplica | MIT | Codigo publico |
-| IRIS | World model RL | VQ-VAE + transformer | no aplica | no disponible en esta ficha | Codigo publico |
+| hanbin5/dino-wm-cloth-size | no disponible | 1 frame de historia, frameskip 5, 224×224 | no disponible | no disponible | Hugging Face (checkpoints `.pth`) |
+| DINO-WM base (referencia del paper) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Alternativas de world models para manipulación deformable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion cuantitativa con alternativas no esta disponible porque el autor no publica metricas en la informacion proporcionada.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el encoder DINOv2 ViT-S/14 ni los datos de simulacion `cloth_sim`, por lo que los checkpoints no son utilizables de forma autonoma.
-- La model card esta incompleta: la tabla de ejecuciones aparece truncada y no se detallan hiperparametros, metricas ni resultados.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; se debe contactar con el autor antes de cualquier uso en produccion.
-- Modelo de investigacion con cero descargas y cero likes: no hay evidencia de validacion por terceros.
-- Dominio extremadamente estrecho (telas simuladas en PyFleX); no generaliza a otros entornos sin reentrenamiento.
-- Riesgo de sobreajuste a la distribucion de simulacion y de fallo fuera de las condiciones de tamano y semilla cubiertas por las ejecuciones publicadas.
-- No apto para tareas linguisticas, de codigo o de proposito general.
+- Modelo específico de dominio (telas en simulación PyFleX); no es un modelo de lenguaje ni de propósito general.
+- El encoder DINOv2 ViT-S/14 no está incluido en el repositorio y debe obtenerse por separado.
+- El decoder es único y se entrenó solo con frames de episodios de tamaño 1,00×; su fidelidad de reconstrucción fuera de ese régimen no está documentada.
+- Los checkpoints se guardan en épocas fijas, no seleccionados por pérdida de validación, por lo que la calidad óptima por ejecución no está garantizada.
+- La validación usa siempre los 200 episodios retenidos del split 1,00×, incluso en ejecuciones que no entrenan con episodios de ese tamaño, lo que puede sesgar la comparación entre regímenes.
+- La licencia no está especificada, por lo que el uso comercial queda sin aclarar.
+- El repositorio ocupa 21,3 GB; descargar todas las ejecuciones puede ser costoso en almacenamiento.
+- No hay información sobre sesgos, alucinación ni comportamiento multilingüe porque el modelo no opera en esos dominios.
+- Requiere configurar las variables de entorno `DINO_TRAIN` y `DATASET_DIR` y descargar el dataset `hanbin5/cloth-sim` para reproducir el uso.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hanbin5/dino-wm-cloth-size
+- Dataset asociado: https://huggingface.co/datasets/hanbin5/cloth-sim
+- Rama con scripts de entrenamiento: https://github.com/jongmin-s-multicore/thread0/tree/hanbin5/ood-pull
+- Paper referenciado en tags: arXiv:2605.08567 (no verificado en la información proporcionada)

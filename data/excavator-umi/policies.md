@@ -2,88 +2,89 @@
 
 ## Resumen
 
-UMI Excavator es un conjunto de dos políticas robóticas (checkpoints de imitación) construidas sobre el modelo base `physical-intelligence/pi05_base` (π0.5) y publicadas por el usuario `excavator-umi`. El objetivo es el control de una excavadora de cuatro articulaciones (slew, boom, stick y bucket) mediante aprendizaje por imitación a partir de demostraciones grabadas con una cámara tipo UMI montada en el cazo. El repositorio incluye dos variantes entrenadas 1000 pasos: `cloak-1000`, que aplica el método CLOAK con auto-máscara de gemelo digital para ocultar el robot, y `non-cloak-1000`, que sirve de línea base manteniendo al demostrador fuera de plano.
+`excavator-umi/policies` es un repositorio de políticas de control robótico para una excavadora, desarrollado por el usuario `excavator-umi` sobre el modelo base `physical-intelligence/pi05_base` (la familia pi0.5 de Physical Intelligence) y el framework `openpi`. El objetivo es aprender movimiento relativo del cazo (*relative-bucket-motion*) a partir de datos de teleoperación y demostraciones recogidas con el sistema UMI (*Universal Manipulation Interface*), una metodología de captura de datos sin hardware robot específico.
 
-La relevancia es acotada pero específica: se trata de un ejemplo de adaptación de un modelo de política generalista (π0.5) a un dominio de maquinaria pesada con muy pocos datos (42 grabaciones de entrenamiento, sin conjunto de validación). No es un modelo de lenguaje ni un modelo multimodal de propósito general, sino un artefacto de investigación en robótica. El repositorio pesa 69,8 GB e incluye los parámetros completos en formato Orbax/OCDBT (unos 12 GB por política, sin estado del optimizador).
+El repositorio no es un modelo de lenguaje, sino un conjunto de checkpoints de política (posiblemente varias variantes o tareas) para el pipeline de robótica de Hugging Face. Su relevancia radica en que aplica modelos de visión-lenguaje-acción (VLA) de última generación a maquinaria pesada, un dominio donde los datos de entrenamiento son escasos y donde el control de precisión del cazo tiene impacto directo en seguridad y productividad. El tamaño del repositorio (3365,1 GB) indica que contiene múltiples checkpoints en precisión completa.
 
-Conviene señalar que el autor indica que ambas políticas se han movido (2026-11-25) al repositorio público `amichaelyu/umi-excavator` con archivos idénticos byte a byte, y que este repositorio se mantiene para la model card y para alojar nuevas políticas bajo `policy/<name>/`. No se han publicado resultados de benchmarks ni validación de éxito en despliegue físico.
+El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | π0.5 (policy de imitación basada en modelo base `physical-intelligence/pi05_base`); detalles internos de la arquitectura no disponibles en la información proporcionada |
+| Arquitectura | no disponible (heredada de `physical-intelligence/pi05_base`, familia pi0.5; VLA) |
 | Parámetros totales | no disponible |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en Orbax/OCDBT, ~12 GB por política) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; la entrada es prompt de tarea `scoop the dirt` más observaciones visuales) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | Orbax/OCDBT (JAX); incluye `bundle.json`, estadísticas de normalización y manifiesto de entrenamiento |
+| Formato de pesos | no disponible (repositorio de 3365,1 GB; probablemente safetensors, sin confirmar) |
+| Modelo base | `physical-intelligence/pi05_base` |
+| Pipeline | robotics |
+| Tamaño del repositorio | 3365,1 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-Cada política se inicializa desde los pesos `gs://openpi-assets/checkpoints/pi05_base` y se afina durante 1000 pasos con batch de 32 y semilla 20261006. La variante `cloak-1000` aplica el método CLOAK (commit `f3d6ab3`, repositorio Stanford-TML/cloak) con una auto-máscara de gemelo digital para enmascarar el robot durante el entrenamiento; la variante `non-cloak-1000` es la línea base con el demostrador fuera de vista. Los tiempos de entrenamiento reportados son de aproximadamente 29 minutos para CLOAK y 25 minutos para la línea base.
+No se dispone de detalles específicos de la arquitectura en la información proporcionada. El modelo deriva de `physical-intelligence/pi05_base`, un modelo de la familia pi0.5 de Physical Intelligence, orientado a visión-lenguaje-acción (VLA) para control robótico. Los tags del repositorio indican que se entrena con el framework `openpi` y datos del dataset `excavator-umi/data`, con el objetivo declarado de predecir movimiento relativo del cazo de una excavadora.
 
-Los datos de entrenamiento consisten en 42 grabaciones (una excluida, `76493caf`, por falta de métricas de replay) de demostraciones de excavación con cámara tipo UMI en el cazo. No se usó conjunto de validación (holdout). Las etiquetas de articulaciones no son ángulos medidos: las poses de cámara provienen de ORB-SLAM3 con suavizado KLT/IMU, y las etiquetas de las cuatro articulaciones se obtienen por IK con lookahead en el gemelo digital `full4_calibrated`. La salida son objetivos absolutos de articulación en radianes a 10 Hz con horizonte 10.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, si se aplicó RLHF/DPO ni sobre innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). El uso de UMI sugiere que las demostraciones se capturaron con un dispositivo portátil de seguimiento en lugar de teleoperación con el robot real, pero este extremo no se confirma en la información disponible.
 
 ## Capacidades
 
-- Generación de acciones de control para una excavadora de cuatro articulaciones (slew, boom, stick, bucket) en espacio articular calibrado.
-- Ejecución de una tarea única condicionada por el prompt `scoop the dirt` (excavar y cargar tierra).
-- Política de imitación visual: consume observaciones de cámara tipo UMI montada en el cazo.
-- Salida a 10 Hz con horizonte de predicción de 10 pasos y objetivos articulares absolutos en radianes.
-- Variante con enmascaramiento del robot (CLOAK) para reducir el sesgo de apariencia del demostrador.
-- No dispone de tool calling, function calling, razonamiento multi-paso, capacidades multilingües, visión general, audio ni modo de pensamiento; es un modelo específico de robótica.
+- Control robótico de una excavadora mediante predicción de movimiento relativo del cazo.
+- Aprendizaje por imitación a partir de demostraciones capturadas con UMI (según los tags del repositorio).
+- Integración con el framework `openpi` para entrenamiento e inferencia de políticas VLA.
+- Hereda las capacidades del modelo base `physical-intelligence/pi05_base` (visión-lenguaje-acción), aunque no se detallan en la información disponible.
+- No hay información disponible sobre tool calling, soporte de agentes, capacidades multilingües, modo de razonamiento, visión o audio más allá de lo que implica un modelo VLA.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación para maquinaria pesada: reproducir el pipeline completo (demostraciones UMI, SLAM, IK en gemelo digital, fine-tuning de π0.5) para estudiar la transferibilidad de políticas generalistas a dominios de excavación.
-- Comparación de métodos de aumento de datos: usar `cloak-1000` frente a `non-cloak-1000` como par controlado para medir el efecto del enmascaramiento del robot en políticas visuales.
-- Prototipado de autonomía en excavadoras de laboratorio: desplegar la política en el gemelo digital `full4_calibrated` o en un banco de pruebas físico de cuatro articulaciones para tareas de scooping.
-- Base para fine-tuning adicional: partir de estos checkpoints para nuevas tareas de excavación (nivelado, zanjado) con datos propios, aprovechando que los pesos están publicados sin estado del optimizador.
-- Evaluación de robustez de SLAM e IK en robótica de campo: el repositorio documenta explícitamente las fuentes de error (poses de cámara, escala métrica, montaje cámara-cazo) y sirve como caso de estudio de reconstrucción de etiquetas.
-- Reproducibilidad de investigación: los manifiestos (`data/manifest.json`), opciones de ejecución (`run/cloak-run.json`) y `requirements.txt` con el stack JAX pineado permiten replicar el entrenamiento en entornos controlados.
+- Automatización de excavación en obra civil: la política puede generar comandos de movimiento del cazo a partir de observaciones visuales, reduciendo la dependencia de operadores expertos en tareas repetitivas de movimiento relativo.
+- Asistencia al operador en máquinas pesadas: integrada en un lazo de control de bajo nivel, la política puede proponer trayectorias del cazo que el operador supervisa, útil en entornos donde el error tiene consecuencias de seguridad.
+- Recolección de datos y evaluación en simulación: al estar construida sobre `openpi`, puede desplegarse en entornos simulados para validar políticas antes de transferirlas a la excavadora real.
+- Investigación en VLA para maquinaria pesada: sirve como referencia reproducible (con acceso gated) para estudiar la transferencia de modelos pi0.5 a dominios con pocos datos y acción continua.
+- Entrenamiento de políticas de movimiento relativo: el repositorio puede utilizarse como punto de partida para fine-tuning con nuevos datos de excavadora recogidos con UMI.
+- Benchmarking de métodos de imitación en robótica de construcción: permite comparar el rendimiento de pi0.5 frente a otras políticas en una tarea de manipulación de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el éxito de la tarea y el despliegue físico no han sido validados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Cada política ocupa unos 12 GB en disco en formato Orbax/OCDBT, lo que da una cota inferior orientativa del orden de 12 GB de memoria para cargar los pesos en precisión original.
-- GPU recomendadas: no disponible en la información proporcionada. El stack es JAX/CLOAK/openpi, por lo que se requiere compatibilidad con JAX y con las versiones pineadas en `requirements.txt`.
-- ¿Cabe en GPU de consumo? No disponible; depende del tamaño real de parámetros y del backend JAX, datos no publicados.
-- Opciones de despliegue: carga mediante el stack JAX pineado (CLOAK/openpi) indicado en `requirements.txt` de cada carpeta. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de política).
-- Latencia y throughput: no disponibles. La política emite acciones a 10 Hz con horizonte 10, pero no se reportan tiempos de inferencia medidos.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3365,1 GB, lo que sugiere múltiples checkpoints en precisión completa; la VRAM necesaria para un único checkpoint no se puede estimar sin conocer el número de parámetros.
+- GPU recomendadas: no disponible. Por el tamaño del modelo base (familia pi0.5) y el pipeline de robótica, es razonable esperar requisitos de GPU de centro de datos (A100/H100) para entrenamiento y de gama alta para inferencia, pero no hay datos confirmados.
+- ¿Cabe en GPU de consumo? no disponible.
+- Opciones de despliegue: el repositorio está asociado a `openpi`; no se confirman soportes de vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a LLM y no necesariamente aplicables a políticas VLA).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tarea | Datos de entrenamiento | Contexto / frecuencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| UMI Excavator (`cloak-1000`, `non-cloak-1000`) | π0.5 (`pi05_base`) | Control de excavadora de 4 articulaciones | 42 grabaciones UMI, sin holdout | 10 Hz, horizonte 10 | no disponible | Hugging Face (repo privado y copia pública en `amichaelyu/umi-excavator`) |
-| `physical-intelligence/pi05_base` | π0.5 | Política generalista de robot | no disponible | no disponible | no disponible | Hugging Face (modelo base referenciado) |
-| Otras políticas de imitación para maquinaria pesada | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `excavator-umi/policies` | no disponible | no disponible | no disponible | no disponible | gated en Hugging Face |
+| `physical-intelligence/pi05_base` | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Otras políticas VLA para robótica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de articulaciones y la escala métrica son reconstruidas y no están validadas.
-- El montaje cámara-cazo no está medido, lo que introduce incertidumbre en la calibración extrínseca.
-- El éxito de la tarea y el despliegue físico no han sido validados; no hay métricas de éxito publicadas.
-- Entrenamiento sin conjunto de validación (holdout): no hay estimación de generalización fuera de las 42 grabaciones.
-- Una grabación fue excluida por falta de métricas de replay, lo que reduce aún más el ya escaso volumen de datos.
-- La licencia no está declarada, por lo que el uso comercial queda sin marco legal explícito.
-- Es un modelo de dominio muy estrecho: un único prompt (`scoop the dirt`) y una única morfología de robot; no es reutilizable como modelo general.
-- Dependencia de un stack JAX/CLOAK/openpi con versiones pineadas; la compatibilidad con otras herramientas es limitada.
-- El repositorio original es privado y las políticas se han movido a `amichaelyu/umi-excavator`; conviene verificar la copia pública antes de usarlas en producción.
+- Acceso restringido (gated): es obligatorio aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad y el uso comercial.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe verificarse antes de cualquier despliegue en producción.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no aplica en el sentido habitual de LLM, pero en políticas VLA existe riesgo de acciones erróneas o inseguras del cazo; no hay información sobre mecanismos de seguridad.
+- Limitaciones de contexto o idioma: no disponible.
+- Tamaño del repositorio (3365,1 GB): requiere almacenamiento y ancho de banda considerables; no es viable en estaciones de trabajo convencionales sin planificación previa.
+- Dominio muy específico (excavadora, movimiento relativo del cazo): la política probablemente no generaliza fuera de la tarea y el entorno de entrenamiento; no hay datos sobre robustez ante cambios de iluminación, terreno o máquina.
+- No hay información sobre el proceso de entrenamiento ni sobre validación en máquina real, por lo que no se puede evaluar su fiabilidad en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/excavator-umi/policies
-- Copia pública de las políticas: https://huggingface.co/amichaelyu/umi-excavator
-- Dataset de demostraciones: https://huggingface.co/datasets/excavator-umi/data
 - Modelo base: https://huggingface.co/physical-intelligence/pi05_base
-- Paper: https://www.yumichael.com/api/assets/michaelyu423246703209.pdf
-- Repositorio CLOAK: https://github.com/Stanford-TML/cloak
+- Dataset asociado (según tags): `excavator-umi/data` (no se proporciona URL directa en la información disponible)
+- Framework `openpi` (según tags): no se proporciona URL en la información disponible
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

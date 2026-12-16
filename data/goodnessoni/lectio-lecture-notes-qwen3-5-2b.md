@@ -2,86 +2,111 @@
 
 ## Resumen
 
-GoodnessOni/lectio-lecture-notes-qwen3.5-2b es un modelo publicado en Hugging Face por el usuario GoodnessOni bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un ajuste fino (fine-tuning) del modelo base Qwen3.5 de 2.000 millones de parametros, orientado a la generacion de apuntes de clase o resumenes de lecture notes. El nombre "lectio" sugiere un enfoque en toma de apuntes academicos y sintesis de contenido docente.
+Lectio lecture notes model es un adaptador LoRA de bajo rango (43,7 MB, 192 tensores de adaptador) desarrollado por GoodnessOni sobre el modelo base Qwen/Qwen3.5-2B (licencia Apache 2.0). Forma parte de Lectio (lectio-ng.vercel.app), una herramienta de acompanamiento de clases pensada para estudiantes universitarios nigerianos, y realiza dos tareas concretas tras una clase: corregir la transcripcion ASR de una leccion en ingles con acento nigeriano y redactar apuntes estructurados (resumen, secciones, puntos enfatizados por el docente, alertas de examen, preguntas y respuestas de clase, lecturas y tareas) a partir de la transcripcion limpia y con marcas de tiempo.
 
-La informacion publica disponible es extremadamente limitada: la model card no incluye descripcion, pipeline, idiomas soportados ni datos de entrenamiento, y el repositorio registra cero descargas y cero likes en el momento de la consulta. No se han publicado resultados de benchmarks ni detalles sobre el proceso de ajuste.
+El modelo se entreno con AutoScientist de Adaption mediante SFT con LoRA (rango 16, alpha 32, 3 epocas) sobre un dataset completamente sintetico de 1.989 pares (1.773 ventanas de correccion y 216 de apuntes) que simula errores tipicos de ASR en ingles nigeriano (confusiones foneticas como "three"/"tree" o "work"/"walk", terminos tecnicos rotos, intercambio de numeros como quince y cincuenta). Su relevancia actual radica en que demuestra un caso de uso muy especifico y verificable de adaptacion ligera de un LLM pequeno (2B) a un dominio educativo concreto, con evaluacion determinista publicada en un notebook de Kaggle.
 
-Por tanto, esta ficha recoge los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Se recomienda precaucion antes de usar el modelo en produccion, dado que la ausencia de documentacion impide validar su calidad, sesgos y comportamiento real.
+La arquitectura es la del modelo base Qwen3.5-2B (transformer denso de 2.000 millones de parametros) mas un adaptador PEFT. El modelo no procesa audio: trabaja sobre texto (transcripciones ASR) y genera apuntes en un formato fijo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer a partir del modelo base Qwen3.5) |
-| Parametros totales | 2.000 millones (segun el identificador del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (Qwen3.5-2B) + adaptador LoRA/PEFT |
+| Parametros totales | 2B en el modelo base; adaptador de 43,7 MB (192 tensores) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizaciones estandar de Qwen3.5-2B) |
+| Idiomas soportados | Ingles (con foco en ingles nigeriano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | PEFT/LoRA en safetensors |
+| Modelo base | Qwen/Qwen3.5-2B |
+| Metodo de entrenamiento | SFT con LoRA (rango 16, alpha 32, dropout 0) |
+| Modulos objetivo LoRA | k_proj, up_proj, o_proj, q_proj, down_proj, v_proj, gate_proj |
+| Epocas | 3 |
+| Learning rate | 8e-5 |
+| Schedule | Coseno, warmup 0.05, ratio minimo 0.1 |
+| Weight decay / max grad norm | 0.01 / 1 |
+| Dataset de entrenamiento | lectio-lecture-notes-v2, 1.989 filas (1.773 correccion, 216 apuntes), 100% sintetico |
+| Fecha de creacion | 13 de diciembre de 2026 |
+| Descargas / Likes | 31 / 0 |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna ni sobre el proceso de entrenamiento en la model card del repositorio. El identificador del modelo indica que parte de una base Qwen3.5 de 2.000 millones de parametros, lo que sugiere una arquitectura transformer decoder-only, pero el autor no confirma esta suposicion ni detalla la composicion del dataset de ajuste, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF, DPO o SFT.
+El modelo es un adaptador LoRA sobre Qwen/Qwen3.5-2B, un transformer denso de 2.000 millones de parametros. El adaptador tiene rango 16, alpha 32 y dropout 0, y se aplica a los modulos de atencion y MLP (q_proj, k_proj, v_proj, o_proj, up_proj, down_proj, gate_proj). El entrenamiento se realizo con Adaption AutoScientist (run id c850d0b7-c823-495c-86a2-45f6a297b19d) durante 3 epocas con learning rate 8e-5, schedule coseno, warmup ratio 0.05 y weight decay 0.01. La perdida se calcula solo sobre las completions (train on inputs: no).
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda la informacion relativa al entrenamiento debe considerarse no disponible hasta que el autor publique una model card completa.
+El dataset lectio-lecture-notes-v2 es completamente sintetico: 1.989 pares prompt-completion generados por src/generate_v2.py, con 1.773 ventanas de correccion y 216 de apuntes. Las lecciones sinteticas tienen unas 3.000 palabras cada una y cubren 9 cursos de ingenieria y ciencia. El modelo de errores simula salida ASR de ingles nigeriano: confusiones foneticas (three/tree, work/walk), terminos tecnicos corruptos, intercambio de numeros (fifteen/fifty), terminaciones caidas, muletillas, tartamudeos y ruido. No se uso ninguna grabacion real ni dataset con licencia no comercial. El adaptador registra en adapter_config.json el base togethercomputer/Qwen3.5-2B (no publico), pero el notebook de evaluacion carga el base publico Qwen/Qwen3.5-2B y los 96 modulos del adaptador coinciden con el.
 
 ## Capacidades
 
-- Generacion de texto: se presume capacidad de sintesis y redaccion, orientada por el nombre del modelo a la toma de apuntes y resumenes de contenido academico.
-- Resumen de documentos largos: potencial uso para condensar transcripciones o materiales de clase, aunque se desconoce la ventana de contexto real.
-- Razonamiento y codigo: no disponible; no se documenta ninguna capacidad especifica al respecto.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el autor no declara idiomas.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Correccion de transcripciones ASR de clases en ingles con acento nigeriano, usando codigo de curso, titulo, temas previos y vocabulario del curso.
+- Generacion de apuntes estructurados en formato Lectio: Summary, Sections, Lecturer stressed this, Exam alerts, Questions asked in class with the lecturer's answers, Reading and assignments.
+- Conservacion de marcas de tiempo en puntos enfatizados, alertas de examen y preguntas de clase, para que el estudiante pueda saltar al momento exacto de la grabacion.
+- Generacion de texto conversacional en ingles.
+- No realiza reconocimiento de voz: lee texto, no audio.
+- No hace grading, prediccion de examenes ni afirmaciones sobre el contenido de un examen; las "exam alerts" solo reportan lo que el docente dijo en clase.
+- No soporta captioning en vivo (Lectio usa un reconocedor de voz en streaming para eso).
+- Capacidades de tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Resumen de apuntes de clase: el modelo podria emplearse para condensar transcripciones de lectures en resumenes estructurados, aprovechando su supuesta especializacion en "lecture notes". Es el caso de uso mas coherente con el nombre del repositorio, aunque no hay evidencia publica de su rendimiento.
-- Generacion de fichas de estudio: a partir de un texto academico, producir preguntas de repaso y esquemas. Requiere validacion manual por la falta de benchmarks.
-- Preprocesado de material docente en pipelines internos: integrado como paso de sintesis antes de una revision humana, dado su tamano reducido de 2.000 millones de parametros que facilita el despliegue en hardware modesto.
-- Prototipado rapido en entornos de investigacion: su licencia Apache 2.0 permite experimentar sin restricciones comerciales, lo que lo hace adecuado para pruebas de concepto.
-- Clasificacion y etiquetado de fragmentos de texto academico: posible uso como modelo auxiliar en tareas de extraccion de temas, siempre con supervision humana.
-- Despliegue en local para privacidad de datos: al ser un modelo de 2.000 millones de parametros, puede ejecutarse en equipos de consumo con cuantizacion, lo que resulta util para procesar material confidencial de estudiantes sin enviarlo a la nube.
+- Correccion de transcripciones de clase: tras una leccion grabada, el modelo recibe la salida ASR y la limpia usando el codigo de curso y el vocabulario tecnico, reduciendo la tasa de error de palabras frente al texto crudo del reconocedor.
+- Redaccion automatica de apuntes estructurados: a partir de la transcripcion corregida y con marcas de tiempo, genera un documento con resumen, secciones, puntos enfatizados, alertas de examen, preguntas y respuestas, y lecturas asignadas.
+- Repaso guiado por marcas de tiempo: el estudiante puede saltar al instante exacto de la grabacion donde el docente enfatizo un concepto o anuncio un examen, gracias a que cada punto relevante conserva su timestamp.
+- Preparacion de material de estudio para cursos de ingenieria y ciencia: el formato de apuntes cubre lectura y asignaciones, lo que facilita convertir una clase en una lista de tareas y textos recomendados.
+- Integracion en pipelines educativos de posprocesado: el adaptador se puede cargar sobre Qwen3.5-2B en un servidor de inferencia para procesar lotes de transcripciones de un curso completo.
+- Prototipado de asistentes de estudio para contextos linguisticos especificos: sirve como ejemplo reproducible de adaptacion LoRA de un modelo de 2B a un dominio y acento concretos, con evaluacion determinista publicada.
+- Evaluacion comparativa de adaptadores LoRA: el notebook de Kaggle permite reproducir la comparacion base frente a afinado sobre el mismo subconjunto de test, util para validar metodologias de evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados corresponden al baseline 4-bit del modelo base en test_unseen (subconjunto semillado de 40 filas de correccion y 12 de apuntes, seed 0, thinking off, temperatura 0). La tabla de resultados del modelo afinado se midio en el notebook de Kaggle (Version 1) sobre el mismo subconjunto; en la informacion proporcionada solo aparece el inicio de la tabla del baseline, por lo que los valores completos del modelo afinado no estan disponibles.
+
+| Modelo | Filas correccion | WER correccion | WER entrada | Reduccion relativa de WER | Recall de terminos | Filas apuntes | Notes score (0-1) |
+|---|---|---|---|---|---|---|---|
+| Texto crudo del reconocedor | 40 | 23,71% | 23,71% | 0% | 84,3% | 12 | 0,000 |
+| Qwen 3.5 0.8B (referencia) | 40 | No disponible (tabla truncada) | No disponible | No disponible | No disponible | 12 | No disponible |
+| Modelo afinado (Lectio LoRA) | 40 | No disponible | No disponible | No disponible | No disponible | 12 | No disponible |
+
+Dato adicional reportado por Adaption: AutoScientist best win rate against the base model de 0,8798 (objetivo 0,70), que es una tasa de victoria por pares de Adaption, no un WER ni un notes score.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 2.000 millones de parametros se estima entre 4 y 5 GB en FP16 y en torno a 1,5-2 GB en cuantizacion de 4 bits, aunque estas cifras son orientativas y no las confirma el autor.
-- GPU recomendadas: no disponible; por tamano, cabria esperar funcionamiento en GPUs consumer como RTX 3060, RTX 4060 o superiores, pero no hay validacion publicada.
-- Compatibilidad con GPU de consumo: probable por el tamano del modelo, sin confirmacion oficial.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo de 2B, la huella depende de la cuantizacion del base (el baseline se midio en 4-bit sobre un procesador, sin GPU).
+- GPU recomendadas: no disponibles en la informacion proporcionada. El modelo base de 2B cabe en GPUs consumer de gama media y alta (por ejemplo RTX 3060 12 GB o superiores) en cuantizacion 4-bit u 8-bit, aunque el autor no publica requisitos concretos.
+- Cabe en GPU consumer: si, al ser un base de 2B con adaptador LoRA de 43,7 MB; el autor ejecuto el baseline en 4-bit sobre CPU (procesador).
+- Opciones de despliegue: carga via PEFT sobre Qwen/Qwen3.5-2B; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| GoodnessOni/lectio-lecture-notes-qwen3.5-2b | 2.000 M (inferido) | no disponible | Apache 2.0 | Practicamente inexistente |
-| Qwen3.5 2B (modelo base) | 2.000 M | no disponible en esta ficha | segun publicacion del autor original | Model card oficial del autor de Qwen |
-| Otros fine-tunes de resumen academico | variable | variable | variable | Depende del autor |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lectio lecture notes (LoRA sobre Qwen3.5-2B) | 2B + adaptador 43,7 MB | No disponible | WER y notes score medidos en notebook de Kaggle (valores del afinado no disponibles en la info) | Apache 2.0 | Hugging Face (31 descargas) |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Baseline 4-bit: WER 23,71% en texto crudo de referencia; valores del base en tabla truncada | Apache 2.0 | Hugging Face |
+| Qwen 3.5 0.8B (referencia) | 0,8B | No disponible | Valores no disponibles (tabla truncada) | No disponible | No disponible |
 
-La comparativa cuantitativa no es posible porque el modelo no publica benchmarks ni especificaciones detalladas. Frente al modelo base Qwen3.5 2B, la unica diferencia documentada es el ajuste fino orientado a apuntes, sin evidencia de mejora medible.
+No se dispone de datos suficientes para comparar con otros adaptadores equivalentes de posprocesado de ASR educativo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre datos de entrenamiento, sesgos o evaluacion, lo que impide valorar su calidad.
-- Riesgo elevado de alucinacion: sin benchmarks ni validacion publica, no puede descartarse que el ajuste fino haya degradado capacidades del modelo base.
-- Idiomas no declarados: se desconoce si conserva el multilingüismo del modelo base o si el ajuste lo ha restringido.
-- Contexto desconocido: no se puede planificar su uso en documentos largos sin conocer la ventana real.
-- Cero descargas y cero likes: no existe evidencia de uso comunitario ni de validacion por terceros.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
-- Fecha de creacion futura en los metadatos (2026-12-13): conviene verificar la integridad del repositorio antes de confiar en el.
-- No recomendado para produccion sin una evaluacion propia previa y una revision de la model card actualizada.
+- El modelo no procesa audio: solo texto. No sustituye a un reconocedor de voz.
+- No sirve para captioning en vivo; Lectio usa un reconocedor en streaming para eso.
+- No hace grading, prediccion de examenes ni afirmaciones sobre el contenido de un examen; las alertas de examen solo reflejan lo dicho en clase.
+- Entrenado exclusivamente con datos sinteticos: no se uso ninguna grabacion real ni transcripcion real, lo que puede limitar la generalizacion a acentos, ruidos y jergas no simulados.
+- El dataset cubre 9 cursos de ingenieria y ciencia; el rendimiento en otras disciplinas o niveles educativos no esta evaluado.
+- Los codigos de curso del dataset son ilustrativos; los hechos de las lecciones son material de libro de texto estandar.
+- El adaptador registra togethercomputer/Qwen3.5-2B como base en adapter_config.json, que no es publico en Hugging Face; el notebook carga Qwen/Qwen3.5-2B y los 96 modulos coinciden, pero conviene verificar la compatibilidad al desplegar.
+- Riesgo de alucinacion en la generacion de apuntes: el modelo podria inventar contenido no presente en la transcripcion; el diseno prevé que el estudiante verifique contra la grabacion usando las marcas de tiempo.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-2B tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- Los resultados del modelo afinado en test_unseen no estan completos en la informacion proporcionada; hay que consultar el notebook de Kaggle para los valores finales.
+- El modelo tiene 31 descargas y 0 likes: es un proyecto reciente (diciembre de 2026) sin validacion comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/GoodnessOni/lectio-lecture-notes-qwen3.5-2b
-- Modelo base Qwen3.5: no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible
-- Repositorio de codigo o demo: no disponible
+- Hugging Face: https://huggingface.co/GoodnessOni/lectio-lecture-notes-qwen3.5-2b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Lectio (aplicacion): https://lectio-ng.vercel.app
+- Notebook de evaluacion en Kaggle: https://www.kaggle.com/code/engrog/lectio-lecture-notes-model-evaluation
+- Adaption AutoScientist: https://adaptionlabs.ai

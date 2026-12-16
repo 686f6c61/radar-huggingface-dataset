@@ -2,87 +2,79 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 nano es un modelo de reconocimiento automatico del habla (ASR) de 450 millones de parametros desarrollado originalmente por CohereLabs. Este repositorio concreto, publicado por bonsaiai, no contiene los pesos originales en formato transformers, sino una conversion cuantizada a 8 bits preparada para ejecutarse sobre unidades de procesamiento neuronal (NPU) de tres familias de hardware: AMD XDNA2 (Ryzen AI Strix Point y posteriores), Apple Neural Engine (via Core AI) y Qualcomm Hexagon (Snapdragon X y X2). El modelo transcribe 14 idiomas y no ofrece traduccion ni marcas de tiempo.
+`bonsaiai/cohere-transcribe-2.0-nano` es una conversión cuantizada a 8 bits del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 nano (aproximadamente 450 millones de parámetros), publicada por el usuario bonsaiai. El modelo original lo desarrolla CohereLabs y esta variante está empaquetada específicamente para ejecutarse en unidades de procesamiento neuronal (NPU) de AMD (XDNA2, Ryzen AI), Apple (Neural Engine) y Qualcomm (Hexagon), mediante la librería bonsaiai.
 
-La relevancia de esta ficha radica en que el artefacto publicado no es un modelo de inferencia convencional: solo funciona con la herramienta bonsaiai, y su `config.json` es una lista de contenidos del repositorio, no una configuracion de transformers. Para quien necesite ejecutar ASR en el dispositivo (on-device) sobre NPU, este repositorio evita el paso de conversion previa y ofrece paquetes ya compilados por arquitectura de acelerador.
+El modelo resuelve transcripción de voz a texto en 14 idiomas, sin traducción ni marcas de tiempo. Su relevancia actual reside en que permite ejecutar un modelo ASR de calidad razonable (CER de 4,2 en japonés sobre FLEURS) directamente en el NPU de portátiles y equipos de sobremesa con aceleradores integrados, sin necesidad de GPU dedicada ni de conversión previa por parte del usuario.
 
-El tamano del repositorio es de 2,2 GB, aunque cada maquina descarga unicamente la carpeta correspondiente a su NPU (entre 0,49 GB y 0,98 GB segun el caso). La licencia es Apache 2.0, heredada del modelo base.
+La arquitectura concreta del modelo base no se detalla en la información disponible; los metadatos del Hub indican 442.463.232 parámetros de pesos completos y un tamaño de repositorio de 2,6 GB, repartido entre múltiples carpetas de exportación para cada plataforma NPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR; pesos cuantizados a 8 bits) |
-| Parametros totales | 450 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (tablas lut8) |
+| Arquitectura | No disponible (modelo ASR; arquitectura del modelo base no detallada) |
+| Parametros totales | 442.463.232 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits ("8 bit tables") |
 | Idiomas soportados | 14 idiomas (lista concreta no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Exportaciones nativas bonsaiai: IRON para AMD XDNA2, Core AI para Apple Neural Engine, paquetes QNN para Hexagon; tablas en safetensors |
+| Formato de pesos | Paquetes propietarios de bonsaiai por plataforma NPU: IRON (AMD XDNA2), Core AI (Apple), QNN (Qualcomm Hexagon v73/v81), ggml-hexagon (GGUF), más tablas en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de encoder/decoder, mecanismo de atencion, composicion del dataset o proceso de alineacion) en la informacion proporcionada. La model card del repositorio derivado remite explicitamente a la ficha del modelo original de CohereLabs para conocer el comportamiento y el rendimiento del modelo.
+La información proporcionada no describe la arquitectura interna del modelo base Cohere Transcribe 2.0 nano ni sus datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se detalla es el proceso de conversión: los pesos originales del checkpoint `CohereLabs/cohere-transcribe-2.0-nano` (commit `5c711e69110b7a9759876fe2e1ad4d831ab7bdc8`) se han cuantizado a tablas de 8 bits y se han exportado a formatos específicos para cada NPU.
 
-La innovacion tecnica destacable de este repositorio no esta en el modelo en si, sino en el proceso de despliegue: bonsaiai exporta el modelo a formatos nativos de NPU (IRON para AMD, Core AI para Apple, contextos precompilados por el driver HTP para Qualcomm) e incluye tablas de embeddings y tokenizer compartidas en la carpeta `any`, de modo que la maquina no descarga el checkpoint original ni compila en tiempo de ejecucion. Para Apple, la carpeta `coreai` se compila la primera vez en el Mac, mientras que las carpetas `coreai-<chip>` estan compiladas por adelantado para cada Neural Engine concreto (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y sus variantes c/s/d).
+El repositorio contiene seis carpetas de artefactos: `amd-xdna2` (exportación IRON para NPU de AMD, 0,65 GB), `coreai` (exportación Core AI para Apple Neural Engine, 0,46 GB, con variantes precompiladas `coreai-<chip>` para M1 a M5), `qnn-v73` y `qnn-v81` (paquetes para Hexagon NPU de Snapdragon X y X2, 0,54 GB cada uno), `ggml-hexagon` (paquete GGUF para Hexagon vía ggml, 0,47 GB) y `any` (tablas de embeddings y tokenizador compartidos, 0,03 GB). La innovación técnica destacable es precisamente este empaquetado multi-NPU que evita al usuario descargar el checkpoint original y compilar nada en la mayoría de plataformas.
 
 ## Capacidades
 
-- Transcripcion automatica del habla en 14 idiomas.
-- Ejecucion sobre NPU: AMD Ryzen AI (XDNA2), Apple Neural Engine y Qualcomm Hexagon.
-- Sin traduccion: el modelo transcribe, no traduce.
-- Sin marcas de tiempo (timestamps no soportadas).
-- No soporta tool calling ni function calling (no documentado; no es un modelo de proposito general).
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de modo thinking ni de capacidades de vision o audio mas alla de la transcripcion.
-- Calidad reportada: CER de 4,2 en japones sobre el benchmark FLEURS.
+- Transcripción de voz a texto en 14 idiomas.
+- No soporta traducción (transcribe en el idioma original, no traduce).
+- No genera marcas de tiempo (timestamps).
+- Ejecución en NPU de AMD Ryzen AI (XDNA2: Strix Point y posteriores), Apple Neural Engine (macOS 27 y posteriores) y Qualcomm Hexagon (Snapdragon X y X2 en Windows on Arm).
+- No es un modelo de propósito general: no hay información sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
+- No se mencionan capacidades multilingües más allá de los 14 idiomas de transcripción.
 
 ## Casos de uso
 
-- Transcripcion local en portatiles con Ryzen AI: el paquete `amd-xdna2` (0,65 GB de descarga, 1,3 GB en ejecucion) permite transcribir audio sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
-- Dictado en macOS sobre Apple Silicon: la carpeta `coreai-<chip>` precompilada reduce el arranque en Macs con M1 a M5, util para herramientas de dictado integradas en el sistema.
-- Notas de reunion en portatiles Windows on Arm: los paquetes `qnn-v73` y `qnn-v81` cubren Snapdragon X y X2, permitiendo transcripcion en segundo plano con bajo consumo energetico al ejecutarse en el Hexagon NPU.
-- Subtitulado asistido en produccion audiovisual: aunque el modelo no genera timestamps, puede transcribir por segmentos previamente cortados y servir como paso previo a la alineacion manual o con otra herramienta.
-- Procesamiento por lotes de archivos de audio en servidores con acelerador AMD: el export IRON es identico en Linux y Windows, lo que simplifica el despliegue homogeneo en flotas mixtas.
-- Aplicaciones de accesibilidad: transcripcion en tiempo real de conversaciones en el propio dispositivo, sin dependencia de conectividad ni de servicios externos.
-- Investigacion en ASR multilingue: el modelo cubre 14 idiomas y sirve como referencia de calidad en japones (CER 4,2 en FLEURS) para comparaciones con otros sistemas.
+- Transcripción de reuniones en portátiles con NPU: el modelo se ejecuta en el NPU integrado de equipos Ryzen AI o Snapdragon X, permitiendo transcribir audio localmente sin GPU dedicada y con un consumo de memoria de entre 1 y 1,3 GB.
+- Subtitulado offline en macOS: mediante la exportación Core AI para Apple Neural Engine, se puede transcribir audio en Macs con chips M1 a M5 sin conexión a internet.
+- Dictado por voz en aplicaciones de escritorio: la inferencia en NPU libera la CPU y la GPU para la aplicación principal, con descargas de entre 0,47 y 0,65 GB según plataforma.
+- Procesamiento por lotes de grabaciones en Windows on Arm: los paquetes QNN v73/v81 y ggml-hexagon permiten integrar la transcripción en flujos de trabajo sobre Snapdragon X/X2.
+- Accesibilidad en tiempo real: transcripción de audio para personas con discapacidad auditiva en entornos donde no hay GPU disponible, aprovechando el NPU de bajo consumo.
+- Archivado y búsqueda de contenido hablado: transcripción de 14 idiomas para indexar audio almacenado, aunque sin marcas de tiempo la alineación temporal deberá resolverse por otros medios.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| FLEURS (japones) | CER | 4,2 |
-
-No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares.
+La única métrica publicada en la información disponible es el CER (Character Error Rate) de 4,2 en japonés sobre el conjunto FLEURS, citado en la model card del repositorio de bonsaiai. No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparativas numéricas con modelos similares.
 
 ## Requisitos de hardware
 
-- Memoria de maquina minima: 8 GB en las tres plataformas.
-- AMD Ryzen AI NPU (XDNA2, Strix Point y posteriores): 1,3 GB de memoria en ejecucion, 0,65 GB de descarga. Linux verificado; Windows via XRT no verificado.
-- Apple Neural Engine (cualquier Mac con Core AI, macOS 27 o posterior): 1 GB de memoria en ejecucion, 0,49 GB de descarga.
-- Qualcomm Hexagon NPU (qnn-v73 en Snapdragon X, qnn-v81 en Snapdragon X2, Windows on Arm): 0,9 GB de memoria en ejecucion, 0,98 GB de descarga.
-- No requiere GPU dedicada: el modelo esta disenado para NPU integradas.
-- Opciones de despliegue: exclusivamente la herramienta bonsaiai (`bonsaiai-audio transcribe -m cohere-transcribe-2.0-nano`). No es compatible con transformers, llama.cpp, vLLM, Ollama, TGI ni ONNX.
+- Memoria en ejecución: 1,3 GB en AMD Ryzen AI NPU, 1 GB en Apple Neural Engine, 1,2 GB en Qualcomm Hexagon (tanto vía QNN como vía ggml).
+- Memoria mínima de máquina: 8 GB en todas las plataformas.
+- Descarga por plataforma: 0,65 GB (AMD XDNA2), 0,49 GB (Apple Core AI), 0,47 GB (Qualcomm QNN y ggml-hexagon).
+- GPU dedicadas: no aplica; el modelo está diseñado exclusivamente para NPU y no se menciona soporte en A100, H100, RTX 4090 ni otras GPU.
+- Opciones de despliegue: únicamente la herramienta `bonsaiai` (`bonsaiai-audio transcribe -m cohere-transcribe-2.0-nano`). La model card indica explícitamente que no es un modelo de transformers, llama.cpp ni ONNX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos ASR comparables en parametros, contexto, rendimiento o licencia.
+No se dispone en la información proporcionada de datos de modelos comparables (Whisper, otros modelos ASR) para establecer una comparativa con parámetros, contexto, rendimiento o licencia. La única referencia cuantitativa es el CER de 4,2 en japonés sobre FLEURS del propio modelo.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo funciona con bonsaiai; no es un modelo de transformers, llama.cpp ni ONNX, y su `config.json` no es una configuracion de transformers.
-- No realiza traduccion ni genera marcas de tiempo.
-- La lista concreta de los 14 idiomas soportados no esta disponible en la informacion proporcionada.
-- La cobertura de plataformas es parcial: Windows via XRT en AMD no esta verificado; Apple requiere macOS 27 o posterior; Qualcomm requiere Windows on Arm.
-- El rendimiento medido solo consta para japones (CER 4,2 en FLEURS); no hay datos para el resto de idiomas.
-- Riesgo de sesgos y de alucinacion: no documentado en la informacion disponible; como todo sistema ASR, puede producir transcripciones incorrectas en audio con ruido, acentos no representados en el entrenamiento o vocabulario especializado.
-- Licencia Apache 2.0: permite uso comercial, pero el artefacto derivado hereda la licencia del modelo original y conviene verificar los terminos en la ficha de CohereLabs.
-- Para produccion, la dependencia de una unica herramienta (bonsaiai) y de drivers de NPU concretos limita la portabilidad y complica el soporte a largo plazo.
+- El modelo solo funciona con la librería bonsaiai; no es compatible con transformers, llama.cpp ni ONNX, lo que limita su integración en pipelines estándar.
+- El `config.json` del repositorio no es una configuración de transformers, sino la lista de artefactos de bonsaiai.
+- No soporta traducción ni marcas de tiempo, lo que restringe su uso a transcripción pura.
+- La lista concreta de los 14 idiomas soportados no está disponible en la información proporcionada.
+- El modelo base está cuantizado a 8 bits, por lo que puede haber una pérdida de precisión respecto al checkpoint original no cuantificado.
+- La licencia Apache 2.0 permite uso comercial, pero los artefactos derivados dependen de la herramienta bonsaiai y de los drivers NPU de cada fabricante (XRT en Windows para AMD no está verificado según la model card).
+- No hay información sobre sesgos, riesgo de alucinación en transcripción ni comportamiento en audio ruidoso.
+- El número de descargas (121) y de likes (0) indica un modelo recién publicado y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/cohere-transcribe-2.0-nano
+- Hugging Face (repositorio cuantizado): https://huggingface.co/bonsaiai/cohere-transcribe-2.0-nano
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Herramienta bonsaiai: https://github.com/shibukawa/bonsaiai
+- Repositorio de la herramienta bonsaiai: https://github.com/shibukawa/bonsaiai

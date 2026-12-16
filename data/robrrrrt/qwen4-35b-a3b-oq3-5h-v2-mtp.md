@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ3.5h-v2-mtp es una cuantización de precisión mixta del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario robrrrrt. Se trata de un checkpoint orientado al ecosistema MLX (Apple silicon) que reduce el peso del modelo base mediante la herramienta oQ de oMLX, con un promedio efectivo de 4,178 bits por peso (excluyendo la tabla de embeddings N-gram) o 4,474 bits por peso para el checkpoint completo. El modelo base es un MoE con 35B parámetros nominales y 3B activos por token; el checkpoint cuantizado contiene 27.228.957.403 parámetros almacenados y ocupa 31,8 GB en disco.
+Qwen4-35B-A3B-oQ3.5h-v2-mtp es una cuantización de precisión mixta del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario robrrrrt. Se trata de un checkpoint en formato oQh trellis v2, un esquema propietario de oMLX que almacena la mayoría de los pesos como códigos trellis en lugar de niveles equiespaciados, con el objetivo de conservar más calidad por bit en cuantizaciones agresivas de 3 bits. El checkpoint incluye la torre de visión y la cabeza MTP (multi-token prediction) actualizada por Qwen el 7 de diciembre de 2026.
 
-La relevancia de esta ficha es doble: por un lado documenta el estado del arte en cuantización mixta asistida por GPU (el checkpoint se generó en una NVIDIA H200 con el backend CUDA de MLX, no en un Mac), y por otro ilustra las limitaciones prácticas de estos artefactos, que requieren builds específicas de oMLX y no cargan con mlx-lm ni mlx-vlm estándar. El autor lo marca explícitamente como beta y sin benchmarks de calidad publicados.
+El modelo base es un MoE de 35.000 millones de parámetros totales con 3.000 millones activos, capaz de procesar imagen y texto (pipeline image-text-to-text) y con una ventana de contexto declarada de hasta 1.024K tokens. Esta versión cuantizada ocupa 31,8 GB en disco, de los cuales 12,8 GB corresponden a una tabla de embeddings N-gram, y está pensada para ejecutarse en Apple Silicon mediante oMLX 0.8.6rc2 o superior, no en motores MLX estándar como mlx-lm o mlx-vlm.
 
-El checkpoint incluye la cabeza MTP (multi-token prediction) actualizada por Qwen el 7 de diciembre de 2026, que acelera la decodificación, y el tower de visión del modelo base. Está pensado para inferencia en Apple silicon con memoria unificada de 36 GB o superior, y su ventana de contexto efectiva depende de la RAM disponible por la tabla de lookup N-gram de 12,8 GB.
+La relevancia de esta ficha radica en que documenta un artefacto experimental (marcado como beta por el propio autor) producido con un conversor CUDA independiente sobre Linux y NVIDIA H200, sin benchmarks de calidad publicados, y con requisitos de ejecución muy específicos: Trust Remote Code activado, formato oQh v2 y una versión concreta de oMLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (qwen4_moe) con cabeza MTP y tower de visión |
-| Parametros totales | 27.228.957.403 almacenados (modelo base nominal: 35B, 3B activos) |
-| Parametros activos | 3B (según denominación del modelo base) |
-| Longitud de contexto | 1024K tokens (límite del modelo); efectivo según RAM del equipo |
-| Tipos de cuantizacion | Precisión mixta oQh v2 con códigos trellis; media efectiva 4,178 bits/peso (sin tabla N-gram) y 4,474 bits/peso (checkpoint completo); etiquetado como 3-bit |
+| Arquitectura | MoE (qwen4_moe), transformer con torre de visión y cabeza MTP; cuantización oQh trellis v2 |
+| Parametros totales | 35B (según nombre del modelo base; recuento sin verificar) |
+| Parametros activos | 3B (según nombre del modelo base; recuento sin verificar) |
+| Longitud de contexto | Hasta 1.024K tokens (límite del modelo); en la práctica limitado por la memoria del Mac (ver tabla de ajuste de memoria) |
+| Tipos de cuantizacion | 3-bit efectivo: 4,178 bits/peso de media excluyendo la tabla de embeddings N-gram; 4,474 bits/peso en el checkpoint completo |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería mlx) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato oQh trellis v2 (librería mlx); requiere oMLX 0.8.6rc2 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token, al que se le añade una cabeza MTP (multi-token prediction) para decodificación especulativa y un tower de visión. Esta cuantización no reentrena el modelo: parte de los pesos en bfloat16 de la revisión `c93e56b88723044caa5fb44d752795e41f7a0cc8` y aplica cuantización de precisión mixta con el writer oQh v2 de oMLX v0.8.6rc1, sobre una rama de desarrollo (`feat/standalone-cuda-oqh`) que no es una release oficial.
+El modelo base Qwen4-35B-A3B es una arquitectura MoE (mixture of experts) con 35B parámetros totales y 3B activos por token, con soporte multimodal imagen-texto y una cabeza MTP (multi-token prediction) para decodificación especulativa. Esta cuantización concreta no ha sido entrenada: es un proceso de compresión aplicado sobre los pesos bfloat16 de Qwen/Qwen4-35B-A3B en la revisión c93e56b88723044caa5fb44d752795e41f7a0cc8.
 
-El proceso técnico es destacable: las matrices de Gram y el error feedback se calcularon con el backend CUDA de MLX en una NVIDIA H200 de 140 GiB, la búsqueda trellis corrió en un helper CUDA y las factorizaciones en CPU con NumPy. La calibración usó 128 muestras de 512 tokens y se forzó `MLX_ENABLE_TF32=0` para que todas las matmul en float32 se ejecutaran a precisión completa, lo que implica que el resultado no es byte-idéntico a una conversión hecha en un Mac con GPU de clase M5. Los expertos enrutados se almacenan como códigos trellis oQh v2 (`tq_words`, signos de rotación y escalas de fila por experto), un layout que solo leen builds de oMLX compatibles con oQh v2.
+La cuantización se realizó con el escritor oQh v2 de oMLX (versión 2 de omlx_oqh) ejecutado en Linux con CUDA sobre una NVIDIA H200 de 140 GiB (driver 580.196.07). El backend CUDA de MLX calculó las matrices de Gram y el error feedback, un helper CUDA ejecutó la búsqueda trellis y las factorizaciones se hicieron en CPU con NumPy. La calibración usó 128 muestras de 512 tokens. Los expertos enrutados se almacenan como códigos trellis oQh v2 (tq_words, signos de rotación y escalas por fila y experto), no en el layout oQh v1. Se usó MLX_ENABLE_TF32=0 para que las matmuls float32 corrieran a precisión completa, por lo que el resultado no es idéntico byte a byte a una conversión hecha en Mac (donde las matmuls usan TF32 en GPUs clase M5).
+
+La cabeza MTP incluida es la versión actualizada que Qwen publicó el 7 de diciembre de 2026 ("Update MTP weights (1207)"); los pesos del modelo principal no cambian con esa actualización. En las pruebas del autor, entre el 77% y el 93% de los tokens propuestos por MTP fueron aceptados. Desactivar MTP ahorra aproximadamente 0,7 GB (medido en el build oQ2h) a costa de velocidad, sin afectar a la calidad de salida.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Generación de código: en las pruebas del autor resolvió 8 de 10 tareas pequeñas de programación con tests propios (falló en separación de CSV y frecuencia de palabras).
-- Procesamiento de visión: el tower de visión está incluido en el checkpoint.
-- Decodificación especulativa mediante la cabeza MTP incluida (actualización de Qwen del 7 de diciembre de 2026), con una tasa de aceptación de tokens draft del 77–93 % según el autor.
-- Capacidades multilingües: no disponible en la información proporcionada (los idiomas del modelo base no se detallan).
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking con etiquetas think: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal: el pipeline es image-text-to-text, con torre de visión incluida en el checkpoint.
+- Generación de código: en pruebas informales del autor, resolvió 3 de 4 ejecuciones de un parser de duraciones ISO-8601 con muestreo recomendado y pasó 8 de 10 tareas pequeñas de programación con tests propios.
+- Decodificación especulativa mediante cabeza MTP incluida, con tasa de aceptación del 77–93% según el autor.
+- Contexto largo: el modelo base admite hasta 1.024K tokens; el KV cache consume unos 2,5 GiB por cada 128K tokens en fp16.
+- Capacidades multilingües: no disponible (el campo de idiomas no está informado en el repositorio).
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en local sobre Apple silicon: con 30,10 GB cargados y 170–190 tokens/s de decodificación en un M5 Max de 48 GB, el modelo es viable para autocompletado, refactorización y generación de tests en un flujo de desarrollo sin conexión, siempre que se acepte su tasa de acierto observada (8/10 en tareas pequeñas).
-- Procesamiento de documentos largos con contexto extendido: la ventana de 1024K tokens del modelo base permite analizar repositorios o expedientes completos; en un Mac de 64 GB con la tabla N-gram en SSD se alcanza el contexto completo, y en 48 GB se llega a 719K tokens.
-- Análisis de imágenes y documentos escaneados: el tower de visión incluido permite tareas de descripción de imágenes o extracción de información de capturas y PDFs renderizados, ejecutadas íntegramente en el equipo.
-- Prototipado de agentes con decodificación rápida: la cabeza MTP con aceptación del 77–93 % reduce el coste por token generado, lo que resulta útil en bucles de agente con muchas llamadas cortas.
-- Evaluación de técnicas de cuantización: el checkpoint sirve como referencia reproducible para investigadores que comparan layouts oQh v1 frente a v2, precisión mixta frente a uniforme, o conversión en CUDA frente a conversión en Metal.
-- Inferencia privada en estaciones de trabajo Apple: al no requerir GPU dedicada ni servicios en la nube, encaja en entornos con requisitos de confidencialidad donde el texto no puede salir del dispositivo.
-- Generación de código en pipelines internos: para integraciones en CI/CD sería necesario verificar primero el soporte de tool calling del modelo base, dato no disponible en esta ficha.
+- Asistente multimodal en local sobre Apple Silicon: el checkpoint incluye la torre de visión y puede procesar imágenes y texto en un Mac con 48 GB o más, usando oMLX como motor. Es adecuado para prototipos de análisis de documentos o capturas sin enviar datos a la nube.
+- Generación de código en un flujo de desarrollo personal: con 170–190 tokens/s en un M5 Max de 48 GB y soporte de contexto largo, sirve para autocompletado, refactorización y escritura de tests en un IDE local, siempre que se acepte la tasa de acierto observada (8/10 en tareas pequeñas).
+- Procesamiento de documentos extensos: la ventana de hasta 1.024K tokens permite resumir o extraer información de contratos, informes o libros completos en un Mac de 64 GB o más, con la tabla N-gram en SSD si la memoria es ajustada.
+- Experimentación con cuantización trellis: investigadores interesados en comparar oQh v2 frente a oQe u oQh v1 pueden usar este checkpoint como referencia, ya que el autor publica resultados comparativos preliminares entre builds de 3 bits.
+- Evaluación de decodificación especulativa: la cabeza MTP incluida permite medir tasas de aceptación y ganancias de velocidad en inferencia local, con la opción de desactivarla para comparar.
+- Chat multimodal de uso personal con privacidad: al ejecutarse íntegramente en local con oMLX, es apto para conversaciones con imágenes y texto donde no se quiera depender de APIs externas.
+- Banco de pruebas de motores MLX: útil para desarrolladores de oMLX que necesiten validar la carga de checkpoints oQh v2 y el soporte de Trust Remote Code en sus builds.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad en la información disponible. El autor indica explícitamente que no hay benchmarks de calidad y que las pruebas realizadas son de carga y generación. Los únicos datos medidos son de rendimiento en inferencia:
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no hay benchmarks de calidad y que las pruebas realizadas son de carga y generación, no de calidad. Los únicos datos de rendimiento son:
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Tamano cargado | 30,10 GB | oMLX 0.8.6rc1, M5 Max 48 GB |
-| Velocidad de decodificacion | 170–190 tokens/s | batch 1, memory guard agresivo |
-| Aceptacion de tokens MTP | 77–93 % | decodificacion especulativa |
-| Tareas de codigo superadas | 8 de 10 | tests propios del autor |
-| Parser ISO-8601 | 3 de 4 ejecuciones correctas | sampling recomendado, temperatura 1.0 |
-| KV cache | ~2,5 GiB por 128K tokens | fp16 |
+| Prueba | Resultado |
+|---|---|
+| Tamaño cargado en M5 Max (48 GB) | 30,10 GB |
+| Velocidad de decodificación (M5 Max, batch 1) | 170–190 tokens/s |
+| Parser ISO-8601 (4 ejecuciones, muestreo recomendado) | 3/4 correctas |
+| 10 tareas pequeñas de código con tests propios | 8/10 correctas |
+| Comparación con oQ3e (Mac, 3-bit) | 2/4 y 8/10 |
+| Comparación con oQ3h v1 (Mac, 3-bit) | 1/4 y 8/10 |
+| Aceptación de tokens MTP | 77–93% |
+
+El autor advierte que cuatro ejecuciones por build son una muestra pequeña y los resultados son indicativos, no un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 30,10 GB de modelo cargado más la tabla N-gram (12,8 GB si reside en RAM). Con la tabla en RAM se necesitan al menos 48 GB de memoria unificada; con la tabla en SSD, 36 GB como mínimo.
-- Memoria unificada por equipo (memory guard balanced de oMLX): 24 GB no cabe; 36 GB alcanza 154K tokens (límite 2/3) o 295K (límite 75 %) con tabla en SSD; 48 GB alcanza 79K con tabla en RAM o 719K con tabla en SSD; 64 GB alcanza 644K en RAM o 1024K completo en SSD; 96 GB alcanza 1024K completo en ambos modos.
-- GPU recomendadas: Apple silicon de clase M5 Max o superior con 48 GB o más. El autor probó en un M5 Max de 48 GB con macOS 27.2.1.
-- GPU consumer: no está pensado para GPU NVIDIA o AMD consumer; el formato es MLX y requiere el runtime de Apple. La cuantización se generó en una H200, pero el artefacto no es para inferencia en CUDA.
-- Opciones de despliegue: exclusivamente oMLX (build que lea oQh v2; la app 0.8.6rc1 con build local funcionó). No carga con mlx-lm ni mlx-vlm estándar. Requiere activar Trust remote code y el paquete `xgrammar`.
-- Latencia y throughput: 170–190 tokens/s de decodificación en M5 Max de 48 GB, batch 1. No hay datos de throughput con concurrencia.
+- VRAM/RAM estimada: el checkpoint ocupa 31,8 GB en disco (30,10 GB cargado en oMLX), de los cuales 12,8 GB son la tabla de embeddings N-gram. El KV cache consume unos 2,5 GiB por cada 128K tokens en fp16.
+- Ajuste en Apple Silicon (con el guard de memoria "balanced" de oMLX): no cabe en 24 GB; en 36 GB solo con la tabla N-gram en SSD (154K tokens al 2/3 del límite, 295K al 75%); en 48 GB caben 79K tokens con la tabla en RAM o 719K con la tabla en SSD; en 64 GB, 644K en RAM o 1.024K en SSD; en 96 GB y 128 GB, 1.024K completos en ambos casos.
+- GPU recomendadas: no hay datos de ejecución en GPUs de consumo. El checkpoint se generó en una NVIDIA H200 (140 GiB), pero la inferencia probada es en Apple M5 Max (48 GB) con oMLX. No se ha verificado su funcionamiento en RTX 4090, A100 ni H100.
+- Opciones de despliegue: exclusivamente oMLX 0.8.6rc2 o superior (con Trust Remote Code activado y el paquete xgrammar). Stock mlx-lm y mlx-vlm no pueden cargar el formato oQh v2. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 170–190 tokens/s de decodificación en M5 Max de 48 GB con batch 1; la decodificación es "unos pocos por ciento más lenta" que oQe según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ3.5h-v2-mtp (este) | 27,2B almacenados (35B/3B activos) | 1024K | oQh v2 mixta, ~4,2–4,5 bits/peso | Apache 2.0 | MLX, solo oMLX con oQh v2 |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | 1024K | bfloat16 | Apache 2.0 | Safetensors, ecosistema estándar |
-| Otras cuantizaciones del mismo base | no disponible | 1024K | no disponible | Apache 2.0 | no disponible |
+| Qwen4-35B-A3B-oQ3.5h-v2-mtp (este) | 35B totales / 3B activos | Hasta 1.024K (limitado por RAM) | oQh trellis v2, safetensors | Apache 2.0 | Hugging Face, requiere oMLX 0.8.6rc2+ |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.024K | bfloat16 safetensors | Apache 2.0 | Hugging Face |
+| Builds oQ3e de este modelo (Mac) | 35B totales / 3B activos | Igual | MLX estándar (oQe) | Apache 2.0 | No referenciado en este repo |
+| Build oQ3h v1 de este modelo (Mac) | 35B totales / 3B activos | Igual | oQh v1 | Apache 2.0 | No referenciado en este repo |
 
-No se dispone de datos de benchmarks que permitan comparar calidad frente a otras cuantizaciones del mismo modelo base ni frente a alternativas de tamaño similar.
+Los datos comparativos disponibles son solo los del propio autor: en las pruebas de código, el build oQ3.5h v2 obtuvo 3/4 y 8/10 frente a 2/4 y 8/10 de oQ3e y 1/4 y 8/10 de oQ3h v1. No hay comparación con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Estado beta: el autor lo declara explícitamente y no hay benchmarks de calidad; las pruebas son de carga y generación.
-- Compatibilidad restringida: solo carga en builds de oMLX que lean oQh v2; mlx-lm y mlx-vlm estándar fallan. Requiere Trust remote code y `xgrammar`.
-- Procedencia no oficial: la herramienta de conversión es una rama de desarrollo (`feat/standalone-cuda-oqh`, 22 commits sobre upstream), no una release de oMLX.
-- Reproducibilidad: la conversión se hizo en CUDA con TF32 desactivado, por lo que no es byte-idéntica a una conversión en Mac; los resultados pueden diferir de otras copias del mismo modelo.
-- Calidad observada limitada: 8/10 en tareas pequeñas de código y 3/4 en el parser ISO-8601; con decodificación greedy generó un parser con un bug (leyó un grupo de regex no definido). El autor recomienda usar el sampling de `generation_config.json`.
-- Contexto efectivo dependiente del hardware: aunque el modelo soporta 1024K, en la práctica la ventana se reduce según la RAM y el modo de la tabla N-gram (por ejemplo, 79K en un Mac de 48 GB con tabla en RAM).
-- Idiomas, sesgos y riesgo de alucinación: no disponibles en la información proporcionada; deben evaluarse contra el modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de las dependencias de oMLX antes de desplegar en producción.
+- Estado beta: el checkpoint se generó con un conversor CUDA independiente que no forma parte de una release de oMLX. Solo se ha probado la carga y generación en Apple Silicon; no hay benchmarks de calidad.
+- Requisitos estrictos de ejecución: necesita oMLX 0.8.6rc2 o superior, Trust Remote Code activado (el tokenizer y el renderizado de chat ejecutan código Python incluido en el repositorio) y el paquete xgrammar. Versiones anteriores de oMLX no pueden cargarlo, y mlx-lm/mlx-vlm estándar tampoco.
+- Muestreo: el autor recomienda usar la configuración de generation_config.json. Con decodificación greedy (temperatura 0) el modelo no entra en bucle, pero generó un parser con un bug (leyó un grupo de regex que nunca definió).
+- Riesgo de alucinación: no evaluado; no hay benchmarks ni pruebas de fiabilidad factual.
+- Sesgos: no documentados en la información disponible.
+- Idiomas: no se especifican los idiomas soportados en el repositorio.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero el modelo base y el código de tokenizer/chat incluido en el repositorio deben revisarse antes de un despliegue en producción.
+- Tamaño de la tabla N-gram: 12,8 GB del checkpoint corresponden a una tabla de embeddings N-gram, lo que condiciona el ajuste en memoria y obliga a usar SSD en Macs de 36–48 GB.
+- Muestra de pruebas muy pequeña: los resultados de código (4 y 10 tareas) son indicativos y no constituyen una evaluación rigurosa.
+- Compatibilidad de cuantización: el resultado no es byte-idéntico a una conversión hecha en Mac (TF32 en GPUs M5 frente a float32 completo en el conversor CUDA).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/robrrrrt/Qwen4-35B-A3B-oQ3.5h-v2-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio oQ/oMLX: https://github.com/jundot/omlx
-- Rama de cuantización CUDA: https://github.com/robrrrrt/omlx/commit/f7239fd05f872db3fd2fdc74cbbb104330be7fb0
-- Contenedor helper CUDA: `jundot/omlx-cuda-helper@sha256:512b97ed88b56b5e58881e329330e1184e3ec863059622b61d181bdbb4637599`
+- Proyecto oMLX (jundot/omlx): https://github.com/jundot/omlx
+- Release más reciente de oMLX: https://github.com/jundot/omlx/releases/latest
+- Pull request del formato oQh trellis: https://github.com/jundot/omlx/pull/6211
+- Commit del fork usado para la conversión: https://github.com/robrrrrt/omlx/commit/f7239fd05f872db3fd2fdc74cbbb104330be7fb0
+- Imagen del helper CUDA: jundot/omlx-cuda-helper@sha256:512b97ed88b56b5e58881e329330e1184e3ec863059622b61d181bdbb4637599

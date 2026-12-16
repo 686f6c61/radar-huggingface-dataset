@@ -2,75 +2,68 @@
 
 ## Resumen
 
-Selenite-Qwen4-35B-A3B-Clear es una versión recomprimida sin pérdida del modelo multimodal Qwen/Qwen4-35B-A3B en BF16, publicada por Tsotchke-Corporation. No se trata de un fine-tuning ni de una cuantización: el paquete almacena los pesos originales en un formato propietario de compresión sin pérdida (BCTX v2) que, tras la decodificación, restaura bit a bit los 1.466 tensores del checkpoint original. El objetivo es reducir el espacio en disco y en memoria lo suficiente como para que el modelo quepa en una sola GPU de 96 GB, algo que el BF16 original (105,85 GiB) no permite.
+Selenite-Qwen4-35B-A3B-Clear es una versión comprimida sin pérdida del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollada por Tsotchke-Corporation. No es un modelo nuevo: es el mismo checkpoint BF16 del modelo base, empaquetado en un formato propietario llamado BCTX v2 que reduce el tamaño un 34 % (de 113,65 GB a 74,55 GB) manteniendo una reconstrucción bit a bit idéntica de los 1.466 tensores originales, sin cuantización ni poda.
 
-El modelo base es un Mixture-of-Experts multimodal de 35B parámetros totales y 3B activos, con 40 capas, 256 expertos enrutados por capa, top_k = 8, Per-Layer Embeddings, torre de visión y cabezas MTP. Selenite reduce el paquete de 113,65 GB a 74,55 GB (factor 1,524513x, 10,4952 bits por peso), lo que deja unos 26 GiB libres en una GPU de 96 GB para caché KV y activaciones.
+El modelo base es un Mixture-of-Experts multimodal de 35.000 millones de parámetros totales con 3.000 millones activos, 40 capas, 256 expertos enrutados por capa con top_k = 8, Per-Layer Embeddings, torre de visión y cabezas MTP, con una ventana de contexto de 1 millón de tokens. La relevancia de esta variante es práctica: el BF16 original (105,85 GiB) no cabe en una GPU de 96 GB, mientras que esta versión ocupa 69,43 GiB y deja unos 26 GiB libres para caché KV y activaciones.
 
-La relevancia actual es doble: por un lado demuestra que la compresión sin pérdida a nivel de peso puede cambiar el perfil de hardware necesario para servir un modelo grande; por otro, incluye un runtime CUDA propio (GeoRefine) que decodifica los pesos comprimidos directamente en GPU con kernels más rápidos que cuBLAS BF16 en las clases de matriz medidas, manteniendo cero bit flips. La licencia es Apache 2.0, heredada del modelo base.
+La propuesta del autor es un códec CUDA propio (GeoRefine BI-GEMM) que decodifica los pesos comprimidos directamente en GPU con aceleración frente a cuBLAS BF16, de modo que la compresión no solo ahorra memoria, sino que también acelera la decodificación en Blackwell.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts multimodal (Qwen4 MoE) con Per-Layer Embeddings, torre de visión y cabezas MTP |
-| Parámetros totales | 35B |
-| Parámetros activos | 3B (256 expertos enrutados por capa, top_k = 8) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Ninguna; compresión sin pérdida en formato BCTX v2 (10,4952 bits por peso), decodificación bit-exacta a BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts multimodal (texto + visión), con Per-Layer Embeddings y cabezas MTP |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (top_k = 8 expertos enrutados de 256 por capa, 40 capas) |
+| Longitud de contexto | 1M tokens (segun tags del modelo) |
+| Tipos de cuantizacion | No es cuantizacion: compresion sin perdida bit-exacta en BF16 (10,4952 bits por peso); no se listan cuantizaciones GGUF/AWQ/GPTQ |
+| Idiomas soportados | Ingles, chino y multilingue (segun tags de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | BCTX v2 (frames comprimidos propietarios); no compatible con `transformers.from_pretrained` directo, requiere restauración a safetensors BF16 o decodificación con GeoRefine |
+| Formato de pesos | BCTX v2 (formato propietario comprimido); no es safetensors y transformers no puede cargarlo directamente; requiere restauracion a BF16 o decodificacion con GeoRefine |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen/Qwen4-35B-A3B (revisión c06f0c19d9411aba77f8d5948f69ae825c7161cb), un MoE de 40 capas con 256 expertos enrutados por capa y top_k = 8, más expertos compartidos, Per-Layer Embeddings, torre de visión y cabezas de predicción multi-token (MTP). Es, por tanto, un modelo image-text-to-text con capacidad de generación especulativa nativa vía MTP. Selenite no modifica ni reentrena ningún peso: el pipeline de compresión es puramente de almacenamiento y decodificación.
+El modelo base Qwen4-35B-A3B es un Mixture-of-Experts con 40 capas, 256 expertos enrutados por capa y top_k = 8, complementado con Per-Layer Embeddings, una torre de visión para entrada image-text-to-text y cabezas MTP (multi-token prediction). El checkpoint de referencia citado es la revision `c06f0c19d9411aba77f8d5948f69ae825c7161cb` de Qwen/Qwen4-35B-A3B.
 
-La innovación técnica está en el códec. El paquete se organiza en frames BCTX v2 y se verifica con SHA-256 contra el checkpoint padre; la verificación reportada cubre 1.466 de 1.466 tensores exactos, con 0 discrepancias y KL = 0,0. El empaquetado y la verificación de ida y vuelta completos tardaron 400,5 s en un host g4-standard-96 (unos 264 MiB/s de throughput sobre el padre). La compresión alcanza aproximadamente el 99,8 % del límite de Shannon IID medido para pesos BF16 (1,5275x–1,5286x), lo que indica que el margen de mejora restante es mínimo. El runtime GeoRefine incluye kernels CUDA `bi_gemm_sm120_context` y `bi_gemv_m1_tbe2_kernel` que decodifican y multiplican directamente desde el formato comprimido, sin materializar el BF16 completo en memoria.
+Esta variante no ha sido reentrenada ni ajustada: es una transformacion de formato. El proceso de empaquetado y verificacion roundtrip completo tardo 400,5 segundos en un host `g4-standard-96` (unos 264 MiB/s de rendimiento sobre el padre), y la verificacion SHA-256 confirma 1.466 de 1.466 tensores identicos al original, con 0 discrepancias. La compresion alcanza aproximadamente el 99,8 % del techo Shannon IID medido para pesos BF16 (1,5275x-1,5286x), lo que indica que el codificador se acerca al limite teorico de compresion sin perdida para estos datos. La innovacion tecnica destacable es el codec CUDA `bi_gemm_sm120_context` (GeoRefine), que decodifica los frames BCTX directamente en GPU durante el calculo, con kernels fusionados para MoE de 9 ranuras (8 expertos enrutados + 1 compartido).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: el pipeline es image-text-to-text, por lo que acepta imágenes y texto combinados.
-- Procesamiento de imágenes mediante torre de visión incluida en el paquete comprimido.
-- Razonamiento multi-paso y decodificación especulativa gracias a las cabezas MTP del modelo base.
-- Capacidades de código y matemáticas heredadas de Qwen4-35B-A3B (no se detallan en la información disponible).
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto, razonamiento, programacion de codigo y matematicas (capacidades heredadas del modelo base Qwen4-35B-A3B).
+- Multimodal image-text-to-text: procesamiento de imagenes junto con texto mediante la torre de vision incluida en los tensores comprimidos.
+- Modo agente y razonamiento multi-paso, segun los tags `agentic` y `reasoning`.
+- Conversacion multi-turno con ventana de contexto de hasta 1 millon de tokens.
+- Capacidades multilingues: ingles, chino y otros idiomas.
+- Multi-token prediction (MTP) para decodificacion acelerada.
+- Compatibilidad declarada con vLLM, MLX y llama-cpp (segun tags), aunque la carga directa en transformers no es posible sin restaurar el checkpoint.
+- Decodificacion bit-exacta en GPU con el runtime GeoRefine, con 7 de 7 clases de matrices verificadas sin flips de bits.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de 96 GB: sustituir el checkpoint BF16 de 105,85 GiB por el paquete de 69,43 GiB permite servir el modelo completo en una NVIDIA RTX PRO 6000 Blackwell o similar, liberando unos 26 GiB para caché KV y activaciones.
-- Inferencia multimodal en producción con requisitos de fidelidad estricta: al ser bit-exacto, cualquier evaluación o benchmark ejecutado sobre Selenite reproduce exactamente los resultados del modelo original, lo que facilita auditorías y comparaciones reproducibles.
-- Serving de alto throughput con decodificación nativa: usando el runtime GeoRefine, el componente de GEMMs de pesos del MoE de 40 capas alcanza 94,37 tok/s por usuario con M = 1 y 8.026,3 tok/s agregados con M = 128 en la GPU Blackwell medida.
-- Reducción de costes de almacenamiento y transferencia: el paquete un 34 % más pequeño abarata el almacenamiento en registro de modelos y la distribución entre nodos, manteniendo la restauración exacta verificable por SHA-256.
-- Pipelines de investigación que requieren el checkpoint original: el paquete se puede restaurar a safetensors BF16 (113,65 GB en disco) y usarse con `transformers` estándar, sirviendo como artefacto de distribución comprimido.
-- Evaluación de kernels y codecs de compresión: los receipts JSON de cualificación incluidos permiten reproducir las mediciones de latencia y verificar la equivalencia bit a bit en distintas clases de matriz.
+- Despliegue en una sola GPU de 96 GB: el caso principal. Permite servir el modelo completo en BF16 en una unica NVIDIA RTX PRO 6000 Blackwell o similar, donde el checkpoint original de 105,85 GiB no cabe. El espacio libre (26,16 GiB) se reserva para cache KV y activaciones.
+- Atencion al cliente automatizada con contexto largo: la ventana de 1M tokens permite mantener historiales extensos y documentacion de producto en el mismo prompt, con conversaciones multi-turno sin truncar.
+- Analisis de documentos e imagenes: al soportar image-text-to-text, puede extraer informacion de capturas, diagramas o documentos escaneados combinados con texto de referencia.
+- Generacion de codigo asistida en pipelines de desarrollo: las capacidades de coding y agentic permiten integrarlo en herramientas de autocompletado o revision, siempre que se despliegue con el runtime GeoRefine o tras restaurar el BF16.
+- Razonamiento multi-paso para tareas de investigacion: el modo de razonamiento y el contexto de 1M tokens son adecuados para sintesis de articulos, comparativas tecnicas o analisis de repositorios completos.
+- Servicio de inferencia de alto rendimiento: con el codec GeoRefine en Blackwell se miden 94,37 tok/s por usuario con M = 1 y hasta 8.026,3 tok/s agregados con M = 128 (solo GEMMs de pesos activos), lo que permite atender cargas concurrentes en un solo nodo.
+- Evaluacion comparativa sin perdida de calidad: al ser bit-exacto, sirve para validar pipelines de compresion o para reproducir resultados del modelo base con menor huella de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos publicados son de compresión y de rendimiento del códec en GPU.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos medidos que si aparecen son de compresion y rendimiento de inferencia:
 
-| Medición | Resultado | Ámbito |
+| Medicion | Resultado | Ambito |
 |---|---:|---|
-| Paquete padre / comprimido | 113.651.836.779 / 74.549.622.251 bytes; 1,524513x (10,4952 bpw) | Inventarios completos con metadatos |
-| Payload de tensores padre / paquete | 113.646.523.896 / 74.546.603.977 bytes; 1,524503x | Tensores frente a frames |
-| Verificación bit-exacta | 1.466 / 1.466 tensores exactos (0 discrepancias) | Roundtrip completo con SHA-256 |
-| Empaquetado + verificación | 400,5 s (~264 MiB/s) | Host g4-standard-96 |
-| Proximidad al límite de Shannon IID BF16 | ~99,8 % del techo medido 1,5275x–1,5286x | Pesos BF16 de Qwen4-35B-A3B |
-| Residencia en 1 GPU de 96 GB | Cabe (69,43 GiB / 95,59 GiB, 26,16 GiB libres) | El padre BF16 (105,85 GiB) no cabe |
+| Tamano padre / paquete | 113.651.836.779 / 74.549.622.251 bytes; 1,524513x (10,4952 bpw) | Inventarios completos con metadatos |
+| Payload de tensores padre / paquete | 113.646.523.896 / 74.546.603.977 bytes; 1,524503x | Payload de tensores y frames |
+| Verificacion bit-exacta | 1.466 / 1.466 tensores exactos (0 discrepancias) | Roundtrip completo con SHA-256 |
+| Empaquetado + verificacion | 400,5 s (~264 MiB/s) | Host g4-standard-96 |
+| Proximidad al techo Shannon IID BF16 | ~99,8 % del techo 1,5275x-1,5286x | Pesos BF16 de Qwen4-35B-A3B |
+| Residencia en una GPU de 96 GB | Cabe (69,43 GiB / 95,59 GiB, 26,16 GiB libres) | El padre BF16 (105,85 GiB) no cabe |
 
-Rendimiento de decodificación nativa (RTX PRO 6000 Blackwell 96 GB, L2 flush de 192 MB, `BI_TBE2_OPT=1`):
+Rendimiento de decodificacion en NVIDIA RTX PRO 6000 Blackwell 96 GB (GEMMs de pesos activos, 40 capas):
 
-| Clase de matriz | Latencia GeoRefine vs cuBLAS BF16 | Aceleración |
-|---|---:|---:|
-| `lm_head` (248.320 x 2.048) | 544,77 us vs 695,45 us (1.867,1 GB/s efectivos) | 1,28x |
-| MoE `down_proj` fusionado de 9 slots | 28,63 us vs 72,51 us (2,17 us coste marginal del compartido) | 2,53x |
-| MoE `gate_up` fusionado de 9 slots | 41,79 us vs 93,91 us | 2,25x |
-
-Throughput del componente de GEMMs de pesos activos (40 capas, top_k=8 + compartido + GDN/Attn + lm_head):
-
-| Usuarios concurrentes (M) | ms/token | tok/s por usuario | tok/s agregados |
+| Usuarios concurrentes (M) | GeoRefine Clear (ms/tok) | Por usuario (tok/s) | Agregado (tok/s) |
 |---:|---:|---:|---:|
 | 1 | 10,60 | 94,37 | 94,4 |
 | 8 | 10,71 | 93,41 | 747,3 |
@@ -79,42 +72,42 @@ Throughput del componente de GEMMs de pesos activos (40 capas, top_k=8 + compart
 | 64 | 13,77 | 72,61 | 4.647,0 |
 | 128 | 15,95 | 62,71 | 8.026,3 |
 
+Por matriz (cold-HBM M = 1, 100 % bit-exacto): `lm_head` (248.320 x 2.048) 544,77 us frente a 695,45 us de cuBLAS BF16 (1,28x, 1.867,1 GB/s efectivos); `down_proj` MoE fusionado de 9 ranuras 28,63 us frente a 72,51 us (2,53x, coste marginal del experto compartido de 2,17 us); `gate_up` MoE fusionado 41,79 us frente a 93,91 us (2,25x).
+
 ## Requisitos de hardware
 
-- VRAM para inferencia: 69,43 GiB para los pesos comprimidos; el BF16 restaurado requiere 105,85 GiB.
-- GPU de 96 GB: una sola NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB) aloja el paquete con 26,16 GiB libres para caché KV y activaciones.
-- GPU de 80 GB (A100/H100): el paquete de 69,43 GiB cabe en términos de pesos, pero el margen para KV y activaciones es muy reducido; no hay medición publicada en esta configuración.
-- GPU de consumo: no hay datos publicados sobre RTX 4090 u otras GPU de 24 GB; el tamaño de pesos lo hace inviable sin cuantización adicional, que rompería la garantía bit-exacta.
-- Despliegue: el paquete no es legible por `transformers.from_pretrained`; requiere restauración a safetensors BF16 o el runtime GeoRefine (`georefine-context-fast-runtime`, kernels `sm_120`, CUDA 12.9). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: se necesitan 74,55 GB para el paquete y 113,65 GB adicionales si se restaura el BF16.
-- Latencia y throughput: ver tablas de la sección anterior; medidos únicamente en Blackwell de 96 GB.
+- VRAM para inferencia: 69,43 GiB para los pesos comprimidos en una GPU de 96 GB, con 26,16 GiB libres para cache KV y activaciones. El checkpoint BF16 restaurado requiere 105,85 GiB, por lo que no cabe en una sola GPU de 96 GB.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition de 96 GB (medida y verificada). Para el BF16 restaurado hacen falta dos GPU de 96 GB o una H100/H200/B200 con 141 GB o mas (no verificado en la informacion disponible).
+- GPU de consumo: no cabe en ninguna GPU consumer (24 GB o 48 GB) en BF16 ni en el formato comprimido; no se documentan cuantizaciones alternativas.
+- Opciones de despliegue: runtime GeoRefine con kernel CUDA `bi_gemm_sm120_context` (`georefine-context-fast-runtime`); tags que declaran compatibilidad con vLLM, MLX y llama-cpp; transformers no puede leer los frames BCTX directamente y requiere restaurar a BF16.
+- Almacenamiento: 74,55 GB para el paquete comprimido mas 113,65 GB si se restaura el BF16.
+- Latencia y throughput: 10,60 ms/token y 94,37 tok/s por usuario con M = 1 en Blackwell 96 GB (solo GEMMs de pesos activos, sin incluir atencion ni KV cache); 62,71 tok/s por usuario y 8.026,3 tok/s agregados con M = 128.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Selenite-Qwen4-35B-A3B-Clear | 35B totales / 3B activos | no disponible | Apache 2.0 | BCTX v2 (bit-exacto) | 69,43 GiB, cabe en 1 GPU de 96 GB; decodificación nativa GeoRefine |
-| Qwen/Qwen4-35B-A3B (padre) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors BF16 | 105,85 GiB, no cabe en 1 GPU de 96 GB; compatible con transformers |
-| Alternativas de 30-40B MoE | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| Modelo | Parametros | Contexto | Formato / licencia | Disponibilidad |
+|---|---|---|---|---|
+| Selenite-Qwen4-35B-A3B-Clear | 35B totales / 3B activos (MoE) | 1M | BCTX v2 comprimido bit-exacto; Apache 2.0 | Hugging Face (276 descargas) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | 1M | safetensors BF16; Apache 2.0 | Hugging Face, modelo de referencia |
+| Alternativas de 35B MoE de otros fabricantes | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables en la documentación facilitada; los datos de rendimiento de calidad del padre tampoco se incluyen.
+La unica comparativa documentada es frente al propio modelo base: misma calidad bit a bit, 1,524513x menos tamano y decodificacion nativa en GPU hasta 2,53x mas rapida que cuBLAS BF16 en las clases de matrices medidas. No se proporcionan datos de otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: hereda íntegramente los sesgos, alucinaciones y limitaciones del Qwen4-35B-A3B original, que no se detallan en la información disponible.
-- El formato BCTX v2 no es estándar: `transformers.from_pretrained` no puede leerlo; es necesario restaurar el BF16 o usar el runtime GeoRefine, lo que añade complejidad operativa.
-- La decodificación nativa está medida solo en NVIDIA RTX PRO 6000 Blackwell (sm_120) con CUDA 12.9; no hay datos de rendimiento en otras arquitecturas.
-- El requisito de VRAM (69,43 GiB solo para pesos) limita el despliegue a GPU de 80-96 GB o superiores; no cabe en GPU de consumo.
-- El espacio en disco necesario es elevado: 74,55 GB para el paquete y 113,65 GB adicionales si se restaura el checkpoint.
-- La verificación de integridad depende de un SHA-256 concreto del manifiesto; cualquier alteración del paquete invalida la garantía bit-exacta.
-- No hay información publicada sobre idiomas soportados, longitud de contexto, tool calling ni modo thinking; conviene consultar la model card del modelo base antes de usarlo en producción.
-- Licencia Apache 2.0: permite uso comercial, pero se deben respetar las condiciones de atribución y las del modelo base.
+- No es un modelo nuevo ni afinado: hereda integramente los sesgos, riesgos de alucinacion y limitaciones del modelo base Qwen/Qwen4-35B-A3B.
+- El formato BCTX v2 es propietario y no lo lee `transformers.from_pretrained`; sin el runtime GeoRefine hay que restaurar primero el BF16, lo que exige 113,65 GB de disco y tiempo de conversion.
+- El ecosistema de despliegue (vLLM, MLX, llama-cpp) solo aparece en los tags; no se documentan instrucciones ni niveles de soporte verificados para esos backends.
+- Las mediciones de rendimiento son parciales: cubren GEMMs de pesos activos y no incluyen atencion, KV cache, torre de vision ni overhead de servidor, por lo que el throughput real de extremo a extremo sera menor.
+- Las mediciones se limitan a una NVIDIA RTX PRO 6000 Blackwell 96 GB con CUDA 12.9; no hay datos para Ampere, Hopper ni otros aceleradores.
+- No se ofrecen cuantizaciones adicionales (GGUF, AWQ, GPTQ), de modo que el despliegue en hardware con menos de 96 GB no esta cubierto.
+- La licencia Apache 2.0 permite uso comercial, pero el codigo del codec GeoRefine y sus condiciones de uso no se detallan en la informacion disponible.
+- La ficha del repositorio tiene pocas descargas (276) y likes (8); el proyecto es reciente (creado en diciembre de 2026) y con poca validacion externa.
+- La model card no incluye evaluaciones de calidad, seguridad ni sesgos; no hay garantia independiente de que el roundtrip bit-exacto se reproduzca en otros entornos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Clear
+- Hugging Face: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Clear
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Receipt de benchmarks Blackwell (7/7 cold-HBM M=1): qualification/qwen4_35b_a3b_clear_v3_blackwell_bench.json (en el repositorio del modelo)
-- Receipt de MoE fusionado de 9 slots: qualification/qwen4_35b_a3b_clear_v4_moe9_blackwell_bench.json (en el repositorio del modelo)
-- Receipt de totales multi-batch: qualification/qwen4_35b_a3b_clear_blackwell_bench.json (en el repositorio del modelo)
-- Runtime GeoRefine: `georefine-context-fast-runtime` (referenciado en la model card; no se proporciona URL directa)
+- Recibos de benchmarks citados en la model card: `qualification/qwen4_35b_a3b_clear_v3_blackwell_bench.json`, `qualification/qwen4_35b_a3b_clear_v4_moe9_blackwell_bench.json` y `qualification/qwen4_35b_a3b_clear_blackwell_bench.json` (en el repositorio del modelo)
+- Manifiesto del paquete: `package/manifest.json` (SHA-256 `77f2b305d30382ee3bb76ad331d9581e2d2ad08991128d1694f4da8f8e50cc7d`)

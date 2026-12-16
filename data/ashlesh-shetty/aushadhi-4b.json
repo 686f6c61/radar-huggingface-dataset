@@ -5,7 +5,7 @@
   "author": "ashlesh-shetty",
   "url": "https://huggingface.co/ashlesh-shetty/aushadhi-4b",
   "created_at": "2026-12-14T15:03:48.000Z",
-  "updated_at": "2026-12-14T15:51:39.000Z",
+  "updated_at": "2026-12-16T02:29:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 354,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

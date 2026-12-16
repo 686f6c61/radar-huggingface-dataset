@@ -2,78 +2,86 @@
 
 ## Resumen
 
-SGCut/sgcut-hizalama-tr es un repositorio publicado en Hugging Face por el usuario SGCut bajo licencia CC-BY-4.0. El nombre del repositorio sugiere un modelo o artefacto relacionado con "hizalama" (alineacion en turco) y el sufijo "tr" apunta a un ambito linguistico turco, pero la model card publicada no contiene ninguna descripcion funcional, ficha tecnica ni documentacion de uso. El repositorio no incluye pipeline declarado, idiomas soportados ni informacion sobre arquitectura, tamano o entrenamiento.
+SGCut/sgcut-hizalama-tr es una conversión a ONNX del modelo de alineamiento forzado (forced alignment) de palabras en turco mpoyraz/wav2vec2-xls-r-300m-cv7-turkish, publicado por el usuario SGCut para su uso interno en el editor de vídeo SGCut. El modelo toma audio en turco a 16 kHz y devuelve una matriz de probabilidades por fotograma y carácter, que permite sincronizar los tiempos de cada palabra de un subtítulo con el audio correspondiente.
 
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (27 de noviembre de 2026), lo que indica una publicacion reciente y sin traccion conocida en la comunidad. No hay evidencia publica de que se trate de un modelo de lenguaje generativo, de un adaptador, de un dataset empaquetado o de otro tipo de artefacto; la ausencia de metadatos impide confirmarlo.
+Se trata de un modelo wav2vec2 de aproximadamente 300 millones de parámetros, derivado de la familia XLS-R de Facebook/Meta y ajustado al turco sobre Common Voice 7 por el autor original mpoyraz. La conversión a ONNX (opset 17) mantiene los pesos sin cambios y añade al grafo la normalización del audio (media 0, varianza 1) y el log-softmax, de modo que la salida ya es directamente utilizable para decodificación tipo CTC.
 
-Dado que la informacion disponible se limita a la licencia y a las etiquetas del repositorio, esta ficha recoge los datos verificables y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria consultar los archivos del repositorio, que no se han proporcionado.
+Su relevancia es práctica: ofrece un pipeline de alineamiento forzado autocontenido, ligero y portable (ONNX) para turco, un idioma con menos recursos que el inglés, con licencia CC-BY-4.0 que permite uso comercial con atribución. No es un modelo generativo ni un LLM, sino un modelo acústico especializado en alineamiento temporal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el sufijo "tr" del nombre sugiere turco, sin confirmar) |
+| Arquitectura | wav2vec2 (XLS-R), encoder transformer convolucional + autoatención, cabeza CTC |
+| Parametros totales | aproximadamente 300 millones (modelo base wav2vec2-xls-r-300m) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio variable; el modelo procesa secuencias de audio completas) |
+| Tipos de cuantizacion | no disponible (pesos ONNX en float32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | turco (tr) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX (opset 17), con fichero `sozluk.json` para el vocabulario de caracteres y el token blank |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del artefacto: la model card se limita a declarar la licencia CC-BY-4.0 y no incluye descripcion de capas, tipo de transformer, mecanismos de atencion ni componentes alternativos. Tampoco consta si se trata de un modelo completo, un adaptador (LoRA, QLoRA), un checkpoint cuantizado o un artefacto auxiliar.
+El modelo base es mpoyraz/wav2vec2-xls-r-300m-cv7-turkish, un wav2vec2 de 300 millones de parámetros inicializado desde XLS-R (preentrenamiento multilingüe auto-supervisado de Meta sobre audio de más de 100 idiomas) y ajustado en turco sobre Common Voice 7. La arquitectura es un encoder convolucional que extrae representaciones de audio a 16 kHz seguido de un transformer con atención, y una cabeza de clasificación CTC sobre un vocabulario de caracteres turcos más el token blank.
 
-No hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda pendiente de documentacion por parte del autor.
+La conversión realizada por SGCut a ONNX (opset 17) no modifica los pesos: únicamente exporta el grafo e integra en él la normalización de la entrada (media 0, varianza 1) y el log-softmax de salida. La entrada es audio float32 mono a 16 kHz con forma `[1, muestras]` y la salida es una matriz de probabilidades `[1, fotogramas, caracteres]`. El autor reporta una diferencia máxima de 0,0005 frente a la salida en PyTorch y una coincidencia del 100 % en las decisiones de carácter, lo que valida la fidelidad de la exportación.
+
+No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de ajuste adicionales más allá del fine-tuning sobre Common Voice 7.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card publicada.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues, mas alla de la posible orientacion al turco sugerida por el nombre del repositorio.
-- No consta la existencia de modos especiales (thinking mode, vision, audio) ni de plantillas de chat.
+- Alineamiento forzado de palabras y caracteres en audio en turco: dado un audio y su transcripción, produce las probabilidades por fotograma necesarias para estimar los tiempos de inicio y fin de cada palabra.
+- Generación de marcas de tiempo a nivel de carácter y de palabra mediante decodificación CTC.
+- Procesamiento de audio mono a 16 kHz en formato float32.
+- Ejecución portable mediante ONNX Runtime, sin dependencia de PyTorch en producción.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje generativo).
+- No soporta visión, audio generativo ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al turco; el preentrenamiento XLS-R es multilingüe, pero el ajuste y el vocabulario son específicos de turco.
 
 ## Casos de uso
 
-- Evaluacion previa a adopcion: inspeccionar los archivos del repositorio y la model card antes de considerar su uso, dado que no hay documentacion funcional publicada.
-- Experimentacion controlada en entornos de investigacion: probar el artefacto en un sandbox aislado para determinar empiricamente su naturaleza (modelo, adaptador o dataset) antes de integrarlo en cualquier flujo.
-- Procesamiento de texto en turco (hipotesis): si el artefacto resulta ser un modelo de lenguaje, el sufijo "tr" sugiere un posible enfoque en tareas de procesamiento del turco, pero esto requeriria validacion empirica.
-- Fine-tuning posterior: en caso de ser un checkpoint base, podria servir como punto de partida para ajuste supervisado, siempre que se verifique su compatibilidad con frameworks estandar.
-- Uso educativo: como ejemplo de publicacion minima en Hugging Face para estudiar que metadatos son necesarios antes de liberar un artefacto.
-- Integracion en pipelines de investigacion con licencia CC-BY-4.0: la licencia permite uso comercial con atribucion, lo que facilita su incorporacion en prototipos una vez verificada su naturaleza y calidad.
+- Sincronización automática de subtítulos en editores de vídeo: el modelo recibe la pista de audio y la transcripción y devuelve los tiempos por palabra, permitiendo resaltar palabras en karaoke o ajustar cortes con precisión de fotograma. Es el caso de uso original en SGCut.
+- Generación de subtítulos SRT/VTT con marcas de tiempo por palabra: a partir de una transcripción existente (por ejemplo, de un ASR previo), el alineador refina los tiempos y produce subtítulos con granularidad de palabra.
+- Indexación y búsqueda de contenido audiovisual: al disponer de tiempos exactos por palabra, se puede construir un índice temporal que permita saltar a la frase o palabra buscada dentro de un vídeo largo.
+- Doblaje y traducción con sincronía labial aproximada: los tiempos por palabra sirven para segmentar el audio original y ajustar la duración de las locuciones traducidas.
+- Análisis fonético y de pronunciación en turco: la salida por carácter permite estudiar la correspondencia entre fonemas y tiempos, útil en herramientas de evaluación de pronunciación o investigación lingüística.
+- Etiquetado de datasets de voz: el alineamiento automático permite anotar corpus de audio turco con tiempos por palabra sin intervención manual, acelerando la creación de datasets para ASR.
+- Integración en pipelines de CI/CD de procesamiento de audio: al ser ONNX, puede desplegarse en servicios ligeros (por ejemplo, con ONNX Runtime en contenedores) para procesar lotes de vídeos de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de validación reportado por el autor es la fidelidad de la conversión: diferencia máxima de 0,0005 frente a la salida en PyTorch y coincidencia del 100 % en las decisiones de carácter sobre el mismo audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del artefacto.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer parametros y formato de pesos.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha documentado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo tiene aproximadamente 300 millones de parámetros en float32 (unos 1,2 GB de pesos); el repositorio ocupa 1,3 GB. Con activaciones y buffers de audio, se estima un consumo de VRAM en torno a 2-3 GB en float32.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo sin problemas, aunque el modelo es lo bastante pequeño como para que la GPU no sea un cuello de botella.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna con 4 GB o más de VRAM; también puede ejecutarse en CPU con ONNX Runtime, aunque con mayor latencia.
+- Opciones de despliegue: ONNX Runtime (Python, C++, JavaScript, etc.), así como los runtimes compatibles con ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Al ser un modelo de 300 millones de parámetros sobre audio de 16 kHz, se espera una inferencia del orden de décimas de segundo por minuto de audio en GPU, pero no hay cifras publicadas que lo confirmen.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre arquitectura, tamano y capacidades impide identificar modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto / audio | Idioma | Licencia | Formato |
+|---|---|---|---|---|---|
+| SGCut/sgcut-hizalama-tr | ~300 M | audio variable a 16 kHz | turco | CC-BY-4.0 | ONNX |
+| mpoyraz/wav2vec2-xls-r-300m-cv7-turkish | ~300 M | audio variable a 16 kHz | turco | CC-BY-4.0 | PyTorch (safetensors/bin) |
+| wav2vec2-xls-r-300m (Meta) | ~300 M | audio variable a 16 kHz | multilingüe (preentrenamiento) | MIT / CC-BY-4.0 según variante | PyTorch |
+| Modelos de alineamiento tipo MMS o WhisperX | variable | audio variable | multilingüe | variable según modelo | PyTorch / ONNX |
+
+La comparación más directa es con el modelo original de mpoyraz: misma arquitectura, mismos pesos y misma licencia, pero en formato PyTorch. La ventaja de la versión de SGCut es la portabilidad de ONNX y la inclusión de la normalización y el log-softmax en el grafo. Frente a modelos multilingües como XLS-R sin ajuste o soluciones de alineamiento basadas en Whisper, este modelo está especializado en turco, lo que suele mejorar la precisión en ese idioma a costa de no cubrir otros. No se dispone de datos de benchmarks comparativos publicados para cuantificar estas diferencias.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card no describe el artefacto, su proposito ni su uso previsto, lo que impide evaluar su idoneidad para cualquier tarea.
-- Riesgo de naturaleza desconocida: no se puede confirmar si es un modelo de lenguaje, un adaptador, un dataset u otro tipo de archivo.
-- Sin validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso o revision por terceros.
-- Sesgos y alucinacion: no evaluables sin informacion sobre datos de entrenamiento y comportamiento empirico.
-- Limitaciones de idioma y contexto: desconocidas; el sufijo "tr" no constituye una garantia de soporte del turco.
-- Licencia CC-BY-4.0: permite uso comercial y modificacion con atribucion, pero no exime de verificar la procedencia de los datos de entrenamiento ni posibles derechos de terceros.
-- Fecha de publicacion futura en los metadatos (2026-11-27): conviene tratar las marcas temporales con cautela y verificar la integridad del repositorio antes de su uso en produccion.
-- Recomendacion: no desplegar en produccion sin una auditoria previa de los archivos, pesos y comportamiento del artefacto.
+- Sesgos conocidos: al estar ajustado sobre Common Voice 7 en turco, hereda los sesgos de ese corpus (variedad de acentos, dominancia de ciertos registros y posibles desequilibrios de género o edad en los hablantes).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el alineamiento puede fallar o desalinearse si la transcripción no coincide con el audio (errores de ASR, palabras omitidas, ruido de fondo o música).
+- Limitaciones de contexto o idioma: el modelo solo está ajustado para turco; su uso con otros idiomas no está garantizado. El audio debe ser mono a 16 kHz y en float32; entradas con otra frecuencia de muestreo o canales requieren preprocesado.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial, pero exige atribución al autor original (mpoyraz) y a la conversión (SGCut), e indicar si se han realizado cambios. No se permite añadir restricciones adicionales.
+- Caveats para producción: el modelo no incluye un decodificador CTC ni lógica de segmentación; el usuario debe implementar la decodificación y el cálculo de tiempos por palabra. La salida es probabilidades por fotograma, no tiempos directamente. Además, el repositorio tiene pocas descargas y likes, y no se documentan pruebas exhaustivas fuera del caso de uso de SGCut, por lo que conviene validarlo con datos propios antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SGCut/sgcut-hizalama-tr
-- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/SGCut/sgcut-hizalama-tr
+- Modelo base: https://huggingface.co/mpoyraz/wav2vec2-xls-r-300m-cv7-turkish
+- Repositorio del modelo base en Hugging Face (mismo enlace anterior; no se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible).

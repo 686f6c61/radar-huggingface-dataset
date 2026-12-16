@@ -2,113 +2,101 @@
 
 ## Resumen
 
-Kenver es un adaptador LoRA de investigación desarrollado por WEIGHTWRIGHT Research que se monta sobre el modelo multimodal Qwen/Qwen3.8-27B (congelado) para convertir imágenes de diapositivas en una representación JSON estructurada y editable. Dado un fotograma de 1920 × 1080 píxeles junto con el texto que aparece en él, el modelo intenta escribir una escena `ww8-scene-v2`: cada caja de texto, forma y conector, con su posición, tamaño, colores, fuente y ajustes de párrafo. El adaptador no genera ficheros PowerPoint; un escritor determinista separado (no incluido en el repositorio) transforma una escena válida en objetos nativos de PowerPoint seleccionables y editables.
+Kenver (identificador de checkpoint EVA SFT v1) es un adaptador LoRA de investigacion desarrollado por WEIGHTWRIGHT Research sobre el modelo multimodal Qwen/Qwen3.8-27B. Su proposito es reconstructivo: a partir de una imagen de diapositiva de 1920 x 1080 pixeles y el texto que aparece en ella, el modelo genera una escena JSON en formato `ww8-scene-v2` que describe cada caja de texto, forma y conector con su posicion, tamano, color, fuente y ajustes de parrafo. El adaptador se publica como research preview y no esta pensado para uso en produccion.
 
-El modelo es un adaptador de rango 16 y alpha 32, con dropout 0 y pesos en FP32, aplicado únicamente a las capas del modelo de lenguaje, sin adaptar el codificador visual. El adaptador pesa 435 MB y el repositorio completo ocupa 0,4 GB. Se entrenó con 400 diapositivas sintéticas procedentes de una única línea de generación de datos, y se publica como vista previa de investigación, no apta para producción.
+El modelo no produce archivos PowerPoint: la conversion a objetos nativos editables la realiza un escritor determinista externo, no incluido en el repositorio. El adaptador tiene rango 16, alpha 32, dropout 0, pesos en FP32, y solo adapta las capas del modelo de lenguaje (el codificador de vision no se adapta). El tamano del adaptador es de 435 MB y el modelo base no se distribuye en este repositorio. El entrenamiento se realizo con 400 diapositivas sinteticas de una unica linea generativa.
 
-Su relevancia es acotada pero concreta: ataca un subproblema del pipeline de reconstrucción de diapositivas (la descripción estructurada de la escena) y demuestra mejoras claras en formato, geometría y tamaño de fuente frente al modelo base, aunque la validez estructural del JSON empeora. La evaluación es interna sobre 32 diapositivas de desarrollo, no un conjunto de test reservado, y la evaluación reservada sigue pendiente.
+Es relevante ahora como ejemplo de adaptacion LoRA especializada en salida estructurada y reconstruccion de layout, con resultados internos que muestran mejoras sustanciales frente al modelo base en solapamiento de layout y error de tamano de fuente, aunque la evaluacion held-out sigue pendiente. Existe una version posterior, Kenver 3, que disena diapositivas a partir de un brief escrito sin imagen de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen/Qwen3.8-27B |
-| Parámetros totales | no disponible (adaptador de 435 MB; el modelo base no se incluye) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre modelo multimodal Qwen/Qwen3.8-27B; rango 16, alpha 32, dropout 0, FP32, solo capas del modelo de lenguaje |
+| Parametros totales | No disponible (adaptador de 435 MB; parametros del base no incluidos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (adaptador en FP32; cuantizacion del base no especificada) |
+| Idiomas soportados | No disponibles |
 | Licencia | Adaptador: no especificada. Base: Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Rango / alpha del adaptador | 16 / 32, dropout 0, pesos FP32 |
-| Capas adaptadas | Solo capas del modelo de lenguaje; codificador visual no adaptado |
-| Revisión del modelo base | `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` |
-| Entrada | Una imagen de diapositiva 1920 × 1080 y el texto de la diapositiva en el formato de prompt de entrenamiento (no incluido) |
-| Salida prevista | Escena JSON `ww8-scene-v2` sujeta a validación estricta |
-| Tamaño del adaptador | 435.280.528 bytes |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Kenver no es un modelo completo, sino un adaptador LoRA de rango 16 y alpha 32 con dropout 0 y pesos en FP32, inyectado en las capas del modelo de lenguaje del multimodal Qwen/Qwen3.8-27B, que permanece congelado en la revisión indicada. El codificador visual no se adapta, de modo que toda la capacidad visual proviene del modelo base y el adaptador aprende a mapear esa representación hacia el esquema de escena `ww8-scene-v2`. El esquema define un lienzo fijo de 1920 × 1080 con hasta 64 objetos, de tipos limitados a cajas de texto, rectángulos, rectángulos redondeados, elipses y conectores rectos, con tipografías Calibri o Cambria de 8 a 96 pt, y sin imágenes, gráficos, tablas ni trazados libres.
+Kenver es un adaptador LoRA de rango 16 y alpha 32 con dropout 0, pesos en FP32, aplicado exclusivamente a las capas del modelo de lenguaje de Qwen/Qwen3.8-27B (revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`, congelado). El codificador de vision del modelo base no se adapta. El adaptador pesa 435.280.528 bytes (435 MB) y se distribuye en formato safetensors bajo la libreria PEFT.
 
-El entrenamiento se realizó mediante SFT (checkpoint EVA SFT v1) sobre 400 diapositivas sintéticas generadas por una única línea de generación de datos. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni el uso de RLHF o DPO. La innovación técnica destacable no está en la arquitectura, sino en el formato de salida: una representación intermedia validable que separa la descripción de la escena (tarea del modelo) de la generación del fichero PowerPoint (tarea de un escritor determinista externo). El prompt de entrenamiento no se distribuye con el adaptador.
+El entrenamiento se realizo con 400 diapositivas sinteticas procedentes de una unica linea generativa. La entrada del modelo es una imagen de diapositiva de 1920 x 1080 y el texto de la diapositiva en el formato de prompt de entrenamiento de Kenver (no incluido en el repositorio). La salida objetivo es una escena JSON `ww8-scene-v2` con un lienzo fijo de 1920 x 1080 y hasta 64 objetos de tipos limitados: cajas de texto, rectangulos, rectangulos redondeados, elipses y conectores rectos. Las fuentes permitidas son Calibri o Cambria, de 8 a 96 pt. No se admiten imagenes, graficos, tablas ni trazados de forma libre. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset mas alla de las 400 diapositivas sinteticas, ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Reconstrucción de escenas de diapositivas: a partir de una imagen 1920 × 1080 y su texto, produce un JSON `ww8-scene-v2` con cajas de texto, formas y conectores.
-- Descripción geométrica: posición y tamaño de cada objeto dentro de un lienzo fijo, con hasta 64 objetos por escena.
-- Atributos de estilo: colores, tipografía (Calibri o Cambria), tamaño de fuente de 8 a 96 pt y ajustes de párrafo.
-- Salida estructurada en JSON sujeta a validación estricta; la validez no está garantizada.
-- Procesamiento multimodal imagen-texto heredado del modelo base Qwen/Qwen3.8-27B.
-- No genera ficheros PowerPoint: la edición nativa depende de un escritor determinista separado no incluido.
-- No soporta pictures, gráficos, tablas ni trazados libres en el esquema de salida.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, thinking mode, audio o capacidades multilingües específicas: no disponible en la información proporcionada.
+- Generacion de salida estructurada en JSON conforme al esquema `ww8-scene-v2`.
+- Reconstruccion de layout de diapositivas a partir de imagen y texto: posicion, tamano, color, fuente y ajustes de parrafo de cada objeto.
+- Vision-lenguaje: procesamiento conjunto de imagen de diapositiva y texto asociado.
+- Generacion de descripciones de hasta 64 objetos por escena sobre un lienzo de 1920 x 1080.
+- Soporte de tipos de objeto limitados: cajas de texto, rectangulos, rectangulos redondeados, elipses y conectores rectos.
+- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, audio ni capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Reconstrucción de diapositivas para edición posterior: el adaptador convierte la imagen de una diapositiva en una escena JSON validable que un escritor determinista puede transformar en objetos nativos de PowerPoint; es adecuado porque el formato intermedio separa la descripción visual de la generación del fichero.
-- Migración de presentaciones heredadas: a partir de capturas de diapositivas antiguas se puede obtener una descripción estructurada de cajas de texto y formas para recrearlas como objetos editables, siempre que la escena pase la validación estricta.
-- Investigación en reconstrucción de layout: sirve como punto de partida reproducible para estudiar la conversión de imágenes de diapositivas en representaciones estructuradas, dado que el adaptador y la revisión del modelo base están fijados.
-- Generación de datos sintéticos de layout: la salida `ww8-scene-v2` puede alimentar pipelines que necesiten descripciones geométricas de diapositivas, con la advertencia de que la validez estructural no está garantizada.
-- Prototipado de herramientas de autoría de presentaciones: integrado en un flujo con validación y escritor propios, permite experimentar con la edición de diapositivas a partir de imágenes, aunque no está pensado para producción.
-- Evaluación comparativa de adaptadores sobre modelos multimodales: al ser un LoRA pequeño sobre un base congelado, facilita experimentos controlados sobre el mismo modelo base y el mismo prompt.
+- Reconstruccion de diapositivas existentes para edicion: dado el render de una diapositiva y su texto, generar la escena JSON que un escritor determinista externo convierte en objetos nativos de PowerPoint seleccionables y editables.
+- Investigacion en adaptacion LoRA para salida estructurada: el adaptador sirve como caso de estudio de ajuste fino de un modelo multimodal de 27B con solo 435 MB de pesos adaptados y 400 ejemplos sinteticos.
+- Generacion de datos sinteticos de layout: el pipeline imagen + texto -> escena JSON puede emplearse para producir pares de entrenamiento para modelos de reconstruccion de presentaciones.
+- Prototipado de pipelines de reconstruccion de documentos: como componente intermedio en un flujo que valide estrictamente la escena antes de escribir el archivo final.
+- Evaluacion de calidad de layout: las metricas de solapamiento IoU y error de tamano de fuente permiten comparar reconstrucciones frente a una referencia en tareas de investigacion.
+- Conversion de capturas de diapositivas a estructura editable en entornos controlados: con validacion estricta obligatoria y aceptando que la salida valida no esta garantizada (20 de 32 salidas brutas validas en desarrollo).
+- No es adecuado para produccion, atencion al cliente, generacion de codigo general ni tareas fuera de la reconstruccion de diapositivas en el esquema `ww8-scene-v2`.
 
 ## Benchmarks y rendimiento
 
-Resultados internos de desarrollo sobre 32 diapositivas sintéticas (las 32 de prompt más corto del conjunto de 64), comparando el modelo base sin cambios y Kenver con el mismo prompt, evaluador y decodificación greedy a batch 1. No es un test reservado.
+Resultados internos de desarrollo sobre 32 diapositivas sinteticas (no es un test held-out; las diapositivas nunca contribuyeron a las actualizaciones de entrenamiento pero guiaron decisiones de desarrollo). Comparacion entre el modelo base sin cambios y Kenver con el mismo prompt, evaluador y decodificacion greedy a batch size 1.
 
 | Medida | Base | Kenver |
 |---|---|---|
-| Listo para presentación, estricto, sin reparación | 0 / 32 | 19 / 32 |
-| Listo para presentación, base con eliminación de fences permitida | 3 / 32 | 19 / 32 |
-| Estructura de escena válida (base tras eliminar fences) | 26 / 32 | 20 / 32 |
+| Presentacion lista, estricto, sin reparacion | 0 / 32 | 19 / 32 |
+| Presentacion lista, base con eliminacion de fences permitida | 3 / 32 | 19 / 32 |
+| Estructura de escena valida (base tras eliminar fences) | 26 / 32 | 20 / 32 |
 | Solapamiento mediano de layout, IoU (mayor es mejor) | 0,33 | 0,86 |
-| Error mediano de tamaño de fuente, \|log ratio\| (menor es mejor) | 0,25 | 0,03 |
-| Tokens medios de salida | 1.681 | 965 |
-| Tiempo medio de generación, una H200, batch 1 | 105 s | 95 s |
-
-Las filas de solapamiento y tamaño de fuente usan solo las 14 diapositivas válidas en ambos brazos; el modelo base se mide tras eliminar fences. El criterio automático de "listo para presentación" exige escena válida, ida y vuelta nativa a PPTX, texto y asociaciones exactos, y un render sin desbordamiento, colisiones ni recorte; no detecta texto oculto tras formas ni sustituye la revisión visual. Las mejoras se concentran en formato, geometría y tamaño de fuente; la validez estructural no mejora, sino que baja (de 26/32 a 20/32), porque Kenver a veces repite identificadores de objeto o escribe valores inválidos.
+| Error mediano de tamano de fuente, \|log ratio\| (menor es mejor) | 0,25 | 0,03 |
+| Tokens de salida medios | 1.681 | 965 |
+| Tiempo medio de generacion, una H200, batch 1 | 105 s | 95 s |
 
 ## Requisitos de hardware
 
-- El adaptador requiere cargar el modelo base Qwen/Qwen3.8-27B completo, cuyos pesos no se incluyen en el repositorio.
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: la evaluación se realizó en una NVIDIA H200, batch 1.
-- Compatibilidad con GPU de consumo: no disponible; condicionada por el modelo base de 27B.
-- Opciones de despliegue: no disponibles en la información proporcionada (el adaptador es PEFT y requiere cargarse junto al base).
-- Latencia medida: 95 s de media por diapositiva en una H200 a batch 1, frente a 105 s del base.
-- Throughput: no disponible; solo se documenta batch 1.
+- El adaptador pesa 435 MB, pero requiere cargar el modelo base Qwen/Qwen3.8-27B completo (no incluido en el repositorio).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del base de 27B y de su cuantizacion.
+- GPU recomendadas: el autor reporta tiempos de generacion sobre una NVIDIA H200 (95 s de media por diapositiva con Kenver, 105 s con el base, batch 1).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan en la model card; el adaptador es compatible con PEFT sobre el base.
+- Latencia y throughput: 95 s de media por diapositiva en una H200 a batch 1 con decodificacion greedy; 965 tokens de salida medios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Base | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|---|
-| Kenver | LoRA sobre Qwen3.8-27B | Adaptador 435 MB (base 27B no incluida) | no disponible | 19/32 listo para presentación; IoU 0,86 | Adaptador sin especificar; base Apache-2.0 | Hugging Face, vista previa de investigación |
-| Qwen/Qwen3.8-27B (base, sin adaptar) | Multimodal completo | 27B | no disponible | 3/32 listo para presentación; IoU 0,33 | Apache-2.0 | Hugging Face |
-| Otros adaptadores de reconstrucción de diapositivas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (adaptadores de reconstrucción de layout de diapositivas) en la documentación proporcionada.
+| Kenver (EVA SFT v1) | Qwen/Qwen3.8-27B | Adaptador LoRA de 435 MB | No disponible | Reconstruccion de diapositivas desde imagen + texto a JSON | Adaptador no especificada; base Apache-2.0 | Research preview |
+| Kenver 3 | Qwen4-35B-A3B | No disponible | No disponible | Diseno de diapositivas desde brief escrito, sin imagen de referencia | No disponible | Version actual |
+| Modelo base Qwen/Qwen3.8-27B | - | 27B | No disponible | Vision-lenguaje general | Apache-2.0 | Disponible |
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación: el autor indica explícitamente que no está destinado a uso en producción.
-- Validez de salida no garantizada: en 32 diapositivas de desarrollo, 20 salidas brutas fueron estructuralmente válidas; la validez estructural empeoró respecto al base.
-- Repetición de identificadores de objeto y valores inválidos en la salida JSON.
-- Evaluación no reservada: las 32 diapositivas guiaron decisiones de desarrollo; la evaluación reservada sigue pendiente.
-- Dataset de entrenamiento limitado a 400 diapositivas sintéticas de una única línea de generación, lo que puede reducir la generalización a diapositivas reales.
-- Esquema de salida restringido: sin imágenes, gráficos, tablas ni trazados libres; solo Calibri o Cambria de 8 a 96 pt y hasta 64 objetos.
-- El modelo no produce PowerPoint; requiere un escritor determinista externo no incluido y una validación estricta previa.
-- Una escena válida puede colocar elementos en posiciones incorrectas u ocultar texto; el criterio automático no detecta texto oculto tras formas.
-- El prompt de entrenamiento no se distribuye, lo que complica la reproducción exacta de las condiciones de uso.
-- Licencia del adaptador no especificada: riesgo para uso comercial; el modelo base es Apache-2.0.
-- Sesgos conocidos, idiomas soportados y comportamiento multilingüe: no disponible.
-- Riesgo de alucinación: no documentado explícitamente, pero la naturaleza generativa de la salida estructurada y la falta de garantía de validez lo hacen relevante.
+- No esta pensado para produccion: el autor lo declara explicitamente como research preview.
+- La salida valida no esta garantizada: en desarrollo, 20 de 32 salidas brutas fueron estructuralmente validas; la evaluacion held-out esta pendiente.
+- Todas las metricas son resultados internos de desarrollo sobre 32 diapositivas sinteticas, no un test held-out.
+- No produce archivos PowerPoint: requiere un escritor determinista externo no incluido.
+- El formato de prompt de entrenamiento no se incluye en el repositorio.
+- Incluso una escena valida puede colocar elementos en posiciones incorrectas u ocultar texto.
+- Esquema de salida muy restringido: sin imagenes, graficos, tablas ni trazados de forma libre; solo fuentes Calibri y Cambria de 8 a 96 pt; maximo 64 objetos.
+- Entrenado con 400 diapositivas sinteticas de una unica linea generativa: riesgo de sobreajuste a ese generador y de pobre generalizacion a diapositivas reales.
+- Licencia del adaptador no especificada: restricciones de uso comercial indeterminadas.
+- Idiomas soportados no disponibles.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion en la descripcion de elementos no presentes o mal posicionados: documentado por el autor como posible incluso con escena valida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WEIGHTWRIGHT/kenver
-- Modelo base Qwen/Qwen3.8-27B (revisión fijada): https://huggingface.co/Qwen/Qwen3.8-27B/tree/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
-- Publicación de investigación: https://weightwright.com/blog/introducing-kenver
+- Repositorio Hugging Face: https://huggingface.co/WEIGHTWRIGHT/kenver
+- Modelo base Qwen/Qwen3.8-27B (revision fijada): https://huggingface.co/Qwen/Qwen3.8-27B/tree/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
+- Model card de Kenver 3: https://huggingface.co/WEIGHTWRIGHT/kenver-3
+- Articulo de investigacion: https://weightwright.com/blog/introducing-kenver
 - WEIGHTWRIGHT Research: https://weightwright.com/research
 - WEIGHTWRIGHT: https://weightwright.com

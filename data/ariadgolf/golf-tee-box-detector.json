@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 69,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 24459238,
   "parameters_human": "24.5M",
-  "storage_bytes": 97864808,
-  "storage_human": "98 MB",
+  "storage_bytes": 146810876,
+  "storage_human": "147 MB",
   "context_length": null,
   "base_model": "ariadgolf/golf-course-segmentation",
   "formats": [

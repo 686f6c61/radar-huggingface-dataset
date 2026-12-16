@@ -2,48 +2,47 @@
 
 ## Resumen
 
-El repositorio `RicPini/RicPini` de Hugging Face no contiene un modelo de IA entrenado, sino la pagina de perfil de Riccardo Pini, un ingeniero de sistemas de IA e investigador independiente. El contenido publicado describe su linea de investigacion y sus areas de trabajo, no un artefacto con pesos, arquitectura o tokenizador. Por tanto, esta ficha documenta el repositorio como lo que es y advierte de que no es utilizable para inferencia.
+La ficha corresponde al repositorio de Hugging Face `RicPini/RicPini`, publicado por el autor Riccardo Pini. La informacion disponible no describe un modelo de lenguaje con pesos entrenados, sino una pagina de perfil de investigador que documenta el Fractal Graph Rewriting Framework (FGRF), un conjunto de herramientas de analisis espectral, topologico y termodinamico para inspeccionar modelos transformer en CPU.
 
-La actividad declarada por el autor se centra en interpretabilidad mecanistica, sondeo de representaciones geometricas y sistemas LLM en produccion. Su proyecto destacado, FGRF (Fractal Geometric Resonance Field), se presenta como un marco de sondeo geometrico para analizar variedades de estados ocultos, trayectorias de activacion y patrones de resonancia estructural dentro de modelos de lenguaje. Se trata de una herramienta de analisis, no de un modelo generativo.
+El contenido de la model card enumera tres preprints (V3, V4 y V5) con sus DOI de Figshare y repositorios de GitHub asociados, centrados en la extraccion de metricas como la entropia del espectro al cuadrado, la complejidad topologica de dos picos y una puerta termodinamica de Landauer como detector de anomalias en tiempo de ejecucion. No se proporcionan parametros, arquitectura, contexto, licencia ni idiomas del repositorio.
 
-La relevancia de esta ficha es fundamentalmente practica: cualquier desarrollador o investigador que llegue al repositorio esperando un modelo descargable debe saber que no lo encontrara. No hay pesos, no hay model card tecnica de un modelo, no hay licencia declarada ni idiomas soportados. Los datos disponibles son unicamente los metadatos del repositorio y el texto del README de perfil.
+Por tanto, esta ficha documenta un repositorio de investigacion y no un modelo desplegable: no hay evidencia de pesos, tokenizador ni pipeline de inferencia, y los campos tecnicos que normalmente se rellenan con especificaciones del modelo aparecen como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Arquitectura | no disponible (el repositorio no describe un modelo; referencia transformers como GPT-2-medium, Qwen2.5-0.5B y SmolLM2-360M analizados por FGRF) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se publican pesos) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre arquitectura ni sobre entrenamiento porque el repositorio no aloja un modelo. El README describe el trabajo del autor en torno a FGRF, un marco de sondeo geometrico orientado a analizar variedades de estados ocultos, trayectorias de activacion y patrones de resonancia estructural en modelos de lenguaje. Segun el texto, el objetivo es ir mas alla de las probabilidades de tokens de caja negra para mapear como se forman, estabilizan y cambian de fase las estructuras semanticas a traves de las capas de un transformer.
+No se ha publicado informacion sobre arquitectura de un modelo en este repositorio. La model card describe el Fractal Graph Rewriting Framework (FGRF), una suite de sondeo espectral, topologico y termodinamico dependiente de escala para modelos transformer, disenada para ejecutarse en CPU estandar sin clusters de GPU.
 
-No se proporcionan datos sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de decodificacion. Cualquier afirmacion al respecto seria especulativa y no se incluye.
+Segun la documentacion, la version V5 extiende FGRF a proyecciones de salida de atencion dinamicas (`o_proj`), extrayendo entropia del espectro al cuadrado ($H_\sigma$), complejidad topologica de dos picos $C(k)$ y una puerta de Landauer escalada como detector de anomalias en tiempo de ejecucion. La version V4 evalua $C(k)$ en 20 escalas espaciadas logaritmicamente sobre `GPT-2-medium`, `Qwen2.5-0.5B` y `SmolLM2-360M`, aislando firmas de rigidez espectral entre matrices entrenadas y no entrenadas por familia arquitectonica. La version V3 introduce estimadores desaturados para complejidad topologica $C$, exponente de interdependencia $I$ y dimension de Hausdorff por participation-ratio $D$, junto con una lectura de puerta termodinamica. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- El repositorio no expone un modelo con capacidades de generacion, razonamiento, codigo, matematicas o vision.
+- No se describen capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision para este repositorio.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- El contenido del README hace referencia a un marco de analisis (FGRF) para interpretabilidad de modelos, no a un modelo en si.
-- Las areas declaradas por el autor son interpretabilidad y sondeo de LLM, ingenieria de infraestructura de inferencia de baja latencia, arneses de evaluacion y flujos de trabajo agenticos aplicados.
+- No se documentan capacidades multilingues.
+- La funcionalidad descrita se limita a analisis estructural de modelos transformer mediante metricas espectrales y topologicas (FGRF).
 
 ## Casos de uso
 
-- Verificacion de disponibilidad de modelo: antes de integrar `RicPini/RicPini` en un pipeline, un equipo debe confirmar que el repositorio no contiene pesos ni configuracion de inferencia y descartarlo como dependencia.
-- Referencia bibliografica: el repositorio puede citarse como punto de entrada al trabajo del autor sobre interpretabilidad mecanistica y al proyecto FGRF.
-- Localizacion de codigo asociado: el README enlaza al repositorio de GitHub del proyecto FGRF, que es donde un investigador deberia buscar el codigo y los experimentos, no en Hugging Face.
-- Seguimiento de investigacion: util para quien quiera monitorizar lineas de trabajo sobre geometria de activaciones y analisis espectral o fractal de espacios de embedding.
-- Contacto profesional: los enlaces a GitHub, LinkedIn y AI Lounge permiten al interesado ponerse en contacto con el autor para colaboraciones o consultas tecnicas.
-- Auditoria de repositorios: util como caso de ejemplo de repositorio de perfil alojado en Hugging Face que no debe confundirse con un modelo, por ejemplo en herramientas de catalogacion automatica.
+- Inspeccion estructural de modelos transformer en CPU: utilizar FGRF para extraer metricas como $H_\sigma$, $C(k)$, $I$ y $D$ sobre matrices de pesos de modelos como GPT-2-medium, Qwen2.5-0.5B o SmolLM2-360M sin requerir GPU.
+- Deteccion de anomalias en tiempo de ejecucion: emplear la puerta termodinamica de Landauer descrita en V5 sobre proyecciones `o_proj` para monitorizar desviaciones en la activacion dinamica.
+- Comparacion entre modelos entrenados y no entrenados: aplicar el analisis por familia de matrices de V4 para aislar firmas de rigidez espectral asociadas al entrenamiento.
+- Investigacion reproducible en analisis de pesos: reproducir los experimentos de los preprints V3, V4 y V5 usando los repositorios de GitHub enlazados.
+- Validacion de integridad estructural: usar los estimadores desaturados de V3 para auditar la estructura de matrices de pesos en modelos de terceros.
+- Docencia e investigacion en interpretabilidad: emplear las metricas topologicas y termodinamicas como material didactico para estudiar la geometria interna de transformers en entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +50,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica, el repositorio no contiene pesos.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): ninguna, no hay artefacto que servir.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene un modelo desplegable).
+- GPU recomendadas: no aplica; la model card indica que FGRF esta disenado para ejecutarse en CPU estandar sin clusters de GPU.
+- Cabe en consumer GPU: no aplica.
+- Opciones de despliegue: no disponible (no se documenta vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No procede una comparativa con modelos de lenguaje, ya que `RicPini/RicPini` no es un modelo. A modo de contexto, se compara con otros tipos de repositorio que pueden aparecer en Hugging Face:
-
-| Repositorio | Tipo | Pesos publicados | Uso para inferencia | Licencia |
-|---|---|---|---|---|
-| RicPini/RicPini | Perfil de autor | No | No | No disponible |
-| Repositorio de modelo tipico (p. ej. un LLM abierto) | Modelo entrenado | Si | Si | Declarada en la model card |
-| Repositorio de dataset | Datos | No aplica | No | Declarada en la dataset card |
+No disponible. El repositorio no describe un modelo de lenguaje comparable; los modelos mencionados en la model card (GPT-2-medium, Qwen2.5-0.5B, SmolLM2-360M) aparecen unicamente como objetos de analisis de FGRF, no como alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no es posible cargarlo, evaluarlo ni desplegarlo.
-- No se declara licencia, por lo que no hay base explicita para uso comercial de ningun contenido asociado.
-- No se declaran idiomas soportados ni pipeline de Hugging Face.
-- El README incluye afirmaciones sobre un marco de investigacion (FGRF) que no se acompanan de resultados reproducibles en el propio repositorio; cualquier evaluacion de su validez requiere acudir al codigo y a los experimentos enlazados.
-- Los enlaces del README aparecen parcialmente malformados en el texto extraido (por ejemplo, `://github.com`), lo que puede dificultar el acceso directo.
-- No debe citarse este repositorio como fuente de un modelo en documentacion tecnica, articulos o sistemas en produccion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que es coherente con su naturaleza de pagina de perfil y no con la de un artefacto de modelo.
+- El repositorio no contiene pesos, tokenizador ni pipeline de inferencia; no es un modelo utilizable para generacion de texto.
+- No se especifica licencia, lo que impide determinar condiciones de uso comercial o redistribucion.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma porque no hay modelo subyacente descrito.
+- Las metricas y resultados de FGRF se presentan en preprints externos (Figshare) y repositorios de GitHub; su validez depende de la revision de dichos materiales, no de la model card.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopcion o validacion por terceros.
+- La model card incluye enlaces a perfiles externos (GitHub, LinkedIn, AI Lounge) que deben verificarse antes de su uso como referencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/RicPini/RicPini
+- Hugging Face: https://huggingface.co/RicPini/RicPini
+- Preprint V5 (DOI): https://doi.org/10.6084/m9.figshare.34937449
+- Codigo V5: https://github.com/RicPini/fgrf-dynamic-geometry
+- Preprint V4 (DOI): https://doi.org/10.6084/m9.figshare.34767876
+- Codigo V4: https://github.com/RicPini/family-resolved-training-effects
+- Preprint V3 (DOI): https://doi.org/10.6084/m9.figshare.33440932
+- Codigo V3: https://github.com/RicPini/fgrf
 - GitHub del autor: https://github.com/RicPini
-- Proyecto FGRF (segun el README): https://github.com/RicPini/fgrf
 - LinkedIn del autor: https://www.linkedin.com/in/riccardo-pini-4b3763437
-- Perfil en AI Lounge: https://ai.lounge.ai/@ricpini
+- AI Lounge: https://ai.lounge.ai/@ricpini

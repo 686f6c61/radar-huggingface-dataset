@@ -43,5 +43,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "SenseNova - Multimodal AI Model Platform",
+      "url": "https://www.sensenova.ai/",
+      "snippet": "SenseNova is a multimodal AI platform by SenseTime, offering AI capabilities for enterprises worldwide."
+    },
+    {
+      "title": "SenseNovaAI - World's Most Powerful AI Social Media Automation ...",
+      "url": "https://www.sensenova.in/",
+      "snippet": "Supercharge your brand with SenseNovaAI. Enterprise-grade AI social media automation, Instagram auto-replies, Facebook DM …Read more"
+    },
+    {
+      "title": "SenseNova-Realita",
+      "url": "https://www.sensenova.ai/realita",
+      "snippet": "SenseNova-Realita keeps the character’s appearance and the scene consistent over time. Set the character once at the start, and …Read more"
+    },
+    {
+      "title": "SenseNova - Hugging Face",
+      "url": "https://huggingface.co/sensenova",
+      "snippet": "Org profile for SenseNova on Hugging Face, the AI community building the future."
+    },
+    {
+      "title": "日日新 - 商汤科技大模型平台 | SenseNova",
+      "url": "https://www.sensenova.cn/",
+      "snippet": "SenseNova Token Plan ... 不止“用得便宜”，更要“用得安心”。 我们提供更高效的精选模型＋更富裕的用量保障，真正做到“长任务”也 …Read more"
+    }
+  ]
 }

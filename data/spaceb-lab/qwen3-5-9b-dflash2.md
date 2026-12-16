@@ -2,86 +2,91 @@
 
 ## Resumen
 
-Qwen3.5-9B-DFlash2 es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por SpaceB-Lab. No es un modelo generativo autonomo: su funcion es proponer los siguientes tokens durante la inferencia del modelo objetivo Qwen/Qwen3.5-9B, que los verifica, de modo que cada token emitido procede del modelo grande y el borrador solo acelera la decodificacion. Se distribuye con licencia Apache-2.0 y pesos en safetensors BF16.
+Qwen3.5-9B-DFlash2 es un modelo borrador (draft model) para decodificacion especulativa sobre Qwen/Qwen3.5-9B, desarrollado por SpaceB-Lab (Melbourne, Australia). No es un modelo generativo autonomo: propone los siguientes tokens y el modelo objetivo Qwen3.5-9B los verifica, de modo que la salida final es siempre la del modelo objetivo y el borrador solo acelera la decodificacion.
 
-El modelo parte de z-lab/Qwen3.5-9B-DFlash y ha sido reconvertido a la arquitectura DFlash2 y reentrenado sobre respuestas generadas por Qwen/Qwen3.5-9B a partir de prompts propios. Su relevancia radica en que permite reducir la latencia de decodificacion de un modelo de 9B sin alterar la distribucion de salida, integrandose en el motor Splash.
+Deriva de z-lab/Qwen3.5-9B-DFlash, al que se convirtio al formato DFlash2 (`DFlash2DraftModel`, el layout que carga Splash) y se reentreno sobre respuestas generadas por Qwen/Qwen3.5-9B ante prompts propios. Tiene 1,47 mil millones de parametros en BF16 (2,94 GB), 6 capas, hidden size 4096, FFN de 12288, 32 cabezas de query y 8 de KV, y una ventana deslizante de 2048 tokens; lee las capas 1, 5, 9, 13, 17, 21, 25 y 29 del modelo objetivo.
 
-Aunque la nomenclatura lo asocia a un modelo de 9B, el borrador tiene 1.470.621.184 parametros reales (segun safetensors) y 2,94 GB en BF16. La model card no documenta longitud de contexto del modelo objetivo, idiomas soportados ni resultados de benchmarks.
+Su relevancia es practica: permite reducir la latencia de decodificacion de Qwen3.5-9B en despliegues con Splash sin alterar la distribucion de salida del modelo objetivo. La licencia Apache-2.0 y el hecho de que los datos de entrenamiento procedan del propio Qwen3.5-9B bajo la misma licencia facilitan su integracion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo draft para decodificacion especulativa, layout DFlash2DraftModel (6 capas, hidden size 4096, FFN 12288, 32 cabezas de query y 8 de KV de 128 dimensiones, ventana deslizante de 2048 tokens) |
-| Parametros totales | 1.470.621.184 |
+| Arquitectura | DFlash2 (`DFlash2DraftModel`), transformer borrador de 6 capas con ventana deslizante de 2048 tokens |
+| Parametros totales | 1.470.621.184 (1,47B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana deslizante interna de 2048 tokens en el borrador) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Longitud de contexto | ventana deslizante de 2048 tokens |
+| Tipos de cuantizacion | BF16 (el modelo se distribuye en BF16; no se documentan otras cuantizaciones) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, 2,94 GB) |
+| Formato de pesos | safetensors (layout DFlash2) |
 
 ## Arquitectura y entrenamiento
 
-El borrador emplea el layout `DFlash2DraftModel`, el mismo que carga el motor Splash (referencia incoai/Qwen3.8-27B-DFlash2). Consta de 6 capas con hidden size de 4096, FFN de 12288, 32 cabezas de query y 8 de KV de 128 dimensiones, y una ventana de atencion deslizante de 2048 tokens. Lee las capas 1, 5, 9, 13, 17, 21, 25 y 29 del modelo objetivo, es decir, consume representaciones intermedias de Qwen3.5-9B para condicionar sus propuestas.
+El modelo es un transformer borrador de 6 capas con hidden size 4096, FFN de 12288, 32 cabezas de query y 8 de KV, y atencion con ventana deslizante de 2048 tokens. Consume representaciones intermedias de las capas 1, 5, 9, 13, 17, 21, 25 y 29 de Qwen3.5-9B, lo que le permite predecir varios tokens futuros que el modelo objetivo valida en una sola pasada de verificacion. El formato de pesos es el layout DFlash2 que carga Splash (`DFlash2DraftModel`).
 
-El entrenamiento parte de los pesos de z-lab/Qwen3.5-9B-DFlash (revision 5fc3b3d474760f18c516db87d84c37edbfd3ede6), convertidos a DFlash2 y reentrenados sobre respuestas escritas por Qwen/Qwen3.5-9B a prompts propios del autor. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es la propia decodificacion especulativa: el borrador propone varios tokens y el modelo objetivo los valida, garantizando que la salida final sea la del modelo grande.
+El entrenamiento parte de los pesos de z-lab/Qwen3.5-9B-DFlash (revision `5fc3b3d474760f18c516db87d84c37edbfd3ede6`), convertidos a la arquitectura DFlash2 y reentrenados sobre respuestas escritas por Qwen/Qwen3.5-9B ante prompts propios del autor, sin texto de datasets de terceros. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Decodificacion especulativa: propone los siguientes tokens para que Qwen3.5-9B los verifique, acelerando la generacion sin modificar la distribucion de salida.
-- Integracion con el motor Splash mediante el comando `splash serve` con `--draft-model`.
-- Compatibilidad con Qwen/Qwen3.5-9B y sus fine-tunes, segun la model card.
-- Lectura de activaciones intermedias de 8 capas del modelo objetivo (1, 5, 9, 13, 17, 21, 25 y 29).
-- No es un modelo de chat ni de instrucciones: no genera respuestas de forma autonoma ni soporta tool calling por si mismo.
-- Capacidades multilingues: no disponibles.
-- No se documentan modos de razonamiento, vision ni audio.
+- Generacion de tokens candidatos para decodificacion especulativa sobre Qwen3.5-9B y sus fine-tunes.
+- Verificacion delegada: cada token emitido procede del modelo objetivo, no del borrador.
+- Aceleracion de decodificacion en el runtime Splash (soporte para Qwen3.5-9B en incoai/splash#1083).
+- No es un modelo de chat ni de instrucciones por si mismo: no genera respuestas finales ni ejecuta razonamiento autonomo.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de pensamiento propias del borrador.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Aceleracion de inferencia de Qwen3.5-9B en produccion: desplegar el par modelo objetivo + borrador con Splash para reducir la latencia por token en servicios de generacion de texto.
-- Servidores de chat de baja latencia: al validar el objetivo cada token propuesto, se mantiene la calidad del modelo grande mientras disminuye el tiempo de respuesta percibido.
-- Fine-tunes de Qwen3.5-9B: la model card indica compatibilidad con variantes ajustadas, por lo que sirve para acelerar dominios especializados derivados del mismo modelo base.
-- Despliegue en GPU de consumo: con 2,94 GB en BF16, el borrador anade una huella de memoria moderada sobre el modelo objetivo, lo que facilita su uso en entornos con VRAM limitada frente a alternativas de mayor tamano.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: permite medir la tasa de aceptacion de tokens y el speedup frente a la decodificacion autoregresiva estandar en Qwen3.5-9B.
-- Pipelines de generacion por lotes: en cargas con muchos tokens de salida, el ahorro por token se acumula y mejora el throughput agregado del servidor.
+- Servido de Qwen3.5-9B con baja latencia: usar el borrador en Splash (`splash serve --model Qwen/Qwen3.5-9B --draft-model Qwen3.5-9B-DFlash2`) para reducir el tiempo por token en inferencia interactiva, manteniendo intacta la salida del modelo objetivo.
+- Atencion al cliente en tiempo real: al acelerar la decodificacion de Qwen3.5-9B, se reduce la latencia percibida en conversaciones multi-turno sin cambiar la calidad de las respuestas.
+- Generacion de codigo asistida en IDE: el borrador acelera la completacion de Qwen3.5-9B en editores y pipelines de CI/CD, donde la latencia de decodificacion es el cuello de botella.
+- Despliegue en GPU de consumo: con el modelo objetivo cuantizado (por ejemplo, Q4_K_M en GGUF, como muestra la documentacion de Splash) y el borrador en BF16, el conjunto cabe en GPUs de gama alta de consumo.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como referencia para medir tasas de aceptacion y speedup frente a otros borradores o a decodificacion estandar.
+- Inferencia por lotes con requisitos de SLA: en servicios con muchos usuarios concurrentes, el speedup de decodificacion permite atender mas peticiones por GPU sin reentrenar el modelo objetivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de aceptacion de tokens, speedup medido ni comparaciones con otros borradores.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,94 GB adicionales en BF16 para el borrador, que se suman a la memoria del modelo objetivo Qwen3.5-9B y a la cache KV.
-- GPU recomendadas: no especificadas en la informacion disponible; el requisito real lo marca el modelo objetivo.
-- GPU de consumo: el borrador por si solo cabe en cualquier GPU consumer con mas de 3 GB libres, pero el conjunto con Qwen3.5-9B depende de la cuantizacion del objetivo.
-- Despliegue: motor Splash, con soporte para Qwen3.5-9B en el pull request incoai/splash#1083. Requiere el modelo objetivo en formato GGUF mediante `--model-dir` y el borrador en safetensors mediante `--draft-model`.
-- Latencia y throughput: no disponibles; no se publican mediciones de speedup ni de tasa de aceptacion.
+- VRAM estimada para el borrador: aproximadamente 2,94 GB en BF16, segun el tamano del repo y los pesos (1,47B parametros).
+- VRAM adicional para el modelo objetivo Qwen3.5-9B: no disponible en la informacion proporcionada; depende de la cuantizacion elegida (la documentacion de Splash muestra un ejemplo con Q4_K_M en GGUF).
+- GPU recomendadas: no se especifican en la informacion disponible; el despliegue documentado es via Splash.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el borrador por si solo ocupa menos de 3 GB en BF16, por lo que el limite real lo marca el modelo objetivo.
+- Opciones de despliegue: Splash (runtime documentado, con soporte para Qwen3.5-9B en incoai/splash#1083). No se documentan vLLM, llama.cpp, Ollama ni TGI para este borrador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SpaceB-Lab/Qwen3.5-9B-DFlash2 | 1.470.621.184 | no disponible (ventana interna de 2048) | Borrador especulativo para Qwen3.5-9B | Apache-2.0 | Hugging Face, via Splash |
-| z-lab/Qwen3.5-9B-DFlash | no disponible | no disponible | Borrador especulativo (modelo de partida) | Apache-2.0 | Hugging Face |
-| incoai/Qwen3.8-27B-DFlash2 | no disponible | no disponible | Borrador DFlash2 para Qwen3.8-27B | no disponible | Hugging Face |
+| SpaceB-Lab/Qwen3.5-9B-DFlash2 | 1,47B | ventana deslizante de 2048 tokens | Borrador DFlash2 para Qwen3.5-9B | Apache-2.0 | Hugging Face (66 descargas) |
+| z-lab/Qwen3.5-9B-DFlash | no disponible | no disponible | Borrador DFlash original para Qwen3.5-9B | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B | no disponible | no disponible | Modelo objetivo | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa entre estos borradores.
+No se dispone de datos de rendimiento comparativo entre el borrador DFlash2 y el DFlash original en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: solo funciona como borrador junto a Qwen3.5-9B y el motor Splash; no puede usarse para generacion directa.
-- Requiere una build especifica de Splash (pull request incoai/splash#1083), que puede no estar fusionada ni ser estable.
-- La model card no documenta sesgos, tasas de alucinacion ni comportamiento en idiomas distintos del ingles; los sesgos heredados del modelo objetivo no se mitigan en el borrador.
-- La ventana deslizante interna de 2048 tokens limita el contexto que el borrador observa; el contexto maximo efectivo del conjunto no se especifica.
-- No se publican tasas de aceptacion ni speedup, por lo que el beneficio real en produccion debe medirse antes de adoptarlo.
-- Aunque la licencia es Apache-2.0, el uso comercial del conjunto depende tambien de la licencia y condiciones del modelo objetivo Qwen3.5-9B y de los terminos de Splash.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa documentada.
+- Solo funciona como borrador de Qwen3.5-9B y sus fine-tunes; no es utilizable como modelo generativo independiente.
+- Requiere un runtime compatible con el formato DFlash2 (Splash con el soporte de Qwen3.5-9B); no se documenta compatibilidad con vLLM, llama.cpp u otros motores.
+- La ventana deslizante de 2048 tokens limita el contexto que el borrador puede aprovechar al proponer tokens.
+- No se documentan sesgos conocidos, tasas de alucinacion ni comportamiento multilingue del borrador; al verificar el modelo objetivo, la calidad final depende de Qwen3.5-9B.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo es un derivado modificado de z-lab/Qwen3.5-9B-DFlash y debe conservarse el aviso de licencia correspondiente.
+- El modelo se creo y actualizo en diciembre de 2026 y cuenta con 66 descargas y 0 likes, por lo que su validacion en produccion es limitada.
+- No se publican benchmarks de speedup ni tasas de aceptacion, por lo que el beneficio real de latencia debe medirse en el entorno de despliegue concreto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SpaceB-Lab/Qwen3.5-9B-DFlash2
+- Hugging Face: https://huggingface.co/SpaceB-Lab/Qwen3.5-9B-DFlash2
 - Modelo base: https://huggingface.co/z-lab/Qwen3.5-9B-DFlash
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen3.5-9B
-- Referencia de layout DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Pull request de Splash: https://github.com/incoai/splash/pull/1083
+- Runtime Splash: https://github.com/incoai/splash
+- Soporte de Qwen3.5-9B en Splash: https://github.com/incoai/splash/pull/1083
+- Paper DFlash: https://arxiv.org/abs/2602.06036
+- Organizacion incoai: https://huggingface.co/incoai
+- Organizacion z-lab: https://huggingface.co/z-lab
+- Sitio del autor: https://spaceb.ai
+- Contacto: hello@spaceb.ai

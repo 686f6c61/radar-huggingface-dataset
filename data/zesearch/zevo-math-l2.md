@@ -2,109 +2,116 @@
 
 ## Resumen
 
-Zevo-Math-L2 es un modelo de lenguaje especializado en razonamiento matematico desarrollado por Zesearch mediante un proceso que el autor denomina "evolucion autonoma de modelos" en nivel de autonomia L2. En este nivel, el sistema Zevo selecciona de forma autonoma los datos de entrenamiento y los detalles de ejecucion, mientras que el metodo de entrenamiento (GRPO) y el modelo base (Qwen2.5-Math-7B) son especificados por el usuario. El resultado es un ajuste fino completo sobre la arquitectura Qwen2.5-Math-7B, un transformer denso de 7.615.616.512 parametros (aproximadamente 7,6 mil millones).
+Zevo-Math-L2 es un modelo de lenguaje especializado en matematicas desarrollado por Zesearch (Zevo) mediante un proceso de "evolucion autonoma de modelos" en nivel de autonomia L2. El modelo parte del checkpoint Qwen/Qwen2.5-Math-7B y se afina con GRPO (Group Relative Policy Optimization), un metodo de aprendizaje por refuerzo, hasta la iteracion 5 seleccionada por validacion. El resultado es un modelo de 7.615.616.512 parametros (aproximadamente 7,6 mil millones) en arquitectura Qwen2, distribuido en formato safetensors bajo licencia Apache 2.0.
 
-El modelo se publica como pesos completos en formato safetensors, con licencia Apache 2.0 y soporte exclusivo para ingles. Su relevancia radica en dos frentes: por un lado, ofrece un punto de referencia empirico sobre hasta donde puede llevar el ajuste fino con GRPO a un modelo base ya especializado en matematicas; por otro, documenta de forma publica el proceso de seleccion de checkpoint mediante validacion (iteracion 5 seleccionada, no necesariamente la ultima entrenada), lo que permite auditar la metodologia.
-
-Las puntuaciones reportadas muestran un salto notable frente al baseline inicial en el conjunto de test (54,96 % de media frente a 31,05 %), con resultados destacados en GSM8K (92,34 %) y Hendrycks (87,77 % en validacion), pero con caidas severas en benchmarks de competicion como AIME 2024-2026 (12,22 %) y Minerva (31,99 %). Esto lo posiciona como un modelo util para aritmetica y problemas de nivel escolar, pero limitado en matematicas de alta dificultad.
+La relevancia de este modelo reside tanto en su rendimiento como en su metodologia: segun la model card, alcanza un promedio de suite de test del 54,96 %, frente al 31,05 % de la linea base inicial y al 49,88 % de una referencia humana de entrenamiento. Destaca especialmente en GSM8K (92,34 %) y MATH500 (77,60 %), aunque muestra debilidades en competiciones avanzadas como AIME 2024-2026 (12,22 %). El modelo esta orientado a investigacion sobre evolucion autonoma de modelos y solo declara soporte para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2) |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precision completa) |
+| Arquitectura | Qwen2 (transformer decoder-only) |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen2.5-Math-7B |
-| Metodo de ajuste | GRPO (Group Relative Policy Optimization) |
-| Iteracion seleccionada | 5 |
-| Tamano del repositorio | 15,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-Math-7B: un transformer decoder-only denso con atencion por causalidad estandar, sin mezcla de expertos ni mecanismos hibridos. No se dispone de informacion en la model card sobre el numero exacto de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto nativa del modelo base, por lo que estos datos se marcan como no disponibles.
+El modelo hereda la arquitectura Qwen2 de su base, Qwen/Qwen2.5-Math-7B, un transformer decoder-only denso de ~7,6 mil millones de parametros. Sobre ese checkpoint se aplica un afinamiento con GRPO, una variante de aprendizaje por refuerzo con optimizacion de politica relativa a un grupo, seleccionada como metodo de entrenamiento en la etapa final. El proceso completo lo gestiona Zevo de forma autonoma en nivel L2: el sistema elige los datos de entrenamiento y los detalles de ejecucion, mientras que el metodo de entrenamiento y el modelo base son especificados por el usuario.
 
-El entrenamiento consiste en un ajuste fino completo mediante GRPO (Group Relative Policy Optimization), una variante de optimizacion por politica proximal que genera multiples respuestas por prompt y refuerza aquellas con mayor recompensa relativa dentro del grupo. La model card indica que los datos de entrenamiento y los detalles de ejecucion fueron elegidos de forma autonoma por el sistema Zevo, mientras que el metodo y el modelo base fueron fijados por el usuario. Se selecciono la iteracion 5 como checkpoint retenido segun validacion; los resultados de test se evaluaron de forma independiente y no se usaron para la seleccion. No se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas adicionales de SFT o DPO.
+El checkpoint publicado es el seleccionado por validacion de la iteracion 5, no necesariamente la ultima iteracion entrenada. Los resultados de test se evaluaron de forma independiente y no se usaron para la seleccion del checkpoint. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de SFT o DPO. El run publico (ID `1d436226-2d31-446f-beb8-49ef1b458e4d`) expone el diario del experimento y el historial de entrenamiento, aunque la release excluye el estado del optimizador y los logs internos de ejecucion.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat compatible con el tokenizer incluido en el repositorio.
-- Razonamiento matematico y resolucion de problemas aritmeticos, algebraicos y de nivel escolar, con resultados altos en GSM8K y Hendrycks.
-- Generacion de cadenas de razonamiento paso a paso para problemas matematicos.
+- Generacion de texto y resolucion de problemas matematicos, con enfasis en aritmetica, algebra y problemas de competicion de nivel medio.
+- Razonamiento paso a paso en formato conversacional (pipeline `text-generation`, con plantilla de chat incluida en el repositorio).
+- Capacidad de seguir instrucciones mediante el chat template de Qwen2.5, con roles system/user/assistant.
+- Entrenamiento con GRPO orientado a mejorar la precision en respuestas matematicas verificables.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el modelo puede producir cadenas de razonamiento largas, pero no se describe infraestructura de agente.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
-- Capacidades especiales (vision, audio, modo thinking explicito): no disponibles.
+- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente; el modelo puede encadenar pasos dentro de una respuesta, pero no se declara soporte de agentes.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Tutoria matematica automatizada: el modelo puede resolver y explicar problemas de aritmetica y algebra de nivel escolar, aprovechando su 92,34 % en GSM8K para generar soluciones paso a paso con fines educativos.
-- Generacion de datasets sinteticos de matematicas: util para producir pares problema-solucion que alimenten el entrenamiento de otros modelos o sistemas de evaluacion, dado su rendimiento en problemas de tipo Hendrycks.
-- Verificacion de respuestas aritmeticas en pipelines de datos: puede emplearse como componente de comprobacion en procesos de limpieza o validacion de contenido numerico, con la cautela de que no es fiable en problemas de competicion.
-- Investigacion sobre evolucion autonoma de modelos: el modelo sirve como caso de estudio reproducible (run publico con journal de experimentos) para analizar como la seleccion autonoma de datos y la optimizacion GRPO afectan al rendimiento.
-- Baseline para experimentos de RL: investigadores pueden comparar sus propios ajustes con GRPO contra este checkpoint sobre el mismo modelo base Qwen2.5-Math-7B.
-- Prototipado de asistentes de calculo en ingles: integrable via `transformers` en aplicaciones de demostracion que requieran resolucion de operaciones y explicaciones breves, siempre con validacion humana de resultados.
+- Resolucion de problemas aritmeticos y algebraicos en tutoria educativa: el modelo logra un 92,34 % en GSM8K, lo que lo hace adecuado para asistir a estudiantes en problemas de primaria y secundaria con explicaciones paso a paso mediante su plantilla de chat.
+- Generacion de soluciones para problemas de nivel MATH: con un 77,60 % en MATH500, puede emplearse como generador de borradores de solucion en plataformas de practica, dejando la verificacion final a un revisor humano o a un verificador simbolico.
+- Evaluacion de modelos y reproducibilidad de investigacion: el run publico y los metadatos de evaluacion permiten reproducir experimentos de evolucion autonoma y comparar checkpoints intermedios en un pipeline de investigacion.
+- Filtrado y aumento de datos matematicos: el modelo puede generar soluciones candidatas para un corpus de problemas y descartar las que no superen una comprobacion automatica, aprovechando su entrenamiento con recompensas verificables de GRPO.
+- Benchmarking interno de tecnicas de RL: al ser un checkpoint seleccionado por validacion con GRPO, sirve como referencia para comparar variantes de GRPO, DPO u otros metodos sobre la misma base Qwen2.5-Math-7B.
+- Asistente de calculo en entornos de desarrollo: integrado via `transformers` o TGI (el modelo es compatible con endpoints), puede resolver consultas matematicas sencillas dentro de una aplicacion de chat o una libreta interactiva.
+- Generacion de problemas de practica: el modelo puede producir enunciados y soluciones de ejercicios de nivel AMC/MATH para bancos de preguntas, con revision humana posterior dada su tasa de error en competiciones avanzadas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (porcentajes; validacion y test usan conjuntos distintos y no son comparables entre si):
+Resultados publicados en la model card (porcentajes; los promedios de suite ponderan por igual cada benchmark dentro del split):
 
-| Benchmark | Split | Score (%) |
-|---|---|---|
-| Media del suite | Validacion | 56,73 |
-| Media del suite | Test | 54,96 |
-| Baseline inicial (comparacion con paper) | Test | 31,05 |
-| Referencia humana (checkpoint de referencia) | Test | 49,88 |
-| val-omni | Validacion | 25,69 |
-| val-hendrycks | Validacion | 87,77 |
-| gsm8k | Test | 92,34 |
-| math500 | Test | 77,60 |
-| minerva | Test | 31,99 |
-| olympiad | Test | 45,63 |
-| aime2426 | Test | 12,22 |
-| amc23 | Test | 70,00 |
+| Metrica | Resultado (%) |
+|---|---:|
+| Promedio suite de validacion | 56,73 |
+| Promedio suite de test | 54,96 |
+| Linea base inicial de test (comparacion del paper) | 31,05 |
+| Referencia humana de test (comparacion del paper) | 49,88 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
+Benchmarks de validacion:
+
+| Benchmark | Resultado (%) |
+|---|---:|
+| val-omni | 25,69 |
+| val-hendrycks | 87,77 |
+
+Benchmarks de test:
+
+| Benchmark | Resultado (%) |
+|---|---:|
+| gsm8k | 92,34 |
+| math500 | 77,60 |
+| minerva | 31,99 |
+| olympiad | 45,63 |
+| aime2426 | 12,22 |
+| amc23 | 70,00 |
+
+Nota: la model card advierte que validacion y test usan conjuntos distintos y no deben compararse como intercambiables. La comparacion con la linea base y la referencia humana sigue las tablas del paper y puede implicar modelos base diferentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 15-16 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda al menos 24 GB para comodidad.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para fp16 con contextos moderados.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o RTX 3090 (24 GB) en fp16 con `device_map="auto"`; en GPUs de 16 GB requeriria cuantizacion, no publicada oficialmente.
-- Opciones de despliegue: `transformers` con `accelerate` (soporte nativo documentado), text-generation-inference (etiqueta `text-generation-inference` presente), endpoints compatibles; vLLM, llama.cpp u Ollama no estan confirmados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15,2 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se recomienda una GPU de 24 GB o superior.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 8 GB de pesos; en 4 bits: alrededor de 4 GB de pesos, aunque el autor no publica cuantizaciones oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para fp16 con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bf16 con contexto corto, o en GPUs de 8-16 GB si se generan cuantizaciones GGUF/AWQ con llama.cpp o vLLM.
+- Opciones de despliegue: `transformers` con `device_map="auto"` (ejemplo oficial), TGI (el modelo es compatible con endpoints), vLLM y llama.cpp/Ollama tras convertir a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zevo-Math-L2 | 7,6 B | no disponible | Matematicas (GRPO sobre Qwen2.5-Math-7B) | Apache 2.0 | Hugging Face |
-| Qwen2.5-Math-7B (base) | 7,6 B | no disponible | Matematicas | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7,6 B | 128 K (segun documentacion publica de Qwen) | Instruccion general | Apache 2.0 | Hugging Face |
+| Zevo-Math-L2 | ~7,6 B | No disponible | Matematicas (GRPO sobre Qwen2.5-Math-7B) | Apache 2.0 | Hugging Face |
+| Qwen2.5-Math-7B | ~7,6 B | No disponible en la informacion | Matematicas (base del modelo) | Apache 2.0 | Hugging Face |
+| DeepSeek-Math-7B | ~7 B | No disponible en la informacion | Matematicas | No disponible en la informacion | Hugging Face |
 
-La comparativa de rendimiento directo con alternativas no esta disponible en la informacion proporcionada, ya que la model card solo incluye el baseline inicial y una referencia humana del propio paper, sin desglose por modelo comparable.
+La comparativa se limita a modelos de la misma familia y tamano; no se dispone de datos de benchmarks de los alternativas en la informacion proporcionada para una comparacion numerica directa. El propio autor compara Zevo-Math-L2 con su linea base inicial (31,05 % en test) y con una referencia humana de entrenamiento (49,88 %), lo que sugiere una mejora sustancial respecto al punto de partida.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en matematicas de competicion: AIME 2024-2026 con 12,22 % y Minerva con 31,99 % indican que no es adecuado para problemas de alta dificultad.
-- Solo soporta ingles; no se garantiza calidad en otros idiomas.
-- Riesgo de alucinacion: la model card advierte explicitamente que las salidas pueden ser incorrectas o sesgadas y que las puntuaciones no establecen fiabilidad en entradas arbitrarias.
-- Sesgos conocidos: no documentados en la informacion proporcionada, pero heredables del corpus de entrenamiento del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el uso queda sujeto a los terminos del modelo base Qwen2.5-Math-7B enlazados en la model card.
-- La seleccion de checkpoint mediante validacion implica que el modelo no es necesariamente la ultima iteracion entrenada; el rendimiento puede diferir del esperado en la iteracion final.
-- El repositorio excluye estado del optimizador y logs internos de ejecucion, por lo que no es posible reproducir el entrenamiento a partir de los pesos publicados.
-- Contexto maximo no documentado: no se debe asumir una ventana larga sin verificacion previa.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: sin validacion externa de la comunidad.
+- Riesgo de alucinacion: la model card advierte explicitamente que las salidas pueden ser incorrectas o sesgadas; los resultados en AIME 2024-2026 (12,22 %) y Minerva (31,99 %) indican baja fiabilidad en problemas de competicion avanzada.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al estar entrenado solo en ingles y sobre datos matematicos, su comportamiento fuera de dominio es incierto.
+- Limitaciones de idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso esta sujeto tambien a la licencia y terminos del modelo base Qwen2.5-Math-7B, que deben verificarse.
+- Caveat de evaluacion: los promedios de validacion y test no son intercambiables; los resultados de test se evaluaron de forma independiente y no se usaron para seleccionar el checkpoint.
+- Uso previsto: la release esta orientada a investigacion sobre evolucion autonoma de modelos; la model card no garantiza fiabilidad en entradas arbitrarias ni en produccion.
+- La release excluye el estado del optimizador y los logs internos de ejecucion, por lo que no es posible reproducir el entrenamiento completo solo con los pesos publicados.
+- No se publican cuantizaciones oficiales ni datos de longitud de contexto; cualquier despliegue en produccion requiere validar estos aspectos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Zesearch/Zevo-Math-L2
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-7B
-- Run publico (journal de experimentos): https://console.zevoai.dev/runs/1d436226-2d31-446f-beb8-49ef1b458e4d?from=public
+- Paper: https://arxiv.org/pdf/2612.22933
+- Run publico: https://console.zevoai.dev/runs/1d436226-2d31-446f-beb8-49ef1b458e4d?from=public
 - Coleccion Zevo: https://huggingface.co/collections/Zesearch/zevo-6b14a9ed6ba099b8ab318b5f
-- Coleccion Math: https://huggingface.co/collections/Zesearch/zevo-math-6b14a9ed5aa894b8be7969f6
+- Coleccion Zevo Math: https://huggingface.co/collections/Zesearch/zevo-math-6b14a9ed5aa894b8be7969f6
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-7B

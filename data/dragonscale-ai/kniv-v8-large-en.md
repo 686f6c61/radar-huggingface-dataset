@@ -2,93 +2,95 @@
 
 ## Resumen
 
-kniv-v8-large-en es un codificador transformer multi-tarea desarrollado por Dragonscale (dragonscale-ai) para el análisis lingüístico completo y la extracción de conocimiento en inglés. Se construye sobre answerdotai/ModernBERT-base y actúa como estudiante destilado de dos profesores de mayor tamaño (kniv-v8-xlarge-u-en y kniv-v8-xlarge-d-en). El modelo combina una capa lingüística clásica (POS, morfología, lemas, NER, dependencias, roles semánticos, actos de diálogo, sentimiento y correferencia) con una capa de conocimiento que extrae entidades y hechos según un esquema definido por el usuario en tiempo de inferencia, o sin esquema.
+kniv-v8-large-en es un encoder multi-tarea en inglés desarrollado por Dragonscale (dragonscale-ai) que combina un análisis lingüístico completo con una capa de extracción de conocimiento. Está construido sobre el encoder ModernBERT-base de AnswerDotAI y se distribuye en formato ONNX con cuantizaciones fp16 e int8, con una ventana de entrada de hasta 1.024 subwords.
 
-La novedad principal de la versión v8 es el verificador de hechos (fact verifier), que relee cada hecho candidato en su contexto para decidir si el texto lo afirma y asignar polaridad y modalidad, junto con la extracción de hechos sin esquema (sujeto, predicado, objeto) decodificada desde la capa lingüística. Esto lo hace relevante para memoria de agentes, grafos de conocimiento y analítica documental sin necesidad de ajuste fino.
+El modelo resuelve dos problemas en una sola pasada: por un lado, el análisis lingüístico clásico (POS tagging, morfología, lemas, NER, árboles de dependencias, roles semánticos, actos de diálogo, sentimiento y correferencia); por otro, la extracción de entidades y relaciones definidas por el usuario en tiempo de inferencia sin necesidad de fine-tuning, además de hechos libres de esquema (subject, predicate, object). La novedad de la versión v8 es un verificador de hechos que relee cada hecho candidato en su contexto para decidir si el texto lo afirma y asignar polaridad y modalidad.
 
-El modelo está empaquetado en formato ONNX con cuantizaciones fp16 e int8, tiene una ventana de 1.024 subpalabras por ventana, licencia Apache-2.0 y soporte exclusivo de inglés. Su tamaño de repositorio es de 8,3 GB, lo que refleja los múltiples grafos exportados.
+Es relevante porque permite construir memoria de agentes, grafos de conocimiento y analítica documental sobre texto en inglés con un único modelo compacto y licencia Apache-2.0, sin entrenar extractores específicos por dominio. Esta variante "large" es un estudiante destilado de los dos profesores xlarge de la familia v8 (kniv-v8-xlarge-u-en y kniv-v8-xlarge-d-en).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder multi-tarea (ModernBERT-base) con verificador de hechos |
-| Parámetros totales | no disponible (base ModernBERT-base) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 subpalabras por ventana |
-| Tipos de cuantización | fp16, int8 |
+| Arquitectura | Encoder transformer multi-tarea (ModernBERT-base) con verificador de hechos |
+| Parametros totales | no disponible (modelo base: ModernBERT-base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | hasta 1.024 subwords por ventana |
+| Tipos de cuantizacion | fp16, int8 |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (grafos), tokenizer y paquete Python kniv_v8 incluidos |
+| Formato de pesos | ONNX (repo de 8,3 GB, incluye tokenizer, settings y paquete Python `kniv_v8`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador transformer multi-tarea basado en ModernBERT-base, con una capa lingüística que produce POS, morfología, lemas, entidades nombradas, árboles de dependencias, roles semánticos, actos de diálogo y sentimiento por oración, y correferencia. Sobre esta capa se añade una capa de conocimiento que extrae entidades de tipos definidos por el usuario y hechos para relaciones nombradas (con nombre y descripción opcional), incluyendo polaridad, modalidad, titular y tiempo de cada hecho. En conversaciones, cada hablante se trata como una entidad, de modo que "I live in Berlin" produce el hecho (user, lives in, Berlin).
+El modelo es un encoder transformer multi-tarea basado en answerdotai/ModernBERT-base, con una ventana de entrada de hasta 1.024 subwords. Sobre el encoder se añaden cabezas para la capa lingüística (POS, morfología, lemas, NER, parsing de dependencias, roles semánticos, clasificación de actos de diálogo, sentimiento por oración y correferencia) y la capa de conocimiento (extracción de entidades y relaciones a partir de un esquema proporcionado en inferencia, más hechos libres de esquema decodificados desde la capa lingüística). La versión v8 incorpora un verificador de hechos que relee cada hecho candidato en su contexto, decide si el texto lo afirma y fija polaridad y modalidad.
 
-La versión v8 incorpora un verificador de hechos que relee cada hecho candidato en su contexto para decidir si el texto lo afirma y fijar polaridad y modalidad, además de hechos sin esquema (sujeto, predicado, objeto) decodificados desde la capa lingüística, que el verificador filtra y mapea a la relación conocida más cercana. El modelo large es un estudiante destilado cuyas capas de conocimiento y verificador aprendieron de los dos profesores v8 (kniv-v8-xlarge-u-en y kniv-v8-xlarge-d-en). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+El entrenamiento de esta variante large es de destilación: la capa de conocimiento y el verificador aprendieron de los dos profesores v8, kniv-v8-xlarge-u-en (UltraBERT-380M) y kniv-v8-xlarge-d-en (deberta-v3-large). La versión documentada es kniv v8.1.1 (checkpoint `modernbert-base-v8f3t`, verificador `modernbert-base-v8f3t-ver3biz`, runtime 2026-12-10, modelos 2026-12-06), que reexporta los modelos v8.0 del 2026-11-28. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Análisis lingüístico completo: etiquetado POS, morfología, lematización, NER, árboles de dependencias, roles semánticos, actos de diálogo y sentimiento por oración, y correferencia.
-- Extracción de entidades y relaciones con esquema definido por el usuario en tiempo de inferencia, sin ajuste fino.
-- Extracción de hechos sin esquema (sujeto, predicado, objeto) con mapeo a la relación conocida más cercana.
-- Verificación de hechos: decide si el texto afirma un hecho candidato y asigna polaridad y modalidad.
-- Extracción de hechos con titular y tiempo, útil para memoria conversacional y de agentes.
-- Soporte de conversaciones multi-turno con cada hablante tratado como entidad.
-- Capacidades multilingües: no disponibles (solo inglés).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento o thinking: no disponible en la información proporcionada.
+- Análisis lingüístico completo en inglés: POS tagging, morfología, lematización, NER, parsing de dependencias, etiquetado de roles semánticos, actos de diálogo y sentimiento por oración, y resolución de correferencia.
+- Extracción de entidades y relaciones definidas por el usuario en tiempo de inferencia (nombre de entidad y nombre de relación con descripción opcional), sin fine-tuning.
+- Hechos libres de esquema (subject, predicate, object) decodificados desde la capa lingüística, que el verificador filtra y mapea a la relación conocida más cercana.
+- Verificador de hechos: relee cada hecho candidato en su contexto, decide si el texto lo afirma y asigna polaridad, modalidad, titular (holder) y tiempo.
+- Modelado de conversaciones: cada hablante se trata como una entidad, de modo que "I live in Berlin" produce el hecho (user, lives in, Berlin).
+- Soporte de extracción orientada a memoria de agentes y grafos de conocimiento.
+- Capacidad zero-shot para relaciones nuevas.
+- No se documenta soporte de tool calling, capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Memoria de agentes conversacionales: el modelo extrae hechos como (user, lives in, Berlin) de cada turno, con hablante, polaridad y tiempo, lo que permite construir una memoria estructurada y verificada del agente sin esquema previo.
-- Construcción de grafos de conocimiento: a partir de documentos en inglés, se definen tipos de entidad y relaciones en inferencia y el modelo devuelve entidades y hechos listos para poblar un grafo, con verificación para reducir falsos positivos.
-- Analítica documental y búsqueda semántica: la capa lingüística (dependencias, roles semánticos, correferencia) permite enriquecer índices y consultas con estructura sintáctica y semántica.
-- Verificación de afirmaciones en pipelines de fact-checking: el verificador relee cada hecho candidato en su contexto y decide si el texto lo afirma, con polaridad y modalidad, adecuado para triaje automatizado con revisión humana.
-- Análisis de sentimiento y actos de diálogo en atención al cliente: por oración y por turno, permite clasificar intención, sentimiento y actos de diálogo en conversaciones multi-turno de hasta 1.024 subpalabras por ventana.
-- Extracción de información en dominios de negocio: la model card reporta exactitud en 96 de 212 conversaciones de negocio naturales, lo que lo hace útil para extraer entidades y relaciones en correos, chats y transcripciones con revisión.
-- Enriquecimiento de pipelines NLP existentes: al ser un encoder ONNX con cuantización int8/fp16, se integra en servicios de extracción de entidades y relaciones ya desplegados sin necesidad de GPU de gran tamaño.
+- Memoria conversacional de agentes: el modelo procesa turnos etiquetados por hablante y extrae hechos como (user, lives in, Berlin) con polaridad y modalidad, lo que permite mantener un almacén estructurado de preferencias y datos del usuario entre sesiones sin esquema fijo.
+- Construcción de grafos de conocimiento: a partir de documentos en inglés se extraen entidades y relaciones definidas por el usuario (por ejemplo, "employer" o "lives in") y hechos libres de esquema, que se insertan directamente como triples en un grafo.
+- Analítica documental y búsqueda: la combinación de NER, roles semánticos y verificación de hechos permite indexar documentos por entidades y afirmaciones verificadas, útil para recuperación aumentada con filtros factuales.
+- Verificación de afirmaciones en pipelines de contenido: el verificador relee cada hecho candidato en su contexto y decide si el texto lo afirma, lo que sirve para marcar afirmaciones no sustentadas en resúmenes o borradores generados.
+- Procesamiento de conversaciones de negocio: la model card reporta resultados exactos en 96 de 212 conversaciones naturales de negocio, lo que lo hace adecuado para extraer hechos de transcripciones de atención al cliente o ventas.
+- Análisis lingüístico para preprocesado de NLP: POS, lemas, dependencias y correferencia en una sola pasada con ventana de 1.024 subwords, útil como capa de features para sistemas posteriores de clasificación o resumen.
+- Extracción zero-shot en dominios nuevos: al definir relaciones y tipos de entidad en inferencia, se puede desplegar sobre un dominio sin datos etiquetados propios (la model card reporta FewRel zero-shot 5-way de 0,852).
 
 ## Benchmarks y rendimiento
 
-| Benchmark | kniv-v8-large-en | kniv-v7-large-en (v7.1.2) |
-|---|---|---|
-| CoNLL04 (con entidades gold) | 0.429 | 0.265 |
-| FewRel zero-shot (5-way) | 0.852 | 0.798 |
-| Precisión en textos cortos held-out (al recall de v7.1 large) | +17 puntos, 204 hechos falsos menos por 100 textos | referencia |
-| Conversaciones plantilladas exactas | 231 de 400 | 48 de 400 |
-| Conversaciones de negocio naturales exactas | 96 de 212 | 5 de 212 |
+La model card reporta comparaciones frente a kniv-v7-large-en (v7.1.2), el modelo del mismo tamaño de la versión anterior:
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+| Metrica | kniv-v7-large-en (v7.1.2) | kniv-v8-large-en |
+|---|---|---|
+| Precisión en textos cortos held-out (a igual recall) | referencia | +17 puntos; 204 hechos falsos menos por cada 100 textos |
+| CoNLL04 (entidades gold) | 0,265 | 0,429 |
+| FewRel zero-shot (5-way) | 0,798 | 0,852 |
+| Conversaciones plantilla exactas | 48 de 400 | 231 de 400 |
+| Conversaciones naturales de negocio exactas | 5 de 212 | 96 de 212 |
+
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ni comparativas con modelos externos a la familia kniv.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 8,3 GB por incluir múltiples grafos ONNX (fp16 e int8), pero la inferencia usa un grafo a la vez.
-- GPU recomendadas: no especificadas en la información disponible; al ser un encoder de tamaño base, es apto para GPU consumer.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas con suficiente VRAM para el grafo elegido (int8 reduce el requisito); no se detalla el mínimo exacto.
-- Opciones de despliegue: ONNX Runtime (onnxruntime), con el paquete Python kniv_v8 incluido en el repositorio; requiere onnxruntime, tokenizers, numpy y huggingface_hub.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 8,3 GB e incluye grafos ONNX en fp16 e int8, tokenizer, settings y el paquete `kniv_v8`; el peso en memoria de inferencia depende de la cuantización elegida y del número de cabezas cargadas.
+- GPU recomendadas: no disponible. Al tratarse de un encoder de tamaño base (ModernBERT-base) con ventana de 1.024 subwords, es previsible que quepa en GPU de consumo, pero la información proporcionada no especifica modelos concretos.
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: el modelo se ejecuta con `onnxruntime` (instalación: `pip install onnxruntime tokenizers numpy huggingface_hub`), cargando el paquete `kniv_v8` incluido en el repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Base | Rol | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kniv-v8-large-en | ModernBERT-base | 1.024 subpalabras | inglés | Apache-2.0 | Estudiante destilado, multi-tarea con verificador |
-| kniv-v8-xlarge-u-en | UltraBERT-380M | no disponible | inglés | no disponible | Profesor del large |
-| kniv-v8-xlarge-d-en | deberta-v3-large | no disponible | inglés | no disponible | Profesor del large |
-| kniv-v7-large-en | no disponible | no disponible | inglés | no disponible | Versión anterior (v7.1.2) |
+| kniv-v8-large-en | ModernBERT-base | estudiante destilado | 1.024 subwords | Apache-2.0 | Hugging Face (ONNX) |
+| kniv-v8-medium-en | ettin-encoder-68m | estudiante destilado | no disponible | no disponible en la información | Hugging Face |
+| kniv-v8-xlarge-d-en | deberta-v3-large | profesor | no disponible | no disponible en la información | Hugging Face |
+| kniv-v8-xlarge-u-en | UltraBERT-380M | profesor | no disponible | no disponible en la información | Hugging Face |
+| kniv-v7-large-en | no disponible | versión anterior (v7.1.2) | no disponible | no disponible en la información | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada.
+No se dispone en la información proporcionada de comparativas con modelos de extracción de información ajenos a la familia kniv.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; queda fuera de alcance cualquier otro idioma.
-- No debe usarse para actuar sobre hechos extraídos sin revisión en decisiones médicas, legales, financieras o de empleo sobre personas.
-- Prohibido el perfilado de individuos sin su consentimiento.
-- Riesgo de alucinación y de falsos hechos: aunque el verificador reduce errores (204 hechos falsos menos por 100 textos frente a v7.1), persisten imprecisiones en textos cortos y conversaciones naturales.
-- Ventana limitada a 1.024 subpalabras por ventana, lo que exige segmentar documentos largos.
-- La licencia Apache-2.0 permite uso comercial, pero el autor declara usos fuera de alcance que conviene respetar.
-- El paquete kniv_v7 no ejecuta modelos v8 (se saltaría el verificador); es necesario usar kniv_v8.
+- Solo soporta inglés; el resto de idiomas queda fuera del alcance declarado.
+- No debe usarse para actuar sobre hechos extraídos sin revisión en decisiones médicas, legales, financieras o de empleo que afecten a personas.
+- No debe emplearse para perfilar individuos sin su consentimiento.
+- Riesgo de alucinación: aunque el verificador de hechos relee cada candidato en su contexto, la model card reporta 96 de 212 conversaciones naturales exactas, lo que implica errores residuales en la extracción.
+- La ventana de 1.024 subwords limita el análisis a fragmentos; los documentos largos requieren troceado y gestión de correferencia entre ventanas.
+- El paquete `kniv_v7` no ejecuta modelos v8 (se saltaría el verificador); es necesario usar `kniv_v8`. Ambos paquetes pueden cargarse en el mismo proceso.
+- La licencia Apache-2.0 permite uso comercial, pero no se detallan restricciones adicionales en la información disponible.
 
 ## Enlaces
 
@@ -100,3 +102,4 @@ No se dispone de datos de benchmarks de modelos externos comparables en la infor
 - kniv-v8-tiny-en: https://huggingface.co/dragonscale-ai/kniv-v8-tiny-en
 - kniv-v8-small-en: https://huggingface.co/dragonscale-ai/kniv-v8-small-en
 - kniv-v8-medium-en: https://huggingface.co/dragonscale-ai/kniv-v8-medium-en
+- Organización Dragonscale: https://huggingface.co/dragonscale-ai

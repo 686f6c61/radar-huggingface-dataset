@@ -2,53 +2,50 @@
 
 ## Resumen
 
-AllFeature-VSLAM es una colección de modelos ONNX orientados a la extracción de características y el emparejamiento (matching) de puntos clave dentro de un pipeline de SLAM visual. No se trata de un modelo de lenguaje, sino de un conjunto de artefactos de inferencia (detectores, descriptores y matchers) empaquetados para ser consumidos por la implementación AllFeature-VSLAM y su baseline `allfeature` dentro del framework VSLAM-LAB. El repositorio, publicado por la organización vslamlab, agrupa variantes de ALIKED-n16, RaCo, LightGlue (para ALIKED, RaCo, SIFT y SuperPoint) y un segmentador EfficientViT-Seg L1 entrenado en ADE20K.
+`vslamlab/allfeature-vslamlab` es un repositorio de modelos ONNX empaquetados para el sistema AllFeature-VSLAM, un pipeline de SLAM visual (localizacion y mapeo simultaneos) desarrollado por el proyecto VSLAM-LAB. No se trata de un modelo de lenguaje, sino de una coleccion de extractores de caracteristicas visuales (SuperPoint, ALIKED-n16, RaCo) y emparejadores de caracteristicas basados en LightGlue, junto con un modelo de segmentacion semantica EfficientViT-Seg L1, todos exportados a ONNX para su consumo directo desde el paquete `allfeature`.
 
-La relevancia de este paquete es práctica: ofrece los modelos ya exportados en fp32 y fp16, con ficheros sidecar `.yaml` que documentan el commit de origen, la URL de los pesos, su hash SHA-256, el exportador utilizado, las entradas y salidas, y los hiperparámetros fijados en el grafo. Esto facilita la reproducibilidad y la integración en pipelines de evaluación de SLAM sin necesidad de reexportar cada red.
+El repositorio resuelve un problema especifico de ingenieria: proporcionar artefactos ONNX versionados (etiquetados por release, no por `main`) con sus ficheros `.yaml` asociados que documentan commit de origen, URL de pesos, hash SHA-256, exportador, entradas, salidas y ajustes fijados en el grafo. Cada modelo se ofrece en fp32 y fp16 (pesos y tensores internos; entradas y salidas siempre float32), lo que permite reducir el tamano del despliegue en sistemas embebidos o GPUs con poca memoria.
 
-El tamaño del repositorio es de 0,8 GB y los pesos están en formato ONNX. La información pública disponible es limitada: no se declara licencia a nivel de repositorio, ni idiomas, ni pipeline de Hugging Face, y el modelo no registra descargas ni interacciones. La model card sí detalla las licencias individuales de cada conjunto de pesos.
+Es relevante ahora porque los pipelines de SLAM visual basados en aprendizaje profundo estan desplazando a los clasicos (ORB-SLAM) y necesitan artefactos reproducibles y de licencia clara. El repositorio ocupa 1,1 GB y no registra descargas ni likes en el momento de la consulta, lo que indica un proyecto de investigacion en fase temprana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales convolucionales y transformers ligeros para deteccion/descripcion de puntos clave y matching (ALIKED-n16, RaCo, LightGlue, EfficientViT-Seg L1); no es un modelo generativo |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision, no secuenciales) |
-| Tipos de cuantizacion | fp32 y fp16 (pesos y tensores internos; entradas y salidas siempre float32) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | no disponible a nivel de repositorio; por componente: ALIKED-n16 BSD-3-Clause, RaCo Apache-2.0, LightGlue Apache-2.0, EfficientViT-Seg segun mit-han-lab/efficientvit |
-| Formato de pesos | ONNX con ficheros sidecar `.yaml` (commit de origen, URL de pesos, SHA-256, exportador, entradas/salidas y ajustes del grafo) |
+| Arquitectura | Conjunto de redes ONNX: detectores/descriptores de caracteristicas (SuperPoint v1, ALIKED-n16, RaCo+ALIKED), emparejadores LightGlue y segmentador EfficientViT-Seg L1 |
+| Parametros totales | No disponible (repositorio con multiples modelos; no se publica el conteo por modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelos de vision; resolucion de entrada variable, 512x512 en EfficientViT-Seg) |
+| Tipos de cuantizacion | fp32 y fp16 (pesos y tensores internos; entradas y salidas en float32) |
+| Idiomas soportados | No aplica (modelos de vision) |
+| Licencia | Mixta: SuperPoint v1 bajo Magic Leap Software License Agreement (solo investigacion no comercial); ALIKED-n16 bajo BSD-3-Clause; RaCo y todos los LightGlue bajo Apache-2.0; EfficientViT-Seg segun mit-han-lab/efficientvit |
+| Formato de pesos | ONNX (con ficheros sidecar `.yaml` por modelo) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no contiene un unico modelo, sino varios componentes especializados. ALIKED-n16 actua como detector y descriptor de puntos clave con seleccion top-k; RaCo aporta keypoints con descriptores ALIKED-n16 y covarianzas asociadas; LightGlue implementa el emparejamiento entre descriptores para cuatro backends distintos (ALIKED, RaCo+ALIKED, SIFT y SuperPoint). EfficientViT-Seg L1 es una red de segmentacion semantica entrenada sobre ADE20K a resolucion 512x512, pensada para segmentacion en linea dentro del pipeline.
+El repositorio agrupa modelos preentrenados de terceros, no un modelo unico. SuperPoint v1 es un detector y descriptor de puntos clave entrenado con auto-supervision sobre imagenes sinteticas y reales; ALIKED-n16 es un extractor de caracteristicas basado en convoluciones deformables con 16 canales de descriptor; RaCo sustituye la deteccion por keypoints con covarianzas para emparejamiento robusto. LightGlue es un emparejador de caracteristicas basado en transformers que opera sobre los descriptores producidos por los extractores anteriores, y se incluye en variantes para ALIKED, RaCo+ALIKED, SIFT y SuperPoint, ademas de cuatro variantes `L1024` con formas estaticas para 1024 keypoints por lado (`features_static_shapes: true`).
 
-Todos los modelos de caracteristicas fueron exportados mediante `tools/export_features.py` del repositorio AllFeature-VSLAM, lo que garantiza que las operaciones y los ajustes internos (por ejemplo, el top-k o los umbrales de matching) quedan fijados en el grafo ONNX. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta de los datasets ni sobre si se aplicaron tecnicas de refinamiento posteriores; esos datos corresponden a los papers originales de cada red y no se reproducen en la model card.
-
-Un detalle relevante es que el detector SuperPoint no se distribuye en este repositorio porque sus pesos no permiten redistribucion; debe exportarse localmente con `pixi run -e export-features export-features --only superpoint` desde el repositorio AllFeature-VSLAM. El modelo de reconocimiento de lugar MegaLoc se aloja en un repositorio separado.
+Todos los modelos de caracteristicas se exportaron con `tools/export_features.py` del repositorio AllFeature-VSLAM. No se detallan en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF/DPO (no aplica a modelos de vision). La innovacion tecnica destacable es el empaquetado reproducible: cada `.onnx` va acompanado de un `.yaml` con commit de origen, URL de pesos, SHA-256, exportador y ajustes fijados en el grafo, y las etiquetas del repositorio coinciden con la version del paquete `allfeature` que los consume (`v1.1.0`, etc.).
 
 ## Capacidades
 
-- Deteccion y descripcion de puntos clave en imagenes mediante ALIKED-n16 y RaCo.
-- Emparejamiento de caracteristicas entre pares de imagenes con LightGlue para ALIKED, RaCo+ALIKED, SIFT y SuperPoint.
-- Estimacion de covarianzas asociadas a keypoints en la variante RaCo.
-- Segmentacion semantica en linea a 512x512 con EfficientViT-Seg L1 sobre las clases de ADE20K.
-- Ejecucion en fp32 y fp16, con entradas y salidas en float32 para facilitar la integracion.
-- Integracion directa como baseline `allfeature` dentro de VSLAM-LAB.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto: no es un modelo linguistico.
-- No dispone de capacidades multilingues, de vision generativa, audio ni modo thinking.
+- Deteccion y descripcion de caracteristicas visuales con SuperPoint v1, ALIKED-n16 y RaCo+ALIKED.
+- Emparejamiento de caracteristicas entre imagenes con LightGlue para ALIKED, RaCo+ALIKED, SIFT y SuperPoint.
+- Variantes `L1024` con formas estaticas para 1024 keypoints por lado, utiles en despliegues con formas fijas.
+- Segmentacion semantica online con EfficientViT-Seg L1 (ADE20K, 512x512).
+- Ejecucion en fp32 y fp16 con entradas/salidas siempre en float32.
+- Integracion directa con el baseline `allfeature` de VSLAM-LAB.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Evaluacion de pipelines de SLAM visual: el paquete permite ejecutar el baseline `allfeature` en VSLAM-LAB sin reexportar modelos, comparando variantes de detector y matcher sobre las mismas secuencias.
-- Odometria visual en robotica movil: ALIKED-n16 con LightGlue proporciona correspondencias entre frames consecutivos, y la version fp16 reduce el coste computacional en plataformas embebidas con GPU.
-- Localizacion y mapeo con informacion semantica: EfficientViT-Seg L1 aporta mascaras por clase que pueden asociarse a los mapas de puntos para filtrar regiones dinamicas o etiquetar el entorno.
-- Investigacion en emparejamiento de caracteristicas: las cuatro variantes de LightGlue permiten comparar el rendimiento de SIFT, SuperPoint, ALIKED y RaCo bajo un mismo exportador y formato de grafo.
-- Despliegue en entornos con requisitos de reproducibilidad: los hashes SHA-256 y los commits de origen en los sidecar permiten auditar exactamente que pesos se estan ejecutando en produccion.
-- Prototipado en C++ o Python con ONNX Runtime: al ser grafos ONNX estandar, pueden integrarse en aplicaciones de escritorio,ROS 2 o servicios de inspeccion visual sin depender del ecosistema PyTorch.
-- Procesado por lotes de imagenes para reconstruccion 3D: la extraccion de caracteristicas y el matching pueden ejecutarse fuera de linea sobre conjuntos de imagenes para generar nubes de puntos dispersas.
+- SLAM visual monocular o estereo: el pipeline AllFeature-VSLAM usa los detectores y LightGlue para estimar trayectorias de camara en tiempo real; la disponibilidad de variantes fp16 reduce el consumo de memoria en robots con GPUs integradas.
+- Localizacion y mapeo en robotica movil: ALIKED-n16 con LightGlue ofrece emparejamiento robusto entre fotogramas consecutivos y frente a mapas previos, adecuado para navegacion autonoma en interiores.
+- Reconocimiento de lugares en vehiculos: los modelos de caracteristicas alimentan el pipeline junto con MegaLoc (repositorio separado `vslamlab/megaloc-models`) para cierre de bucle y relocalizacion.
+- Segmentacion semantica en el bucle de SLAM: EfficientViT-Seg L1 a 512x512 permite enmascarar regiones dinamicas o no navegables y mejorar la robustez del seguimiento.
+- Despliegue en sistemas embebidos con ONNX Runtime: las variantes fp16 y las formas estaticas `L1024` facilitan la ejecucion en dispositivos con presupuesto de memoria limitado.
+- Investigacion reproducible en SLAM: los sidecar `.yaml` con SHA-256 y commit de origen permiten auditar exactamente que pesos se usaron en cada experimento, algo critico para publicaciones comparativas.
+- Evaluacion de baselines: el paquete `allfeature` de VSLAM-LAB permite comparar configuraciones de extractores y emparejadores de forma estandarizada.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,8 GB, por lo que cada grafo individual es de tamano reducido y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponibles en la documentacion; por el tipo de cargas (deteccion, matching y segmentacion a 512x512) son adecuadas GPUs con soporte de ONNX Runtime o TensorRT, como RTX 3060/4060 en adelante, A100 o H100 para procesado por lotes.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM; no se especifica el minimo exacto.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, integracion nativa en AllFeature-VSLAM y VSLAM-LAB. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 1,1 GB, pero cada modelo individual (SuperPoint, ALIKED-n16, LightGlue, EfficientViT-Seg L1) es de tamano reducido y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: no se especifican; por el tipo de modelos (redes de vision ligeras en ONNX) son adecuadas GPUs de consumo como RTX 3060/4070/4090, asi como GPUs de datacenter (A100, H100) para procesamiento por lotes.
+- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con soporte ONNX Runtime; no se publican requisitos minimos.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de vision).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AllFeature-VSLAM (este paquete) | Conjunto ONNX de deteccion, descripcion, matching y segmentacion | no disponible | no aplica | Mixta por componente (BSD-3-Clause, Apache-2.0, ver efficientvit) | Hugging Face (vslamlab/allfeature-vslamlab) |
-| SuperPoint (original) | Detector y descriptor | no disponible | no aplica | Pesos no redistribuibles | Exportacion local obligatoria |
-| SIFT (clasico) | Detector y descriptor | no aplica (algoritmo) | no aplica | Dominio publico / patentes expiradas | Ampliamente disponible |
-| MegaLoc (vslamlab) | Reconocimiento de lugar | no disponible | no aplica | no disponible | Hugging Face (vslamlab/megaloc-models) |
-
-La comparacion con modelos de lenguaje no procede: este paquete compite en el ambito de extraccion de caracteristicas y matching para SLAM, donde las alternativas son las implementaciones originales de ALIKED, SuperPoint, LightGlue y SIFT, no modelos generativos.
+| vslamlab/allfeature-vslamlab | Conjunto ONNX de detectores, emparejadores y segmentador | No disponible | No aplica | Mixta (Apache-2.0, BSD-3-Clause, Magic Leap no comercial) | Hugging Face, 1,1 GB |
+| vslamlab/megaloc-models | Reconocimiento de lugares | No disponible | No aplica | No disponible | Hugging Face (repositorio hermano) |
+| SuperPoint (magicleap/SuperPointPretrainedNetwork) | Detector y descriptor | No disponible | No aplica | Magic Leap, solo investigacion no comercial | GitHub |
+| ALIKED (original) | Detector y descriptor | No disponible | No aplica | BSD-3-Clause | Repositorio original |
+| LightGlue (original) | Emparejador de caracteristicas | No disponible | No aplica | Apache-2.0 | Repositorio original |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta agentes ni tool calling.
-- La licencia a nivel de repositorio no esta declarada; el uso comercial depende de la licencia de cada componente (BSD-3-Clause, Apache-2.0 y la de EfficientViT), que debe verificarse antes de desplegar.
-- El detector SuperPoint no se incluye por restricciones de redistribucion de sus pesos; hay que exportarlo localmente.
-- Los modelos estan pensados para ser leidos por versiones concretas del paquete `allfeature` (etiquetas como `v1.1.0`); descargar desde `main` puede provocar incompatibilidades.
-- Las entradas y salidas son siempre float32 aunque los pesos sean fp16, lo que limita parte del ahorro de memoria a los tensores internos.
-- No se publican benchmarks, latencias ni umbrales de rendimiento, por lo que la evaluacion comparativa debe realizarse por el usuario.
-- Riesgo de sesgo y alucinacion: no aplica en el sentido linguistico, pero los segmentadores y detectores pueden fallar en condiciones de iluminacion adversas, texturas repetitivas o escenas fuera de la distribucion de ADE20K.
-- El repositorio no registra descargas ni interacciones, lo que reduce la evidencia externa sobre su validacion en produccion.
+- La licencia de SuperPoint v1 (Magic Leap Software License Agreement) restringe su uso a investigacion no comercial; no puede emplearse en productos comerciales sin licencia adicional.
+- El repositorio mezcla licencias por fichero; es obligatorio revisar la licencia de cada `.onnx` antes de usarlo en produccion.
+- La model card advierte de descargar por etiqueta (tag) y no desde `main`, ya que cada tag corresponde a la version del paquete `allfeature` que lo consume; usar `main` puede provocar incompatibilidades.
+- No se publican datos de precision, latencia ni benchmarks, por lo que el rendimiento real en un pipeline SLAM debe medirse en el entorno objetivo.
+- Los modelos estan orientados a vision por computador; no sirven para tareas de lenguaje, razonamiento simbolico ni generacion de texto.
+- El repositorio no registra descargas ni likes, lo que sugiere un proyecto en fase temprana sin validacion externa amplia.
+- No se detalla el sesgo ni el dominio de entrenamiento de los modelos de terceros incluidos; pueden degradarse en condiciones de iluminacion, textura o dominio muy distintas a las de su entrenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/vslamlab/allfeature-vslamlab
-- Repositorio AllFeature-VSLAM: https://github.com/alejandrofontan/AllFeature-VSLAM
-- Framework VSLAM-LAB: https://github.com/VSLAM-LAB/VSLAM-LAB
-- Modelos MegaLoc: https://huggingface.co/vslamlab/megaloc-models
+- Repositorio en Hugging Face: https://huggingface.co/vslamlab/allfeature-vslamlab
+- AllFeature-VSLAM (GitHub): https://github.com/alejandrofontan/AllFeature-VSLAM
+- VSLAM-LAB (GitHub): https://github.com/VSLAM-LAB/VSLAM-LAB
+- SuperPointPretrainedNetwork (Magic Leap): https://github.com/magicleap/SuperPointPretrainedNetwork
 - EfficientViT (mit-han-lab): https://github.com/mit-han-lab/efficientvit
+- MegaLoc models: https://huggingface.co/vslamlab/megaloc-models

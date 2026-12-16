@@ -2,93 +2,96 @@
 
 ## Resumen
 
-LFM3-Omni-2B es un modelo multimodal any-to-any desarrollado por Liquid AI, distribuido aquí en una conversión específica para unidades de procesamiento neuronal (NPU) a cargo de bonsaiai. El modelo original acepta imágenes de 512x512 y clips de audio o vídeo de hasta 30 segundos, y produce respuestas en texto. Se trata de un modelo de 2B parámetros orientado a inferencia local en hardware de consumo con aceleración NPU, no en GPU dedicadas.
+LFM3-Omni-2B es un modelo multimodal "any-to-any" de Liquid AI, en su variante Omni, que acepta imagenes de hasta 512x512 y clips de audio/video de hasta 30 segundos y genera respuestas en texto. Este repositorio concreto, publicado por `bonsaiai`, no contiene el modelo original en formato transformers, sino una conversion cuantizada y empaquetada para ejecutarse exclusivamente en unidades de procesamiento neuronal (NPU) de AMD (XDNA2), Apple (Neural Engine) y Qualcomm (Hexagon), mediante la libreria propia `bonsaiai`.
 
-Esta ficha describe la conversión de bonsaiai, que no es un modelo transformers, llama.cpp ni ONNX: los pesos están exportados a formatos propietarios por acelerador (IRON para AMD XDNA2, Core AI para Apple Neural Engine, QNN para Qualcomm Hexagon) y solo se ejecutan con la herramienta bonsaiai. El repositorio ocupa 14,7 GB en total, aunque cada máquina descarga únicamente entre 2,89 y 3,2 GB según su NPU.
+La relevancia de esta ficha radica en que demuestra una via de despliegue en el borde (edge) para un modelo omni de unos 1.700 millones de parametros, con requisitos de memoria en torno a 3-3,8 GB y descargas de entre 2,89 GB y 6,08 GB segun la plataforma. No es un modelo para servidores GPU tradicionales: los ficheros solo funcionan con `bonsaiai` y el `config.json` incluido es el indice de la libreria, no una configuracion de transformers.
 
-La relevancia del artefacto es práctica: permite ejecutar un modelo omni (visión, audio y texto) de 2B parámetros en NPUs integradas de portátiles y equipos de sobremesa modernos, sin necesidad de GPU dedicada ni de proceso de conversión previo. La licencia lfm-open-1.0 restringe el uso comercial a empresas con ingresos anuales inferiores a 10 millones de dólares.
+El modelo base es `LiquidAI/LFM3-Omni-2B` (commit `21d75123f86c1f7ffb4bef1ea202710c4e7ebe67`) y hereda su licencia `lfm-open-1.0`, con restriccion de uso comercial por debajo de 10 millones de dolares de ingresos anuales del grupo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 Omni de Liquid AI; la conversión usa exportaciones IRON, Core AI y QNN) |
-| Parametros totales | 2B (según nombre del modelo base) |
+| Arquitectura | no disponible (modelo base Liquid AI LFM3-Omni; no se detalla en la informacion proporcionada) |
+| Parametros totales | 1.728.801.600 (aproximadamente 1,73 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4 (export AMD), q8 con LUT de 8 bits y agrupación p8192/c128000 (export Core AI), empaquetados QNN para Hexagon v73 y v81 |
+| Tipos de cuantizacion | Exportaciones cuantizadas especificas por NPU: `amd-npu2-q4` (AMD), `lut8-grouped-p8192-c128000-q8-q128-last` (Core AI), paquetes QNN compilados (Qualcomm) y GGUF para `ggml-hexagon` |
 | Idiomas soportados | no disponible |
-| Licencia | lfm-open-1.0 (uso comercial solo por debajo de 10 M USD de ingresos anuales del grupo) |
-| Formato de pesos | exportaciones propietarias bonsaiai: IRON (amd-xdna2), Core AI (coreai), QNN (qnn-v73, qnn-v81); tablas en safetensors |
+| Licencia | `lfm-open-1.0` (uso comercial solo por debajo de 10 millones de USD de ingresos anuales del grupo) |
+| Formato de pesos | Exportaciones propietarias de `bonsaiai` (IRON para AMD, Core AI para Apple, QNN para Qualcomm, GGUF para `ggml-hexagon`) y `tables.safetensors` para tablas compartidas; no es transformers, llama.cpp ni ONNX |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base LFM3-Omni-2B de Liquid AI (tipo de transformer, composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO). Lo que sí se documenta es la estructura de la conversión: el modelo se descompone en tres encoders o componentes exportados por separado para Apple Core AI (encoder de audio de 0,23 GB, encoder de visión 512x512 de 0,38 GB y el núcleo lingüístico de 1,75 GB), más un paquete IRON de 3,45 GB para AMD XDNA2 y paquetes QNN de 4,70 GB para Hexagon v73 y v81.
+La informacion disponible no detalla la arquitectura interna del modelo base `LiquidAI/LFM3-Omni-2B`, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO. Lo que si se deduce de la model card es que se trata de un modelo multimodal con dos codificadores diferenciados: uno de vision, que procesa imagenes de 512x512, y uno de audio, que procesa clips de hasta 30 segundos, ambos alimentando un decodificador de texto.
 
-La innovación técnica del artefacto es la compilación anticipada (ahead-of-time) por acelerador: los paquetes QNN incluyen los contextos ya compilados por el driver del HTP correspondiente, junto con tablas, config.json y tokenizer, de modo que la máquina no descarga el checkpoint original ni compila nada en tiempo de ejecución. En Apple, los directorios `coreai-<chip>` (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d) permiten compilación previa para cada Neural Engine; un Mac sin carpeta específica compila `coreai` la primera vez.
+El repositorio de `bonsaiai` no reentrena ni modifica el modelo; realiza una conversion y cuantizacion de los pesos del modelo base para cada familia de NPU. Los artefactos incluyen exportaciones separadas para el codificador de audio (`lfm3-audio-encoder-r1-3000`), el codificador de vision (`lfm3-vision-r1-512x512`) y el decodificador (`lfm3-r1-lut8-grouped-...`), lo que confirma la separacion de componentes. No se dispone de informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Entrada any-to-any: acepta imágenes de 512x512 y clips de audio o vídeo de hasta 30 segundos, y genera respuestas en texto.
-- Comprensión visual: procesamiento de imágenes mediante el encoder de visión exportado a Core AI (0,38 GB).
-- Comprensión de audio: procesamiento de clips de hasta 30 segundos mediante el encoder de audio (0,23 GB).
-- Generación de texto: el núcleo lingüístico de 1,75 GB produce las respuestas.
-- Ejecución en NPU: inferencia acelerada en AMD XDNA2, Apple Neural Engine y Qualcomm Hexagon.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión o audio adicional: no disponible en la información proporcionada.
+- Generacion de texto a partir de entradas multimodales (imagen y audio/video).
+- Procesamiento de imagenes de hasta 512x512.
+- Procesamiento de clips de audio o video de hasta 30 segundos.
+- Pipeline declarado `any-to-any` (entrada multimodal, salida en texto).
+- Conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Ejecucion en NPU de AMD Ryzen AI (XDNA2), Apple Neural Engine y Qualcomm Hexagon.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes de escritorio locales con entrada multimodal: un portátil con Ryzen AI o Apple Silicon puede ejecutar el modelo sobre su NPU para responder preguntas sobre imágenes o fragmentos de audio sin enviar datos a la nube, gracias a los 3 GB aproximados de memoria que ocupa en ejecución.
-- Transcripción y resumen de reuniones cortas: con clips de hasta 30 segundos por pasada, el encoder de audio permite procesar fragmentos de conversación y generar resúmenes en texto en el propio dispositivo.
-- Accesibilidad en tiempo real: descripción de imágenes de 512x512 para usuarios con discapacidad visual, ejecutándose en la NPU del equipo con latencia baja y sin conexión.
-- Análisis de contenido en el borde (edge computing): despliegue en equipos Snapdragon X con Windows on Arm para clasificar o describir imágenes y audio en entornos sin conectividad, usando los paquetes QNN precompilados.
-- Prototipado de aplicaciones omni en Mac: con Core AI y compilación por chip (M1 a M5), un desarrollador puede integrar entrada de imagen y audio en una app macOS 27 o superior sin gestionar GPUs dedicadas.
-- Moderación de contenido local: análisis de imágenes y clips de audio subidos por usuarios para detectar contenido inapropiado antes de que salgan del dispositivo, aprovechando que el modelo no requiere el checkpoint completo en memoria.
-- Investigación en eficiencia de NPUs: comparación de latencia y consumo entre XDNA2, Neural Engine y Hexagon usando el mismo modelo cuantizado, útil para estudiar el rendimiento de aceleradores integrados.
+- Asistentes de voz en portatiles con NPU: el modelo puede recibir clips de audio de hasta 30 segundos y responder en texto, ejecutandose en la NPU del equipo (Ryzen AI, Apple Silicon o Snapdragon X) sin depender de la nube, con un consumo de memoria de 3-3,8 GB.
+- Analisis de imagenes en el borde: con soporte para imagenes de 512x512, es adecuado para tareas de descripcion, clasificacion o respuesta a preguntas sobre capturas y fotos en aplicaciones de escritorio que corren sobre Mac o Windows on Arm.
+- Transcripcion y resumen de notas de voz: el codificador de audio permite procesar grabaciones cortas (hasta 30 segundos) y generar resumenes o respuestas en texto directamente en el dispositivo.
+- Aplicaciones de accesibilidad offline: al ejecutarse en NPU local, permite asistentes que describen imagenes o transcriben audio sin conexion, util en entornos con privacidad estricta.
+- Prototipado de pipelines multimodales en portatiles: desarrolladores que quieran experimentar con un modelo omni de 1,73 mil millones de parametros en hardware consumer pueden usar `bonsaiai-chat -m LFM3-Omni-2B` sin convertir pesos manualmente.
+- Integracion en flujos de trabajo de Windows on Arm: los paquetes QNN compilados para Hexagon v73 (Snapdragon X) y v81 (Snapdragon X2) permiten desplegar el modelo sin compilacion en tiempo de ejecucion.
+- Evaluacion comparativa de NPUs: al ofrecer exportaciones para AMD, Apple y Qualcomm, sirve como banco de pruebas para medir rendimiento de inferencia multimodal entre distintas plataformas de NPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria mínima de máquina: 8 GB en todos los aceleradores soportados.
-- Memoria en ejecución: 3 GB en AMD XDNA2, 3,1 GB en Apple Neural Engine y 3,1 GB en Qualcomm Hexagon.
-- Descarga por máquina: 3,2 GB en AMD, 2,89 GB en Apple y 3,2 GB en Qualcomm.
-- AMD: NPU Ryzen AI XDNA2 (Strix Point y posteriores); Linux verificado, Windows mediante XRT no verificado.
-- Apple: cualquier Mac con Core AI y macOS 27 o superior; carpetas por chip para M1, M2, M3, M4 y M5 (h13g a h17g y variantes c/s/d).
-- Qualcomm: Hexagon NPU qnn-v73 (Snapdragon X) y qnn-v81 (Snapdragon X2) sobre Windows on Arm.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; este artefacto no se ejecuta en GPU ni en transformers, llama.cpp u ONNX.
-- Despliegue: exclusivamente mediante la herramienta bonsaiai (`bonsaiai-chat -m LFM3-Omni-2B`); descarga selectiva con `hf download bonsaiai/LFM3-Omni-2B --include "amd-xdna2/*"`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada para inferencia: 3 GB en AMD Ryzen AI (XDNA2), 3,1 GB en Apple Neural Engine y 3,8 GB en Qualcomm Hexagon (QNN y ggml).
+- Memoria minima de la maquina: 8 GB en todas las plataformas.
+- Descarga por plataforma: 3,2 GB (AMD XDNA2), 2,89 GB (Apple Core AI, mas compilacion `coreai` si no hay carpeta especifica del chip), 6,08 GB (Qualcomm QNN v73/v81 y ggml-hexagon).
+- GPUs recomendadas: no aplica; el modelo esta disenado exclusivamente para NPUs, no para GPU.
+- Cabe en GPU consumer: no, los ficheros no son compatibles con llama.cpp, transformers ni ONNX; solo funcionan con `bonsaiai` sobre NPU.
+- Plataformas soportadas: AMD Ryzen AI NPU XDNA2 (Strix Point y posteriores) en Linux (verificado) y Windows via XRT (no verificado); Apple Neural Engine en macOS 27 o superior; Qualcomm Hexagon NPU (qnn-v73 en Snapdragon X, qnn-v81 en Snapdragon X2) en Windows on Arm; Hexagon via ggml en cualquier HTP.
+- Chips Apple con carpeta `coreai-<chip>` precompilada: h13g (M1), h14g (M2), h15g (M3), h16g (M4), h17g (M5) y sus variantes c/s/d.
+- Opciones de despliegue: exclusivamente `bonsaiai` (`bonsaiai-chat -m LFM3-Omni-2B`); descarga selectiva con `hf download bonsaiai/LFM3-Omni-2B --include "amd-xdna2/*"`.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Ejecucion en NPU |
-|---|---|---|---|---|---|
-| LFM3-Omni-2B (bonsaiai) | 2B | no disponible | imagen, audio/vídeo, texto | lfm-open-1.0 | AMD XDNA2, Apple ANE, Qualcomm Hexagon |
-| LiquidAI/LFM3-Omni-2B (original) | 2B | no disponible | imagen, audio/vídeo, texto | lfm-open-1.0 | no (requiere conversión) |
-| Alternativas de 2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base `LiquidAI/LFM3-Omni-2B` (1,73 mil millones de parametros, licencia `lfm-open-1.0`, multimodal con vision y audio) seria el punto de comparacion natural, pero no se han facilitado metricas de benchmarks ni de contexto que permitan una comparativa cuantitativa con alternativas.
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada que permitan una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bonsaiai/LFM3-Omni-2B (esta ficha) | 1,73 mil millones | no disponible | lfm-open-1.0 | Solo NPU via bonsaiai |
+| LiquidAI/LFM3-Omni-2B (base) | no disponible | no disponible | lfm-open-1.0 | Hugging Face (formato original) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de bonsaiai: los archivos no funcionan con transformers, llama.cpp ni ONNX, y el config.json es la lista de contenidos de bonsaiai, no una configuración de transformers.
-- Restricción comercial: la licencia lfm-open-1.0 solo permite uso comercial a empresas con ingresos anuales del grupo inferiores a 10 millones de dólares.
-- Licencia derivada: los pesos cuantizados son obra derivada y quedan sujetos a la misma licencia del modelo original.
-- Cobertura de plataformas incompleta: Windows mediante XRT en AMD no está verificado; Apple requiere macOS 27 o superior.
-- Límites de entrada: imágenes de 512x512 y clips de hasta 30 segundos, lo que restringe casos de uso con contenido más largo.
-- Idiomas soportados no documentados, por lo que no puede garantizarse un rendimiento multilingüe.
-- Sesgos, riesgo de alucinación y comportamiento en producción no documentados en la información disponible; conviene evaluarlos antes de un despliegue real.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
+- Los ficheros solo funcionan con la libreria `bonsaiai`; no son compatibles con transformers, llama.cpp ni ONNX, y el `config.json` no es una configuracion de transformers.
+- La licencia `lfm-open-1.0` restringe el uso comercial a grupos con ingresos anuales inferiores a 10 millones de USD; superar ese umbral requiere otra licencia.
+- El modelo base tiene 1,73 mil millones de parametros, por lo que su capacidad de razonamiento y conocimiento es limitada en comparacion con modelos de mayor tamano.
+- Las entradas multimodales estan acotadas: imagenes de 512x512 y clips de hasta 30 segundos; no se especifica si se pueden encadenar varias entradas.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
+- La ejecucion en Windows via XRT para AMD XDNA2 no esta verificada segun la model card.
+- Los Mac sin carpeta `coreai-<chip>` especifica deben compilar `coreai` la primera vez, lo que anade tiempo de arranque.
+- El repositorio ocupa 16,2 GB en total, aunque cada maquina descarga solo la parte correspondiente a su NPU.
+- El modelo se publica con 210 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy incipiente y poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/LFM3-Omni-2B
+- Repositorio Hugging Face: https://huggingface.co/bonsaiai/LFM3-Omni-2B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B/blob/main/LICENSE
-- Herramienta bonsaiai: https://github.com/shibukawa/bonsaiai
+- Licencia: https://huggingface.co/LiquidAI/LFM3-Omni-2B/blob/main/LICENSE
+- Libreria bonsaiai: https://github.com/shibukawa/bonsaiai

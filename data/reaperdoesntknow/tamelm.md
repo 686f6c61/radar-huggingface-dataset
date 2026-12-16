@@ -2,91 +2,86 @@
 
 ## Resumen
 
-TameLM es un checkpoint de lenguaje de tipo TAMELM publicado por el usuario reaperdoesntknow en Hugging Face. Se presenta explicitamente como un modelo conceptual de investigacion que explora una configuracion arquitectonica concreta, no como un modelo listo para produccion. La implementacion combina atencion enrutada (routed attention), atencion de profundidad (depth attention) y una mezcla de expertos sin descarte (dropless MoE), e incluye pesos, configuracion, tokenizer y codigo de modelado propio en `modeling_tamelm.py`.
+TameLM es un checkpoint de lenguaje de tipo "concepto de investigación" publicado por el usuario reaperdoesntknow en Hugging Face. Implementa una arquitectura propia denominada TAMELM (model type `tamelm_two_axis`) que combina atención enrutada (routed attention), atención de profundidad (depth attention) y un mezcla de expertos (MoE) sin descarte de tokens (dropless). El modelo tiene 1.431.506.840 parámetros totales según los metadatos del Hub, 12 capas, dimensión de embedding 768, 32 cabezas de consulta y 2 cabezas clave/valor, con 16 expertos y top-k 2.
 
-El modelo tiene 1.431.506.840 parametros totales segun los safetensors del repositorio, con 12 capas, dimension de embedding de 768, 32 cabezas de consulta y solo 2 cabezas clave/valor. La configuracion declara 16 expertos con top-k 2, dimension oculta de experto de 1536 y una longitud maxima de secuencia de 8192 tokens. El vocabulario es de 49152 entradas y el dtype configurado es float32.
+El artefacto incluye pesos en safetensors, tokenizador, `config.json` y código de modelo personalizado (`modeling_tamelm.py`), con una longitud máxima de secuencia configurada de 8192 tokens y vocabulario de 49152 entradas. Su relevancia es puramente exploratoria: el autor no documenta receta de entrenamiento, datos, duración ni evaluación, y advierte explícitamente de que los nombres de arquitectura no demuestran capacidad de razonamiento ni rendimiento en benchmarks.
 
-Su relevancia es fundamentalmente experimental: documenta una arquitectura no estandar (tipo `tamelm_two_axis` con soporte de fold/unfold reasoning) y sirve como material de estudio para quienes investigan variantes de atencion y MoE. La model card advierte de forma explicita que los nombres de arquitectura y los campos de configuracion describen la implementacion, no capacidades de razonamiento demostradas ni resultados de benchmarks.
+Se trata, por tanto, de un modelo para estudiar una configuración arquitectónica concreta (atención flex, expertos agrupados, fold/unfold con 3 pasos de razonamiento), no de un modelo listo para producción. La licencia no está declarada y los idiomas soportados no están especificados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TAMELM (tipo `tamelm_two_axis`), transformer con routed attention, depth attention y MoE dropless |
-| Parametros totales | 1.431.506.840 |
-| Parametros activos | no disponible (16 expertos, top-k 2; no se publica el recuento activo) |
-| Longitud de contexto | 8192 tokens (maximo configurado) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (no se declara licencia en el repositorio) |
-| Formato de pesos | safetensors, con codigo de modelado propio (`modeling_tamelm.py`) |
+| Arquitectura | TAMELM (`tamelm_two_axis`), transformer con routed attention, depth attention y MoE dropless |
+| Parámetros totales | 1.431.506.840 |
+| Parámetros activos | no disponible (MoE con 16 expertos y top-k 2; no se publica el recuento de activos) |
+| Longitud de contexto | 8192 tokens (máximo de secuencia configurado, sin calidad de contexto largo verificada) |
+| Tipos de cuantización | no disponible (solo se publican pesos en safetensors; dtype configurado float32) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible (no declarada en los metadatos del repositorio) |
+| Formato de pesos | safetensors (con `config.json`, tokenizador y `modeling_tamelm.py` con código personalizado) |
 
-Otros datos de configuracion: 12 capas, dimension de embedding 768, 32 cabezas de consulta, 2 cabezas clave/valor, dimension oculta de experto 1536, depth dimension 256, 8 cabezas de profundidad, 4 slots de profundidad, backend de atencion `flex`, backend de expertos `grouped`, vocabulario 49152, dtype configurado float32, version de Transformers registrada 5.5.0 y `use_cache` desactivado.
+Otros parámetros publicados en `config.json`: 12 capas, dimensión de embedding 768, 32 cabezas de consulta, 2 cabezas clave/valor, 16 expertos, top-k 2, dimensión oculta de experto 1536, modo de profundidad `attention`, dimensión de profundidad 256, 8 cabezas de profundidad, 4 slots de profundidad, backend de atención `flex`, backend de expertos `grouped`, vocabulario 49152, versión de Transformers registrada 5.5.0 y `use_cache: false`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal con innovaciones en dos ejes. Por un lado, la atencion enrutada y la atencion de profundidad introducen un mecanismo de procesamiento por capas con slots de profundidad (4 slots, 8 cabezas, dimension 256) que se aparta de la atencion estandar. Por otro, la capa de mezcla de expertos es dropless, con 16 expertos, top-k 2 y dimension oculta de 1536, lo que implica que ningun token se descarta en el enrutamiento. La configuracion usa atencion con backend `flex` (FlexAttention) y expertos con backend `grouped` (GEMM agrupado), con alternativas densas de referencia implementadas en el codigo.
+La arquitectura es un transformer denominado TAMELM con dos ejes de procesamiento: por un lado, atención enrutada y atención de profundidad; por otro, una capa MoE dropless con 16 expertos, top-k 2 y dimensión oculta de experto 1536. La atención usa backend `flex` (FlexAttention de PyTorch) y el MoE usa backend `grouped` (GEMM agrupado de Triton), con alternativas densas de referencia incluidas en la implementación. El export incluye además `FoldUnfoldReasoning`, con `reasoning_mode="fold_unfold"`, 3 pasos de razonamiento, 2 slots, 4 cabezas, lectura directa, fold inicial, revisita completa y sesgo de posición relativo; también activa embeddings sinusoidales y 2 bancos de expertos con bank top-k 2.
 
-El export incluye ademas la implementacion `FoldUnfoldReasoning`, con `reasoning_mode="fold_unfold"`, 3 pasos de razonamiento, 2 slots, 4 cabezas, lectura directa, un fold inicial, revisita completa y sesgo de posicion relativa, junto con embeddings sinusoidales y 2 bancos de expertos con bank top-k 2. La model card insiste en que estos son ajustes arquitectonicos, no resultados de razonamiento medidos.
-
-No se documenta la receta de entrenamiento: se desconocen los datasets y sus licencias, el preprocesado, la duracion o el numero de tokens, los hiperparametros del optimizador, el hardware y los criterios de seleccion de checkpoints. Tampoco se indica si hubo RLHF, DPO u otra fase de alineamiento. La model card no afirma ningun resultado de evaluacion ni mejora comparativa.
+No hay información sobre entrenamiento: el autor indica que el repositorio no documenta receta completa ni informe de evaluación reproducible, y que se desconocen los datasets y sus licencias, el preprocesado, la duración o número de tokens de entrenamiento, el optimizador, el hardware y los criterios de selección de checkpoint. No se menciona RLHF, DPO ni ninguna otra fase de alineamiento. El dtype configurado (float32) es configuración, no precisión de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante `AutoModelForCausalLM`, con pipeline `text-generation`.
-- Implementacion de atencion enrutada y atencion de profundidad como mecanismo central del modelo.
-- Mezcla de expertos dropless con 16 expertos y top-k 2, con backend agrupado opcional.
-- Modo de razonamiento fold/unfold configurable (3 pasos, revisita completa, sesgo de posicion relativa).
+- Generación de texto autoregresiva mediante `AutoModelForCausalLM` (con `auto_map` a `modeling_tamelm.TAMELM`).
+- Razonamiento arquitectónico mediante el módulo `FoldUnfoldReasoning` (3 pasos, 2 slots, 4 cabezas), si bien el autor aclara que son ajustes de arquitectura, no resultados de razonamiento medidos.
+- Mezcla de expertos dropless con 16 expertos y top-k 2, con dos bancos de expertos configurables.
+- Atención de profundidad con 8 cabezas, 4 slots y dimensión 256, como mecanismo adicional de procesamiento por capas.
+- Contexto máximo configurado de 8192 tokens (sin evidencia de calidad en contexto largo).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad demostrada; existe el modo fold/unfold a nivel arquitectonico.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Modo thinking explicito: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad demostrada.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion de arquitecturas de atencion: el modelo permite estudiar en la practica como se comporta la atencion enrutada y de profundidad frente a la atencion estandar, cargando el checkpoint y el codigo propio en un entorno controlado.
-- Experimentacion con MoE dropless: sirve para analizar el enrutamiento con 16 expertos y top-k 2, medir el reparto de carga entre expertos y comparar con variantes densas incluidas en la implementacion.
-- Estudio del modo fold/unfold: la configuracion de razonamiento con 3 pasos y revisita completa permite reproducir y analizar este mecanismo en tareas de juguete.
-- Pruebas de integracion de codigo custom en Transformers: el `auto_map` con `TAMEConfig` y `TAMELM` sirve para validar flujos de carga con `trust_remote_code` y fijado de revisiones.
-- Benchmarking de backends: con backends `flex` y `grouped` y alternativas densas, es util para comparar rendimiento de FlexAttention y GEMM agrupado en distintas GPU.
-- Docencia y divulgacion: como ejemplo didactico de arquitectura no estandar con configuracion documentada, adecuado para explicar routed attention, depth attention y MoE.
-- Prototipado de generacion de texto a pequena escala: con 1.430 millones de parametros y contexto de 8192 tokens, puede usarse en experimentos internos de generacion, siempre con verificacion independiente de las salidas.
+- Investigación de arquitecturas MoE con atención enrutada: el repositorio permite inspeccionar y ejecutar una implementación concreta de routed attention, depth attention y MoE dropless con backends `flex` y `grouped`, útil para experimentos comparativos frente a transformers estándar.
+- Estudio de mecanismos de razonamiento por fold/unfold: `FoldUnfoldReasoning` con 3 pasos y 2 slots es un objeto de estudio reproducible para analizar cómo afectan los pasos de razonamiento y el sesgo de posición relativo a la salida generada.
+- Experimentos de atención con FlexAttention y GEMM agrupado en Triton: la implementación incluye alternativas densas y aceleradas, lo que permite medir compatibilidad y rendimiento de estos backends según hardware y versiones instaladas.
+- Prototipado de tokenizadores y pipelines de generación: al incluir tokenizador y `config.json` con vocabulario de 49152, sirve para probar cargas end-to-end con Transformers 5.5.0 en entornos de investigación.
+- Evaluación de seguridad y sesgo en modelos no alineados: al no documentarse RLHF/DPO ni evaluación, el modelo es un caso de prueba para pipelines internos de evaluación de exactitud, sesgo, memorización y seguridad antes de cualquier uso.
+- Docencia y formación en arquitecturas híbridas: con 12 capas, dimensión 768 y 1.431 M de parámetros, el checkpoint es manejable para explicar en detalle routed attention, depth attention y MoE con código legible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma explicitamente que no se declaran puntuaciones de benchmark, mejoras comparativas ni garantias de preparacion para produccion.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que no presenta puntuaciones de benchmarks, mejoras comparativas ni afirmaciones de preparación para producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan aproximadamente 5,7 GB (1.431.506.840 parametros x 4 bytes); el repositorio completo pesa 11,5 GB, por lo que hay que prever espacio adicional para tokenizer, codigo y posibles copias.
-- En float16/bfloat16, la estimacion ronda los 2,9 GB de pesos, aunque no se documenta una conversion oficial a estos formatos.
-- GPU recomendadas: no disponible. Cualquier GPU con al menos 8 GB de VRAM deberia poder alojar los pesos en float32, pero el modelo no ha sido validado para inferencia segun la propia model card.
-- Cabe en GPU de consumo: previsiblemente si en tarjetas con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090), si bien no hay validacion publicada.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` es la via documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el codigo custom hace improbable su soporte directo sin adaptacion.
-- Latencia y throughput: no disponible. La configuracion declara `use_cache: false`, lo que puede penalizar la generacion autoregresiva.
-- Aceleracion opcional: CUDA FlexAttention y Triton grouped-GEMM, con compatibilidad dependiente del runtime, el hardware y los paquetes instalados.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, 1.431.506.840 parámetros en float32 ocupan aproximadamente 5,7 GB solo en pesos; en float16/bfloat16 serían unos 2,9 GB. El tamaño del repositorio es de 11,5 GB, lo que sugiere artefactos adicionales (tokenizador, código, posibles copias de pesos).
+- GPU recomendadas: no disponibles en la documentación. La implementación menciona aceleración opcional con CUDA FlexAttention y Triton grouped-GEMM, cuya compatibilidad depende del runtime, el hardware y los paquetes instalados.
+- Cabe en GPU de consumo: no confirmado; por el recuento de parámetros, un checkpoint en float16 cabría teóricamente en GPUs de 8-12 GB, pero el autor no garantiza ninguna receta de inferencia.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (código personalizado, no arquitectura integrada). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor aclara que no hay garantía de inferencia independiente del hardware y que no se ha validado una receta de carga y generación para esta model card.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no identifica modelos comparables y la informacion proporcionada no incluye alternativas de la misma categoria con datos verificables de parametros, contexto, rendimiento o licencia.
+No disponible. No hay datos de benchmarks ni de rendimiento que permitan comparar TameLM con alternativas de su categoría, y el propio autor indica que los modelos concepto TAMELM varían en tamaño y configuración y deben evaluarse individualmente.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: la model card lo describe como concepto arquitectonico, sin garantias de calidad, razonamiento ni preparacion para produccion.
-- Sin receta de entrenamiento publicada: se desconocen datasets, licencias de datos, numero de tokens, optimizador y hardware.
-- Sin evaluacion reproducible: no hay benchmarks, comparativas ni informe de evaluacion.
-- Riesgo de alucinacion y sesgo: la model card advierte de que las salidas pueden ser incorrectas, sesgadas o inseguras y deben verificarse de forma independiente antes de usarse en decisiones relevantes.
-- Licencia no declarada: no hay licencia a nivel de repositorio; debe confirmarse con el propietario antes de redistribuir o desplegar. Las notas de terceros no constituyen una licencia global del checkpoint.
-- Codigo custom: requiere ejecucion remota (`trust_remote_code`), por lo que conviene revisar `modeling_tamelm.py` y fijar una revision concreta del repositorio.
-- Sin garantia de inferencia: no se ha validado una receta de carga y generacion de extremo a extremo.
-- Contexto configurado frente a contexto probado: el limite de 8192 tokens es un ajuste de configuracion, no una medida de calidad en contexto largo.
-- Idiomas no documentados: no se especifican los idiomas soportados ni su calidad.
-- Cache desactivada: `use_cache: false` puede afectar al rendimiento en generacion larga.
+- Licencia no declarada: no se puede asumir uso comercial ni redistribución; hay que confirmar términos con el propietario del repositorio. `THIRD_PARTY_NOTICES.txt` no constituye una licencia global del checkpoint.
+- Sin receta de entrenamiento ni evaluación reproducible: se desconocen datasets, licencias de datos, número de tokens, hardware y criterios de selección de checkpoint.
+- Riesgo de alucinación y salidas incorrectas, sesgadas o inseguras: el autor recomienda evaluación independiente de exactitud, sesgo, memorización y seguridad antes de usar la salida en aplicaciones.
+- No apto para decisiones consecuenciales sin verificación independiente.
+- Contexto configurado de 8192 tokens sin evidencia de calidad en contexto largo; `use_cache` está desactivado en la configuración, lo que puede afectar al rendimiento en generación.
+- Código personalizado: requiere revisar `modeling_tamelm.py` antes de habilitar ejecución remota y fijar una revisión del repositorio para reproducibilidad.
+- Dependencias no bloqueadas: la versión de Transformers registrada (5.5.0) es metadato de export, no un lockfile probado.
+- Idiomas soportados no especificados; no hay garantía multilingüe.
+- Backends `flex` y `grouped` dependen de CUDA, Triton y versiones de paquetes; pueden no funcionar en todos los entornos.
+- Ausencia de alineamiento documentado (sin RLHF/DPO mencionado).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/reaperdoesntknow/TameLM
-- Ficheros del repositorio: https://huggingface.co/reaperdoesntknow/TameLM/tree/main
-- Configuracion publicada: https://huggingface.co/reaperdoesntknow/TameLM/blob/main/config.json
-- Implementacion del modelo: https://huggingface.co/reaperdoesntknow/TameLM/blob/main/modeling_tamelm.py
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/TameLM
+- Archivos del repositorio: https://huggingface.co/reaperdoesntknow/TameLM/tree/main
+- Configuración publicada: https://huggingface.co/reaperdoesntknow/TameLM/blob/main/config.json
+- Implementación personalizada: https://huggingface.co/reaperdoesntknow/TameLM/blob/main/modeling_tamelm.py

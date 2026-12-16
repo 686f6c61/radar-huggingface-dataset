@@ -2,86 +2,84 @@
 
 ## Resumen
 
-`thesis-review-qwen3-1.7b-v3-webllm` es un modelo publicado en Hugging Face por el usuario `luyijajajja`. Por su identificador, se trata de un ajuste fino (fine-tuning) del modelo base Qwen3 de 1.700 millones de parametros, orientado a la revision de tesis y optimizado para su ejecucion en el navegador mediante WebLLM (la variante del ecosistema MLC-LLM que ejecuta modelos en el cliente con WebGPU). El sufijo "v3" sugiere que es la tercera iteracion de una serie de experimentos del mismo autor.
+`luyijajajja/thesis-review-qwen3-1.7b-v3-webllm` es un ajuste fino mediante LoRA del modelo Qwen3 1.7B, desarrollado por el usuario luyijajajja, orientado a explicar anotaciones de revisión de tesis dentro de una aplicación web denominada "论文审阅工作台" (mesa de trabajo de revisión de tesis). El modelo está pensado para ejecutarse en el navegador del usuario mediante WebLLM y MLC, con pesos cuantizados en formato q4f16_1, lo que permite inferencia local sobre WebGPU sin servidor.
 
-La relevancia de este modelo es fundamentalmente practica: propone llevar una tarea especializada (revision academica de tesis) a un modelo pequeno que puede correr localmente en el navegador del usuario, sin enviar el documento a un servidor. Esto encaja con casos de uso donde la confidencialidad del texto es critica, como borradores de tesis no publicadas o material sujeto a evaluacion.
+El paquete integra la tercera ronda de anotaciones LoRA fusionada en los pesos base y convertida a MLC para su uso directo en la aplicación web. Su función concreta es explicar anotaciones ya existentes: la comprobación de formato, la localización de evidencias y la corrección de notas al pie quedan delegadas a reglas de la propia aplicación, no al modelo. El autor advierte explícitamente de que el entrenamiento de la tercera ronda aún produce errores en unidades de interlineado, posición de paréntesis y alcance de las evidencias.
 
-No obstante, la informacion publicada es extremadamente escasa: la model card se limita a la linea de licencia, no hay datos de entrenamiento, benchmarks, idiomas ni instrucciones de uso. Todo lo que se afirma sobre arquitectura o capacidades del modelo base Qwen3-1.7B procede de la familia Qwen3 y no de documentacion especifica de este ajuste, por lo que debe tratarse como inferencia razonable y no como dato confirmado por el autor.
+Es relevante como ejemplo de ajuste fino pequeño y desplegable en cliente (1.7B parámetros, cuantización de 4 bits, ejecución en WebGPU), aunque su alcance es muy específico y su madurez limitada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B; no confirmado en la model card) |
-| Parametros totales | 1.700 millones (aproximado, segun el identificador del modelo) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (Qwen3-1.7B soporta hasta 32.768 tokens nativos, extensible; no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible (el destino WebLLM implica cuantizaciones q4f16/q4f32 propias de MLC, no documentadas por el autor) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el nombre sugiere artefactos compatibles con WebLLM/MLC, pero no se listan ficheros) |
+| Arquitectura | Transformer (derivada de Qwen3 1.7B) |
+| Parametros totales | 1.7B (heredados del modelo base Qwen/Qwen3-1.7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MLC q4f16_1 (4 bits, pesos float16 en las capas no cuantizadas) |
+| Idiomas soportados | zh (chino); no se declaran otros |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLC (pesos convertidos para WebLLM); el repo pesa 1.0 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura especifica del ajuste. El identificador indica que parte de Qwen3-1.7B, un transformer decoder-only con atencion por grupos (GQA) y soporte de modo "thinking" en la familia Qwen3. El sufijo "webllm" apunta a que el autor ha preparado el modelo para compilarse con MLC-LLM y ejecutarse con WebGPU en el navegador, lo que condiciona el formato de pesos y las cuantizaciones, pero el repositorio no documenta el proceso.
+El modelo parte de Qwen3 1.7B, un transformer denso de 1.700 millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA, descrito por el autor como "tercera ronda de anotaciones" (第三轮批注 LoRA), cuyos adaptadores se fusionaron en los pesos del modelo base. Posteriormente, los pesos fusionados se convirtieron al formato MLC con cuantización q4f16_1 para su ejecución en WebLLM sobre WebGPU.
 
-Tampoco se detallan los datos de entrenamiento: no se indica el numero de tokens, la composicion del dataset de revision de tesis, ni si se emplearon tecnicas de alineacion como SFT, DPO o RLHF. La model card no incluye hiperparametros, ni el procedimiento de conversion a WebLLM. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa.
+No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. La única innovación destacable documentada es el pipeline de despliegue: fusión de LoRA, conversión a MLC y cuantización q4f16_1 para inferencia en navegador, lo que reduce el requisito de infraestructura a un cliente con WebGPU.
 
 ## Capacidades
 
-- Generacion de texto en espanol e ingles (idiomas no confirmados por el autor; se infieren del modelo base).
-- Revision y comentario de textos academicos, presumiblemente orientada a tesis: deteccion de problemas de estructura, coherencia o redaccion.
-- Razonamiento de un solo turno o multi-turno corto, limitado por el tamano del modelo.
-- Ejecucion en el navegador del cliente mediante WebLLM y WebGPU, sin backend servidor.
-- No hay evidencia de soporte de tool calling, function calling ni de comportamiento agentico especifico en este ajuste.
-- No hay evidencia de capacidades multimodales (vision, audio).
-- No se documenta un modo "thinking" activado o desactivado en este ajuste concreto.
+- Generación de texto conversacional en chino, orientada a explicar anotaciones de revisión de tesis.
+- Explicación de anotaciones existentes: el modelo interpreta y describe comentarios de revisión, no los genera desde cero.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al chino según la etiqueta `language: zh`; no se declaran otros idiomas.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Revision preliminar de borradores de tesis en local: el modelo puede ejecutarse en el navegador del estudiante para senalar problemas de redaccion o estructura sin subir el documento a un servicio externo, lo que protege material no publicado.
-- Asistencia a tutores academicos: un tutor podria cargar fragmentos de capitulos y obtener comentarios rapidos sobre claridad y coherencia antes de una reunion, con la ventaja de que el texto no sale del equipo.
-- Herramienta de autoaprendizaje para doctorandos: permite iterar sobre secciones del manuscrito con retroalimentacion inmediata y sin coste por token, gracias a la inferencia local.
-- Prototipado de aplicaciones web educativas: al estar preparado para WebLLM, sirve como base para demos de asistentes academicos que funcionan offline en el navegador.
-- Evaluacion de privacidad en pipelines de revision: util para comparar el comportamiento de un modelo local frente a APIs en la nube en tareas de revision textual sensible.
-- Experimentacion academica sobre modelos pequenos: investigadores pueden estudiar el rendimiento de un modelo de 1.700 millones de parametros en tareas de revision, con la ventaja de que la licencia Apache 2.0 permite modificarlo.
+- Explicación de anotaciones en un editor de tesis: el modelo recibe el texto de una anotación y devuelve una explicación en chino para el autor del documento; es adecuado porque el ajuste LoRA se entrenó específicamente sobre ese tipo de tarea.
+- Asistencia integrada en el navegador: al ejecutarse con WebLLM sobre WebGPU, el modelo puede ofrecer explicaciones sin enviar el manuscrito a un servidor, lo que resulta útil para documentos confidenciales o no publicados.
+- Revisión de manuscritos en entornos sin conectividad o con requisitos de privacidad: la cuantización q4f16_1 y el tamaño de 1.0 GB permiten descargar y cachear el modelo una sola vez en el cliente.
+- Prototipado de flujos de revisión académica: el modelo sirve como componente de explicación dentro de una aplicación mayor que aplica reglas de formato, localización de evidencias y corrección de notas al pie.
+- Evaluación de ajustes LoRA pequeños para tareas de nicho: el paquete documenta un pipeline completo (LoRA fusionado, conversión MLC, cuantización) replicable para otros dominios.
+- Formación y demostraciones de inferencia en cliente: útil para mostrar a desarrolladores cómo desplegar un modelo de 1.7B en navegador con WebGPU sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia, un modelo de 1.700 millones de parametros en cuantizacion de 4 bits ocupa aproximadamente 1 GB de pesos, mas overhead de KV cache.
-- GPU recomendadas: no disponible. Para WebLLM se requiere un navegador con WebGPU (Chrome/Edge recientes) y una GPU compatible; el rendimiento dependera del hardware del cliente.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo, pero no hay requisitos publicados por el autor.
-- Opciones de despliegue: WebLLM (objetivo declarado por el nombre); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 1.0 GB en formato MLC q4f16_1, por lo que el modelo cabe holgadamente en memoria de GPU de consumo.
+- GPU recomendadas: no disponibles en la documentación; el requisito funcional es soporte de WebGPU en el navegador.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con WebGPU y al menos ~2 GB de memoria disponible, aunque no se documenta una lista concreta.
+- Opciones de despliegue: WebLLM (MLC) en navegador con WebGPU; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| thesis-review-qwen3-1.7b-v3-webllm | ~1.700 M | no disponible | Apache 2.0 | Hugging Face, uso en navegador via WebLLM |
-| Qwen3-1.7B (base) | 1.700 M | 32.768 tokens nativos | Apache 2.0 | Hugging Face, ampliamente soportado |
-| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens | Apache 2.0 | Hugging Face, ecosistema maduro |
-| SmolLM2-1.7B-Instruct | 1.700 M | 8.192 tokens | Apache 2.0 | Hugging Face, orientado a dispositivos |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| luyijajajja/thesis-review-qwen3-1.7b-v3-webllm | 1.7B | no disponible | sin benchmarks publicados | apache-2.0 | Hugging Face (0 descargas) |
+| Qwen/Qwen3-1.7B (base) | 1.7B | no disponible en esta ficha | benchmarks públicos del autor del modelo base | apache-2.0 | Hugging Face |
+| Otros ajustes LoRA de Qwen3 1.7B para WebLLM | 1.7B | no disponible | no disponible | variable | Hugging Face |
 
-La comparativa es estructural: no hay datos de rendimiento publicados para el modelo del autor que permitan contrastar calidad frente a estas alternativas.
+La comparativa se limita al modelo base, ya que no se dispone de datos de rendimiento ni de otros ajustes equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta datos de entrenamiento, por lo que se desconoce el sesgo introducido por el dataset de revision de tesis.
-- Riesgo de alucinacion elevado en tareas academicas: un modelo de 1.700 millones de parametros puede inventar referencias, citas o criticas infundadas.
-- No hay informacion sobre idiomas soportados; el rendimiento en espanol no esta verificado.
-- El contexto maximo efectivo de este ajuste no esta confirmado; documentos de tesis completos probablemente excedan la ventana y requieran troceado.
-- El repositorio no incluye artefactos de conversion a WebLLM documentados ni instrucciones de uso, lo que dificulta la reproducibilidad.
-- Cero descargas y cero "likes" en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion hace arriesgado desplegarlo en produccion sin una evaluacion propia.
+- El autor advierte de errores conocidos en la tercera ronda de entrenamiento: unidades de interlineado, posición de paréntesis y alcance de las evidencias.
+- El modelo está diseñado para explicar anotaciones existentes; no debe usarse como generador autónomo de revisiones ni como sustituto de las reglas de la aplicación.
+- El idioma declarado es únicamente chino; el rendimiento en castellano u otros idiomas no está documentado.
+- No se documenta la longitud de contexto soportada, lo que impide planificar su uso con manuscritos largos.
+- Riesgo de alucinación no cuantificado; el autor recomienda contrastar las explicaciones con las reglas de la aplicación y el manuscrito original.
+- Licencia Apache 2.0 heredada del modelo base, lo que permite uso comercial, pero el paquete no incluye garantías ni evaluación independiente.
+- El repositorio presenta 0 descargas y 0 likes, sin evidencia de uso en producción ni validación por terceros.
+- Al ser un ajuste muy específico de dominio, su generalización fuera de la tarea de revisión de tesis es incierta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/luyijajajja/thesis-review-qwen3-1.7b-v3-webllm
-- WebLLM (MLC AI): https://webllm.mlc.ai/
-- Repositorio MLC-LLM: https://github.com/mlc-ai/mlc-llm
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Modelo en Hugging Face: https://huggingface.co/luyijajajja/thesis-review-qwen3-1.7b-v3-webllm
+- Modelo base Qwen3 1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Aplicación web "论文审阅工作台": https://luyi210.github.io/thesis-review/

@@ -2,89 +2,91 @@
 
 ## Resumen
 
-`cgc-autonomous-driving-pure-ppo` es un conjunto de checkpoints de aprendizaje por refuerzo para conducción autónoma urbana, publicado por el usuario CheonggyeRoad. El modelo se entrena sobre el entorno de simulación CGC_STAGE (청계천로, Seúl) usando exclusivamente PPO puro, sin imitación (behaviour cloning) previa, como línea base end-to-end para comparar variantes de arquitectura. No es un modelo de lenguaje: es una política de control (actor-critic) que mapea observaciones del simulador a acciones de conducción.
+`cgc-autonomous-driving-pure-ppo` es un modelo de aprendizaje por refuerzo (reinforcement learning) desarrollado por CheonggyeRoad para conduccion autonoma de autobuses urbanos en un entorno simulado con SUMO. Se trata de una politica entrenada con PPO puro (on-policy, sin reglas externas, sin shield de seguridad y sin datos de demostracion de expertos) unicamente mediante diseno de funcion de recompensa, observaciones y curriculo. El modelo se publica como checkpoint de PyTorch bajo licencia MIT.
 
-El repositorio incluye tres variantes: una MLP de dos capas sobre observaciones planas de 67 dimensiones, una variante con self-attention sobre 9 entidades y acción híbrida (aceleración continua y carril discreto), y una variante con atención sobre 9 entidades y acción multi-discreta (5 niveles de aceleración y 3 niveles de carril). El interés técnico está en el hallazgo negativo documentado: la introducción de entity self-attention eleva la tasa de completado en rollouts hasta el 81 %, pero en evaluación determinista la política colapsa a frenadas conservadoras (0,0–0,3 m/s) por conflicto entre objetivos (crucero, parada de 10 s en parada y evitación de colisiones).
+La arquitectura es un `HybridActorCritic` basado en MLP de 256x256 que emite simultaneamente una distribucion normal continua para aceleracion/desaceleracion longitudinal y una probabilidad discreta para cambio de carril. El entrenamiento se estructuro en cinco etapas de curriculo (parada en zona de 15 m durante 10 s, semaforos, incorporacion lateral, zona escolar a 20 km/h y conduccion con observacion parcial POMDP).
 
-El modelo es relevante como referencia metodológica para investigadores que trabajan en RL puro aplicado a conducción, y como evidencia de las limitaciones estructurales de PPO sin imitación en tareas con recompensas multiobjetivo en conflicto. El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB en el momento de la consulta.
+El modelo es relevante como referencia negativa y de analisis: documenta de forma transparente las limitaciones estructurales de PPO puro en entornos de conduccion urbana complejos (eventos dispersos, conflicto entre recompensas, control de precision en casos limite y olvido catastrofico entre etapas de curriculo). El propio autor indica que este modelo fue superado por un enfoque posterior Teacher-Student con imitacion (`bc_ppo`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política actor-critic PPO; variantes MLP (2 capas) y transformer con self-attention sobre 9 entidades |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la observación es un vector de 67 dimensiones o 9 entidades) |
-| Tipos de cuantización | no disponible (no se publican pesos en formatos cuantizables tipo GGUF) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (checkpoints de RL; el formato concreto no se especifica en la model card) |
+| Arquitectura | HybridActorCritic (MLP 256x256, salida continua normal + salida discreta de cambio de carril) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; politica RL sobre observaciones del entorno) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (checkpoints `.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El entrenamiento es PPO puro end-to-end sobre el simulador CGC_STAGE, sin fase de behaviour cloning. Se publican tres checkpoints. El primero, `stage1_mlp_baseline`, usa una MLP de dos capas sobre un vector de observación plano de 67 dimensiones. El segundo, `stage1_entity_attn_hybrid`, sustituye la entrada por 9 entidades procesadas con self-attention y emplea un espacio de acción híbrido: aceleración continua combinada con selección discreta de carril. El tercero, `stage1_entity_attn_disc`, mantiene la atención sobre 9 entidades pero usa un espacio de acción multi-discreto con 5 niveles de aceleración y 3 niveles de carril.
+El modelo implementa un `HybridActorCritic` con redes MLP de 256x256 que produce dos cabezas de accion: una distribucion normal para el control longitudinal continuo (aceleracion y frenado) y una distribucion categorica para la decision discreta de cambio de carril. El entrenamiento es PPO puro on-policy, sin reglas heuristicas codificadas, sin shield de seguridad y sin demostraciones expertas; toda la senal de aprendizaje proviene de recompensas densas disenadas manualmente sobre el entorno de simulacion SUMO.
 
-No se especifican en la información disponible el número de tokens o pasos de entrenamiento, la composición del dataset (generado por el simulador), ni detalles de recompensa más allá de la mención a tres objetivos en conflicto: crucero, detención de 10 segundos en parada y evitación de colisiones. Tampoco se documentan hiperparámetros de PPO, tamaño de red, función de ventaja ni técnicas auxiliares como reward shaping o curriculum learning.
+El curriculo se divide en cinco etapas: Stage 1 (conduccion basica y parada de 10 s en zona de 15 m), Stage 2 (reconocimiento de semaforos rojo y amarillo y respeto de la linea de parada), Stage 3 (incorporacion lateral en `bs_02`, Cheonggye 1-ga y Gwanggyo), Stage 4 (limite de 20 km/h en zona escolar) y Stage 5 (conduccion con observacion parcial POMDP por limitacion sensorial). No se documenta el numero total de tokens ni de pasos de entrenamiento agregado; los checkpoints citados oscilan entre 200k y 700k pasos por etapa.
 
 ## Capacidades
 
-- Control de conducción autónoma en el simulador SUMO/CGC_STAGE a partir de observaciones del entorno.
-- Tres espacios de acción: aceleración continua, híbrido (continua + carril discreto) y multi-discreto (5 niveles de aceleración, 3 de carril).
-- Procesamiento de observaciones estructuradas: vector plano de 67 dimensiones o conjunto de 9 entidades con self-attention.
-- Aprendizaje por refuerzo online sin datos de demostración (sin BC).
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM.
-- No tiene capacidades multilingües, de visión, audio ni modo de razonamiento explícito.
-- No es un agente conversacional ni un modelo generativo de texto.
+- Control longitudinal continuo (aceleracion y frenado) y decision discreta de cambio de carril en simulacion SUMO.
+- Conduccion basica con mantenimiento de carril y regulacion de velocidad.
+- Deteccion de semaforo rojo y amarillo y respeto de linea de parada (con violaciones frecuentes en zona de dilema).
+- Parada en zona de autobus de 15 m durante 10 s (aprendida solo en etapas avanzadas tras rediseno de recompensa).
+- Incorporacion lateral y cambio de carril en entornos con trafico lateral.
+- Respeto de limite de velocidad en zona escolar (20 km/h), con convergencia imprecisa.
+- Operacion con observacion parcial (POMDP) en Stage 5.
+- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues ni vision/audio; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Línea base de investigación en RL puro: sirve para comparar el efecto de añadir imitación (BC) antes de PPO, ya que el autor publica el pipeline BC + PPO en un repositorio separado.
-- Estudio de ablación de arquitectura: los tres checkpoints permiten aislar el efecto de la self-attention sobre entidades y del tipo de espacio de acción en la tasa de completado.
-- Análisis de colapso de políticas multiobjetivo: útil para investigar por qué una política con buen rendimiento en rollout converge a frenadas conservadoras en evaluación determinista.
-- Reproducción de entornos de simulación urbana: el modelo está acoplado a CGC_STAGE, por lo que sirve como referencia para quien replique ese entorno en SUMO.
-- Docencia en aprendizaje por refuerzo: ejemplo concreto de PPO aplicado a un problema de control con recompensas en conflicto y espacio de acciones mixto.
-- Punto de partida para reward shaping: las limitaciones documentadas orientan el diseño de funciones de recompensa que descompongan o ponderen los objetivos de crucero, parada y seguridad.
+- Investigacion en aprendizaje por refuerzo para conduccion autonoma: servir como linea base reproducible de PPO puro sobre SUMO para comparar frente a enfoques con shield, reglas o imitacion, dado que el autor documenta explicitamente sus fallos y metricas por etapa.
+- Analisis de diseno de funciones de recompensa: el modelo y su model card permiten estudiar empíricamente el trade-off entre recompensa de eficiencia (velocidad, tiempo de completado) y recompensa de seguridad (parada, semaforo, zona escolar), util para calibrar pesos en nuevos experimentos.
+- Estudio de olvido catastrofico en curriculos RL: los checkpoints por etapa (Stage 1 a Stage 5) permiten medir degradacion de habilidades previas al avanzar de fase y disenar estrategias de replay o regularizacion.
+- Evaluacion de exploracion en eventos dispersos: util como caso de estudio de por que PPO on-policy falla cuando la fraccion de timesteps relevantes (parada en zona, zona de dilema) es inferior al 1 %, y como motivacion para metodos con demostraciones o recompensas conformadas.
+- Simulacion de politicas de autobus urbano en SUMO para pruebas de estres: permite ejecutar rollouts con trafico lateral, semaforos y zonas escolares para identificar modos de fallo (colisiones laterales, violaciones de linea de parada) antes de pasar a un modelo Teacher-Student.
+- Docencia y formacion en RL aplicado: ejemplo completo y abierto (MIT) de pipeline PPO con curriculo, espacio de acciones hibrido y evaluacion por etapas, adecuado para cursos de aprendizaje por refuerzo.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta la tasa de completado en rollouts para la variante con entity self-attention: hasta un 81 %. No se publican resultados de MMLU, HumanEval, GSM8K ni métricas de conducción estándar (tiempo hasta colisión, distancia recorrida, cumplimiento de paradas) en la información disponible.
+Resultados cualitativos y tasas de fallo reportados por el autor por etapa (no se publican benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo):
 
-| Métrica | MLP baseline | Entity attention híbrida | Entity attention discreta |
-|---|---|---|---|
-| Tasa de completado (rollout) | no disponible | hasta 81 % | no disponible |
-| Rendimiento en evaluación determinista | no disponible | frenada conservadora 0,0–0,3 m/s | no disponible |
+| Etapa | Checkpoint ejemplo | Resultado observado |
+|---|---|---|
+| Stage 1 | `cgc_stage1_300k`, `cgc_stage1_real_300k` | Tasa de completado 0 % y colisiones 40-95 % antes del rediseno de recompensa; tras rediseno se aprende conduccion basica y parada |
+| Stage 2 | `cgc_stage2_200k`, `cgc_stage2_brake_200k`, `cgc_stage2_overnight_500k` | Violaciones frecuentes de semaforo rojo en zona de dilema; muestras de frenado representan menos del 1 % de los pasos |
+| Stage 3-4 | `cgc_v1_300k_s0`, `cgc_v1_resume_700k` | Colisiones con trafico lateral al esperar cambio de carril en `bs_02` y timeouts; frenado brusco impreciso antes de zona escolar |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks numericos adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y no se especifican parámetros de red, aunque por la arquitectura descrita (MLP de 2 capas y atención sobre 9 entidades) el modelo es de tamaño muy reducido y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no especificadas; para inferencia de una política de este tamaño bastaría una GPU de gama baja o incluso CPU.
-- Cabe en GPU consumer: previsiblemente sí, dado el reducido tamaño, aunque no se aportan cifras concretas.
-- Opciones de despliegue: no se indican; al ser checkpoints de RL ligados a CGC_STAGE, el despliegue requiere el entorno de simulación (SUMO) y el código de inferencia del autor, no publicado en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja, del orden de decenas de MB, dado que la politica es un MLP 256x256; no se dispone de medicion exacta.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente para entrenamiento e inferencia; para entrenamiento PPO con multiples entornos SUMO en paralelo se recomienda RTX 4090, A100 o H100.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 4 GB de VRAM, e incluso en CPU para inferencia.
+- Opciones de despliegue: carga directa de checkpoints `.pt` con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo). El entorno de simulacion requiere SUMO.
+- Latencia y throughput estimados: no disponibles; dependen principalmente del coste de la simulacion SUMO, no de la red neuronal.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. La model card menciona un repositorio separado con el pipeline BC + PPO del mismo autor, que sería la comparación natural (RL puro frente a imitación + RL), pero no se aportan sus especificaciones.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `cgc-autonomous-driving-pure-ppo` | PPO puro on-policy, MLP 256x256 | no disponible | no aplica | Limitado: colisiones 40-95 % en Stage 1 inicial, violaciones de semaforo y timeouts en etapas avanzadas | MIT | Hugging Face |
+| `cgc-autonomous-driving-bc-ppo` (CheonggyeRoad) | Teacher-Student con BC/DAgger y KL-PPO | no disponible | no aplica | No disponible en esta ficha; el autor lo presenta como superador del modelo pure-ppo | no disponible | Hugging Face |
+| Politicas RL con shield o reglas heuristicas para SUMO | Hibrido RL + reglas | no disponible | no aplica | No disponible | variable | no disponible |
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| cgc-autonomous-driving-pure-ppo | no disponible | no aplica | 81 % completado en rollout (variante atención) | no disponible | Hugging Face |
-| Pipeline BC + PPO (mismo autor) | no disponible | no aplica | no disponible | no disponible | repositorio separado, no enlazado |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos numericos de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Colapso a política conservadora: en evaluación determinista la variante con atención converge a frenadas de 0,0–0,3 m/s por conflicto entre objetivos (crucero, parada de 10 s y evitación de colisiones), lo que la hace inutilizable como controlador real sin cambios en recompensa o entrenamiento.
-- Acoplamiento al entorno: los checkpoints están entrenados para CGC_STAGE y no son transferibles a otros simuladores o al mundo real sin reentrenamiento.
-- Sin licencia declarada: no se especifica licencia, por lo que el uso comercial queda sin autorización explícita y requiere contactar con el autor.
-- Sin datos de evaluación estandarizados: no se publican métricas de seguridad, distancia recorrida ni cumplimiento de paradas, lo que impide comparar rigurosamente con otras políticas.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin evidencia de validación externa ni mantenimiento.
-- Sin información sobre sesgos: al no operar sobre datos humanos ni lenguaje, no aplican sesgos de ese tipo, pero no se documenta el comportamiento en escenarios de borde (peatones, intersecciones no señalizadas).
-- Ausencia de detalles de entrenamiento: sin número de pasos, hiperparámetros ni semillas, la reproducibilidad es limitada.
+- Sesgos conocidos: no documentados; el modelo opera en simulacion SUMO, por lo que su comportamiento no se ha validado en entornos reales ni con distribuciones de trafico distintas a las del entrenamiento.
+- Riesgo de alucinacion: no aplica en sentido estricto (no es un modelo generativo de lenguaje), pero si existe riesgo de politicas erroneas por sobreajuste al curriculo y a la funcion de recompensa.
+- Limitaciones de contexto o idioma: no aplica idioma; el modelo depende de la representacion de observaciones definida en el entorno y no generaliza fuera de ella.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo no esta validado para uso en vehiculos reales.
+- Caveats para produccion: el autor documenta explicitamente cuatro limitaciones estructurales: exploracion insuficiente en eventos dispersos, conflicto entre recompensas de eficiencia y seguridad, control impreciso en casos limite (cambios de carril con trafico lateral, linea de parada a 2,5 m) y olvido catastrofico entre etapas de curriculo con alta varianza entre semillas. No se recomienda su uso directo en produccion; el propio autor indica que la linea correcta es el enfoque Teacher-Student (`bc_ppo`).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano reportado es 0.0 GB, lo que sugiere que los checkpoints pueden no estar subidos o son de muy pequeno tamano; conviene verificar la disponibilidad real de los pesos antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CheonggyeRoad/cgc-autonomous-driving-pure-ppo
+- Modelo posterior (Teacher-Student / Imitation Learning): https://huggingface.co/CheonggyeRoad/cgc-autonomous-driving-bc-ppo/blob/main/step250k.pt

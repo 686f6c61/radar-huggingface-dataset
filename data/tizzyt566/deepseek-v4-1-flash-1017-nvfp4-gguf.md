@@ -2,88 +2,87 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017 NVFP4 GGUF es una conversión al formato GGUF del checkpoint cuantizado en NVFP4 publicado por NVIDIA (`nvidia/DeepSeek-V4.1-Flash-1017-NVFP4`), que a su vez deriva del modelo original `deepseek-ai/DeepSeek-V4.1-Flash-1017`. La conversión la firma el usuario TizzyT566 y está pensada para su uso con llama.cpp. El modelo base es un transformer multimodal de tipo image-text-to-text con 551.880.886.384 parámetros totales (unos 552 mil millones), lo que lo sitúa en la gama de modelos frontera de gran escala.
+DeepSeek-V4.1-Flash-1017-NVFP4-GGUF es una conversión a formato GGUF del checkpoint `nvidia/DeepSeek-V4.1-Flash-1017-NVFP4`, una variante cuantizada en NVFP4 del modelo DeepSeek-V4.1-Flash-1017. La conversión la publica el usuario TizzyT566 y está pensada para su uso con llama.cpp, manteniendo los expertos enrutados en NVFP4 nativo y las tablas Engram en MXFP4 nativo sin recuantización ni calibración.
 
-El interés de esta publicación no está en el modelo en sí, sino en el empaquetado: mantiene los expertos enrutados en NVFP4 nativo y las tablas Engram/n-gram en MXFP4 nativo, ambos como repack bit-exacto sin recalibración ni re-cuantización, y de-cuantiza los pesos densos de FP8-E4M3 a BF16. Esto permite ejecutar un modelo de 552 mil millones de parámetros en llama.cpp conservando la fidelidad numérica del checkpoint original de NVIDIA.
+El modelo combina una arquitectura de mezcla de expertos (MoE) con una tabla Engram de n-gramas por capa y un codificador de visión, lo que le permite procesar entradas de imagen y texto. El repositorio pesa 428,0 GB y los metadatos del Hub indican 551.880.886.384 parámetros totales, lo que lo sitúa en la categoría de modelos de escala muy grande con contexto y capacidades multimodales.
 
-La relevancia es práctica: ofrece una ruta de despliegue en ecosistema GGUF (llama.cpp, y por extensión herramientas compatibles) para un modelo que de otro modo requeriría stacks propietarios de NVIDIA. El repo ocupa 428 GB y se distribuye en tres ficheros (texto, Engram y proyector de visión). La licencia es MIT, heredada del checkpoint fuente.
+Su relevancia radica en que permite ejecutar un modelo de esta escala en llama.cpp con fidelidad bit-exacta respecto al checkpoint original, algo poco habitual en conversiones GGUF de modelos cuantizados en FP4. La licencia MIT heredada del checkpoint base facilita su uso comercial, aunque el despliegue exige hardware de gama muy alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con expertos enrutados (MoE) y tablas Engram/n-gram; detalles finos no disponibles |
-| Parametros totales | 551.880.886.384 (unos 552 mil millones) |
+| Arquitectura | MoE con expertos enrutados (40 capas × 384 expertos), tabla Engram de n-gramas por capa y codificador de visión |
+| Parametros totales | 551.880.886.384 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, E2M1 + escalas de bloque E4M3), MXFP4 (tablas Engram, E2M1 + escalas E8M0), BF16 (pesos densos de atencion/FFN/expertos compartidos), F32/BF16 (normas, routers, puerta Engram) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, repack bit-exact), MXFP4 (tabla Engram), BF16 (pesos densos), F16 (proyector de visión) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (heredada del checkpoint fuente) |
-| Formato de pesos | GGUF (tres ficheros: texto, Engram y mmproj de vision) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (texto 300,5 GiB, Engram 97,3 GiB, mmproj 0,9 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta conversión no describe la arquitectura interna del modelo base más allá de lo deducible del empaquetado: se trata de un transformer con expertos enrutados distribuidos en 40 capas con 384 expertos por capa, además de expertos compartidos, atención y FFN densos, y un componente Engram consistente en tablas de n-gram por capa. Incorpora además un codificador de visión y proyector (identificador `deepseek41v`) para entrada de imagen. Los detalles de dimensiones ocultas, número de cabezas, ratio de activación de expertos y contexto máximo no están disponibles en la información proporcionada.
+El modelo sigue una arquitectura de mezcla de expertos con 40 capas y 384 expertos enrutados por capa, complementada con una tabla Engram de n-gramas por capa almacenada en MXFP4 y un codificador de visión con proyector (`deepseek41v`) para entradas image-text-to-text. Los pesos densos de atención, FFN y expertos compartidos provienen de FP8-E4M3 con escalas de bloque E8M0 de 32×32 y se convierten a BF16 de forma exacta, ya que GGUF no dispone de un tipo FP8 con escalas de bloque.
 
-En cuanto al entrenamiento, esta ficha corresponde a una conversión de pesos, no a un modelo entrenado por el autor: no hay información sobre número de tokens, composición del dataset, RLHF/DPO ni innovaciones de entrenamiento. La innovación técnica documentada es la del propio repack: los códigos FP4 y los bytes de escala originales (E8M0/E4M3) se preservan exactamente, reordenando solo las posiciones de bit para ajustarse al layout de bloque de GGML, con verificación bit-exacta contra el checkpoint fuente. La conversión se realizó con el commit `bbad387cf9a58ed19722e3a14ea7bdf35331f067` de llama.cpp (2026-12-12).
+La conversión se realizó con el commit `bbad387cf9a58ed19722e3a14ea7bdf35331f067` de llama.cpp (2026-12-12) y se verificó bit-exacta frente al checkpoint original: cada código FP4 y cada byte de escala E8M0/E4M3 se preserva, reorganizando únicamente las posiciones de bits para adaptarse al layout de bloques de GGML. No se aplica recuantización, calibración ni matriz de importancia. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, a partir de un modelo de 552 mil millones de parámetros.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), con codificador de visión incluido en el fichero mmproj.
-- Soporte de tablas Engram/n-gram por capa, un mecanismo de memoria asociativa a nivel de modelo.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Capacidades de audio: no disponibles.
+- Generación de texto y razonamiento en un modelo de escala muy grande (551.880 millones de parámetros totales).
+- Procesamiento multimodal image-text-to-text mediante el codificador de visión y el proyector incluidos en el archivo mmproj.
+- Mezcla de expertos con 40 capas × 384 expertos enrutados, orientada a eficiencia computacional por token activo.
+- Tabla Engram de n-gramas por capa, que aporta memoria de patrones locales independiente de los pesos densos.
+- Ejecución en llama.cpp con fidelidad bit-exacta respecto al checkpoint NVFP4 original.
+- Soporte de tool calling, agentes y modo de razonamiento: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un modelo frontera en llama.cpp: cargando conjuntamente el GGUF de texto y el de Engram, un equipo con suficiente memoria puede servir un modelo de 552 mil millones de parámetros sin depender del stack propietario de NVIDIA, gracias a que los expertos se mantienen en NVFP4 nativo.
-- Análisis de documentos con imágenes: el fichero mmproj permite pasar capturas, diagramas o páginas escaneadas junto con texto para tareas de extracción y resumen multimodal.
-- Investigación sobre cuantización FP4: el repo sirve como referencia reproducible de repack bit-exacto NVFP4/MXFP4 a GGUF, útil para validar implementaciones de tipos de bloque en GGML.
-- Evaluación comparativa de fidelidad numérica: al conservar los bytes de escala originales, permite medir en llama.cpp si el comportamiento del modelo coincide con el del checkpoint NVFP4 de NVIDIA en tareas de referencia.
-- Procesamiento por lotes offline de gran volumen: con llama.cpp en servidor y suficiente VRAM/RAM, se pueden encolar tareas de generación y clasificación sin coste por token de API.
-- Prototipado de asistentes con contexto multimodal: integrable en aplicaciones que necesiten alternar turnos de texto e imagen, siempre que el hardware soporte el tamaño del modelo.
-- Verificación de licencia para uso comercial: al ser MIT, encaja en productos propietarios sin las restricciones habituales de otros modelos frontera, sujeto a revisar los términos del modelo base de DeepSeek.
+- Inferencia multimodal en local con llama.cpp: el modelo acepta imagen y texto gracias al archivo mmproj de 0,9 GiB, lo que permite desplegar un modelo de visión y lenguaje de gran escala en infraestructura propia sin depender de APIs externas.
+- Investigación sobre cuantización FP4: al preservar bit-exactamente los códigos NVFP4 y las escalas E8M0/E4M3, el GGUF sirve como referencia para estudiar el impacto de la cuantización FP4 en modelos MoE de gran escala frente al checkpoint original.
+- Evaluación de arquitecturas Engram: la tabla de n-gramas separada en un GGUF propio (97,3 GiB) permite analizar el comportamiento de la memoria de n-gramas por capa de forma aislada, cargándola o descargándola con `--ple`.
+- Despliegue en clústeres con GPU Blackwell: NVFP4 es un formato nativo de las GPU NVIDIA de última generación, por lo que el modelo encaja en entornos con H100/B200 o superiores donde el rendimiento FP4 es crítico.
+- Procesamiento de documentos con imagen y texto: tareas de extracción de información de documentos escaneados, informes con gráficos o capturas de pantalla, aprovechando la pipeline image-text-to-text.
+- Benchmarking de llama.cpp a gran escala: con 428 GB de pesos, el repositorio es un caso de prueba exigente para validar el soporte de MXFP4, NVFP4 y mmproj en versiones recientes de llama.cpp.
+- Fine-tuning o destilación sobre el checkpoint base: la licencia MIT y la disponibilidad del checkpoint NVIDIA original permiten partir de él para adaptaciones posteriores, aunque el coste de hardware es muy elevado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repo completo ocupa 428 GB; los ficheros suman aproximadamente 300,5 GiB (texto) + 97,3 GiB (Engram) + 0,9 GiB (mmproj), es decir, unos 398,7 GiB en disco.
-- Para inferencia hay que cargar simultáneamente el GGUF de texto y el de Engram: se necesita del orden de 400 GB de memoria combinada (VRAM más RAM) en el mejor de los casos, sin margen para caché KV.
-- No cabe en ninguna GPU de consumo actual (RTX 4090 con 24 GB, ni siquiera varias en paralelo sin offload masivo a RAM). Requiere configuraciones de varios aceleradores de datacenter (A100 80 GB, H100 80 GB) o un servidor con gran cantidad de RAM y offload parcial.
-- El offload a CPU es posible en llama.cpp, pero con un modelo de este tamaño la latencia será muy alta y el throughput bajo; no se dispone de cifras medidas.
-- Despliegue: llama.cpp (llama-cli, llama-server) con los flags `-m`, `--ple` y `--mmproj`. Otros runners GGUF (Ollama, vLLM, TGI) no están documentados para este modelo en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: los pesos suman aproximadamente 398,7 GiB (300,5 GiB de texto + 97,3 GiB de Engram + 0,9 GiB de mmproj), por lo que se necesita un sistema con al menos ~400 GiB de memoria de GPU o una combinación de GPU y memoria del sistema con offloading.
+- GPU recomendadas: NVIDIA Blackwell (B200/B100) por el soporte nativo de NVFP4; H100/H200 de 80 GB en configuraciones multi-GPU (al menos 5-6 unidades para los pesos completos); A100 de 80 GB solo con offloading parcial a CPU.
+- GPU de consumo: no cabe en ninguna GPU de consumo (RTX 4090 de 24 GB, RTX 5090 de 32 GB) ni siquiera con cuantizaciones adicionales, dado el tamaño del checkpoint.
+- Opciones de despliegue: llama.cpp (único backend confirmado en la model card, con soporte de `--ple` para la tabla Engram y `--mmproj` para visión). vLLM, Ollama y TGI no están confirmados para este formato NVFP4/MXFP4.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros totales | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017 NVFP4 GGUF (este) | 552 mil millones | no disponible | GGUF (NVFP4/MXFP4/BF16) | MIT | Conversion comunitaria para llama.cpp |
-| nvidia/DeepSeek-V4.1-Flash-1017-NVFP4 | 552 mil millones | no disponible | Checkpoint NVFP4 nativo | MIT (segun modelo base) | Requiere stack NVIDIA |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 | 552 mil millones | no disponible | safetensors (original) | MIT | Modelo base sin cuantizar |
+| DeepSeek-V4.1-Flash-1017-NVFP4-GGUF (este) | 551.880.886.384 | no disponible | GGUF (NVFP4/MXFP4/BF16) | MIT | Hugging Face, 1120 descargas |
+| nvidia/DeepSeek-V4.1-Flash-1017-NVFP4 | no disponible | no disponible | checkpoint NVFP4 original | MIT (heredada) | Hugging Face (modelo base) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo fuente) |
 
-No se dispone de datos de rendimiento comparado con otras alternativas en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos base para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Conversión comunitaria: no está desarrollada ni respaldada por NVIDIA ni por DeepSeek; la model card lo indica explícitamente.
-- Requisito de memoria extremo (unos 400 GB combinados), lo que excluye su uso en hardware de consumo y encarece cualquier despliegue.
-- Sin datos publicados de benchmarks, contexto máximo, idiomas ni parámetros activos: no se puede evaluar su calidad frente a alternativas.
-- Riesgo de alucinación y sesgos: propios del modelo base, no documentados en esta ficha.
-- La licencia MIT se hereda del checkpoint fuente; conviene verificar los términos del modelo original de DeepSeek antes de un uso comercial.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validación por parte de la comunidad.
-- Dependencia de una versión concreta de llama.cpp (commit de 2026-12-12) para los tipos NVFP4/MXFP4; versiones anteriores pueden no cargar los ficheros.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible en la información proporcionada; se recomienda validación en producción dado el tamaño y la naturaleza generativa del modelo.
+- Limitaciones de contexto o idioma: no disponible; la model card no documenta longitud de contexto ni idiomas soportados.
+- Restricciones de licencia: licencia MIT heredada del checkpoint fuente, lo que permite uso comercial, pero la model card remite a los términos del modelo DeepSeek-V4.1-Flash-1017 original, que deben revisarse antes de producción.
+- El repositorio no está desarrollado ni mantenido por NVIDIA; es una conversión de terceros (TizzyT566), por lo que la calidad y el soporte dependen del autor.
+- El tamaño de 428 GB y la necesidad de cargar tres archivos GGUF (texto, Engram y mmproj) hacen que el despliegue sea inviable en hardware de consumo y complejo en infraestructura multi-GPU.
+- La conversión requiere una versión de llama.cpp igual o posterior al commit `bbad387cf9a58ed19722e3a14ea7bdf35331f067` (2026-12-12); versiones anteriores no soportan los tipos NVFP4/MXFP4 nativos.
+- No se aplica recuantización ni calibración, por lo que la calidad depende íntegramente del checkpoint NVFP4 de NVIDIA; cualquier degradación respecto al modelo original en FP8/BF16 no está documentada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/TizzyT566/DeepSeek-V4.1-Flash-1017-NVFP4-GGUF
-- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4
-- Modelo base DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Modelo base NVIDIA: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4
+- Modelo fuente DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
 - llama.cpp: https://github.com/ggml-org/llama.cpp

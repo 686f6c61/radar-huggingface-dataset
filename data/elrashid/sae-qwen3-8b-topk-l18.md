@@ -2,98 +2,94 @@
 
 ## Resumen
 
-El modelo `elrashid/sae-qwen3-8b-topk-l18` es un autoencoder disperso (SAE, *sparse autoencoder*) de tipo TopK entrenado sobre el flujo residual de la capa 18 de Qwen3-8B, un transformer denso de 8 mil millones de parámetros desarrollado por Alibaba Qwen. No se trata de un modelo generativo, sino de una herramienta de interpretabilidad mecanicista: descompone las activaciones internas del modelo base en un diccionario sobredimensionado de 65 536 características dispersas, de las cuales solo 64 se activan simultáneamente por token (k=64).
+`elrashid/sae-qwen3-8b-topk-l18` es un sparse autoencoder (SAE) entrenado sobre la capa 18 del modelo Qwen/Qwen3-8B. Lo publica el usuario elrashid en Hugging Face y esta orientado a interpretabilidad mecanistica y seguridad en IA: descompone las activaciones internas del modelo base en caracteristicas dispersas y monitorizables.
 
-El artefacto está vinculado al trabajo "The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence" (M. Elrashid, BUiD), que estudia cómo se transforman las características internas del modelo cuando se cuantiza para despliegue en el borde. Por tanto, su propósito es servir de instrumento de análisis para investigadores de seguridad e interpretabilidad que quieran rastrear qué features se ven afectadas por la cuantización y cómo se relacionan con comportamientos como el rechazo (*refusal*).
+A diferencia de un modelo generativo, este artefacto no produce texto: es una herramienta de analisis que se usa junto a Qwen3-8B para extraer caracteristicas interpretables de sus representaciones internas. Emplea una arquitectura TopK SAE, una variante que fuerza un numero fijo de caracteristicas activas por token, lo que facilita el control de dispersion y la comparacion entre capas.
 
-Con un repositorio de 2,1 GB y un FVU (*fraction of variance unexplained*) de 0,4224, el SAE ofrece una reconstrucción moderada de las activaciones. Su relevancia actual reside en la creciente demanda de herramientas de auditoría sobre modelos abiertos de tamaño medio, especialmente en el contexto de despliegue en dispositivos con recursos limitados.
+Su relevancia es practica para equipos que hacen interpretabilidad o auditoria de modelos: permite identificar direcciones latentes asociadas a conceptos, detectar comportamientos anomalos y construir clasificadores o monitores sobre activaciones. El repo ocupa 2,1 GB y el acceso esta restringido mediante un acuerdo de uso para investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder TopK sobre flujo residual (capa 18 de Qwen3-8B) |
-| Parametros totales | no disponible (d_in=4096, d_sae=65536, k=64) |
-| Parametros activos | 64 características por token (TopK) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (la model card del repositorio indica apache-2.0 en una vista; los tags indican MIT) |
-| Formato de pesos | PyTorch (repositorio de 2,1 GB, librería pytorch) |
+| Arquitectura | Sparse autoencoder TopK (SAE) sobre la capa 18 de Qwen3-8B |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo base Qwen3-8B) |
+| Tipos de cuantizacion | no disponible; el repo se distribuye en formato PyTorch |
+| Idiomas soportados | no disponibles (heredados del modelo base Qwen3-8B) |
+| Licencia | research-use-access-agreement (acceso restringido, gated) |
+| Formato de pesos | PyTorch (libreria pytorch); tamano del repo 2,1 GB |
+| Modelo base | Qwen/Qwen3-8B (capa 18) |
+| Dataset de entrenamiento | monology/pile-uncopyrighted |
+| DOI | 10.57967/hf/9451 |
 
 ## Arquitectura y entrenamiento
 
-El SAE es un autoencoder de una sola capa con cuello de botella sobredimensionado: proyecta activaciones de dimensión 4096 (d_in, correspondiente al *hidden size* de Qwen3-8B) a un espacio latente de 65 536 dimensiones (d_sae, factor de expansión de 16x) y las reconstruye. La activación latente se restringe mediante TopK con k=64, de modo que solo las 64 features con mayor magnitud se mantienen activas por token, lo que impone una representación dispersa y potencialmente más interpretable que las activaciones densas originales.
+El artefacto es un sparse autoencoder con objetivo TopK: proyecta las activaciones de la capa 18 de Qwen3-8B a un espacio sobredimensionado de caracteristicas y retiene solo las k activaciones mayores por token. Este diseno sustituye la penalizacion L1 clasica por un limite duro de dispersion, lo que da un numero de caracteristicas activas determinista y simplifica el ajuste de hiperparametros.
 
-El entrenamiento emplea la "receta v2", que incorpora *BOS-drop* (eliminación del token de inicio de secuencia) y estandarización por dimensión (*per-dim standardization*). El conjunto de datos es `monology/pile-uncopyrighted`, una versión del Pile sin material sujeto a derechos de autor. El FVU reportado es de 0,4224, lo que indica que el SAE explica aproximadamente el 57,8 % de la varianza de las activaciones de la capa 18. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de técnicas de RLHF o DPO (no aplicables a un SAE).
+El entrenamiento se realizo sobre el dataset `monology/pile-uncopyrighted`, segun las etiquetas del repositorio. No se dispone de informacion sobre el numero de tokens procesados, el tamano del diccionario de caracteristicas, el valor de k, la tasa de aprendizaje ni si hubo fases de ajuste adicionales. Tampoco se documenta si se aplicaron tecnicas de normalizacion, dead-feature resampling o decodificacion especulativa. Toda esta informacion figura como no disponible en la ficha publica.
 
 ## Capacidades
 
-- Extracción de características interpretables del flujo residual de la capa 18 de Qwen3-8B.
-- Análisis de la evolución de features bajo cuantización (objeto central del paper asociado).
-- Identificación de features relacionadas con comportamientos de rechazo (*refusal*) y seguridad.
-- Descomposición dispersa con k=64 features activas por token, lo que facilita la inspección manual.
-- No genera texto ni realiza inferencia lingüística por sí mismo: requiere el modelo base Qwen3-8B para producir activaciones.
-- No soporta tool calling, agentes ni capacidades multimodales (no es un modelo generativo).
-- Soporte multilingüe: no disponible de forma explícita; depende del corpus Pile (predominantemente inglés).
+- Extraccion de caracteristicas dispersas de las activaciones de la capa 18 de Qwen3-8B.
+- Analisis de interpretabilidad mecanistica: identificar direcciones latentes asociadas a conceptos, tokens o comportamientos.
+- Monitorizacion de activaciones para seguridad en IA (deteccion de rasgos anomalos o no deseados).
+- Soporte para experimentos de circuitos y atribucion de caracteristicas sobre el modelo base.
+- Integracion con flujos de PyTorch para analisis offline de activaciones.
+- No es un modelo generativo: no produce texto, codigo ni respuestas.
+- No dispone de tool calling, modo thinking ni capacidades multimodales propias.
 
 ## Casos de uso
 
-- Auditoría de seguridad de Qwen3-8B: inspeccionar qué features se activan ante prompts de rechazo y cómo se distribuyen en la capa 18, permitiendo caracterizar el comportamiento de *refusal* a nivel mecanicista.
-- Estudio de robustez frente a cuantización: comparar las activaciones del SAE entre el modelo en precisión completa y sus versiones cuantizadas (INT8, INT4) para identificar features que se degradan o desaparecen.
-- Investigación en interpretabilidad mecanicista: utilizar las 65 536 features como diccionario para técnicas de *feature steering* o *activation patching* sobre Qwen3-8B.
-- Análisis de sesgos y conceptos: buscar features correlacionadas con atributos demográficos o tópicos sensibles en el corpus Pile y medir su prevalencia.
-- Desarrollo de métodos de monitorización: emplear el SAE como sonda ligera para detectar activaciones anómalas en producción sin necesidad de acceder a las activaciones densas completas.
-- Reproducibilidad académica: servir como artefacto de referencia para el paper "The Refusal Slope", permitiendo a otros grupos replicar el análisis de destino de features en modelos cuantizados.
-- Educación y divulgación: ilustrar cómo funcionan los SAE TopK sobre un modelo abierto de 8B con licencia permisiva.
+- Auditoria de seguridad de Qwen3-8B: cargar el SAE y analizar las activaciones de la capa 18 ante prompts sensibles para detectar caracteristicas asociadas a contenido no deseado y construir monitores de activacion.
+- Investigacion en interpretabilidad mecanistica: estudiar que caracteristicas se activan en la capa 18 durante tareas concretas (razonamiento, codigo, matematicas) y relacionarlas con el comportamiento observado del modelo base.
+- Deteccion de sesgos: identificar direcciones latentes correlacionadas con atributos demograficos o topicos controvertidos y cuantificar su frecuencia de activacion sobre un corpus de evaluacion.
+- Construccion de clasificadores ligeros sobre activaciones: usar las caracteristicas dispersas como entrada para clasificadores de bajo coste que etiqueten respuestas o prompts sin reentrenar el modelo base.
+- Analisis de robustez y jailbreaks: comparar patrones de activacion entre prompts normales y prompts adversariales para localizar caracteristicas que cambian de forma sistematica.
+- Docencia y formacion tecnica: ilustrar conceptos de sparse autoencoders, dispersion TopK y analisis de representaciones internas con un artefacto real sobre un modelo de 8B.
+- Reproducibilidad de experimentos: el DOI y el dataset declarado permiten referenciar el artefacto en publicaciones y comparar resultados con otros SAE entrenados sobre Qwen3-8B.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| FVU (fraction of variance unexplained) | 0,4224 |
-| d_in | 4096 |
-| d_sae | 65536 |
-| k (TopK) | 64 |
-| Capa analizada | 18 |
-| Dataset de entrenamiento | monology/pile-uncopyrighted |
-
-No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K, etc.) en la información disponible, dado que el artefacto no es un modelo generativo evaluable con dichos benchmarks.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El SAE en sí requiere poca VRAM: con pesos en fp32, 4096 × 65536 × 4 bytes ≈ 1,07 GB por matriz; el repositorio completo ocupa 2,1 GB.
-- GPU recomendadas para entrenamiento o inferencia a gran escala: A100 40/80 GB, H100, o RTX 4090 (24 GB) para lotes pequeños.
-- Cabe en GPUs de consumo: RTX 3090, RTX 4090, RTX 4080 e incluso GPUs con 8-12 GB para inferencia por lotes reducidos.
-- El modelo base Qwen3-8B sí requiere hardware sustancial: ~16 GB en fp16, ~8-10 GB en cuantización INT8/INT4.
-- Opciones de despliegue: PyTorch nativo (librería declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para el SAE.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 2,1 GB en disco, por lo que la inferencia del SAE requiere cargar esos pesos mas las activaciones de la capa 18 del modelo base.
+- El modelo base Qwen3-8B necesita aproximadamente 16 GB en FP16/BF16, unos 8-10 GB en cuantizacion de 8 bits y unos 5-6 GB en cuantizacion de 4 bits, ademas del espacio para el SAE.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para ejecutar el modelo base en BF16 junto al SAE.
+- En GPU de consumo: cabe en RTX 4090 (24 GB) con el modelo base en BF16; en GPUs de 12-16 GB es necesario cuantizar Qwen3-8B.
+- Opciones de despliegue: al ser un artefacto PyTorch para analisis de activaciones, no aplica vLLM, llama.cpp ni Ollama para el SAE; el modelo base puede servirse con vLLM o TGI y el SAE ejecutarse en un script PyTorch separado que consuma activaciones.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | d_sae | k | Capa | Licencia | Disponibilidad |
+| Modelo | Tipo | Capa / base | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| elrashid/sae-qwen3-8b-topk-l18 | Qwen3-8B | 65536 | 64 | 18 | MIT | Gated en HF |
-| SAE de Anthropic (Gemma-2-9B) | Gemma-2-9B | no disponible | variable | múltiple | no disponible | Público |
-| SAE de EleutherAI (Pythia) | Pythia | variable | variable | múltiple | MIT/Apache | Público |
+| elrashid/sae-qwen3-8b-topk-l18 | SAE TopK | Capa 18 de Qwen3-8B | no disponible | no disponible | research-use-access-agreement | Gated en Hugging Face |
+| SAE genericos sobre Llama/Qwen (comunidad) | SAE (L1 o TopK) | Variables | no disponible | no disponible | variable | Publicos en Hugging Face |
+| Gemma Scope (Google DeepMind) | SAE y transcoders | Multiples capas de Gemma 2 | no disponible | no disponible | Gemma Terms of Use | Publico |
+| Qwen3-8B (modelo base) | LLM denso | no aplica | 8B | 32K+ (segun configuracion) | Apache 2.0 (segun model card) | Publico |
 
-No se dispone de datos comparativos de rendimiento (FVU, downstream) entre estos SAE en la información proporcionada. La comparativa se limita a características estructurales.
+La comparativa es aproximada: no se dispone de datos publicados de parametros del diccionario ni de metricas de reconstruccion para este SAE concreto. Gemma Scope es la referencia publica mas cercana en SAE de alta calidad, aunque sobre otra familia de modelos.
 
 ## Limitaciones y advertencias
 
-- El acceso al repositorio está restringido (*gated*): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad inmediata.
-- El FVU de 0,4224 implica que una fracción significativa de la varianza no se explica; las features pueden no capturar todos los conceptos relevantes.
-- El SAE está entrenado únicamente sobre la capa 18; no ofrece cobertura de otras capas ni de la totalidad de la red.
-- El corpus de entrenamiento (Pile-uncopyrighted) está mayoritariamente en inglés, lo que puede sesgar las features hacia conceptos anglófonos.
-- No es un modelo generativo: no puede usarse para tareas de NLP directamente.
-- Riesgo de interpretaciones erróneas: la correspondencia entre features y conceptos humanos es aproximada y requiere validación empírica.
-- La licencia aparece de forma ambigua en las fuentes (MIT en tags, apache-2.0 en una vista de la model card); conviene verificar antes de uso comercial.
-- No se documentan limitaciones específicas de sesgo más allá de las derivadas del corpus Pile.
+- Acceso restringido: requiere aceptar un acuerdo de uso para investigacion en Hugging Face; no es de descarga libre.
+- Licencia `research-use-access-agreement`: el uso comercial no esta permitido sin autorizacion expresa; revisar los terminos antes de cualquier despliegue productivo.
+- No es un modelo generativo: no debe usarse como sustituto de Qwen3-8B para tareas de texto.
+- Dependencia estricta de la capa 18 y del checkpoint exacto de Qwen3-8B: cambios en el modelo base invalidan el SAE.
+- No se documentan el tamano del diccionario, el valor de k ni metricas de reconstruccion (L0, varianza explicada), lo que dificulta evaluar su calidad frente a alternativas.
+- Riesgo de caracteristicas muertas o poco interpretables, comun en SAE; no se indica si se aplicaron tecnicas de mitigacion.
+- Entrenado sobre `monology/pile-uncopyrighted`: puede heredar sesgos y limitaciones de ese corpus.
+- No se proporcionan idiomas soportados ni evaluaciones multilingues.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas de interpretabilidad.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/elrashid/sae-qwen3-8b-topk-l18
-- Árbol de ficheros: https://huggingface.co/elrashid/sae-qwen3-8b-topk-l18/tree/main
+- DOI: https://doi.org/10.57967/hf/9451
 - Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset Pile-uncopyrighted: https://huggingface.co/datasets/monology/pile-uncopyrighted
-- DOI del artefacto: 10.57967/hf/9451
+- Dataset Pile uncopyrighted: https://huggingface.co/datasets/monology/pile-uncopyrighted

@@ -2,102 +2,102 @@
 
 ## Resumen
 
-OpenVINO/Qwen3-30B-A3B-nf4-ov es una conversion del modelo Qwen3-30B-A3B de Alibaba Qwen al formato OpenVINO IR (Intermediate Representation), con los pesos comprimidos a 4 bits en formato NF4 mediante NNCF. No se trata de un modelo nuevo, sino de un artefacto de despliegue optimizado para ejecutar el modelo original en hardware Intel, incluyendo NPU, a traves de OpenVINO GenAI. El modelo base es un transformer de mezcla de expertos (MoE) con 30.500 millones de parametros totales y 3.300 millones de parametros activos por token.
+OpenVINO/Qwen3-30B-A3B-nf4-ov es la conversion a formato OpenVINO IR del modelo Qwen3-30B-A3B de Qwen, con los pesos comprimidos en NF4 mediante NNCF (Neural Network Compression Framework). Se trata de un modelo de mezcla de expertos (MoE) con 30.500 millones de parametros totales y 3.300 millones de parametros activos por token, lo que permite una inferencia mucho mas ligera que un modelo denso de tamano equivalente.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 30B con activacion de 3,3B en hardware de consumo o en aceleradores Intel, reduciendo el peso en disco a 15,6 GB gracias a la cuantizacion NF4 canal a canal con AWQ y estimacion de escala. Es una opcion practica para despliegues en CPU y NPU Intel donde no se dispone de GPU de gran VRAM, aunque la compatibilidad NF4 depende del modelo concreto de NPU.
+El checkpoint original es la version base de Qwen3-30B-A3B (no la variante Base ni la Instruct-2507), que incluye modos de pensamiento y no pensamiento. Esta conversion esta optimizada especificamente para inferencia en NPU de Intel Core Ultra Series 3 con compresion de pesos NF4 canal a canal (group size -1), y requiere OpenVINO 2026.5.1 como version minima.
 
-El checkpoint corresponde al Qwen3 original, con modos de razonamiento (thinking) y no-thinking, no a las variantes Base ni Instruct-2507. La licencia es Apache 2.0, lo que facilita su uso comercial, y el repositorio fue creado y actualizado en octubre de 2026.
+Su relevancia radica en que permite ejecutar un modelo MoE de 30B en hardware de PC con NPU integrada, algo impracticable con el checkpoint original en FP16/BF16. El repo ocupa 31,4 GB, coherente con pesos de 4 bits mas buffers y metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), familia Qwen3 (qwen3_moe) |
-| Parametros totales | 30.500 millones (30,5B) |
-| Parametros activos | 3.300 millones (3,3B) por token |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen3-30B-A3B la define; esta exportacion no la declara) |
-| Tipos de cuantizacion | NF4 (NormalFloat de 4 bits), canal a canal (group_size -1), ratio 1.0, AWQ y scale_estimation activados, dataset wikitext2 |
+| Arquitectura | Transformer MoE (qwen3_moe) |
+| Parametros totales | 30.500 millones (30.5B) |
+| Parametros activos | 3.300 millones (3.3B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo fuente y de la configuracion del pipeline NPU) |
+| Tipos de cuantizacion | NF4 (NormalFloat 4-bit), simetrica, group size -1 (canal a canal), ratio 1.0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (comprimido a NF4 mediante NNCF); no safetensors ni GGUF |
+| Formato de pesos | OpenVINO IR (comprimido con NNCF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-30B-A3B es un transformer decoder-only con arquitectura de mezcla de expertos: 30,5B parametros totales pero solo 3,3B activos por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representacion propia de un modelo de 30B. Esta exportacion no reentrena ni modifica la arquitectura: convierte los pesos originales a OpenVINO IR y aplica compresion de pesos NF4 con NNCF, usando compresion canal a canal (group_size -1), ratio 1.0, AWQ y estimacion de escala sobre wikitext2. NF4 es un formato de pesos de 4 bits NormalFloat, distinto de INT4; la opcion `--sym` no cambia el modo de compresion a INT4_SYM.
+El modelo subyacente es Qwen3-30B-A3B, un transformer de mezcla de expertos con 30.5B parametros totales y 3.3B activos por token. La conversion a OpenVINO IR se realizo con `optimum-cli export openvino` usando `--weight-format nf4 --sym --group-size -1 --ratio 1.0`, lo que aplica compresion NF4 canal a canal (no en grupos de pocos pesos) y simetrica. NF4 es un formato de 4 bits NormalFloat, no INT4; la opcion `--sym` no cambia el modo a INT4_SYM.
 
-El checkpoint es el Qwen3 original con modos thinking y no-thinking, y conserva el chat template del modelo fuente, que permite desactivar el razonamiento mediante `enable_thinking: False`. La exportacion se realizo con OpenVINO 2026.4.0, OpenVINO GenAI 2026.4.0 y OpenVINO Tokenizers 2026.4.0. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO en la informacion proporcionada; esos datos corresponden a la model card del modelo base Qwen3-30B-A3B.
+No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en el modelo fuente. El checkpoint original incluye modos de pensamiento y no pensamiento, y la model card muestra como desactivar el modo pensamiento mediante `extra_context={"enable_thinking": False}` en la plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general, heredada del modelo base Qwen3-30B-A3B.
-- Modo de razonamiento (thinking) y modo no-thinking, seleccionables a traves del chat template (`enable_thinking`).
-- Razonamiento multi-paso y descomposicion de problemas, segun las capacidades del modelo base.
-- Generacion de codigo y matematicas: capacidades propias del modelo fuente, no verificadas de forma independiente en esta exportacion.
-- Soporte multilingue: no disponible en la informacion proporcionada para esta exportacion; depende del modelo base.
-- Tool calling y function calling: no documentado en esta model card; debe consultarse la del modelo base.
-- Capacidades de agente: no documentadas en esta model card.
-- Inferencia en NPU Intel compatible con NF4 y en CPU mediante OpenVINO GenAI.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Modo de razonamiento ("thinking") y modo no pensamiento, seleccionables via plantilla de chat.
+- Razonamiento multi-paso y agentes, heredados del modelo fuente Qwen3.
+- Generacion de codigo y matematicas, segun las capacidades del checkpoint Qwen3-30B-A3B original.
+- Soporte multilingue: no disponible en la informacion proporcionada; depende del modelo fuente.
+- Ejecucion en NPU de Intel Core Ultra Series 3 con OpenVINO GenAI.
+- No se documentan capacidades de vision, audio ni tool calling especificas en esta conversion.
 
 ## Casos de uso
 
-- Despliegue en equipos con NPU Intel: el modelo esta pensado para ejecutarse con `ov_genai.LLMPipeline` en dispositivo NPU, lo que permite inferencia local de un modelo de 30B en portatiles y mini-PC con NPU compatible con NF4.
-- Asistentes conversacionales locales: con el chat template del modelo y el modo no-thinking desactivado, se puede construir un asistente de texto que corre integramente en hardware Intel sin GPU dedicada.
-- Razonamiento con modo thinking en entornos sin GPU: activando `enable_thinking`, el modelo puede abordar tareas de razonamiento multi-paso en CPU o NPU, con la latencia adicional que implica generar la cadena de razonamiento.
-- Generacion aumentada por recuperacion (RAG): los notebooks de OpenVINO incluyen ejemplos de generacion de texto con RAG; el modelo puede integrarse como generador en un pipeline de recuperacion documental.
-- Procesamiento por lotes en servidores Intel: al ser un artefacto OpenVINO IR, puede desplegarse con OpenVINO GenAI en infraestructura Intel para tareas de generacion de texto a escala moderada.
-- Prototipado y evaluacion de modelos MoE: util para desarrolladores que quieran probar el comportamiento de Qwen3-30B-A3B con cuantizacion de 4 bits antes de decidir un despliegue mayor.
-- Sustitucion de modelos densos de 7B-13B en entornos con poca VRAM: con 15,6 GB de pesos en disco y 3,3B parametros activos, ofrece mas capacidad que un denso pequeno a cambio de mayor huella de memoria total.
+- Asistentes conversacionales locales en PC con NPU Intel Core Ultra Series 3: el modelo se ejecuta con `ov_genai.LLMPipeline` sobre dispositivo `NPU`, aprovechando los 3.3B parametros activos para mantener latencia baja en hardware de consumo.
+- Generacion de texto en aplicaciones de escritorio con requisitos de privacidad: al ejecutarse en local sin dependencia de la nube, es adecuado para procesar documentos sensibles en el propio equipo.
+- Prototipado de pipelines RAG en local: los notebooks de OpenVINO incluyen ejemplos de RAG text generation; el modelo puede integrarse como generador en un sistema de recuperacion aumentada.
+- Evaluacion de modelos MoE en entornos OpenVINO: util para investigadores que quieran medir el rendimiento de Qwen3-30B-A3B en NPU frente a CPU o GPU sin reexportar el modelo.
+- Despliegue en entornos edge con OpenVINO: la conversion IR permite usar el mismo artefacto en CPU, GPU y NPU de Intel, facilitando portabilidad entre dispositivos.
+- Chat multi-turno con control de modo pensamiento: la plantilla de chat permite activar o desactivar el razonamiento segun la tarea, util en aplicaciones donde se prioriza velocidad (no thinking) o precision (thinking).
+- Inferencia de bajo consumo energetico en portatiles: el uso de NPU reduce el consumo frente a GPU dedicada, adecuado para sesiones largas de generacion en equipos portatiles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de latencia o throughput, y advierte que la precision cuantitativa de esta exportacion NF4 concreta no ha sido validada de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria estimada: los pesos ocupan 15,6 GB en el repositorio; hay que anadir memoria para buffers de runtime y cache KV, por lo que el consumo real supera esa cifra. El numero de parametros activos (3,3B) no describe la huella total de memoria.
-- GPU recomendadas: no se especifican en la model card; el artefacto esta orientado a NPU y CPU Intel mediante OpenVINO, no a GPU NVIDIA.
-- NPU: requiere una NPU Intel compatible con NF4 y un driver de NPU Intel compatible. NF4 no esta soportado en todas las NPU Intel.
-- CPU: ejecutable mediante OpenVINO GenAI en CPU Intel, con rendimiento dependiente del numero de nucleos y del ancho de banda de memoria.
-- Consumer GPU: no documentado; el formato OpenVINO IR no es directamente compatible con CUDA, por lo que no es la via natural para GPUs de consumo NVIDIA.
-- Opciones de despliegue: OpenVINO GenAI (`ov_genai.LLMPipeline`), con versiones 2026.4.0 de openvino, openvino-tokenizers y openvino-genai. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM: el repo ocupa 31,4 GB; la model card advierte de que hay que reservar memoria suficiente para los pesos completos y los buffers del runtime, y que el numero de parametros activos no describe el footprint total de memoria.
+- Plataforma objetivo: NPU de Intel Core Ultra Series 3.
+- Runtime: OpenVINO 2026.5.1 o superior (requisito base), con `openvino-tokenizers` y `openvino-genai` en la misma version.
+- Sistema operativo y driver: en Microsoft Windows, Intel NPU Driver 32.0.100.4023 como requisito base.
+- No se documenta soporte en GPU consumer (RTX 4090, etc.) para este artefacto concreto; el formato OpenVINO IR esta pensado para dispositivos Intel (CPU, GPU, NPU).
+- Opciones de despliegue: OpenVINO GenAI (`ov_genai.LLMPipeline`), con ejemplos en OpenVINO Notebooks. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este artefacto.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Memoria del sistema: la model card recomienda asegurar memoria suficiente para los pesos completos y los buffers de runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| OpenVINO/Qwen3-30B-A3B-nf4-ov | 30,5B | 3,3B | no disponible | OpenVINO IR NF4 | Apache 2.0 | Optimizado para NPU/CPU Intel |
-| Qwen/Qwen3-30B-A3B | 30,5B | 3,3B | no disponible en esta informacion | safetensors | Apache 2.0 | Modelo original sin cuantizar |
-| Otras exportaciones OpenVINO de Qwen3 | no disponible | no disponible | no disponible | OpenVINO IR | Apache 2.0 | No se dispone de datos de otras variantes en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Formato | Plataforma |
+|---|---|---|---|---|---|
+| OpenVINO/Qwen3-30B-A3B-nf4-ov | 30.5B totales / 3.3B activos | no disponible | Apache 2.0 | OpenVINO IR (NF4) | NPU Intel Core Ultra Series 3 |
+| Qwen/Qwen3-30B-A3B (original) | 30.5B totales / 3.3B activos | no disponible en la informacion | Apache 2.0 | safetensors (BF16/FP16) | GPU/CPU genericos |
+| Qwen/Qwen3-30B-A3B-Base | 30.5B totales / 3.3B activos | no disponible en la informacion | Apache 2.0 | safetensors | GPU/CPU genericos |
+| Qwen/Qwen3-30B-A3B-Instruct-2507 | 30.5B totales / 3.3B activos | no disponible en la informacion | Apache 2.0 | safetensors | GPU/CPU genericos |
 
-No se dispone de datos de benchmarks ni de modelos comparables de otros autores en la informacion proporcionada para establecer una comparativa de rendimiento.
+La diferencia clave frente al checkpoint original es el formato y la plataforma: esta conversion esta pensada para NPU Intel con compresion NF4, mientras que los checkpoints de Qwen estan en safetensors sin cuantizar y requieren hardware con mayor capacidad de memoria. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La precision cuantitativa de esta exportacion NF4 concreta no ha sido validada de forma independiente por el autor de la model card.
-- La compatibilidad de esta exportacion MoE con NF4 debe verificarse en el dispositivo NPU objetivo; no todas las NPU Intel soportan NF4.
-- Los limites de contexto en NPU dependen de la configuracion del pipeline y no equivalen necesariamente a la longitud de contexto del modelo base.
-- El consumo de memoria debe calcularse sobre los 30,5B parametros totales, no sobre los 3,3B activos; el modelo requiere memoria para todos los pesos y para los buffers de runtime.
-- Riesgo de alucinacion y sesgos: deben consultarse las limitaciones del modelo base Qwen3-30B-A3B, ya que esta exportacion no las modifica ni las documenta.
-- Idiomas soportados no declarados en esta model card; la cobertura linguistica depende del modelo base.
-- Uso comercial permitido por la licencia Apache 2.0, con las condiciones de la licencia original del modelo base.
-- La cuantizacion a 4 bits puede degradar la calidad frente al modelo original en tareas sensibles, especialmente en razonamiento y codigo; no hay datos publicados que cuantifiquen esa degradacion.
-- El formato OpenVINO IR limita el despliegue a la cadena de herramientas de OpenVINO; no es portable a ecosistemas como llama.cpp o vLLM sin conversion adicional.
+- La model card remite a la model card original de Qwen3-30B-A3B para las limitaciones del modelo fuente; no se detallan sesgos conocidos en esta conversion.
+- Riesgo de alucinacion: no se documenta especificamente, pero es inherente a los modelos de lenguaje; se recomienda validacion en produccion.
+- El limite de contexto en NPU depende de la configuracion del pipeline y no viene implicado por la longitud de contexto del modelo fuente.
+- Requiere memoria de sistema suficiente para los pesos completos (31,4 GB de repo) y los buffers del runtime; el numero de parametros activos no refleja el consumo real de memoria.
+- La compresion NF4 es canal a canal (group size -1), no en grupos pequenos; esto puede afectar la precision frente a cuantizaciones con group size positivo.
+- Dependencia de versiones concretas: OpenVINO 2026.5.1 y, en Windows, Intel NPU Driver 32.0.100.4023; el comportamiento puede variar segun runtime, plataforma y driver.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de la licencia (atribucion y aviso de cambios).
+- No se documenta soporte para GPU consumer ni para runtimes alternativos (llama.cpp, vLLM, Ollama, TGI).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OpenVINO/Qwen3-30B-A3B-nf4-ov
-- Modelo base Qwen3-30B-A3B: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/OpenVINO/Qwen3-30B-A3B-nf4-ov
+- Modelo original Qwen3-30B-A3B: https://huggingface.co/Qwen/Qwen3-30B-A3B
+- Licencia Apache 2.0 del modelo fuente: https://huggingface.co/Qwen/Qwen3-30B-A3B/blob/main/LICENSE
+- Documentacion de OpenVINO: https://docs.openvino.ai/
 - Formato OpenVINO IR: https://docs.openvino.ai/2026/documentation/openvino-ir-format.html
-- Guia de compresion de pesos de OpenVINO: https://docs.openvino.ai/2026/openvino-workflow/model-optimization-guide/weight-compression.html
-- Guia de OpenVINO GenAI en NPU: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai/inference-with-genai-on-npu.html
+- Guia de optimizacion y compresion de pesos: https://docs.openvino.ai/2026/openvino-workflow/model-optimization-guide/weight-compression.html
+- Inferencia GenAI en NPU: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai/inference-with-genai-on-npu.html
 - Documentacion de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - Repositorio OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai
-- Ejemplos de OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai?tab=readme-ov-file#openvino-genai-samples
-- NNCF: https://github.com/openvinotoolkit/nncf
-- Notebooks de OpenVINO (LLM): https://openvinotoolkit.github.io/openvino_notebooks/?search=LLM
-- Notebooks de OpenVINO (RAG): https://openvinotoolkit.github.io/openvino_notebooks/?search=RAG+system&tasks=Text+Generation
-- Driver de NPU Intel: https://www.intel.com/content/www/us/en/download/794734/intel-npu-driver-windows.html
+- Repositorio NNCF: https://github.com/openvinotoolkit/nncf
+- Repositorio OpenVINO: https://github.com/openvinotoolkit/openvino
+- OpenVINO Notebooks (LLM): https://openvinotoolkit.github.io/openvino_notebooks/?search=LLM
+- OpenVINO Notebooks (RAG): https://openvinotoolkit.github.io/openvino_notebooks/?search=RAG+system&tasks=Text+Generation
+- Instalacion de OpenVINO 2026.5.1: https://docs.openvino.ai/install
+- Intel Distribution of OpenVINO Toolkit: https://www.intel.com/content/www/us/en/developer/tools/openvino-toolkit/overview.html
 - Principios globales de derechos humanos de Intel: https://www.intel.com/content/dam/www/central-libraries/us/en/documents/policy-human-rights.pdf

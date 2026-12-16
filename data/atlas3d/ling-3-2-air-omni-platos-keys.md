@@ -2,110 +2,97 @@
 
 ## Resumen
 
-Ling-3.2-air-Omni-Platos-Keys es un artefacto de investigación publicado por Atlas3D que no constituye un modelo generativo completo, sino un paquete de pesos ("Plato's Key") de 100,03 MiB en FP16 que actúa como puente entre el extractor de texto del modelo `inclusionAI/Ling-3.2-air` y el modelo multimodal `MiniMax-H3` (DiT de imagen 1024x1024 y vídeo+audio FL2VA). El objetivo es sustituir el codificador de texto profesor `Qwen3-VL-32B` (27.140 MiB) por una proyección cerrada y ajustada en FP64 que ocupa dos órdenes de magnitud menos de espacio, manteniendo una retención funcional cercana al profesor.
+Ling-3.2-air-Omni-Platos-Keys es un conjunto de pesos de proyección publicados por Atlas3D bajo el identificador `Atlas3D/Ling-3.2-air-Omni-Platos-Keys`. No se trata de un modelo de lenguaje completo, sino de adaptadores lineales ("keys") que proyectan activaciones internas del modelo base `inclusionAI/Ling-3.2-air` hacia los espacios latentes de codificadores de destino como `Comfy-Org/MiniMax-H3` y `Qwen/Qwen-Image-2.1`. El repositorio ocupa 0,5 GB y contiene únicamente ficheros `.safetensors`, un manifiesto de integridad `MANIFEST.sha256.json`, `.gitattributes`, el README y una hoja de contactos PNG de 8 dominios.
 
-El modelo base es `inclusionAI/Ling-3.2-air`, un transformer MoE con arquitectura `BailingMoeV3VLForConditionalGeneration` de 127,92B parámetros en FP8 (unos 5,5B activos), 35 capas KDA (atención lineal) y 7 capas Gated MLA, con `hidden_size=2560` y licencia MIT. Atlas3D congela ese modelo y extrae "taps" de sus capas internas (capas 4 y 19 KDA, capa 35 MLA y la normalización final) para construir una clave de 4 taps que se inyecta en MiniMax-H3 sin reentrenamiento adicional.
-
-La relevancia es metodológica: demuestra que un "grafting" omni-modal de gradiente cero puede transferir capacidad de codificación de texto entre familias de modelos con una retención SigLIP2 del 97,90 % respecto al profesor y ganancias en 16/16 grupos de evaluación frente a controles negativos. Está pensado para investigadores que experimentan con sustitución de codificadores y destilación de representaciones, no para despliegue de producto directo.
+El interés técnico del proyecto reside en su enfoque: en lugar de reentrenar el modelo base, se ajustan proyecciones lineales con "zero-gradient" (sin gradientes sobre el modelo donante) para transferir representaciones del LLM hacia modelos generativos de imagen y vídeo. La model card es inusualmente explícita sobre lo que no se puede afirmar, incluyendo discrepancias sin resolver en las ranuras de extracción (`tap_spec`) y la ausencia de evaluación visual de extremo a extremo para dos de las claves publicadas. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete de pesos de proyección (Plato's Key) sobre taps de un MoE híbrido KDA + Gated MLA; no es un modelo autónomo |
-| Parametros totales | 100,03 MiB en FP16 para la clave `concat4` (25,02 MiB para `single_tap`); el modelo base Ling-3.2-air tiene 127,92B en FP8 |
-| Parametros activos | ~5,5B en el modelo base (MoE); la clave en sí no tiene parámetros activos por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos serializados en FP16; ajuste realizado en FP64; el modelo base se distribuye en FP8 E4M3 con bloques 128x128 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base: MIT) |
-| Formato de pesos | safetensors |
+| Arquitectura | Proyecciones lineales (`platos_key_v1` / `platos_key_v2`) sobre activaciones del modelo base `inclusionAI/Ling-3.2-air` |
+| Parametros totales | No disponible (los tensores `R` tienen formas como `[10240, 5120]`, `[5120, 5120]`, `[2560, 5120]` y `[10240, 4096]`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la ficha) |
+| Tipos de cuantizacion | No disponible; los tensores se publican en FP16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (FP16) + `MANIFEST.sha256.json` |
 
 ## Arquitectura y entrenamiento
 
-La clave se construye mediante un procedimiento de "zero-gradient omni-modal grafting": se congela el modelo base `Ling-3.2-air` y se extraen representaciones de cuatro puntos concretos de su pila (capa 4 KDA, capa 19 KDA, capa 35 MLA y la salida de `final_normed`). Sobre esas activaciones se ajusta una proyección lineal en FP64 con estandarización RMS por slot, que después se pliega directamente en los pesos FP16 serializados. No hay entrenamiento por descenso de gradiente ni ajuste fino del modelo base; el ajuste es en forma cerrada sobre pares de prompts alineados.
+Las claves publicadas son matrices de proyección lineal que transforman activaciones extraídas de capas concretas del modelo donante `inclusionAI/Ling-3.2-air` (revisión fijada `ff099487f6f57165e6fa9386ad61fddfafc78b76`) hacia el espacio de codificadores de destino. El formato `platos_key_v1` incluye los tensores `R`, `donor_mean`, `target_mean` y `scale`; el formato `platos_key_v2` (usado en `qwen_image_2.1`) añade `prefix_embeds [17, 4096]` y `suffix_embeds [5, 4096]`, con `R [10240, 4096]`. Las ranuras de extracción citadas incluyen `layer_4_kda`, `layer_19_kda`, `layer_35_mla` y `final_normed`, con `d_donor=5120` en el caso de MiniMax-H3.
 
-Los taps KDA (Kimi Delta Attention, atención lineal) aportan representaciones de bajo coste computacional en capas tempranas y medias, mientras que el tap MLA (Multi-head Latent Attention) de la capa 35 captura representaciones de mayor nivel semántico. La variante `concat4` concatena los cuatro taps y supera a `single_tap` en las cuatro métricas funcionales evaluadas. El paquete incluye controles negativos `b0_shuffled` con prompts desordenados para verificar que la señal no es trivial. La verificación de paridad de proyección FP16 en GPU se realizó en Tesla V100 (`sm_70`) con 3/3 PASS y coseno de 0,9999998–0,9999999 frente a la referencia FP64.
+El ajuste se describe como "zero-gradient" sobre el donante, es decir, sin propagar gradientes a través del modelo base. La model card advierte de una discrepancia sin resolver en `minimax_h3/ling32_to_minimax_h3_medium_concat2.safetensors`: la cabecera registra `tap_spec: concat2_mid_late` con una lista de cuatro ranuras, mientras que la tabla heredada indica `L4 KDA + L35 MLA`. No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Sustitución del codificador de texto `Qwen3-VL-32B` en el pipeline MiniMax-H3 para generación de imagen 1024x1024 con una retención SigLIP2 del 97,90 % (variante `concat4`).
-- Transferencia zero-refit a vídeo+audio FL2VA sin bytes adicionales de puente, reutilizando la misma clave de imagen.
-- Codificación de prompts de texto en representaciones compatibles con el espacio latente del profesor, con coseno de palabra-span de 0,95254 y R² de 0,99912.
-- Generación de vídeo a 640x384, 56 frames a 24 fps, 16 pasos Euler, cfg=1.0, con audio estéreo a 32 kHz en el pipeline MiniMax-H3.
-- No es un modelo de chat, razonamiento, código ni tool calling: no genera texto de forma autónoma.
-- No soporta agentes, multi-step reasoning ni capacidades multilingües propias más allá de las heredadas del modelo base congelado.
-- Variantes con distinto número de taps (`single_tap` 25,02 MiB, `concat2` 50,03 MiB, `concat4` 100,03 MiB) para ajustar el compromiso tamaño/retención.
+- Proyección de activaciones del modelo base `inclusionAI/Ling-3.2-air` hacia codificadores de destino (`Comfy-Org/MiniMax-H3`, `Qwen/Qwen-Image-2.1`).
+- Transferencia condicionada por prompt hacia modelos de difusión de imagen (MiniMax-H3, Qwen-Image-2.1).
+- Transferencia de vídeo y audio latente en el caso FL2VA de MiniMax-H3 (4 prompts fijados, 12 clips, 640x384, 56 fotogramas a 24 fps).
+- No es un modelo generativo autónomo: no genera texto, código, matemáticas ni visión por sí mismo.
+- No incluye claves para `Qwen3-TTS` ni `YuE2-3B` (modalididades no construidas).
+- No dispone de tool calling, agentes, modo de razonamiento ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Investigación en destilación de codificadores de texto: usar la clave `concat4` para sustituir el profesor Qwen3-VL-32B en MiniMax-H3 y medir la degradación funcional con SigLIP2, reduciendo el footprint del codificador de 27.140 MiB a 100,03 MiB.
-- Experimentos de grafting entre familias de modelos: emplear los taps KDA y MLA de Ling-3.2-air como fuente de representaciones para inyectar en otros DiT o modelos de difusión con espacio latente compatible.
-- Ablación de taps: comparar `single_tap`, `concat2` y `concat4` para estudiar qué capas (lineales vs. MLA) aportan más información semántica al pipeline de generación.
-- Validación de controles negativos: reproducir los b0_shuffled para verificar que las métricas de retención no se explican por azar, usando el protocolo G=16 con p=3,05e-5.
-- Prototipado de pipelines de imagen/vídeo con presupuesto de VRAM ajustado: desplegar MiniMax-H3 con la clave de 100 MiB en lugar del profesor de 27 GB para liberar memoria en GPUs de 24–48 GB.
-- Estudio de transferencia imagen→vídeo+audio: reutilizar la clave de imagen en FL2VA sin refit y medir la consistencia de latentes de vídeo (cos 0,77926) y audio (cos 0,86487) frente al profesor.
-- Benchmarking de paridad numérica FP16/FP64: usar la verificación en Tesla V100 como referencia para validar proyecciones en otras arquitecturas.
+- Investigación en transferencia de representaciones entre LLM y modelos de difusión: usar las claves para estudiar si las activaciones de un LLM pueden condicionar la generación de imagen sin reentrenar el codificador de texto del modelo de difusión.
+- Reproducción de experimentos de alineación de espacios latentes: el repositorio incluye `MANIFEST.sha256.json` y métricas de alineación word-span (coseno/R²), útiles para validar pipelines de extracción de activaciones.
+- Evaluación de técnicas "zero-gradient" de adaptación: servir como referencia metodológica para comparar proyecciones lineales ajustadas sin gradientes frente a enfoques con fine-tuning completo.
+- Integración experimental en ComfyUI: las claves están pensadas para grafos de ComfyUI con MiniMax-H3 y Qwen-Image-2.1, aunque la model card advierte de que la evaluación visual de extremo a extremo no está publicada para dos de las claves.
+- Estudio de robustez de puntos de extracción (`tap_spec`): el caso `concat2` con ranuras ambiguas es un ejemplo práctico de cómo documentar y auditar discrepancias en hooks de activación.
+- Benchmarking de fidelidad de prompt en modelos de difusión: usar los resultados de Confirm-160 (160 prompts, 8 dominios, RTX PRO 6000 Blackwell) como punto de partida para replicar métricas SigLIP2 text-image.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluación Confirm-160 sellada (160 prompts, G=16 grupos, 8 dominios, 800 renders 1024x1024 en ComfyUI con SigLIP2-SO400M-512 sobre RTX PRO 6000 Blackwell):
+Los datos disponibles provienen de la model card y no son reproducibles de forma independiente desde los ficheros del repositorio (los scripts de ajuste y logs de evaluación viven fuera).
 
-| Arm | Tamano (FP16) | Word-Span Cos (n=3.413) | Word-Span R2 | SigLIP2 Retention | SigLIP2 Text-Image | SigLIP2 Image-Teacher | Final Latent Cos | G=16 Wins vs B0 |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| teacher_reinject (Qwen3-VL-32B) | 27.140 MiB | 1,00000 | 1,00000 | 100,00% | 0,20454 | 1,00000 | 1,00000 | — |
-| ling32_platos_key_concat4 | 100,03 MiB | 0,95254 | 0,99912 | 97,90% | 0,19921 | 0,90330 | 0,80997 | 16/16 (p=3,05e-5) |
-| ling32_platos_key_single_tap | 25,02 MiB | 0,93766 | 0,99885 | 93,63% | 0,18801 | 0,85795 | 0,73410 | 16/16 (p=3,05e-5) |
-| ling32_platos_key_concat2 | 50,03 MiB | 0,94453 | 0,99879 | — | — | — | — | — |
-| b0_shuffled_concat4 | 100,03 MiB | 0,68409* | 0,89675* | 0,00% | -0,04921 | 0,47740 | 0,36317 | baseline |
-| b0_shuffled_single_tap | 25,02 MiB | 0,65272* | 0,89562* | 0,00% | -0,05502 | 0,49120 | 0,36822 | baseline |
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| SigLIP2 text-image (MiniMax-H3 1024x1024, Confirm-160) | `concat4` retiene 97,90 %; `single_tap` retiene 93,63 % | 16 grupos x 10 prompts, 8 dominios, `fit_calls_executed=0` |
+| Victorias por grupo frente a B0 | 16/16 en ambos casos, `p=3.05e-5` | Confirm-160 |
+| Vídeo latente (FL2VA, 4 prompts) | `concat4` 0,77926 vs `b0_shuffled_concat4` 0,41087 | 12 clips, 640x384, 56 fotogramas a 24 fps |
+| Audio latente (FL2VA, 4 prompts) | `concat4` 0,86487 vs `b0_shuffled_concat4` 0,54288; empeora en 1/4 prompts (`h3p0_0080`: 0,733 vs 0,812) | 4 prompts fijados |
+| Alineación word-span (`concat2`) | `cos=0.94453` (reportado, con discrepancia de ranuras sin resolver) | MiniMax-H3 |
 
-Transferencia zero-refit a FL2VA (12 clips, 640x384, 56 frames @ 24 fps, 16 pasos Euler, cfg=1.0, audio 32 kHz estéreo):
-
-| Arm | Midframe SigLIP2 Text-Image | Midframe SigLIP2 Image-Teacher | Video Latent Cos vs Teacher | Audio Latent Cos vs Teacher |
-|---|---:|---:|---:|---:|
-| teacher_reinject | 0,17793 | 1,00000 | 1,00000 | 1,00000 |
-| ling32_platos_key_concat4 | 0,18779 (4/4 > B0) | 0,93767 (4/4 > B0) | 0,77926 (4/4 > B0) | 0,86487 (3/4 > B0) |
-| b0_shuffled_concat4 | -0,02372 | 0,58771 | 0,41087 | 0,54288 |
-
-Paridad de proyección FP16 en Tesla V100 (`sm_70`): 3/3 PASS, cos 0,9999998–0,9999999 frente a FP64, 0,075–0,178 ms por prompt de 32 tokens.
+No hay resultados de MMLU, HumanEval ni GSM8K porque no es un modelo de lenguaje autónomo. La model card indica explícitamente que no hay métricas de render ComfyUI ni SigLIP2 de imagen para `minimax_h3/ling32_to_minimax_h3_medium_concat2.safetensors` ni para `qwen_image_2.1/ling32_to_qwen_image_2.1.safetensors`.
 
 ## Requisitos de hardware
 
-- La clave en sí ocupa 100,03 MiB (concat4), 50,03 MiB (concat2) o 25,02 MiB (single_tap) en FP16; es despreciable frente al modelo base.
-- Para cargar el modelo base `Ling-3.2-air` completo se necesitan ~128 GB de pesos en FP8, lo que exige servir con streaming por niveles VRAM/RAM/NVMe (soporte aún abierto según el autor).
-- La evaluación se realizó en NVIDIA RTX PRO 6000 Blackwell para los renders ComfyUI y en Tesla V100 (`sm_70`) para la paridad de proyección.
-- No cabe en GPU consumer para el modelo base completo; la clave sola sí cabe en cualquier GPU con más de 1 GB de VRAM.
-- Opciones de despliegue: el pipeline `atlas-ingine` (soporte CUDA `Generator` verificado en BF16 sintético y FP8 E4M3 nativo con `max_abs <= 2,503e-6`); ComfyUI para los renders MiniMax-H3. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia medida: 0,075–0,178 ms por prompt de 32 tokens en la etapa de proyección (Tesla V100). Throughput de generación completo no disponible.
-- Elementos abiertos: serving completo de 128 GB, tiling de prefill GEMM por chunks, streaming de expertos por niveles, carga de la torre de visión y drafting MTP bloque-42.
+- VRAM estimada para inferencia: no disponible en la ficha; el repositorio ocupa 0,5 GB en disco, pero la inferencia requiere cargar el modelo base `inclusionAI/Ling-3.2-air` y el codificador de destino.
+- GPU recomendadas: la model card cita NVIDIA RTX PRO 6000 Blackwell para los experimentos de Confirm-160 y FL2VA; también menciona métricas "Stage-0 V100" y `atlas-ingine` CUDA.
+- Cabe en GPU de consumo: no disponible; la model card menciona que el servicio local completo de 128 GB de `Ling-3.2-air` en `atlas-ingine` sigue siendo trabajo pendiente.
+- Opciones de despliegue: no disponible; se mencionan grafos de ComfyUI y `atlas-ingine`, pero no se documentan instrucciones de carga en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.2-air-Omni-Platos-Keys (concat4) | 100,03 MiB (clave) | no disponible | Sustituto de codificador de texto para MiniMax-H3 | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3-VL-32B (teacher_reinject) | 27.140 MiB | no disponible | Codificador de texto profesor de MiniMax-H3 | no disponible en la informacion | Referencia interna del pipeline |
-| Ling-3.2-air (base) | 127,92B FP8 (~5,5B activos) | no disponible | MoE multimodal con KDA + MLA | MIT | Hugging Face (inclusionAI) |
-| b0_shuffled_concat4 | 100,03 MiB | no disponible | Control negativo con prompts desordenados | Apache 2.0 | Incluido en el repo |
+| Ling-3.2-air-Omni-Platos-Keys | Proyecciones lineales sobre LLM | No disponible | No disponible | Apache 2.0 | Hugging Face (0 descargas, 1 like) |
+| inclusionAI/Ling-3.2-air | Modelo base LLM | No disponible en la ficha | No disponible | No disponible en la ficha | Hugging Face (modelo base citado) |
+| Qwen/Qwen-Image-2.1 | Modelo de difusión de imagen | No disponible en la ficha | No aplica | No disponible en la ficha | Hugging Face (codificador de destino) |
+| Comfy-Org/MiniMax-H3 | Modelo de difusión de imagen/vídeo | No disponible en la ficha | No aplica | No disponible en la ficha | Hugging Face (codificador de destino) |
+
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: sin el pipeline MiniMax-H3 y el modelo base congelado no produce salidas útiles.
-- El repositorio registra 0 descargas y 0 likes; es un artefacto de investigación sin validación comunitaria.
-- La retención SigLIP2 del 97,90 % implica una pérdida del 2,10 % frente al profesor; el coseno de latente final cae a 0,80997.
-- En FL2VA, la ventaja sobre el control negativo es 3/4 prompts en audio (falla en `h3p0_0080`, laguna de coral: 0,733 vs 0,812), no 4/4.
-- La comparación de word-span contra B0 es descriptiva: B0 evalúa 3.204 filas frente a 3.413 del candidato por truncamiento `min(len_a, len_b)`; la inferencia estadística confirmatoria se basa solo en la evaluación G=16 de imagen.
-- `Packet C` (Qwen3-TTS Mouth) y `Packet D` (YuE2-3B symbolic music) no están ajustados para Ling-3.2-air en esta release.
-- El soporte CUDA nativo de `atlas-ingine` para `ModelFamily::BailingMoeV3` solo se ha verificado en checkpoints sintéticos BF16 y FP8 E4M3 128x128; el serving completo de 128 GB, el tiling de prefill, el streaming de expertos, la torre de visión y el drafting MTP bloque-42 siguen abiertos.
-- Idiomas soportados no documentados; la cobertura multilingüe heredada del modelo base no está caracterizada en esta ficha.
-- Licencia Apache 2.0 en la clave, pero el modelo base es MIT y el pipeline MiniMax-H3 puede tener sus propias restricciones no detalladas aquí; verificar antes de uso comercial.
-- Riesgo de alucinación y sesgos del modelo base no evaluados en esta release; las métricas presentadas son de retención de representación, no de fidelidad semántica en generación libre.
+- La model card declara `certifies_zero_unknowns: false` y reconoce que no hay reproducción de benchmarks autocontenida en el repositorio.
+- Discrepancia sin resolver en `concat2`: la cabecera del safetensors registra `tap_spec: concat2_mid_late` con cuatro ranuras, frente a la tabla heredada que indica `L4 KDA + L35 MLA`; no se puede determinar qué dos ranuras se concatenan.
+- Sin evaluación visual ni de render ComfyUI para dos de las claves publicadas (`minimax_h3/...concat2.safetensors` y `qwen_image_2.1/...`); las métricas de alineación word-span no garantizan fidelidad visual ni adherencia al prompt tras la decodificación por difusión.
+- Alcance acotado: los resultados de MiniMax-H3 cubren 160 prompts en 8 dominios sobre RTX PRO 6000 Blackwell; FL2VA cubre 4 prompts fijados (12 clips). No hay evidencia de generalización a prompts fuera de distribución, contexto largo, OCR intensivo, preferencia humana, seguridad o alineación.
+- Sin invariancia a revisiones ni cuantizaciones: cada clave se ajustó contra revisiones fijadas del donante y de los codificadores de destino; el comportamiento con checkpoints actualizados, cuantizaciones alternativas o hooks modificados es desconocido.
+- Modalididades no construidas: no hay claves para `Qwen3-TTS` ni `YuE2-3B`.
+- Servicio completo de 128 GB de `Ling-3.2-air` en `atlas-ingine`, tiling GEMM de prefill por chunks, streaming de expertos VRAM/RAM/NVMe, carga del vision tower y drafting MTP bloque-42 quedan como trabajo pendiente.
+- La model card contiene una afirmación falsada sobre el tamaño de `minimax_h3/ling32_to_minimax_h3_medium_concat2.safetensors` (50,03 MiB declarados frente a 52.450.018 bytes = 50,02 MiB reales).
+- Licencia Apache 2.0: permite uso comercial, pero las dependencias del modelo base y de los codificadores de destino tienen sus propias condiciones, no verificadas en esta ficha.
+- Riesgo de alucinación: no aplica directamente al no ser un modelo generativo de texto, pero las métricas de alineación de espacios latentes no garantizan coherencia semántica de la salida final.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Atlas3D/Ling-3.2-air-Omni-Platos-Keys
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
-- Paper v0.9: https://github.com/Atlas3DSS/atlas-ingine/blob/feat/zero-gradient-omni-modal-grafting/modules/zero_gradient_omni_modal_grafting/PAPER.md
-- Colección Omni by Atlas: https://huggingface.co/collections/Atlas3D/omni-by-atlas-6b09daccd0f65e23233163b3
-- Repositorio atlas-ingine: https://github.com/Atlas3DSS/atlas-ingine
+- Codificador de destino MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Codificador de destino Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

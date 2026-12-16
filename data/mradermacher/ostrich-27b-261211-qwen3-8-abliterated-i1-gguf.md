@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Ostrich-27B-261211-Qwen3.8-Abliterated-i1-GGUF es una cuantizacion en formato GGUF del modelo Ostrich-27B-261211-Qwen3.8-Abliterated, publicado por el usuario mradermacher en Hugging Face. Se trata de una compilacion de pesos derivada de un modelo base de aproximadamente 27.300 millones de parametros, orientada a inferencia local mediante llama.cpp y herramientas compatibles con GGUF. El autor original del modelo fuente es etemiz, mientras que esta version se limita a ofrecer los pesos cuantizados con metodo imatrix.
+Ostrich-27B-261211-Qwen3.8-Abliterated-i1-GGUF es una cuantizacion en formato GGUF, generada con el metodo imatrix (i1), del modelo etemiz/Ostrich-27B-261211-Qwen3.8-Abliterated, un modelo de 27.320.697.856 parametros (aproximadamente 27B) derivado de la familia Qwen3.8 y con la alineacion de seguridad eliminada mediante tecnicas de abliteration. La cuantizacion la publica mradermacher, un autor habitual en el ecosistema de cuantizaciones GGUF para llama.cpp y derivados.
 
-El modelo pertenece a la familia de modelos conversacionales y su nombre sugiere un linaje basado en Qwen3 (posiblemente una variante de 27B-32B de dicha familia), aunque no se dispone de documentacion tecnica oficial que confirme la arquitectura exacta, el proceso de entrenamiento ni las capacidades reales. La etiqueta "Abliterated" indica que los pesos han sido modificados para eliminar o atenuar comportamientos de rechazo y filtros de seguridad del modelo original, una practica habitual en la comunidad de modelos "uncensored".
+El modelo esta etiquetado como vision model en la model card, lo que implica que el repositorio base incluye proyecciones multimodales (mmproj), aunque los archivos mmproj no se incluyen en este repositorio i1 y se remiten al repositorio de cuantizaciones estaticas del mismo autor. El modelo declara licencia Apache 2.0, esta orientado a conversacion en ingles y se presenta como "uncensored" y "abliterated", lo que condiciona fuertemente sus casos de uso y sus riesgos.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva, no declara licencia, idiomas ni pipeline, y no cuenta con descargas ni interacciones en el momento de la consulta. La informacion disponible se reduce a metadatos del repositorio y a la lista de cuantizaciones generadas.
+Su relevancia actual reside en que permite ejecutar un modelo de 27B con capacidades multimodales y sin filtros de seguridad en hardware de consumo mediante cuantizaciones que van desde 7,9 GB (IQ1_S) hasta formatos de mayor calidad (Q5_K_S y superiores), a costa de renunciar a las garantias de alineacion y moderacion de los modelos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only basado en Qwen3) |
-| Parametros totales | 27.320.697.856 |
+| Arquitectura | Transformer (derivada de Qwen3.8, segun el nombre del modelo; detalles de capas y atencion no disponibles) |
+| Parametros totales | 27.320.697.856 (aproximadamente 27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small-IQ4_NL), Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S y superiores; tambien se ofrece archivo imatrix |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizacion i1 con imatrix); modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo mas alla de la inferencia a partir del nombre (posible base Qwen3) y del numero de parametros (27.320.697.856). El repositorio no documenta el tipo de transformer, el numero de capas, la dimension oculta, el mecanismo de atencion ni si emplea mezcla de expertos. Tampoco se detalla el dataset de entrenamiento, el numero de tokens procesados, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su nombre, que lo vincula a la familia Qwen3.8 y a un tamano de aproximadamente 27B parametros. La model card indica que es un modelo de vision, lo que sugiere la presencia de un codificador visual y proyecciones multimodales en el modelo base etemiz/Ostrich-27B-261211-Qwen3.8-Abliterated, aunque los archivos mmproj no estan en este repositorio i1 sino en el repositorio de cuantizaciones estaticas.
 
-La unica informacion tecnica verificable es el proceso de cuantizacion: el autor indica que se trata de cuantizaciones ponderadas con imatrix (matriz de importancia) generadas a partir de los pesos originales en safetensors del modelo etemiz/Ostrich-27B-261211-Qwen3.8-Abliterated. El sufijo "i1" hace referencia a la primera generacion de cuantizaciones imatrix de mradermacher, y la etiqueta interna "quantize_version: 2" y "output_tensor_quantised: 1" confirma el uso de la herramienta de cuantizacion de llama.cpp con salida en tensores cuantizados.
+El proceso de cuantizacion emplea el metodo imatrix (i1), que utiliza una matriz de importancia calculada sobre un dataset de calibracion para asignar bits de forma no uniforme a los tensores, mejorando la calidad frente a cuantizaciones estaticas del mismo tamano. La etiqueta "abliterated" indica que se ha aplicado una tecnica de abliteration para eliminar la direccion de rechazo en el espacio de activaciones, reduciendo la tendencia del modelo a negarse a responder. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno, aunque no se especifican detalles sobre calidad o estilo.
-- Razonamiento y codigo: no disponible; no se documentan capacidades especificas de razonamiento, matematicas o programacion.
-- Tool calling / function calling: no disponible; no se menciona soporte explicito.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Capacidades especiales (thinking mode, vision, audio): no disponible. El nombre "Qwen3.8" no permite confirmar si incorpora modo de razonamiento extendido.
-- Comportamiento "abliterated": los pesos han sido modificados para reducir rechazos, lo que puede afectar a la utilidad de los filtros de seguridad del modelo base.
+- Generacion de texto conversacional en ingles, con soporte de conversaciones multi-turno.
+- Capacidades de vision (el modelo base es un modelo de vision; los archivos mmproj estan en el repositorio de cuantizaciones estaticas).
+- Razonamiento y generacion de codigo y matematicas: no disponible de forma explicita en la informacion proporcionada, aunque son capacidades esperables en la familia Qwen.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo "uncensored": el modelo ha sido abliterated para reducir rechazos, lo que elimina las barreras de seguridad habituales.
 
 ## Casos de uso
 
-- Experimentacion local con modelos de 27B en formato GGUF: el modelo puede cargarse en llama.cpp u Ollama para probar inferencia de un modelo de ~27B en hardware de consumo, gracias a las cuantizaciones Q4_K_M o IQ4_XS que reducen el peso a aproximadamente 15-17 GB.
-- Investigacion sobre tecnicas de "abliteration": util para estudiar como la eliminacion de direcciones de rechazo afecta al comportamiento del modelo en tareas de dialogo y seguridad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantizacion, lo que permite medir el impacto de la compresion en la calidad de las respuestas para un mismo modelo base.
-- Prototipado de asistentes conversacionales sin conexion: al ser GGUF, puede desplegarse en entornos aislados o sin acceso a APIs externas, aunque sin garantias documentadas de calidad.
-- Fine-tuning posterior sobre la version cuantizada: no recomendado directamente, pero las cuantizaciones Q6_K o Q5_K_M pueden servir como referencia para comparar con adaptaciones LoRA del modelo original en safetensors.
-- Docencia y demostraciones de cuantizacion imatrix: el repositorio ilustra el flujo completo de generacion de cuantizaciones ponderadas a partir de un modelo de ~27B, util en cursos de despliegue de LLM.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration comparando sus respuestas con las del modelo Qwen3.8 original, lo que resulta util para analizar direcciones de rechazo y comportamientos emergentes.
+- Generacion de texto creativo sin restricciones de moderacion: adecuado para escritura de ficcion o guiones donde los filtros de seguridad del modelo base limitarian el contenido, siempre que el operador asuma la responsabilidad editorial.
+- Asistente conversacional local en ingles: gracias a las cuantizaciones de 16-17 GB (Q4_K_S, Q4_K_M) puede desplegarse en una GPU de consumo de 24 GB con llama.cpp u Ollama para conversaciones generales sin dependencia de la nube.
+- Analisis de imagenes en local: al ser un modelo de vision, puede emplearse para descripcion de imagenes y preguntas visuales usando los archivos mmproj del repositorio estatico, con la ventaja de no enviar datos a terceros.
+- Experimentacion con tecnicas de cuantizacion: el repositorio incluye 20+ variantes de cuantizacion y el archivo imatrix, lo que lo convierte en un banco de pruebas para medir el impacto de cada nivel de cuantizacion en calidad y velocidad.
+- Prototipado de aplicaciones de nicho con tematicas especificas: las etiquetas del modelo (salud, nutricion, hierbas medicinales, ayuno, fe, bitcoin, nostr) sugieren que el modelo base fue afinado o etiquetado para dominios concretos, por lo que puede usarse en prototipos de contenido sobre esas areas, con las advertencias sanitarias y legales pertinentes.
+- Evaluacion comparativa de modelos abliterated: util en pipelines de evaluacion de robustez para medir la tasa de respuestas a peticiones que los modelos alineados rechazan.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 27.320 millones de parametros):
-  - Q2_K / IQ2_XXS: aproximadamente 9-11 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 15-17 GB.
-  - Q6_K: aproximadamente 21-23 GB.
-  - Q8 (no listada): aproximadamente 28-29 GB.
-- GPU recomendadas:
-  - Consumer: RTX 4090 (24 GB) puede ejecutar Q4_K_M y Q5_K_M con contexto moderado; RTX 3090 (24 GB) similar.
-  - Profesional: A100 40/80 GB, H100 80 GB para cuantizaciones altas y contexto largo.
-  - GPU con 16 GB (RTX 4080, 4070 Ti Super) solo admiten cuantizaciones Q2/Q3 o Q4 con contexto reducido y offloading parcial a CPU.
-- Cabe en consumer GPU: si, en RTX 4090/3090 con cuantizaciones Q4 o inferiores; en GPUs de 16 GB con Q3 o Q4 y contexto limitado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, KoboldCpp y cualquier runtime compatible con GGUF. No compatible directamente con vLLM o TGI en formato GGUF sin conversion.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la cuantizacion. Como referencia orientativa para un modelo denso de ~27B en Q4_K_M sobre RTX 4090, cabria esperar decenas de tokens por segundo, pero no se ha medido en este repositorio.
+- VRAM estimada para inferencia (segun tamano del archivo GGUF): aproximadamente 8-10 GB para IQ1/IQ2, 12-15 GB para IQ3/Q3, 16-18 GB para Q4, y 19-24 GB para Q5 y superiores.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para cuantizaciones Q4 y Q5; A100 40/80 GB o H100 para el modelo en precision completa o cuantizaciones altas con contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB con cuantizaciones IQ3 o Q3, y en tarjetas de 24 GB con Q4_K_M (17,1 GB) o Q5_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors, pero esta cuantizacion i1 esta pensada para llama.cpp.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ostrich-27B-261211-Qwen3.8-Abliterated-i1-GGUF | 27,3B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base etemiz/Ostrich-27B-261211-Qwen3.8-Abliterated | 27,3B (presumible) | no disponible | no disponible | safetensors (presumible) | Hugging Face (etemiz) |
-| Qwen3-32B (referencia de familia) | 32,8B | 32.768-131.072 tokens (segun variante) | Apache 2.0 (segun version) | safetensors, GGUF | Hugging Face (Qwen) |
+| Ostrich-27B-261211-Qwen3.8-Abliterated-i1-GGUF | 27,3B | no disponible | apache-2.0 | GGUF i1 (este repo) | Abliterated, vision, ingles |
+| Ostrich-27B-261211-Qwen3.8-Abliterated-GGUF | 27,3B | no disponible | apache-2.0 | GGUF estatico | Mismo modelo, cuantizacion estatica, incluye mmproj |
+| etemiz/Ostrich-27B-261211-Qwen3.8-Abliterated | 27,3B | no disponible | apache-2.0 | safetensors/transformers | Modelo base sin cuantizar |
+| Qwen3.8 (modelo original de la familia) | no disponible | no disponible | no disponible | no disponible | Referencia de la arquitectura; sin abliteration |
 
-La comparativa con Qwen3-32B es orientativa y se basa en la posible ascendencia del modelo; no se dispone de datos que confirmen la relacion exacta ni el rendimiento relativo. No se identifican otros modelos comparables con informacion verificable en el repositorio.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, licencia, idiomas ni evaluaciones, lo que impide validar el modelo para produccion.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; el modelo base podria arrastrar restricciones de Qwen u otra familia, pero no se especifica.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones, no hay evidencia sobre la fiabilidad factual del modelo.
-- Modelo "abliterated": la eliminacion de comportamientos de rechazo puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado; no es adecuado para aplicaciones orientadas al usuario sin filtros adicionales.
-- Idiomas no declarados: se desconoce el soporte real de castellano u otras lenguas distintas del ingles.
-- Cero descargas y cero likes: no hay senales de uso o validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-12-13): el repositorio presenta una marca temporal posterior a la fecha actual, lo que sugiere un posible error de metadatos o un artefacto de pruebas; conviene tratar la informacion con cautela.
-- Cuantizaciones de baja precision (Q2, IQ1, IQ2): pueden degradar notablemente la calidad de las respuestas; para uso practico se recomienda Q4_K_M o superior.
-- Sin garantias de soporte: al ser un repositorio de cuantizacion de un tercero, no hay mantenimiento ni actualizaciones documentadas.
+- Modelo abliterated: la eliminacion de la direccion de rechazo reduce los filtros de seguridad, por lo que puede generar contenido inapropiado, danoso o ilegal; no es apto para productos orientados a publico general sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; las cuantizaciones de baja precision (IQ1, IQ2) degradan la calidad de forma notable, segun las propias notas del autor ("for the desperate", "very low quality").
+- Limitacion de idioma: solo ingles declarado; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el operador asume la responsabilidad sobre el contenido generado por un modelo sin alineacion.
+- Etiquetas de dominio sensible (salud, nutricion, hierbas medicinales, ayuno): el modelo puede emitir consejos sanitarios sin base cientifica; no debe usarse como sustituto de asesoramiento medico.
+- Cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) pueden producir texto incoherente o repetitivo.
+- Los archivos mmproj no estan en este repositorio i1; para uso multimodal hay que descargarlos del repositorio de cuantizaciones estaticas.
+- El repositorio ocupa 311,1 GB en total por incluir todas las variantes; la descarga selectiva de un unico archivo GGUF es imprescindible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Ostrich-27B-261211-Qwen3.8-Abliterated-i1-GGUF
-- Modelo base (etemiz): https://huggingface.co/etemiz/Ostrich-27B-261211-Qwen3.8-Abliterated
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Repositorio Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Ostrich-27B-261211-Qwen3.8-Abliterated-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Ostrich-27B-261211-Qwen3.8-Abliterated-GGUF
+- Modelo base: https://huggingface.co/etemiz/Ostrich-27B-261211-Qwen3.8-Abliterated
+- Pagina de descargas del autor: https://hf.tst.eu/model#Ostrich-27B-261211-Qwen3.8-Abliterated-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

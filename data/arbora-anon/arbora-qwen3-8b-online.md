@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Arbora Qwen3-8B online es un conjunto de pesos publicados por el autor anónimo `arbora-anon` como parte de la release de código del paper "Arbora: Candidate-Aware Post-Training of Block Diffusion Drafters with a Mixture of Speculators", actualmente en revisión anónima. No se trata de un modelo de lenguaje completo e independiente, sino de los pesos resultantes de tres ejecuciones de aprendizaje online sobre un drafter de decodificación especulativa construido sobre Qwen3-8B, concretamente sobre el checkpoint `z-lab/Qwen3-8B-DFlash-b16`.
+Arbora Qwen3-8B online es un conjunto de pesos derivados de Qwen3-8B orientados a decodificacion especulativa (speculative decoding) con aprendizaje online, publicado por el autor anonimo arbora-anon. No es un modelo base independiente: son los pesos finales de tres ejecuciones de aprendizaje online sobre un flujo de 20.000 peticiones de ingenieria de software (SWE), partiendo del modelo z-lab/Qwen3-8B-DFlash-b16.
 
-El artefacto contiene tres variantes: DFlash2 con su drafter y selector de ruta entrenados online, Arbora con un experto adicional entrenado (drafter, ocho expertos y scorer de ruta congelados), y Arbora con el experto añadido y el scorer de ruta entrenados. El entrenamiento online se realizó sobre un flujo de 20.000 peticiones de ingeniería de software, usando las propias respuestas de Qwen3-8B y turnos de SWE-agent provenientes de SWE-smith.
+El repositorio contiene tres variantes: DFlash2 (drafter completo y selector de ruta entrenados online, con learning rate de 1e-5 para el drafter), Arbora con un experto adicional entrenado (drafter, ocho expertos y path scorer congelados) y Arbora con el experto adicional y el path scorer entrenados. Forma parte de la publicacion de codigo del articulo "Arbora: Candidate-Aware Mixture of Speculators for Block Diffusion Drafters", actualmente en revision anonima.
 
-Su relevancia es acotada pero específica: documenta una receta de post-entrenamiento para drafters de difusión por bloques con una mezcla de especuladores, orientada a acelerar la inferencia de Qwen3-8B en cargas de trabajo agénticas de código. Los pesos se cargan en caliente mediante `POST /update_weights_from_disk` con `load_format: arbora_online` en los stacks `d2-chain-online` y `d2-arbora-experts-online`.
+Su relevancia es metodologica: documenta como se adaptan drafters de difusion por bloques y mezclas de especuladores a trafico real de agentes SWE mediante actualizacion de pesos en caliente, lo que interesa a quienes investigan aceleracion de inferencia y despliegue de modelos de razonamiento de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificacion especulativa por difusion de bloques con mezcla de especuladores (ocho expertos y scorer de ruta), sobre base Qwen3-8B |
-| Parametros totales | no disponible (el repo pesa 3,0 GB; el modelo objetivo es Qwen3-8B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Drafters de difusion por bloques con mezcla de especuladores (Arbora) sobre Qwen3-8B; el modelo objetivo es un transformer de Qwen3 |
+| Parametros totales | No disponible (el repo ocupa 3,0 GB; el modelo objetivo Qwen3-8B tiene 8B, pero los pesos publicados son solo drafter, expertos y selectores) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, `selector.safetensors`, `experts.safetensors`) |
+| Formato de pesos | safetensors (model.safetensors, selector.safetensors, experts.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un drafter de decodificacion especulativa basado en difusion de bloques, con un diseño de mezcla de especuladores: ocho expertos mas un scorer de ruta que selecciona candidatos. El modelo base declarado es `z-lab/Qwen3-8B-DFlash-b16`, del que hereda el modelo objetivo Qwen3-8B. Los pesos publicados no constituyen el modelo generativo principal, sino los componentes auxiliares que proponen y seleccionan tokens candidatos para acelerar la decodificacion del modelo grande.
+Los pesos publicados corresponden a componentes de decodificacion especulativa, no al modelo generador completo. El drafter de DFlash2 es un drafter de difusion por bloques; Arbora anade una mezcla de especuladores con ocho expertos y un path scorer que selecciona candidatos de forma consciente del contexto. El modelo objetivo es Qwen3-8B, y el drafter se entrena para predecir bloques de tokens que luego valida el modelo grande.
 
-El entrenamiento se realizó de forma online sobre un flujo de 20.000 peticiones de ingeniería de software. Los datos de entrenamiento se construyen a partir de las respuestas del propio Qwen3-8B a esas peticiones y de turnos de SWE-agent extraídos de SWE-smith. Los pesos de partida ya habían sido entrenados sobre respuestas del modelo objetivo. Se publican tres configuraciones con distintos grados de congelación: DFlash2 con drafter y selector de ruta entrenados online (learning rate del drafter 1e-5); Arbora con un experto añadido entrenado y el resto congelado; y Arbora con experto añadido y scorer de ruta entrenados. La receta y los scripts para construir datos desde un fichero de prompts se describen en la release de código del paper.
+El entrenamiento es online: los pesos se actualizan sobre las propias respuestas de Qwen3-8B a las peticiones del flujo, que consisten en turnos de agente SWE procedentes de SWE-smith. Las tres variantes difieren en que parametros se actualizan durante el flujo: DFlash2 entrena drafter y selector; la segunda variante entrena solo un experto adicional manteniendo congelados drafter, ocho expertos y path scorer; la tercera entrena el experto adicional y el path scorer. Los pesos de partida ya habian sido entrenados con respuestas del propio modelo objetivo.
 
 ## Capacidades
 
-- Aceleracion de inferencia de Qwen3-8B mediante decodificacion especulativa con drafter de difusion de bloques.
-- Seleccion de candidatos mediante un scorer de ruta y una mezcla de ocho especuladores.
-- Post-entrenamiento online con actualizacion de pesos en caliente desde disco (`load_format: arbora_online`).
-- Especializacion en cargas de trabajo de ingenieria de software y turnos de agente (SWE-agent).
-- No es un modelo conversacional autonomo: no genera texto por si mismo sin el modelo objetivo Qwen3-8B.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Aceleracion de inferencia mediante decodificacion especulativa con drafters de difusion por bloques.
+- Seleccion de candidatos mediante path scorer entrenado (variante con path scorer actualizado).
+- Mezcla de especuladores con ocho expertos mas un experto adicional entrenado online.
+- Aprendizaje online con actualizacion de pesos en caliente desde disco (`POST /update_weights_from_disk` con `load_format: arbora_online`).
+- Integracion con stacks de servidor `d2-chain-online` (DFlash2) y `d2-arbora-experts-online` (Arbora).
+- No es un modelo de proposito general: no genera respuestas por si mismo, sino que propone tokens para el modelo objetivo Qwen3-8B.
 
 ## Casos de uso
 
-- Aceleracion de servidores de inferencia para Qwen3-8B: el drafter propone bloques de tokens candidatos y el scorer de ruta selecciona la mejor ruta, reduciendo el numero de pasos de decodificacion del modelo objetivo en despliegues con vLLM u otro stack compatible con el formato `arbora_online`.
-- Agentes de ingenieria de software: al haberse entrenado sobre turnos de SWE-agent de SWE-smith, el drafter esta ajustado al patron de generacion de parches, comandos y ediciones de ficheros tipico de pipelines agenticos de resolucion de issues.
-- Actualizacion continua en produccion: el flujo de aprendizaje online sobre 20.000 peticiones permite refrescar los pesos del drafter desde disco sin reiniciar el servidor, util en entornos donde la distribucion de peticiones cambia con el tiempo.
-- Investigacion en decodificacion especulativa: las tres variantes publicadas permiten comparar el efecto de entrenar solo el drafter, anadir un experto o entrenar tambien el scorer de ruta sobre la misma secuencia de peticiones.
-- Reduccion de coste por token en APIs de codigo: al acelerar la generacion del modelo objetivo, se traduce en menor latencia y menor coste de GPU por peticion en servicios de autocompletado o generacion de codigo.
-- Reproducibilidad de experimentos: los scripts de la release de código permiten reconstruir los datos de entrenamiento desde un fichero de prompts y replicar las tres configuraciones.
+- Aceleracion de servidores de Qwen3-8B en produccion: cargar el drafter y los expertos junto al modelo objetivo para reducir la latencia por token en tareas de codigo, aprovechando que el drafter fue entrenado con respuestas del propio Qwen3-8B.
+- Agentes SWE en entornos de edicion de codigo: el entrenamiento online se hizo sobre turnos de agente de SWE-smith, por lo que el drafter esta especializado en la distribucion de prompts y respuestas de ese tipo de flujo.
+- Adaptacion continua a trafico cambiante: usar `POST /update_weights_from_disk` con `load_format: arbora_online` para sustituir pesos sin reiniciar el servidor cuando cambia la distribucion de peticiones.
+- Investigacion en decodificacion especulativa: reproducir las tres configuraciones de entrenamiento online (DFlash2, experto adicional, experto mas path scorer) para comparar que parametros conviene actualizar.
+- Evaluacion de mezclas de especuladores: comparar la variante con path scorer congelado frente a la actualizada para medir el impacto del selector en la tasa de aceptacion.
+- Servicio de autocompletado o generacion asistida en IDE: el drafter propone bloques de tokens que Qwen3-8B verifica, adecuado para escenarios donde la latencia de decodificacion es el cuello de botella.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repo ocupa 3,0 GB, por lo que los pesos del drafter, expertos y selectores caben holgadamente en GPU de consumo, pero requieren el modelo objetivo Qwen3-8B cargado en paralelo.
-- VRAM estimada para el conjunto: la de Qwen3-8B en la precision elegida (aproximadamente 16 GB en FP16/BF16, unos 5-6 GB en cuantizacion de 4 bits) mas el espacio de los pesos auxiliares del drafter.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegues de produccion con el modelo objetivo en BF16; RTX 4090 (24 GB) viable para Qwen3-8B en BF16 junto con el drafter.
-- Despliegue: los stacks indicados en la model card son `d2-chain-online` (DFlash2) y `d2-arbora-experts-online` (Arbora), con carga mediante `POST /update_weights_from_disk` y `load_format: arbora_online`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- El repositorio ocupa 3,0 GB, por lo que los pesos del drafter, expertos y selectores caben con holgura en GPU de consumo; el modelo objetivo Qwen3-8B debe cargarse aparte.
+- VRAM estimada para el modelo objetivo Qwen3-8B: no disponible en la informacion proporcionada; depende de la cuantizacion elegida.
+- GPU recomendadas: no disponible. El stack de servidor referenciado (`d2-chain-online`, `d2-arbora-experts-online`) no detalla hardware minimo en la model card.
+- Cabe en GPU de consumo: los componentes publicados si (3,0 GB en safetensors); el modelo objetivo completo no se especifica.
+- Opciones de despliegue: servidor propio de los stacks `d2-chain-online` y `d2-arbora-experts-online`, con actualizacion de pesos via `POST /update_weights_from_disk` y `load_format: arbora_online`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| arbora-qwen3-8b-online | no disponible (repo 3,0 GB) | no disponible | Drafter especulativo con mezcla de especuladores sobre Qwen3-8B | Apache 2.0 | Hugging Face, 0 descargas |
-| z-lab/Qwen3-8B-DFlash-b16 | no disponible | no disponible | Drafter de difusion de bloques para Qwen3-8B (modelo base) | no disponible | Hugging Face |
-| Qwen3-8B | 8 000 M | no disponible | LLM denso generativo | no disponible | Hugging Face |
+| arbora-qwen3-8b-online | No disponible (repo de 3,0 GB) | No disponible | Drafters de difusion por bloques con mezcla de especuladores y aprendizaje online sobre Qwen3-8B | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| z-lab/Qwen3-8B-DFlash-b16 | No disponible | No disponible | Modelo base del que derivan estos pesos (drafter DFlash) | No disponible en la informacion | Hugging Face |
+| arbora-qwen3-8b-dflash2-drafter / arbora-qwen3-8b-experts / arbora-qwen3-8b-path-scorer | No disponible | No disponible | Componentes previos de Arbora referenciados en la model card | No disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con otros drafters especulativos.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere Qwen3-8B y un stack de servidor compatible con `arbora_online`; no funciona como modelo generativo aislado.
-- El entrenamiento online se limita a 20.000 peticiones de ingenieria de software, por lo que la especializacion esta sesgada hacia ese dominio y puede degradar la aceleracion en otras tareas.
-- El modelo esta en revision anonima y el autor es anonimo (`arbora-anon`), sin historial verificable ni descargas; la madurez y el soporte son inciertos.
-- No se documentan idiomas soportados, contexto ni cuantizaciones; la integracion en produccion exige validacion propia.
-- Riesgo de sesgo y alucinacion: no evaluado en la informacion disponible; al tratarse de un drafter, los errores se manifiestan como candidatos rechazados o aceptados incorrectamente, no como texto final.
-- La licencia Apache 2.0 permite uso comercial, pero deben revisarse los avisos de terceros en `NOTICE`.
-- No se han publicado benchmarks que respalden las ganancias de velocidad o calidad de las tres variantes.
+- No es un modelo autonomo: requiere Qwen3-8B como modelo objetivo y los stacks de servidor correspondientes; no puede usarse como generador independiente.
+- El articulo asociado esta en revision anonima, por lo que los resultados y la revision por pares no estan confirmados.
+- El entrenamiento online se hizo sobre un flujo concreto de 20.000 peticiones SWE de SWE-smith; el comportamiento fuera de esa distribucion no esta documentado.
+- No se especifican idiomas soportados ni longitud de contexto; no hay datos para uso multilingue.
+- Riesgo de alucinacion: no aplica de forma directa al no generar texto final, pero la calidad de las propuestas del drafter depende de la verificacion del modelo objetivo.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse los avisos de terceros recogidos en `NOTICE`.
+- El repositorio tiene 0 descargas y 0 likes y fue creado en noviembre de 2026; no hay evidencia de uso en produccion.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/arbora-anon/arbora-qwen3-8b-online
 - Modelo base: https://huggingface.co/z-lab/Qwen3-8B-DFlash-b16
-- Codigo del paper (anonimo): https://anonymous.4open.science/r/arbora-7ABE
+- Codigo e instrucciones del articulo (revision anonima): https://anonymous.4open.science/r/arbora-7ABE

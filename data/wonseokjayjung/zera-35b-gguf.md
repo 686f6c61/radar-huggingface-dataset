@@ -2,98 +2,98 @@
 
 ## Resumen
 
-ZERA v1 · 35B es un modelo de lenguaje en formato GGUF publicado por WonseokJayJung bajo la marca CONNECT AI LAB, derivado por cuantizacion y ajuste fino del modelo base AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF. Se presenta como un modelo orientado a agentes locales ("local guardian shield") con enfasis en tool calling, operaciones autonomizadas y despliegue soberano en hardware propio. La nomenclatura del autor indica una arquitectura de mezcla de expertos (MoE) con 35B de parametros totales y 3B activos por token, aunque el dato real de parametros del repositorio en safetensors asciende a 56.376.690.560.
+ZERA v2 · 35B es una distribucion en formato GGUF de un modelo multimodal (image-text-to-text) derivado del checkpoint base Qwen/Qwen4-35B-A3B, publicado por el autor WonseokJayJung bajo la marca OPCT OS × ELDO Browser · Guardian AI. El modelo se presenta como una variante afinada y empaquetada para automatizacion de navegador y flujos de agentes, con soporte declarado de tool calling, vision y decodificacion especulativa mediante MTP (multi-token prediction).
 
-El modelo se distribuye exclusivamente en formato GGUF cuantizado, con un tamano de repositorio de 35,4 GB y una variante principal IQ4_XS de aproximadamente 33 GiB. Incluye una LoRA de reparacion (ZERA-35B-Repair-LoRA) pensada para cargarse junto al modelo base en llama-server, lo que sugiere un proceso de ajuste posterior sobre la cuantizacion para corregir comportamientos degradados.
+El repositorio distribuye un cuantizado principal `ZERA-35B-v2-UD-Q4_K_M.gguf` con MTP integrado, un adaptador LoRA `ZERA-35B-ELDO-LoRA.gguf` (etiquetado `qwen4exp`, alpha 22.4) y un proyector de vision `mmproj-ZERA-35B-BF16.gguf`. La ejecucion prevista es via `llama-server` con `--spec-type draft-mtp`, `-ngl 99`, contexto de 32768 tokens y `--jinja`, orientada a Apple Silicon y llama.cpp.
 
-Su relevancia actual radica en la combinacion de licencia Apache-2.0, soporte declarado de coreano e ingles, y un conjunto de suites de evaluacion propias (ELDO, OPCT) orientadas a politicas de seguridad y operaciones en vivo. No obstante, la ausencia de benchmarks estandar y de documentacion tecnica detallada limita seriamente su evaluacion objetiva.
+El modelo es relevante para evaluar pipelines de agentes con vision y tool calling en local, pero debe tratarse con cautela: la licencia es no comercial (zera-non-commercial-1.0), los idiomas declarados son coreano e ingles (sin castellano), y las metricas publicadas provienen de un benchmark propio del autor (10 tareas, 3.87 s y 88.4 tok/s) sin comparacion con suites estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), segun nomenclatura 35B-A3B del autor; detalles no disponibles |
-| Parametros totales | 56.376.690.560 (safetensors); el autor declara 35B en la nomenclatura |
-| Parametros activos | 3B (segun nomenclatura A3B del autor) |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de llama-server de la model card) |
-| Tipos de cuantizacion | IQ4_XS (aproximadamente 33 GiB); otras variantes no disponibles |
-| Idiomas soportados | Coreano (ko), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF; incluye LoRA de reparacion en GGUF (ZERA-35B-Repair-LoRA) |
+| Arquitectura | Derivada de Qwen/Qwen4-35B-A3B (MoE, segun la nomenclatura A3B del base); detalles internos no disponibles |
+| Parametros totales | 35B (segun el nombre del modelo y el base A3B; recuento no verificado) |
+| Parametros activos | 3B (inferido de la nomenclatura A3B del modelo base; no verificado) |
+| Longitud de contexto | 32768 tokens (valor usado en el comando de ejemplo de la model card) |
+| Tipos de cuantizacion | GGUF UD-Q4_K_M (cuantizado principal); proyector de vision en BF16 |
+| Idiomas soportados | ko, en |
+| Licencia | zera-non-commercial-1.0 (licencia "other", no comercial) |
+| Formato de pesos | GGUF (llama.cpp), con LoRA GGUF y mmproj GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la nomenclatura MoE 35B-A3B, que sugiere un transformer con mezcla de expertos y aproximadamente 3B de parametros activos por token. El modelo deriva de AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, un modelo sin censura basado en la familia Qwen, del que no se aportan datos sobre composicion del dataset, numero de tokens de entrenamiento ni proceso de alineacion (RLHF/DPO).
+El modelo parte de Qwen/Qwen4-35B-A3B, un modelo base de tipo mixture-of-experts con aproximadamente 35B parametros totales y unos 3B activos segun la convencion de nomenclatura A3B. Sobre ese base, el autor aplica un adaptador LoRA denominado `ZERA-35B-ELDO-LoRA.gguf` (configuracion `qwen4exp`, alpha 22.4) orientado a tareas de automatizacion de navegador y agentes, y anade un proyector de vision `mmproj-ZERA-35B-BF16.gguf` para habilitar entrada de imagen.
 
-El pipeline declarado consiste en cuantizacion con imatrix (segun los tags del repositorio) y la aplicacion de una LoRA de reparacion especifica, lo que indica un ajuste posterior sobre el modelo cuantizado para recuperar capacidades o corregir comportamientos. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La model card menciona etiquetas think de forma indirecta a traves del ecosistema del modelo base, pero no se especifica su funcionamiento.
+La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La innovacion tecnica destacada es el soporte de MTP (multi-token prediction) integrado en el cuantizado Q4_K_M, usado como mecanismo de decodificacion especulativa (`--spec-type draft-mtp --spec-draft-n-max 2`) para acelerar la generacion. Tambien se menciona compatibilidad con Apple Silicon y llama.cpp, y un Modelfile incluido en el repositorio para despliegue con Ollama.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en coreano e ingles.
-- Tool calling y function calling, segun los tags del repositorio y el enfasis de la model card en agentes.
-- Operacion como agente local con razonamiento multi-paso, orientado a tareas de automatizacion y "autonomous company".
-- Integracion con endpoints compatibles (tag endpoints_compatible), lo que facilita su uso con APIs tipo OpenAI.
-- Capacidades de vision mediante un adaptador separado (ZERA-Vision-LoRA), no integrado en estos pesos.
-- Evaluacion declarada en politicas de seguridad y paradas falsas (false stops) mediante las suites ELDO y OPCT.
-- No se documentan capacidades explicitas de matematicas avanzadas, generacion de codigo de proposito general ni audio.
+- Generacion de texto y razonamiento conversacional en coreano e ingles.
+- Entrada multimodal image-text-to-text mediante el proyector de vision BF16.
+- Tool calling y function calling, segun las etiquetas y la orientacion del modelo a agentes.
+- Automatizacion de navegador y flujos multi-paso (ELDO Browser, OPCT OS), con un adaptador LoRA especifico.
+- Decodificacion especulativa con MTP para reducir latencia.
+- Ejecucion local en llama.cpp y Apple Silicon.
+- Capacidades de "Guardian AI" declaradas por el autor, sin detalle tecnico publicado.
+- No se documentan capacidades de audio, thinking mode explicito ni otros modos especiales.
 
 ## Casos de uso
 
-- Agentes locales de automatizacion: el modelo puede ejecutar flujos multi-paso con tool calling en un servidor llama.cpp propio, aprovechando la licencia Apache-2.0 y el formato GGUF para despliegue sin dependencia de la nube.
-- Asistente conversacional bilingue coreano-ingles: adecuado para atención a usuarios en ambos idiomas con una ventana de 32.768 tokens que permite mantener contexto de conversacion prolongado.
-- Automatizacion de operaciones web (Live DOM): la model card referencia una suite de evaluacion sobre DOM en vivo, lo que sugiere uso en tareas de interaccion con interfaces web y extraccion de informacion estructurada.
-- Filtrado y aplicacion de politicas de seguridad: las suites ELDO Policy Bench estan orientadas a verificar que el agente respeta reglas definidas, util para guardarrailes en entornos corporativos.
-- Despliegue soberano en hardware propio: pensado para organizaciones que requieren que los datos no salgan de su infraestructura, con inferencia en GPU consumer o servidor local.
-- Prototipado de agentes con endpoints compatibles: al exponer una API compatible con OpenAI, se puede integrar en frameworks de agentes existentes sin reescribir el codigo de integracion.
-- Experimentacion con modelos sin censura: el base Uncensored permite explorar casos de uso creativos o de investigacion que otros modelos rechazan, con la cautela que ello implica.
+- Automatizacion de navegador: el modelo, junto con el LoRA ELDO, puede gestionar tareas multi-paso de navegacion web (rellenar formularios, extraer datos, ejecutar acciones) en un contexto de 32768 tokens, adecuado para mantener el estado de la sesion.
+- Agentes con tool calling en local: integrable en pipelines de agentes que invocan funciones externas, aprovechando el soporte declarado de function calling y la ejecucion via `llama-server` con plantilla Jinja.
+- Asistente multimodal de escritorio: el proyector de vision permite analizar capturas de pantalla o imagenes junto con texto, util para asistencia sobre interfaces graficas.
+- Procesamiento de documentos con imagen en ingles y coreano: extraccion y resumen de contenido visual y textual en esos dos idiomas.
+- Desarrollo y pruebas en Apple Silicon: el cuantizado Q4_K_M y el soporte de llama.cpp permiten prototipar agentes en equipos Mac con memoria unificada.
+- Evaluacion de decodificacion especulativa: caso de estudio para medir el impacto de MTP en throughput y latencia frente a generacion autoregresiva estandar.
+- Asistencia interna no comercial: prototipos de investigacion o uso personal, dado que la licencia prohibe el uso comercial.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados son suites propias del autor, sin comparacion con modelos de referencia ni metodologia detallada:
-
-| Suite | Resultado | Paradas falsas |
+| Metrica | Resultado | Notas |
 |---|---|---|
-| ELDO Policy Bench | 8/8 (100%) | 0 |
-| Live DOM ZERA-ELDO-Bench | 12/12 (100%) | 0 |
-| OPCT x ELDO Live Ops | 13/13 PASS | 0 |
+| Live 10-Task Bench (propio) | 10/10 (100%) | Benchmark del autor, 0 paradas falsas, 100% batch |
+| Tiempo de finalizacion | 3.87 s de media | Con `draft-mtp` |
+| Throughput | 88.4 tok/s | Con `draft-mtp` |
+| MMLU / HumanEval / GSM8K | No disponible | No se han publicado resultados en la informacion disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras de la tabla corresponden exclusivamente al benchmark propio del autor y no son comparables con suites publicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 33 GiB para la cuantizacion IQ4_XS, mas overhead de contexto y cache KV; con 32.768 tokens de contexto el consumo real puede superar los 36-40 GiB.
-- GPU recomendadas: A100 80GB, H100, o configuraciones multi-GPU consumer (por ejemplo, dos RTX 4090 de 24 GB) para repartir los pesos.
-- No cabe en una unica GPU consumer de 24 GB en la cuantizacion principal; requeriria cuantizaciones mas agresivas no publicadas o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp / llama-server (con carga explicita de la LoRA de reparacion), Ollama mediante `ollama run hf.co/WonseokJayJung/ZERA-35B-GGUF:IQ4_XS`, y descarga directa con `hf download`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma verificada. El cuantizado principal es UD-Q4_K_M de un modelo de 35B parametros; el tamano del repo es de 71.5 GB, que incluye cuantizado, LoRA, proyector y ficheros auxiliares.
+- GPU recomendadas: no especificadas por el autor. El comando de ejemplo usa `-ngl 99` (descarga completa de capas a GPU), lo que requiere memoria suficiente para el cuantizado completo.
+- Consumer GPU: no confirmado. Un Q4_K_M de 35B suele exceder la VRAM de GPUs consumer de 24 GB; el autor enfatiza Apple Silicon con memoria unificada.
+- Opciones de despliegue: `llama-server` (llama.cpp) con `--lora`, `--mmproj`, `--spec-type draft-mtp`, `-c 32768` y `--jinja`; Modelfile incluido para Ollama.
+- Latencia y throughput: 3.87 s de media y 88.4 tok/s segun el benchmark propio con `draft-mtp`; no hay mediciones independientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ZERA v1 35B | 56,4B totales / 3B activos (declarado) | 32.768 | Apache-2.0 | GGUF | Derivado de Qwen4-35B-A3B sin censura, con LoRA de reparacion |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B-A3B (declarado) | no disponible | no disponible | GGUF | Modelo base directo del que deriva ZERA |
-| Modelos MoE de clase 30-40B con 3B activos (familia Qwen) | 30-40B totales / 3B activos | 32.000-128.000 | Apache-2.0 en variantes abiertas | safetensors, GGUF | Referencia generica de la categoria; datos concretos no disponibles |
+| ZERA-35B-GGUF | 35B (3B activos, no verificado) | 32768 | zera-non-commercial-1.0 | GGUF en HF | Vision, tool calling, MTP, LoRA ELDO |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos, no verificado) | No disponible | No disponible | HF | Modelo base del que deriva ZERA |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de informacion suficiente para comparar rendimiento con alternativas concretas.
+La unica comparacion directa posible es con el modelo base Qwen/Qwen4-35B-A3B, del que ZERA hereda arquitectura y parametros; no se dispone de datos de rendimiento del base en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks estandar: las unicas metricas son suites propias del autor, sin metodologia publica ni comparacion externa.
-- Discrepancia entre parametros declarados (35B) y parametros reales en safetensors (56,4B), lo que genera dudas sobre la arquitectura y el conteo de expertos.
-- Modelo base sin censura: mayor riesgo de generar contenido inapropiado, ofensivo o inseguro; requiere guardarrailes adicionales en produccion.
-- Solo dos idiomas declarados (coreano e ingles); el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- La dependencia de una LoRA de reparacion separada indica que la cuantizacion base puede presentar degradacion si se usa sin ella.
-- Riesgo de alucinacion no cuantificado; sin datos de evaluacion de veracidad.
-- El repositorio tiene 0 descargas y 1 like, sin validacion por parte de la comunidad.
-- Aunque la licencia es Apache-2.0, el modelo base sin censura puede plantear riesgos legales y reputacionales en despliegues comerciales sin moderacion.
-- Fecha de creacion futura (2026-12-13) en los metadatos, lo que sugiere posibles inconsistencias en la publicacion.
+- Licencia no comercial (zera-non-commercial-1.0): prohibido el uso comercial sin autorizacion; revisar LICENSE y NOTICE antes de cualquier despliegue productivo.
+- Idiomas limitados a coreano e ingles; no se declara soporte de castellano, lo que limita su uso en entornos hispanohablantes.
+- Riesgo de alucinacion no cuantificado: no hay evaluaciones independientes de fidelidad ni de tasas de error.
+- Las metricas publicadas (10/10, 3.87 s, 88.4 tok/s) provienen de un benchmark propio del autor y no estan verificadas externamente.
+- El recuento de parametros no esta verificado; el tamano de pesos y la VRAM no deben inferirse del nombre del modelo.
+- Dependencia de llama.cpp y de la plantilla Jinja; el soporte de MTP y del LoRA puede variar segun la version del runtime.
+- El adaptador LoRA ELDO esta orientado a automatizacion de navegador; su comportamiento fuera de ese dominio no esta documentado.
+- No se documentan sesgos conocidos, pero al derivar de un modelo base multilingue limitado a ko/en, es previsible un sesgo hacia esos idiomas y culturas.
+- El contexto de 32768 tokens es el valor del ejemplo de despliegue; no se confirma si es el maximo nativo del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WonseokJayJung/ZERA-35B-GGUF
-- Modelo base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo relacionado Connect-C1: https://huggingface.co/WonseokJayJung/Connect-C1-0.8B-v0.1-GGUF
-- Adaptador de vision: https://huggingface.co/WonseokJayJung/ZERA-Vision-LoRA
+- Repositorio Hugging Face: https://huggingface.co/WonseokJayJung/ZERA-35B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo relacionado (Connect-C1): https://huggingface.co/WonseokJayJung/Connect-C1-0.8B-v0.1-GGUF
+- Modelo relacionado (ZERA-Vision v1): https://huggingface.co/WonseokJayJung/ZERA-Vision-LoRA
 - Sitio del autor: https://www.ezerai.xyz
-- Checksums: ./SHA256SUMS.txt (incluido en el repositorio)
+- Ficheros incluidos en el repo: SHA256SUMS.txt, Modelfile, LICENSE, NOTICE (referenciados en la model card)

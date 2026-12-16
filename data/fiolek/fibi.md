@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Fibi es un modelo de lenguaje publicado en Hugging Face por el usuario fiolek bajo el identificador `fiolek/Fibi`. El repositorio contiene pesos en formato GGUF, lo que indica que esta pensado para inferencia con llama.cpp u otros runners compatibles con este formato. El modelo declara 4.647.450.147 parametros totales (aproximadamente 4,6 mil millones), un tamano que lo situa en la categoria de modelos pequenos/medianos aptos para hardware de consumo.
+Fibi es una coleccion de modelos multimodales especializados (texto, imagen, audio y video) distribuidos en formato `.litertlm` por el autor fiolek, disenados especificamente para la aplicacion FIBI y su infraestructura de ejecucion en dispositivo. El repositorio se apoya en LiteRT-LM, la capa de orquestacion de Google LiteRT, lo que permite procesamiento local en entornos on-device y edge con soporte de tool calling y baja latencia sin depender de una API externa.
 
-Los tags del repositorio incluyen `gguf`, `imatrix` y `conversational`, lo que sugiere que se distribuye como un modelo cuantizado con una matriz de importancia (imatrix) para mejorar la calidad de la cuantizacion, y que esta orientado a uso conversacional. El tag `endpoints_compatible` indica que puede desplegarse a traves de la infraestructura de Inference Endpoints de Hugging Face.
+El modelo se presenta como un pipeline `any-to-any`, con soporte declarado para polaco e ingles, y esta orientado a escenarios de privacidad, funcionamiento offline y respuesta rapida en aplicaciones nativas (Android/Kotlin, iOS/Swift, C++, WebGPU o Python). El repositorio ocupa 16,7 GB y contiene pesos ya cuantizados y ajustados a las tareas de la aplicacion FIBI, por lo que no se trata de un modelo base de proposito general.
 
-La busqueda web ha devuelto una referencia a un proyecto llamado FIBI desarrollado para el sector financiero (Trading Central), pero no existe confirmacion de que ese proyecto corresponda a este repositorio concreto; se trata de una coincidencia de nombre no verificada. La informacion disponible en el propio repositorio es muy limitada: no se publican ni la licencia, ni los idiomas, ni la arquitectura, ni datos de entrenamiento, ni resultados de benchmarks.
+La relevancia actual radica en su enfoque de despliegue: paquetes autocontenidos con pesos, tokenizador, encoders de vision/audio y chat template integrados, ejecutables sobre CPU (XNNPack), GPU (ML Drift / WebGPU) y NPU segun el dispositivo. La informacion publica disponible es escasa en cuanto a parametros, contexto y benchmarks, por lo que muchos campos de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4.647.450.147 |
+| Arquitectura | no disponible (multimodal, ejecutada sobre LiteRT-LM) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (con imatrix); niveles concretos no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (tamano del repo: 4,5 GB) |
+| Tipos de cuantizacion | cuantizacion aplicada segun la model card; tipos concretos no disponibles |
+| Idiomas soportados | polaco (pl), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la ficha de Hugging Face. El numero de parametros (unos 4,6 mil millones) es compatible con familias de transformers densos de esa escala, pero no hay confirmacion de que Fibi sea un transformer denso, un modelo MoE ni una arquitectura hibrida. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+La model card describe una coleccion de modelos multimodales especializados que cubren texto, imagen, audio y video, empaquetados en archivos `.litertlm`. Cada archivo incluye los pesos, el tokenizador, los encoders de vision y audio, y el chat template, de modo que el artefacto es autocontenido y se carga directamente en aplicaciones nativas FIBI o mediante la CLI de LiteRT-LM. La ejecucion se delega en LiteRT-LM (version 0.20.1 o superior), que selecciona automaticamente el acelerador disponible: CPU con XNNPack, GPU con ML Drift o WebGPU, y NPU cuando el dispositivo lo permite.
 
-El unico indicio tecnico relevante es la presencia de una imatrix en la distribucion GGUF. Las matrices de importancia se calculan a partir de datos de calibracion para ponderar que pesos deben preservarse con mayor precision durante la cuantizacion, lo que suele traducirse en una perdida de calidad menor en niveles bajos de bits. No se especifica que dataset de calibracion se utilizo.
+No se dispone de informacion sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que los modelos han sido cuantizados y ajustados (fine-tuning) a las tareas especificas de la aplicacion FIBI, pero no detalla la arquitectura interna ni las innovaciones tecnicas empleadas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` indica que el modelo esta orientado a dialogos multi-turno.
-- Inferencia en formato GGUF: compatible con llama.cpp y con runners que consumen este formato.
-- Despliegue mediante endpoints compatibles segun el tag `endpoints_compatible`.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Procesamiento multimodal any-to-any: texto, imagen, audio y video.
+- Generacion de texto y respuesta a instrucciones dentro del dominio de la aplicacion FIBI.
+- Soporte de tool calling / function calling, segun la model card.
+- Ejecucion on-device y edge con funcionamiento offline.
+- Aceleracion automatica en CPU (XNNPack), GPU (ML Drift / WebGPU) y NPU.
+- Soporte multilingue limitado a polaco e ingles.
+- Integracion nativa en Android/Kotlin, iOS/Swift, C++, WebGPU y Python.
+- No se documentan capacidades de razonamiento multi-paso, modo thinking, agentes autonomos ni matematica avanzada.
 
 ## Casos de uso
 
-- Prototipado de chatbots locales: al distribuirse en GGUF con un tamano de repo de 4,5 GB, puede cargarse en equipos de consumo para experimentar con conversacion multi-turno sin depender de APIs externas.
-- Asistentes personales en el escritorio: su escala permite ejecutarlo junto a otras aplicaciones en una maquina con GPU de gama media o incluso en CPU, integrandolo en herramientas de escritorio mediante llama.cpp.
-- Evaluacion de tecnicas de cuantizacion: la presencia de imatrix lo hace util como caso de estudio para comparar la calidad de distintos niveles de cuantizacion GGUF frente a los pesos originales.
-- Despliegue en Hugging Face Inference Endpoints: el tag `endpoints_compatible` permite levantarlo como servicio gestionado para pruebas de concepto conversacionales.
-- Generacion de texto offline en entornos sin conectividad: al ser un modelo pequeno y autocontenido en GGUF, puede ejecutarse en portatiles o dispositivos con recursos limitados para tareas de redaccion asistida.
-- Base para fine-tuning o destilacion experimental: sus 4,6 mil millones de parametros lo hacen manejable para experimentos de ajuste en una sola GPU, siempre que se disponga de los pesos en un formato entrenable (no confirmado).
+- Asistentes locales en aplicaciones moviles FIBI: el modelo puede gestionar conversaciones y entradas multimodales (texto, imagen, audio) sin conexion, aprovechando la ejecucion en NPU/GPU del dispositivo para mantener baja latencia y privacidad.
+- Procesamiento de audio en edge: transcripcion o analisis de voz en el propio dispositivo, util en escenarios sin conectividad o con requisitos de confidencialidad.
+- Analisis de imagen en local: clasificacion o descripcion de imagenes dentro de la app FIBI, evitando el envio de datos a servidores externos.
+- Automatizacion con tool calling: integracion de llamadas a funciones del sistema o de la aplicacion para ejecutar acciones a partir de instrucciones en lenguaje natural.
+- Aplicaciones de escritorio y web con WebGPU: despliegue del modelo en navegador o escritorio mediante LiteRT-LM y WebGPU para tareas multimodales ligeras.
+- Prototipado rapido con la CLI de LiteRT-LM: pruebas de inferencia directamente desde el repositorio de Hugging Face mediante `litert-lm run`, util para validar el modelo antes de integrarlo en produccion.
+- Escenarios de privacidad y cumplimiento: tratamiento de datos sensibles (voz, imagen) que no pueden salir del dispositivo, con la garantia de ejecucion completamente local.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con un repo GGUF de 4,5 GB, la cuantizacion incluida ocupa aproximadamente ese espacio; niveles de 4 bits de un modelo de 4,6 mil millones de parametros suelen situarse en torno a 3-4 GB, aunque el nivel exacto no se especifica.
-- GPU recomendadas: no disponibles en la informacion del repositorio. Por tamano, cabria esperar ejecucion en GPUs de consumo con 6-8 GB de VRAM o mas, pero es una estimacion basada solo en el numero de parametros.
-- Cabida en GPU de consumo: probable por escala, aunque no confirmado por el autor.
-- Opciones de despliegue: llama.cpp y runners compatibles con GGUF; Inference Endpoints de Hugging Face segun el tag del repositorio; vLLM, TGI u Ollama no estan confirmados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamano del repositorio es de 16,7 GB, pero incluye varios modelos de la coleccion y no permite inferir el tamano de un modelo individual).
+- GPU recomendadas: no disponible; la model card no especifica modelos de GPU concretos.
+- Cabe en GPU de consumo: no disponible; el diseno es on-device/edge, orientado a CPU, GPU movil (ML Drift/WebGPU) y NPU.
+- Opciones de despliegue: LiteRT-LM CLI (`litert-lm run --from-huggingface-repo=...`), integracion nativa en Android/Kotlin, iOS/Swift, C++, WebGPU y Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la model card solo indica "baja latencia" sin cifras.
+- Requisito de runtime: LiteRT-LM v0.20.1 o superior.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye resultados de rendimiento ni detalles que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de informacion suficiente para establecer una comparativa con alternativas concretas. El modelo pertenece a la categoria de modelos multimodales on-device en formato LiteRT-LM, pero no se han publicado parametros, contexto ni benchmarks que permitan compararlo con otros modelos de la misma categoria.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Fibi (fiolek) | no disponible | no disponible | Apache 2.0 | `.litertlm` | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no puede asumirse permiso para uso comercial ni para redistribucion; es imprescindible contactar con el autor antes de cualquier uso en produccion.
-- Idiomas no documentados: se desconoce la cobertura linguistica real y la calidad en castellano.
-- Sin benchmarks: no hay evidencia publica de calidad en razonamiento, codigo o matematicas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta escala, agravado por la falta de documentacion sobre alineacion.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin conocer la ventana real.
-- Trazabilidad dudosa: la posible relacion con el proyecto FIBI de Trading Central no esta confirmada y no debe asumirse.
-- Cuantizacion GGUF: puede introducir degradacion respecto a los pesos originales, especialmente si el nivel de bits es bajo.
+- Sesgos conocidos: no documentados en la model card.
+- Riesgo de alucinacion: no cuantificado; la model card advierte que, fuera del dominio objetivo de FIBI, la calidad de las respuestas puede ser inferior a la de modelos de servidor de mayor tamano.
+- Limitaciones de contexto e idioma: solo se declaran polaco e ingles; la longitud de contexto no esta disponible.
+- Restricciones de licencia: Apache 2.0 permite uso, modificacion y distribucion comercial con atribucion y conservacion de la licencia.
+- Caveats para produccion: los modelos estan cuantizados y ajustados a las tareas de la aplicacion FIBI, por lo que su uso fuera de ese dominio no esta garantizado. El repositorio es una coleccion de varios modelos, no un unico modelo, y no se detalla cual corresponde a cada tarea.
+- Dependencia de runtime: requiere LiteRT-LM v0.20.1 o superior; la aceleracion por NPU depende del dispositivo concreto.
+- Popularidad y validacion limitadas: 388 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de evaluaciones independientes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fiolek/Fibi
-- Articulo sobre el proyecto FIBI en Trading Central (relacion con este repositorio no confirmada): https://www.tradingcentral.com/blog/what-it-takes-to-train-ai-for-finance
+- Hugging Face: https://huggingface.co/fiolek/Fibi
+- LiteRT-LM (referencia en la model card): https://google.dev

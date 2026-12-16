@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Antalia-2 Mini es un modelo de síntesis de voz (text-to-speech) para turco, desarrollado por el usuario cloud0day3 y publicado bajo licencia Apache-2.0. Se trata de un modelo deliberadamente pequeño: 7,62 millones de parámetros en total, repartidos entre un modelo acústico (3,69 M) y un vocoder (3,93 M). Genera audio a 48 kHz y está diseñado para funcionar más rápido que el tiempo real en una CPU convencional, lo que lo hace adecuado para despliegues ligeros, entornos sin GPU y aplicaciones en el navegador.
+Antalia-2 Mini es un modelo de síntesis de voz (text-to-speech) en turco desarrollado por Spero Voice Lab (spero.audio), publicado por el usuario cloud0day3 en Hugging Face. Se trata de un modelo pequeño de una sola voz con 7,62 millones de parámetros en total (3,69 M para el modelo acústico y 3,93 M para el vocoder), capaz de generar audio a 48 kHz y de ejecutarse muy por encima de la velocidad de tiempo real en una CPU convencional. Su función principal es convertir texto turco sin procesar en voz sintética masculina, aplicando un normalizador interno que transforma números, fechas, horas, importes, siglas, direcciones web y palabras en inglés o marcas en la pronunciación que un hablante turco haría.
 
-El modelo incorpora un normalizador de texto que convierte números, fechas, horas, importes, siglas, direcciones web y palabras inglesas o marcas a su pronunciación en turco, de modo que acepta texto sin procesar. La voz es sintética y masculina (la voz de Antalia-2), sin grabaciones de hablantes reales en los datos de entrenamiento. La inferencia y los pesos son abiertos, pero el código y los datos de entrenamiento no lo son.
-
-Es relevante ahora por su combinación de tamaño mínimo, velocidad en CPU y licencia permisiva, que facilita su integración en asistentes de voz, líneas de atención telefónica y aplicaciones web con procesamiento local, además de servir como referencia de TTS de bajo coste para una lengua con pocos recursos abiertos como el turco.
+El modelo resulta relevante porque demuestra que una arquitectura de flow matching puede producir TTS de calidad utilizable con un tamaño de pesos de unos 31 MB y sin necesidad de GPU, lo que lo hace apto para dispositivos de borde, navegadores (existe una demo con ONNX Runtime Web que se ejecuta íntegramente en el cliente) y pipelines de telefonía o ASR. La inferencia y los pesos se distribuyen bajo licencia Apache-2.0, aunque el código y los datos de entrenamiento no son públicos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico con flow matching (8 pasos por defecto, guiado libre de clasificador cfg 2.0) más vocoder; detalles internos no disponibles |
-| Parámetros totales | 7,62 M (modelo acústico 3,69 M, vocoder 3,93 M) |
+| Arquitectura | Modelo acústico con flow matching y vocoder (dos componentes) |
+| Parámetros totales | 7,62 M (3,69 M acústico + 3,93 M vocoder) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa el texto por fragmentos en textos largos) |
-| Tipos de cuantización | fp32 por defecto; variante fp16 disponible (se convierte a fp32 al cargar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | fp32 por defecto; variante fp16 (pesos a mitad de tamaño, convertidos a fp32 al cargar); ONNX Runtime Web en la demo |
 | Idiomas soportados | Turco (tr) |
-| Licencia | Apache-2.0 (código de inferencia y pesos); código y datos de entrenamiento no públicos |
-| Formato de pesos | safetensors (pesos de ~31 MB); también paquete wheel de Python y ejecución en ONNX Runtime Web para el navegador |
-| Frecuencia de salida | 48 kHz nativa; remuestreo a 24, 16 y 8 kHz |
-| Tamaño del repositorio | 0,1 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors; rueda Python (`antalia_mini-1.0.1-py3-none-any.whl`) y modelo ONNX para la demo web |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un modelo acústico basado en flow matching con un vocoder separado. La generación de audio se controla mediante el número de pasos de flow matching (8 por defecto; con 4 pasos empeora ligeramente según la model card: WER 1,17 % frente a 0,97 % y CER 0,23 % frente a 0,19 % con 3 semillas) y el parámetro de guiado libre de clasificador (cfg, 2,0 por defecto). El modelo se ejecuta en fp32 y ofrece una variante fp16 de la mitad de tamaño que se reconvierte a fp32 al cargar.
+Antalia-2 Mini se compone de un modelo acústico de 3,69 M de parámetros basado en flow matching y un vocoder de 3,93 M de parámetros que produce la señal de audio a 48 kHz. La inferencia utiliza un número configurable de pasos de flow matching (por defecto 8; con 4 pasos el rendimiento empeora ligeramente según el benchmark: WER 1,17 % frente a 0,97 % y CER 0,23 % frente a 0,19 % con 3 semillas) y classifier-free guidance con un valor por defecto de 2,0. El modelo opera en fp32, con una variante fp16 opcional.
 
-El paquete incluye un normalizador de texto propio que transforma números, fechas, horas, importes, siglas, direcciones web y palabras inglesas o marcas en su forma hablada en turco. También aplica por defecto un ecualizador de salida (paso alto a 80 Hz, atenuación de -4 dB en graves a 200 Hz, -2,5 dB a 350 Hz, +3 dB a 3,2 kHz y +2 dB por encima de 8 kHz), un de-esser por encima de 5,5 kHz, una ganancia de compensación fija de +1,6 dB y un limitador de picos suave. La model card no detalla la composición del dataset de entrenamiento ni el número de tokens o horas de audio utilizadas; solo indica que no contiene grabaciones de hablantes reales y que el código y los datos de entrenamiento no son públicos.
+Los datos de entrenamiento no son públicos y, según la model card, no contienen grabaciones de hablantes reales: la voz es sintética (la voz de Antalia-2). El paquete incorpora un normalizador de texto que convierte números, fechas, horas, importes, siglas, direcciones web y palabras en inglés o marcas a su forma hablada en turco. La versión 1.0.1 añade una ecualización de salida por defecto (filtro paso alto a 80 Hz, shelf de -4 dB a 200 Hz, -2,5 dB a 350 Hz, +3 dB a 3,2 kHz, +2 dB por encima de 8 kHz, de-esser por encima de 5,5 kHz, ganancia de +1,6 dB y limitador suave de pico) que puede desactivarse con `eq=False`.
 
 ## Capacidades
 
-- Síntesis de voz en turco a partir de texto sin procesar, con normalización integrada de números, fechas, horas, importes, siglas, direcciones web y palabras inglesas o marcas.
-- Salida de audio a 48 kHz, con remuestreo configurable a 24, 16 y 8 kHz.
-- Generación determinista mediante semilla: el mismo texto, semilla y ajustes producen el mismo audio.
-- Control de velocidad del habla (por defecto 0,95) y del número de pasos de flow matching.
-- Síntesis por lotes de varios textos a la vez (con procesamiento en GPU).
-- Streaming por frases: sintetiza primero la primera frase y luego el resto por bloques, manteniendo el estado del filtro entre fragmentos.
-- Ejecución en CPU, GPU CUDA y GPU de Apple Silicon (MPS).
-- Ejecución en el navegador mediante ONNX Runtime Web, sin servidor y sin que el texto salga de la página.
-- Interfaz de línea de comandos además de la API de Python.
-- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento; es exclusivamente un modelo de texto a voz.
+- Síntesis de voz en turco a partir de texto sin procesar, con normalización automática de números, fechas, horas, importes, siglas, URL y extranjerismos.
+- Salida de audio a 48 kHz, con remuestreo opcional a 24 kHz, 16 kHz u 8 kHz para telefonía o pipelines de ASR.
+- Generación determinista mediante semilla (`seed`): el mismo texto, semilla y ajustes producen el mismo audio.
+- Control de velocidad (`speed`, por defecto 0,95) y de pasos de flow matching (`steps`, por defecto 8) y CFG (`cfg`, por defecto 2,0).
+- Síntesis por lotes en GPU (`tts.say([...])`) y streaming por frases (`tts.stream(long_text)`), que sintetiza primero la primera frase y luego el resto en bloques.
+- Ejecución en CPU por defecto, con soporte opcional de GPU CUDA y de Apple Silicon (MPS).
+- Ejecución en navegador mediante ONNX Runtime Web, sin servidor y sin que el texto abandone la página.
+- Interfaz de línea de comandos (`antalia-mini "texto" -o salida.wav`) y API Python (`Antalia().say(...)`).
+- No dispone de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Asistentes de voz y atención al cliente automatizada: el modelo convierte respuestas de texto en audio turco de forma local y rápida, lo que permite integrarlo en sistemas de respuesta interactiva de voz sin depender de servicios en la nube.
-- Líneas telefónicas y sistemas IVR: la salida a 8 kHz está pensada para telefonía y pipelines de ASR, de modo que el audio generado encaja directamente en la cadena telefónica.
-- Lectura de notificaciones y avisos: la normalización integrada de fechas, horas e importes permite leer citas, recordatorios y confirmaciones de pedidos sin preprocesar el texto.
-- Audiolibros y contenido largo: la síntesis en streaming por frases y el troceado de textos largos permiten generar narraciones extensas de forma progresiva.
-- Accesibilidad web: la ejecución en el navegador con ONNX Runtime Web permite ofrecer lectura en voz alta de contenido turco sin enviar el texto a un servidor, algo útil para privacidad y para usuarios con conexiones limitadas.
-- Pruebas y prototipado de productos de voz: su tamaño reducido (31 MB de pesos) y su licencia Apache-2.0 facilitan la experimentación y la integración en prototipos y entornos de CI.
-- Generación de voces para vídeos, demos y contenido educativo en turco con un coste computacional mínimo en CPU.
+- Atención al cliente telefónica: el modelo puede generar respuestas de voz en turco a 8 kHz para integrarse en centralitas o IVR, con latencia muy baja al ejecutarse en CPU y sin GPU dedicada.
+- Lectura de notificaciones y avisos en aplicaciones móviles o de escritorio: al pesar unos 31 MB y funcionar en CPU, puede empaquetarse en apps de escritorio o en el navegador para leer recordatorios, citas y alertas con normalización correcta de fechas y horas.
+- Accesibilidad para personas con discapacidad visual: conversión de texto turco a voz en lectores de pantalla o dispositivos de bajo consumo, con streaming por frases para textos largos.
+- Generación de audiolibros o contenido narrado en turco: el modo streaming y el control de velocidad permiten sintetizar documentos extensos por bloques y ajustar el ritmo de lectura.
+- Pipelines de ASR y evaluación: la salida a 16 kHz u 8 kHz y la reproducibilidad por semilla facilitan la generación de corpus sintéticos para probar o calibrar sistemas de reconocimiento de voz en turco.
+- Pruebas de voz en entornos de desarrollo: la demo en navegador con ONNX Runtime Web permite validar pronunciación y prosodia sin enviar texto a un servidor, útil para prototipos con requisitos de privacidad.
+- Sistemas embebidos y dispositivos de borde: al no requerir GPU y ejecutarse más rápido que tiempo real en CPU, es adecuado para kioscos, electrodomésticos o dispositivos IoT con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-La model card menciona métricas de WER y CER para la comparación entre 4 y 8 pasos de flow matching (WER 1,17 % frente a 0,97 %; CER 0,23 % frente a 0,19 % con 3 semillas) y enlaza un conjunto de datos de evaluación para reproducirlas. No se presentan resultados comparativos con otros modelos en la información disponible.
+La model card menciona métricas de WER y CER para la comparación entre 8 y 4 pasos de flow matching (3 semillas), pero no se han publicado resultados de benchmarks comparativos con otros modelos TTS en la información disponible.
 
 | Configuración | WER | CER |
 |---|---|---|
 | 8 pasos (por defecto) | 0,97 % | 0,19 % |
 | 4 pasos | 1,17 % | 0,23 % |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; los pesos ocupan unos 31 MB y el modelo se ejecuta en fp32, por lo que cabe en cualquier GPU con unos pocos cientos de MB libres.
-- GPU recomendadas: no requiere GPU; funciona en CPU. En caso de usar GPU, cualquier tarjeta CUDA moderna (por ejemplo, RTX 4090, A100, H100) es sobradamente suficiente, y también es compatible con Apple Silicon mediante MPS.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU; el caso de uso principal es la CPU.
-- Opciones de despliegue: paquete de Python `antalia-mini` (instalable con pip), línea de comandos, ejecución en navegador con ONNX Runtime Web y despliegue como Space de Hugging Face. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: la model card indica que funciona claramente más rápido que el tiempo real en una CPU convencional; no se proporcionan cifras concretas de latencia ni de throughput.
+- VRAM estimada: no aplica en CPU; en GPU, los pesos ocupan unos 31 MB en fp32 (aproximadamente la mitad en la variante fp16), por lo que la huella de memoria es mínima.
+- GPU recomendadas: cualquier GPU CUDA es suficiente; también funciona en Apple Silicon con MPS. No se requiere A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU de consumo e incluso en CPU sin GPU dedicada; el modelo está diseñado para ejecutarse más rápido que tiempo real en un procesador convencional.
+- Opciones de despliegue: paquete Python `antalia-mini` (PyTorch, NumPy, safetensors, soundfile, cmudict), línea de comandos, y ONNX Runtime Web para navegador.
+- Latencia y throughput: no se publican cifras concretas de latencia o throughput en la información disponible; la model card indica únicamente que se ejecuta "muy por encima de la velocidad de tiempo real en CPU".
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia interna, el propio autor mantiene el modelo predecesor Antalia-1 (cloud0day3/antalia-1), pero no se detallan sus especificaciones ni se ofrece una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de comparativas publicadas frente a otros modelos TTS en la información proporcionada. Como referencia del mismo autor, existe el predecesor Antalia-1 (cloud0day3/antalia-1), y Spero Voice Lab ofrece Spero-1, un TTS en inglés con 13 voces y licencia Apache-2.0, pero no se han encontrado métricas comparativas directas.
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Idioma | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Antalia-2 Mini | 7,62 M | No disponible | Turco | Apache-2.0 (inferencia y pesos) | Hugging Face, pip, navegador |
-| Antalia-1 | No disponible | No disponible | Turco | No disponible | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Antalia-2 Mini | 7,62 M | Turco | No disponible | Apache-2.0 | Hugging Face, PyPI, demo web |
+| Antalia-1 | No disponible | Turco | No disponible | No disponible | Hugging Face |
+| Spero-1 | No disponible | Inglés | No disponible | Apache-2.0 | Hugging Face, Space |
 
 ## Limitaciones y advertencias
 
-- Solo soporta turco; no es multilingüe.
-- La voz es sintética y masculina, no corresponde a una persona real; no permite cambiar de voz ni de hablante.
-- El código y los datos de entrenamiento no son públicos, lo que limita la reproducibilidad del entrenamiento y la auditoría del dataset.
-- La dependencia `cmudict` no está incluida en el paquete y tiene sus propias licencias (GPL-3.0-or-later en PyPI y datos del diccionario CMU con licencia tipo BSD), lo que puede afectar a la distribución comercial del conjunto.
-- La model card reconoce errores de pronunciación al inicio de fragmentos que empiezan por "ö" o "ı", mitigados con un truco de prefijo que se recorta después; el propio autor indica que un pequeño test detectó errores similares antes de "ı".
-- La conversión a fp16 produce un audio cercano pero no idéntico: las duraciones redondeadas pueden cambiar y, en las pruebas del autor, 5 de 50 frases resultaron con una longitud distinta.
-- No se han publicado datos sobre sesgos, riesgo de alucinación (en el sentido de pronunciación incorrecta o contenido no fiable) ni evaluaciones de robustez más allá de las métricas de WER y CER mencionadas.
-- La licencia Apache-2.0 cubre la inferencia y los pesos, pero no el código ni los datos de entrenamiento, por lo que el uso comercial debe revisarse también a la luz de las dependencias externas.
+- El modelo solo soporta turco; no está entrenado para otros idiomas, aunque normaliza palabras en inglés o marcas dentro de texto turco.
+- La voz es sintética y única (masculina); no hay soporte de clonación de voz ni de múltiples hablantes.
+- Riesgo de errores de pronunciación en palabras fuera del dominio de entrenamiento o en extranjerismos poco frecuentes; el normalizador cubre números, fechas, horas, importes, siglas y URL, pero no se garantiza cobertura total.
+- La variante fp16 produce audio "cercano pero no idéntico": pueden cambiar duraciones redondeadas y, según la model card, 5 de 50 frases de prueba tuvieron una longitud distinta.
+- El código y los datos de entrenamiento no son públicos, lo que limita la reproducibilidad completa del entrenamiento.
+- La dependencia `cmudict` no está incluida en el paquete y tiene sus propias licencias (GPL-3.0-or-later en PyPI y datos del diccionario CMU con licencia estilo BSD), lo que debe revisarse en despliegues comerciales.
+- No se publican métricas de calidad subjetiva (MOS) ni comparativas con otros TTS; las métricas disponibles (WER/CER) son limitadas.
+- No hay normalización de sonoridad por enunciado; la ecualización y el limitador por defecto están diseñados para la frecuencia de salida elegida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cloud0day3/antalia-mini
+- Demo en navegador (Space): https://huggingface.co/spaces/cloud0day3/antalia-mini
 - Paper: https://arxiv.org/abs/2611.13811
 - Página de investigación: https://spero.audio/research/antalia-2-mini
 - Reproducción de WER y CER: https://huggingface.co/datasets/PatientdeskAI/freya-tr-eval-rerun#reproduce
-- Demo en el navegador: https://huggingface.co/spaces/cloud0day3/antalia-mini
-- Modelo predecesor: https://huggingface.co/cloud0day3/antalia-1
+- Predecesor Antalia-1: https://huggingface.co/cloud0day3/antalia-1
+- Rueda Python: https://huggingface.co/cloud0day3/antalia-mini/resolve/main/antalia_mini-1.0.1-py3-none-any.whl
+- Sitio del autor: https://spero.audio

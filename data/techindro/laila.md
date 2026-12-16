@@ -2,106 +2,96 @@
 
 ## Resumen
 
-Laila es un adaptador LoRA sobre Whisper-Small desarrollado por el usuario techindro, orientado al reconocimiento automático de voz (ASR) de hindi, inglés con acento indio y habla con alternancia de lenguas hindi-inglés (hinglish). El modelo mantiene congelados los 244 M de parámetros del encoder-decoder Transformer de Whisper-Small y entrena únicamente 3,5 M de parámetros (aproximadamente el 1,5 % del total) en las proyecciones de atención `q_proj` y `v_proj`. El resultado es un fichero de adaptador de pocos megabytes que, según el autor, se entrena en una única GPU T4 de 16 GB de una capa gratuita.
+Laila es un modelo de reconocimiento automático del habla (ASR) desarrollado por techindro que adapta el modelo base `ai4bharat/indicwhisper-hi` (arquitectura Whisper-Small) mediante técnicas de ajuste eficiente de parámetros (LoRA). El objetivo es mejorar la transcripción de voz con acento indio y de habla con alternancia de códigos (code-switching) hindi-inglés, un escenario habitual en la India donde los modelos globales como Whisper cometen más errores por diferencias fonéticas, rítmicas y de convención de transcripción (devanagari frente a romano).
 
-El problema que aborda es concreto: los modelos ASR globales están entrenados mayoritariamente con inglés occidental (Whisper se entrenó con 680 000 horas, según la model card), lo que provoca más errores en fonética, ritmo y acentuación del inglés indio, y fallos sistemáticos cuando el hablante mezcla hindi y inglés en la misma frase. La propuesta es una adaptación parametro-eficiente con una convención de transcripción explícita (devanagari para hindi, alfabeto latino para inglés) y aumento de ruido durante el entrenamiento.
+El modelo congela los aproximadamente 244 millones de parámetros del encoder-decoder Transformer base y entrena únicamente 3,5 millones de parámetros (un 1,5 % del total) mediante adaptadores LoRA (`r=32`, `lora_alpha=64`) aplicados a las proyecciones `q_proj` y `v_proj` de las 72 capas de atención del encoder y del decoder. El repo de Hugging Face ocupa 0,0 GB y no incluye pesos completos visibles en la información disponible; los adaptadores se distribuyen por separado como ficheros de aproximadamente 14 MB intercambiables en caliente para los dominios `hinglish`, `bhojpuri` e `indian_english`.
 
-La relevancia del proyecto es, hoy, la de una propuesta metodológica más que la de un modelo listo para producción: la model card no publica cifras de WER (aparecen como "TBD"), el repositorio no tiene descargas ni valoraciones en Hugging Face y la información técnica disponible es parcial. Se desconoce el dataset de entrenamiento, el número de pasos y los resultados de evaluación.
+La relevancia actual radica en que demuestra que es posible adaptar ASR a variantes lingüísticas locales con un coste de entrenamiento muy bajo (una única GPU T4 gratuita de 16 GB) y con adaptadores ligeros que se pueden intercambiar sin duplicar el modelo base, lo que facilita el despliegue en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper-Small) con adaptadores LoRA en las capas de atencion `q_proj` y `v_proj` |
-| Parametros totales | 244 M en los pesos base (congelados) mas 3,5 M entrenables (LoRA) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 30 segundos de audio por fragmento (ventana de Whisper, segun la model card); contexto de texto no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Hindi (transcripcion en devanagari), ingles con acento indio, hinglish (code-switched). El autor anuncia una suite de 22 idiomas indios como "coming soon" |
-| Licencia | no disponible en los metadatos de Hugging Face; la model card muestra una insignia MIT asociada al repositorio de GitHub |
-| Formato de pesos | no disponible (se describe como adaptador LoRA/PEFT de pocos MB, con los pesos base de Whisper-Small congelados) |
+| Arquitectura | Encoder-decoder Transformer (Whisper-Small / IndicWhisper) con adaptadores LoRA |
+| Parametros totales | ~244 M (base congelada) + 3,5 M entrenables (1,5 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de audio de 30 s (chunking de 30 s); contexto de texto no disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Hindi, inglés con acento indio, hinglish (code-switching), bhojpuri; otros no disponibles |
+| Licencia | MIT (según badge de la model card); la ficha de Hugging Face indica "no disponible" |
+| Formato de pesos | Safetensors (adaptadores LoRA); pesos base no incluidos en el repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper-Small: un Transformer encoder-decoder de 244 M de parámetros que procesa audio en ventanas de 30 segundos y genera la transcripción de forma autorregresiva. Sobre ese backbone congelado se insertan adaptadores LoRA de bajo rango en las proyecciones de query y value de la atención, lo que da 3,5 M de parámetros entrenables. El pipeline descrito consta de cinco etapas: preprocesado de audio (remuestreo, conversión a mono, normalización y troceado en fragmentos de 30 s), el encoder-decoder de Whisper congelado, los adaptadores LoRA, aumento de ruido con mezcla de ruido de fondo real a relaciones señal-ruido aleatorias (solo en entrenamiento) y una convención de transcripción que fija devanagari para hindi y latino para inglés.
+Laila se construye sobre `ai4bharat/indicwhisper-hi`, un encoder-decoder Transformer de tipo Whisper-Small con unos 244 millones de parámetros congelados, con compatibilidad de reserva con `openai/whisper-small`. La adaptación se realiza con LoRA sobre las proyecciones de query y value (`q_proj`, `v_proj`) de las 72 capas de atención del encoder y del decoder, con rango `r=32` y `lora_alpha=64`, lo que da lugar a adaptadores de aproximadamente 14 MB intercambiables en caliente para los dominios `hinglish`, `bhojpuri` e `indian_english`.
 
-El dato más relevante desde el punto de vista de ingeniería es el coste: el autor afirma que el entrenamiento cabe en una T4 de 16 GB y que el adaptador resultante es aproximadamente 70 veces más pequeño que una copia completa del modelo, lo que permite mantener un adaptador por variante lingüística en lugar de un modelo completo por idioma. No se especifican en la información disponible el volumen de datos de entrenamiento, la composición del corpus, el número de tokens o horas de audio, la duración del entrenamiento, ni si se aplicaron técnicas de alineación como RLHF o DPO (no aplicables habitualmente en ASR). Tampoco se documentan innovaciones de decodificación (decodificación especulativa, atención lineal) ni detalles del esquema de aumento de ruido.
+El pipeline de preprocesado incluye remuestreo a 16 kHz mono, espectrogramas log-Mel de 80 canales, troceado en ventanas de 30 s y detección de actividad de voz (Silero VAD) en streaming para filtrar silencios y segmentos no hablados antes de la decodificación. Durante el entrenamiento se aplica aumento de ruido mezclando ruido de ventilador, calle y multitud a relaciones señal-ruido aleatorias de 5 a 20 dB. La model card menciona un conmutador de escritura (devanagari frente a romano hinglish) y normalización para el cálculo de WER/CER. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción de voz a texto en hindi con salida en escritura devanagari.
-- Transcripción de inglés con acento indio.
-- Transcripción de habla con alternancia de lenguas hindi-inglés (hinglish) dentro de la misma frase, capacidad que la model card atribuye al adaptador y niega al Whisper-Small zero-shot.
-- Procesamiento de audio en fragmentos de hasta 30 segundos, con preprocesado integrado (remuestreo, mono, normalización).
-- Robustez frente a ruido de fondo gracias al aumento con ruido real a distintas SNR durante el entrenamiento (la evaluación de esta robustez no está publicada).
-- Evaluación con convención de transcripción normalizada, pensada para hacer comparables los resultados entre sistemas con distintos alfabetos.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión ni audio-audio. Es exclusivamente un modelo ASR.
-- El autor anuncia una extensión a 22 idiomas indios mediante un adaptador por idioma, marcada como "coming soon" y sin artefactos publicados.
+- Reconocimiento automático del habla (ASR) para hindi, inglés con acento indio, hinglish y bhojpuri.
+- Transcripción con conmutador de escritura entre devanagari y romano hinglish.
+- Detección de actividad de voz (Silero VAD) en streaming para filtrar silencios y ruido.
+- Robustez ante ruido ambiental gracias al aumento de ruido durante el entrenamiento (5-20 dB de SNR).
+- Adaptadores LoRA intercambiables en caliente por dominio lingüístico sin recargar el modelo base.
+- Evaluación con métricas WER y CER normalizadas.
+- No se mencionan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes; el modelo es exclusivamente de ASR.
 
 ## Casos de uso
 
-- Subtitulado de contenido audiovisual indio: el adaptador transcribe hindi y bloques de inglés insertados en la misma intervención, un escenario frecuente en tertulias, entrevistas y vídeos de YouTube donde la transcripción monolingüe falla.
-- Atención al cliente por voz en el mercado indio: integrado detrás de un motor de diálogo, permite convertir en texto las llamadas de usuarios que alternan hindi e inglés, con un coste de almacenamiento reducido al poder desplegar el adaptador junto a un único Whisper-Small compartido.
-- Transcripción de reuniones técnicas distribuidas: equipos en India que mezclan terminología técnica en inglés con hindi coloquial pueden obtener actas en una convención de escritura fija (devanagari y latino) definida de antemano.
-- Generación de corpus y anotación asistida para investigación lingüística: el adaptador sirve como preanotador de audio code-switched, con revisión humana posterior, en estudios de fonética o de alternancia de lenguas.
-- Dictado de notas clínicas o de campo: escenarios con ruido de fondo donde el aumento de ruido del entrenamiento busca reducir el impacto ambiental, aunque la falta de métricas publicadas obliga a validar con datos propios antes de cualquier uso real.
-- Despliegue en infraestructura limitada: al mantener congelados los 244 M de pesos y publicar solo unos pocos MB de adaptador, es viable servir varias variantes lingüísticas sobre una misma GPU modesta o incluso en espacios gratuitos de Hugging Face, como demuestran las demos del autor.
-- Experimentación académica en PEFT aplicado a ASR: sirve como referencia reproducible de bajo coste para comparar LoRA frente a fine-tuning completo en lenguas de bajos recursos.
+- Transcripción de atención al cliente en centros de contacto indios: el modelo puede procesar audio de llamadas donde el cliente alterna hindi e inglés en la misma frase, usando el adaptador `hinglish` y el VAD para segmentar las intervenciones.
+- Subtitulado de vídeo y contenido multimedia en hindi e inglés con acento indio: el pipeline de 30 s por ventana y el conmutador de escritura permiten generar subtítulos en devanagari o en romano según el destino.
+- Sistemas de voz para asistentes y aplicaciones móviles en la India: los adaptadores de ~14 MB se pueden intercambiar en caliente según la región o el dominio, reduciendo el coste de despliegue frente a mantener varios modelos completos.
+- Investigación en ASR multilingüe y code-switching: el modelo sirve como línea base reproducible para estudiar el efecto de LoRA en variantes dialectales con un coste de entrenamiento de una GPU T4.
+- Evaluación de calidad de audio y transcripción en entornos ruidosos: el aumento de ruido de 5-20 dB permite usar el modelo en escenarios de calle o multitud donde otros ASR degradan su precisión.
+- Prototipado educativo y demos locales: la interfaz Gradio incluida (`space/app.py`) permite probar micrófono, subida de ficheros, VAD y conmutador de escritura en local o en Colab con GPU T4 gratuita.
+- Anonimización o indexación de grabaciones: la transcripción automática de audio en hindi e inglés facilita la búsqueda sobre archivos de voz y el cumplimiento de requisitos de accesibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una tabla de resultados clave con columnas para Laila, Whisper-Small (zero-shot) y mejora, pero el contenido de la tabla está truncado en la información proporcionada ("Trainable Parame..."), por lo que no se dispone de las cifras completas de WER/CER ni de las métricas comparativas.
 
-La model card incluye una tabla de resultados clave en la que las métricas de WER para hindi, inglés indio y habla code-switched figuran explícitamente como "TBD". Las únicas cifras verificables son de eficiencia, no de calidad:
-
-| Metrica | Laila | Whisper-Small zero-shot |
-|---|---|---|
-| Parametros entrenables | 3,5 M | 244 M (fine-tuning completo) |
-| Tamano del adaptador | pocos MB (aprox. 70x menor) | 244 M (modelo completo) |
-| Hardware de entrenamiento | 1x T4 (16 GB) | 1x T4 (16 GB) |
-| WER hindi | TBD | TBD |
-| WER ingles indio | TBD | TBD |
-| WER code-switched | TBD | TBD |
+No se han publicado resultados de benchmarks completos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamano del backbone (244 M de parametros), una estimacion razonable en fp16 con los adaptadores cargados es del orden de 1-3 GB incluyendo activaciones y buffers de audio, pero es una estimacion, no un dato publicado.
-- GPU recomendadas: el autor solo documenta una T4 de 16 GB para entrenamiento. Para inferencia, cualquier GPU consumer con 4 GB o mas de VRAM deberia ser suficiente a nivel de memoria, si bien no hay cifras de latencia ni de throughput publicadas.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 o equivalentes; tambien en CPU para lotes pequenos, aunque sin datos de rendimiento.
-- Opciones de despliegue: Transformers junto con PEFT (necesario para cargar el adaptador LoRA); las demos oficiales corren en Hugging Face Spaces. Para whisper.cpp o llama.cpp habria que fusionar previamente el adaptador con los pesos base, operacion que no esta documentada en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base tiene ~244 M parámetros; en precisión completa (fp32) ocuparía aproximadamente 1 GB, y en fp16/bf16 alrededor de 0,5 GB, más los adaptadores LoRA (~14 MB). No se dispone de cifras oficiales de VRAM.
+- GPU recomendadas: la model card indica que el entrenamiento cabe en una GPU T4 gratuita de 16 GB; para inferencia es suficiente una GPU consumer de gama media.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 4-8 GB de VRAM (GTX 1650, RTX 3060, RTX 4090) dado el tamaño del modelo base; no se especifican requisitos mínimos oficiales.
+- Opciones de despliegue: PyTorch 2.0+, Hugging Face Transformers, PEFT (LoRA), interfaz Gradio local (`space/app.py`) y notebook de Colab con GPU T4; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Laila | 244 M base + 3,5 M LoRA | 30 s por fragmento | Hindi, ingles indio, hinglish | no disponible (insignia MIT en el repo) | Adaptador en Hugging Face, 0 descargas, 0 likes |
-| Whisper-Small (OpenAI) | 244 M | 30 s por fragmento | ~99 idiomas, con soporte parcial de hindi | MIT | Ampliamente disponible y desplegado |
-| Whisper-Large-v3 (OpenAI) | 1550 M | 30 s por fragmento | ~99 idiomas | MIT | Ampliamente disponible; requiere mas VRAM |
-| Fine-tunes completos de Whisper para hindi (terceros) | 244 M o 1550 M | 30 s por fragmento | Hindi o hinglish segun el caso | variable segun autor | no disponible de forma agregada; existen multiples variantes comunitarias |
+| Laila (techindro) | ~244 M base + 3,5 M LoRA | Ventanas de 30 s de audio | Hindi, inglés indio, hinglish, bhojpuri | MIT (según badge) | Hugging Face, GitHub, Zenodo |
+| Whisper-Small (OpenAI) | ~244 M | Ventanas de 30 s de audio | Multilingüe (99 idiomas) | MIT | Abierto |
+| IndicWhisper (AI4Bharat) | ~244 M (Whisper-Small) | Ventanas de 30 s de audio | Hindi y otras lenguas índicas | No disponible | Abierto |
 
-La comparativa debe leerse con cautela: no hay ningun resultado de WER publicado para Laila, por lo que no es posible afirmar que supere a Whisper-Small zero-shot ni a otros fine-tunes en hindi. La ventaja documentada es exclusivamente de eficiencia (tamano del artefacto y coste de entrenamiento); la desventaja frente a Whisper-Small es que requiere cargar un adaptador adicional y un pipeline con PEFT.
+La comparativa se basa en la información proporcionada; no se dispone de cifras de rendimiento comparativas completas para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- No hay metricas de calidad publicadas: los WER de hindi, ingles indio y hinglish figuran como "TBD" en la propia model card, por lo que no existe evidencia de que el adaptador mejore a Whisper-Small zero-shot.
-- El repositorio no tiene descargas ni valoraciones (0 descargas, 0 likes a fecha de la informacion disponible), lo que implica ausencia de validacion independiente.
-- La licencia no esta declarada en los metadatos de Hugging Face; la insignia MIT de la model card corresponde al repositorio de GitHub y no necesariamente al artefacto publicado. Antes de un uso comercial debe confirmarse con el autor.
-- Ambiguedad de escritura: la convencion devanagari/latino es una decision del autor, no un estandar aceptado; los resultados pueden no ser comparables con sistemas que transcriben hindi en alfabeto latino.
-- El modelo solo procesa fragmentos de 30 segundos, con el corte asociado en fronteras de frase; no se documenta soporte de streaming ni de diarizacion de hablantes.
-- Riesgo de alucinacion tipico de la familia Whisper en silencios, musica o ruido intenso: puede generar texto plausible donde no hay habla. El aumento de ruido del entrenamiento no garantiza que esto se mitigue.
-- Sesgos y cobertura: el entrenamiento se centra en variantes de hindi y acento indio, sin documentacion del corpus; el rendimiento en otras variedades (por ejemplo, hindi con acento no indio, odia, tamil) es desconocido pese al anuncio de una suite de 22 idiomas.
-- No es un modelo de lenguaje: no soporta instrucciones, tool calling ni generacion de texto libre fuera de la tarea de transcripcion.
-- La model card incluye una mencion a NeurIPS 2026 y enlaces a demos, pero no se ha localizado ningun articulo tecnico con revision que respalde los resultados; debe tratarse como material promocional del autor.
-- Los resultados de la busqueda web realizada no contienen informacion relacionada con este modelo, por lo que no ha sido posible contrastar ningun dato de forma externa.
+- El contenido de la tabla de resultados está truncado en la información disponible, por lo que no se pueden verificar las mejoras cuantitativas frente a Whisper-Small zero-shot.
+- La ficha de Hugging Face no declara licencia ni idiomas en sus metadatos; la licencia MIT aparece solo como badge en la model card, lo que conviene verificar antes de uso comercial.
+- El repo de Hugging Face ocupa 0,0 GB, lo que sugiere que los pesos base no están incluidos y deben obtenerse de `ai4bharat/indicwhisper-hi` o `openai/whisper-small`; es necesario revisar la disponibilidad real de los adaptadores.
+- El modelo está especializado en hindi, inglés con acento indio, hinglish y bhojpuri; no se garantiza su rendimiento en otras lenguas o acentos.
+- Riesgo de alucinación en ASR: como todo modelo Whisper, puede generar transcripciones plausibles pero incorrectas en segmentos con ruido extremo o silencios mal detectados.
+- No se especifican datos de sesgos, composición del dataset de entrenamiento ni evaluación de robustez fuera de los dominios declarados.
+- La información sobre cuantización, latencia y throughput no está disponible, lo que limita la planificación de despliegues en producción.
+- El modelo es exclusivamente de reconocimiento de voz; no debe esperarse soporte de generación de texto, razonamiento ni tool calling.
 
 ## Enlaces
 
-- Modelo en Hugging Face: [techindro/Laila](https://huggingface.co/techindro/Laila)
-- Repositorio GitHub: [github.com/techindro/Laila](https://github.com/techindro/Laila)
-- Demo ASR hindi: [huggingface.co/spaces/techindro/Laila-Demo](https://huggingface.co/spaces/techindro/Laila-Demo)
-- Demo ASR hinglish: [huggingface.co/spaces/techindro/Laila-Hinglish](https://huggingface.co/spaces/techindro/Laila-Hinglish)
-- Demo ASR ingles indio: [huggingface.co/spaces/techindro/Laila-IndianEnglish](https://huggingface.co/spaces/techindro/Laila-IndianEnglish)
-- Perfil del autor: [huggingface.co/techindro](https://huggingface.co/techindro)
-- Paper tecnico: no disponible
-- Resultados de la busqueda web: sin enlaces relevantes para este modelo
+- Hugging Face: https://huggingface.co/techindro/Laila
+- GitHub: https://github.com/techindro
+- Repositorio GitHub del proyecto: https://github.com/techindro/Laila
+- Notebook de Colab: https://colab.research.google.com/github/techindro/Laila/blob/main/notebooks/Laila_IndicWhisper_LoRA_FineTuning.ipynb
+- Paper en Zenodo (DOI): https://doi.org/10.5281/zenodo.24358453
+- Badge Zenodo: https://zenodo.org/badge/DOI/10.5281/zenodo.24358453.svg
+- Licencia MIT: https://opensource.org/licenses/MIT
+- Modelo base IndicWhisper: https://huggingface.co/ai4bharat/indicwhisper-hi
+- Modelo base Whisper-Small: https://huggingface.co/openai/whisper-small
+- Documentación de Transformers: https://huggingface.co/docs/transformers
+- PEFT (LoRA): https://github.com/huggingface/peft

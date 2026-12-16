@@ -2,93 +2,99 @@
 
 ## Resumen
 
-BH-Decision-2-9B es un modelo de lenguaje en desarrollo por BH-Language-AI (Kolektiv × Gamatrade), orientado especificamente a la toma de decisiones estructurada en bosnio (ijekavica) e ingles. A diferencia de los modelos conversacionales convencionales, su objetivo es devolver JSON legible por maquina con la decision, una lista de opciones rankeadas, puntuaciones, riesgo y nivel de confianza, en lugar de texto libre. Esta pensado para integrarse en agentes de IA y aplicaciones empresariales que necesitan una salida estructurada y parseable sin postprocesado.
+BH-Decision-2-9B v1 es un adaptador LoRA de 9.000 millones de parametros (sobre la base Qwen/Qwen3.5-9B) desarrollado por BH-Language-AI, orientado a la toma de decisiones estructurada en bosnio (ijekavica) e ingles. En lugar de generar texto libre, el modelo devuelve JSON legible por maquina con la decision seleccionada, una lista ordenada de alternativas, puntuaciones, evaluacion de riesgo y nivel de confianza. Resuelve tareas de triaje de peticiones, clasificacion de riesgo, ranking multicriterio, comparacion de alternativas y priorizacion, pensado para integrarse en agentes de IA y aplicaciones empresariales.
 
-El modelo se plantea como el miembro de mayor tamano de la familia BH-Decision, por encima de las variantes 2-4B y 2-2B. Segun la model card, el entrenamiento se realiza mediante LoRA/rsLoRA (r32, 4 epocas) sobre 7.849 ejemplos, en el supercomputador europeo LUMI (job 24040475, receta A). La base inicialmente prevista, `utter-project/EuroLLM-9B`, fue descartada por ser un repositorio con acceso restringido (gated), y la base efectiva pasa a ser `mistralai/Ministral-3-8B-Base-2512`.
+El modelo se entrena mediante LoRA/rsLoRA (r32, alpha 64, 4 epocas, learning rate 1e-4 con decaimiento coseno) sobre 7.849 muestras, en el supercomputador europeo LUMI. En un conjunto de prueba de 20 muestras no vistas (19 puntuadas), alcanza 18/19 (95 %) de acierto en modo readout, en paridad con la base Qwen3.5-9B sin adaptador. La contribucion real del adaptador es la disciplina de formato (0.55) y la consistencia con la familia BH-Decision, no una mejora de precision sobre la base.
 
-Es relevante ahora porque la model card indica explicitamente que **no hay pesos publicados**: el estado es de tarjeta de proyecto con entrenamiento en curso y las cifras de benchmark se publicaran tras la evaluacion sobre un held-out bloqueado. El identificador del repositorio (`bh-decision-2-9b`) y la base efectiva (`Ministral-3-8B`) no coinciden, lo que conviene tener en cuenta al evaluar el modelo.
+Es relevante porque demuestra un patron de despliegue especializado: un adaptador pequeno (0.2 GB) que reutiliza una base fuerte sin re-subir pesos, con un protocolo de evaluacion reproducible (readout de una sola pasada) y una ruta de integracion clara hacia sistemas de decision automatizados en un idioma de bajos recursos como el bosnio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base: `mistralai/Ministral-3-8B-Base-2512`); ajuste fino con LoRA/rsLoRA (r32, 4 epocas) |
-| Parametros totales | No disponible (el nombre indica 9B; la base efectiva es Ministral-3-8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Bosnio (ijekavica) e ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (sin pesos publicados en la informacion proporcionada) |
+| Arquitectura | Transformer (adaptador LoRA/rsLoRA sobre Qwen/Qwen3.5-9B) |
+| Parametros totales | 9.000 millones (base Qwen3.5-9B); adaptador de 0.2 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; cuantizacion de la base segun Qwen3.5-9B) |
+| Idiomas soportados | bs (bosnio, ijekavica), en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); version fusionada disponible como `bh-decision-2-9b-merged` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only. El ajuste se realiza con LoRA/rsLoRA de rango 32 durante 4 epocas sobre 7.849 ejemplos, partiendo de `mistralai/Ministral-3-8B-Base-2512` (Apache-2.0). La base originalmente declarada en los metadatos, `utter-project/EuroLLM-9B`, fue descartada segun la model card por tratarse de un repositorio con acceso restringido, por lo que la base efectiva del ajuste es Ministral-3-8B. Los datasets de entrenamiento son `BH-Language-AI/bs-decision-*`, abiertos y con licencia CC-BY-4.0.
+El modelo es un adaptador LoRA/rsLoRA (r32, alpha 64) sobre la base Qwen/Qwen3.5-9B, que no se re-suben al repositorio. El entrenamiento se realizo durante 4 epocas con learning rate 1e-4 y decaimiento coseno, sobre un conjunto de 7.849 muestras (mezcla v10), en el supercomputador europeo LUMI. Existe una version fusionada (`bh-decision-2-9b-merged`) que carga con `AutoModelForCausalLM` sin necesidad de `PeftModel` ni descarga separada de la base.
 
-La innovacion tecnica declarada es el llamado *readout mode*: el modelo no genera texto libre para luego parsearlo, sino que se entrena para producir directamente una salida estructurada (decision, ranking de opciones, puntuaciones, riesgo y confianza). La evaluacion prevista combina un held-out bloqueado de 20 ejemplos no vistos (19 puntuados) y CUA-Bench. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
+La innovacion tecnica clave es el protocolo de evaluacion y despliegue: el modelo se usa en modo readout-scorer, que puntua directamente las opciones ofrecidas (tokens de etiqueta A/B/C) en una sola pasada hacia delante, sin generar ni parsear texto. La ruta generativa (`generate`) solo alcanza 4/19 en evaluacion estricta y no se recomienda para decisiones. El scorer de referencia es un replicador fiel de Tacit, validado en 17/19 sobre vA, disponible en el repositorio GitHub del proyecto. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de decisiones estructuradas en formato JSON legible por maquina.
-- Ranking multicriterio de opciones con puntuaciones asociadas.
-- Clasificacion y evaluacion de riesgo.
-- Triaje de solicitudes y asignacion de prioridades.
-- Comparacion de alternativas propuestas.
-- Salida con nivel de confianza explicito.
-- Soporte de bosnio (ijekavica) e ingles.
-- Orientado a integracion en agentes de IA y aplicaciones empresariales.
-- No esta disenado para conversacion libre ni para generacion de texto abierto.
+- Toma de decisiones estructurada con salida JSON legible por maquina: decision, lista ordenada de opciones, puntuaciones, riesgo y confianza.
+- Triaje de peticiones y clasificacion de riesgo.
+- Ranking multicriterio y priorizacion de alternativas.
+- Comparacion de opciones ofrecidas con puntuacion directa (readout en una sola pasada).
+- Integracion en agentes de IA y aplicaciones empresariales mediante tool calling sobre la salida JSON.
+- Capacidades multilingues limitadas a bosnio (ijekavica) e ingles.
+- No soporta conversacion libre ni generacion de justificaciones textuales como producto.
+- No se mencionan capacidades de vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje de solicitudes en atencion al cliente: el modelo recibe el texto de la peticion y devuelve un JSON con categoria, prioridad, riesgo y confianza, lo que permite enrutar automaticamente el ticket sin parsing adicional.
-- Clasificacion de riesgo en procesos de onboarding o credito: dada una descripcion estructurada del caso, el modelo emite un nivel de riesgo y una lista de factores rankeados que alimentan el motor de decision de la entidad.
-- Ranking de proveedores o propuestas: se envian varias alternativas con sus atributos y el modelo devuelve una ordenacion con puntuaciones por criterio, util para compras y licitaciones.
-- Priorizacion de incidencias en operaciones TI: el modelo clasifica y ordena las incidencias por impacto y urgencia, devolviendo la salida en un formato consumible por sistemas de ticketing.
-- Orquestacion en agentes de IA: al devolver JSON con decision y confianza, el modelo actua como nodo de decision dentro de pipelines multi-paso, permitiendo ramificar segun el resultado.
-- Soporte a la decision en entornos de habla bosnia: aplicaciones internas de empresas en Bosnia y Herzegovina que necesitan clasificacion y priorizacion en ijekavica sin depender de traduccion previa al ingles.
+- Triaje de peticiones de soporte: el modelo clasifica y prioriza tickets entrantes devolviendo JSON con categoria, riesgo y confianza, lo que permite enrutamiento automatico en sistemas de atencion al cliente sin parsear texto libre.
+- Clasificacion de riesgo en flujos financieros o de compliance: dado un conjunto de alternativas, el readout puntua cada opcion y devuelve la decision con evaluacion de riesgo, adecuado para pipelines que requieren salida determinista y auditable.
+- Ranking multicriterio en procesos de seleccion: comparacion de candidatos o proveedores con puntuaciones por opcion y lista ordenada, integrable en backends empresariales que consumen JSON.
+- Agentes autonomos de decision: el adaptador se integra como nodo de decision dentro de un agente mayor, recibiendo opciones y devolviendo la eleccion con confianza para decidir si escalar a revision humana.
+- Priorizacion de tareas en automatizacion de backoffice: ordenacion de colas de trabajo segun criterios ponderados, con salida estructurada que alimenta sistemas de gestion.
+- Sistemas de recomendacion con alternativas explicitas: cuando el sistema ya genera un conjunto cerrado de opciones, el modelo selecciona y ordena sin necesidad de generacion de texto, reduciendo latencia y riesgo de alucinacion.
+- Procesamiento de documentos en bosnio ijekavica: extraccion de decisiones a partir de formularios o solicitudes en bosnio con salida JSON estandarizada para integracion en bases de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el entrenamiento esta en curso (job 24040475) y que las cifras se publicaran tras el readout eval sobre el held-out bloqueado (20 ejemplos no vistos, 19 puntuados), con el objetivo declarado de superar al modelo 4B v0.5-rc (18/19). No se dispone de resultados de MMLU, HumanEval, GSM8K ni de CUA-Bench.
+Evaluacion held-out: 20 muestras no vistas, 19 puntuadas. La salida es un readout (una pasada hacia delante, sin parseo de texto).
+
+| Modelo | Readout q1 | Nota |
+|---|---|---|
+| stock Qwen3.5-9B | 18/19 (95 %) | base fuerte; unico fallo es el estructural 013 |
+| v1 (este modelo) | 18/19 (95 %) | paridad con stock (Brier 0.008 vs 0.006) |
+
+El unico fallo consistente es el item 013 (entrada sin sentido); el readout de eleccion no puede abstenerse estructuralmente. La ruta generativa estricta mide 4/19 y no se recomienda para decisiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa para una base de ~8-9B en precision FP16, se requieren aproximadamente 16-18 GB; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones genericas para el tamano y no datos publicados del modelo.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano, una base de ~8-9B en cuantizacion 4-8 bits podria caber en RTX 4090 (24 GB) y, con cuantizacion agresiva, en GPUs de 8-12 GB, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible (no se han publicado pesos; la libreria declarada es `transformers`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el adaptador ocupa 0.2 GB y requiere cargar la base Qwen3.5-9B (9.000 millones de parametros), por lo que la VRAM dependera de la cuantizacion de la base.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano de la base, se requiere al menos una GPU con capacidad para un modelo de 9B (clase RTX 4090 o superior en cuantizacion reducida; A100/H100 para fp16 completo).
+- Cabe en GPU consumer: previsiblemente si en cuantizacion de 4-8 bits sobre GPUs de 24 GB o mas, aunque no se confirma en la documentacion.
+- Opciones de despliegue: transformers + PEFT (ruta readout-scorer con el script `scripts/readout_manual.py` del repositorio GitHub); la version fusionada carga con `AutoModelForCausalLM`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el modo readout de una sola pasada es mas rapido que la generacion, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BH-Decision-2-9B | No disponible (nombre 9B; base Ministral-3-8B) | No disponible | Decision estructurada en JSON, bosnio/ingles | Apache-2.0 | Sin pesos publicados |
-| BH-Decision-2-4B | 4B (segun nombre) | No disponible | Decision estructurada, bosnio/ingles | No disponible | Pesos no confirmados en la informacion (18/19 en eval interna) |
-| BH-Decision-2-2B | 2B (segun nombre) | No disponible | Decision estructurada, bosnio/ingles | No disponible | Pesos no confirmados en la informacion (13/19 en eval interna) |
-| Ministral-3-8B-Base-2512 | 8B | No disponible | Modelo base generalista | Apache-2.0 | Publico |
+| BH-Decision-2-9B v1 | 9B (base Qwen3.5-9B) | no disponible | 18/19 readout | Apache 2.0 | Hugging Face (adaptador + fusionado) |
+| Qwen3.5-9B (stock) | 9B | no disponible | 18/19 readout | no disponible en la info | Hugging Face |
+| bh-decision-1-4b | 4B | no disponible | 18/19 | no disponible en la info | Hugging Face |
+| bh-decision-1-2b | 2B | no disponible | 13/19 (ejecuta en CPU) | no disponible en la info | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos modelos mas alla de las puntuaciones internas citadas (18/19 para 4B y 13/19 para 2B), que no son directamente equiparables a benchmarks estandar.
+El adaptador no supera a la base en precision; su valor es la disciplina de formato y la consistencia con la familia. Los hermanos menores ofrecen alternativas con distinto compromiso de tamano y rendimiento.
 
 ## Limitaciones y advertencias
 
-- No hay pesos publicados: la model card indica explicitamente que se publicaran solo tras el entrenamiento aprobado y la evaluacion verificada sobre held-out.
-- Discrepancia entre el nombre del repositorio (9B) y la base efectiva declarada (Ministral-3-8B); conviene verificar el tamano real cuando se publiquen los pesos.
-- El modelo esta disenado exclusivamente para decision estructurada; no es adecuado para conversacion libre ni generacion de texto abierto.
-- Cobertura linguistica limitada a bosnio (ijekavica) e ingles; el rendimiento en otras variantes del bosnio/croata/serbio no esta documentado.
-- Riesgo de alucinacion en las decisiones y puntuaciones: al tratarse de un modelo pequeno ajustado con LoRA, la fiabilidad fuera de la distribucion de entrenamiento no esta verificada.
-- Sesgos: no se documentan analisis de sesgo en la informacion disponible.
-- El held-out de evaluacion es muy reducido (20 ejemplos, 19 puntuados), lo que limita la significancia estadistica de las cifras que se publiquen.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de pesos y de evaluacion publica impide validar el modelo en produccion por ahora.
-- Los datasets de entrenamiento tienen licencia CC-BY-4.0; conviene revisar las obligaciones de atribucion si se redistribuye el modelo ajustado.
+- Paridad con la base, no mejora: si ya se dispone de Qwen3.5-9B stock, el adaptador no es necesario para el readout.
+- El readout de eleccion no se abstiene ante entradas sin sentido (fallo estructural en el item 013).
+- La generacion libre no esta soportada como producto (4/19 en evaluacion estricta); usar solo el modo readout-scorer.
+- Los pesos son identicos a los de `bh-decision-1-9b` (traza Gen 1).
+- Idiomas limitados a bosnio (ijekavica) e ingles; no se documenta soporte para otros idiomas.
+- No se documenta longitud de contexto, sesgos conocidos ni riesgos de alucinacion especificos; el modo readout reduce el riesgo de alucinacion al no generar texto.
+- Licencia Apache 2.0 permite uso comercial, pero la base Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
+- Los espejos en GitCode, CSDN y similares no se actualizan; la unica version oficial es la de Hugging Face (correcciones como el tokenizer de 2026-12-05 pueden faltar en espejos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BH-Language-AI/bh-decision-2-9b
-- Organizacion BH-Language-AI: https://huggingface.co/BH-Language-AI
-- Variante 2-4B: https://huggingface.co/BH-Language-AI/bh-decision-2-4b
-- Variante 2-2B: https://huggingface.co/BH-Language-AI/bh-decision-2-2b
-- Traza Gen 1: https://huggingface.co/BH-Language-AI/bh-decision-1-9b
-- Modelo base efectivo: https://huggingface.co/mistralai/Ministral-3-8B-Base-2512
-- Modelo base declarado en metadatos (gated): https://huggingface.co/utter-project/EuroLLM-9B
+- Version fusionada: https://huggingface.co/BH-Language-AI/bh-decision-2-9b-merged
+- Repositorio GitHub: https://github.com/BH-Language-AI/bh-decision
+- Hermano 1-4b: https://huggingface.co/BH-Language-AI/bh-decision-1-4b
+- Hermano 1-2b: https://huggingface.co/BH-Language-AI/bh-decision-1-2b
+- Hermano 1-9b: https://huggingface.co/BH-Language-AI/bh-decision-1-9b
+- Base: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -2,93 +2,94 @@
 
 ## Resumen
 
-d1-Omni-2B es un modelo multimodal de Liquid AI que combina un modelo de lenguaje d1 con un codificador de audio y un codificador de visión, permitiendo responder a preguntas sobre imágenes, clips de vídeo y preguntas formuladas mediante audio. Esta ficha concreta, publicada por bonsaiai, no contiene los pesos originales en formato transformers ni GGUF, sino una conversión cuantizada empaquetada específicamente para ejecutarse en unidades de procesamiento neuronal (NPU) de AMD, Apple y Qualcomm.
+`bonsaiai/d1-Omni-2B` es una conversión del modelo base `LiquidAI/d1-Omni-2B` (familia LFM3 de Liquid AI) realizada por el autor `bonsaiai`, empaquetada específicamente para su ejecución en NPUs de consumo y de borde: AMD Ryzen AI (XDNA2), Apple Neural Engine (Core AI), Qualcomm Hexagon (QNN y ggml) y GGUF para Hexagon. No es un repositorio de pesos en formato estándar de transformers, llama.cpp u ONNX, sino un conjunto de artefactos precompilados y cuantizados que solo funcionan con la librería `bonsaiai`.
 
-El repositorio es relevante porque demuestra el despliegue de un modelo de 2B parámetros, multimodal y con licencia abierta, sobre aceleradores de consumo integrados en portátiles y equipos de sobremesa modernos, sin necesidad de GPU dedicada. La conversión cubre tres ecosistemas de NPU: AMD XDNA2 (Ryzen AI, Strix Point y posteriores), Apple Neural Engine (todos los Mac con Core AI) y Qualcomm Hexagon (Snapdragon X y X2).
+El modelo base es un modelo multimodal de 2B con encoder de audio y visión, pensado para razonamiento conversacional y de decisión ("decision-model"), capaz de responder preguntas sobre imágenes y clips, así como preguntas formuladas como un clip de audio. La conversión cuantiza los pesos (por ejemplo, `q4` en el export de AMD, `lut8` en Core AI) para que quepa en máquinas con 8 GB de memoria y se ejecute sin conversión previa en el NPU local.
 
-Conviene subrayar que este artefacto no es utilizable con transformers, llama.cpp ni ONNX: requiere el runtime propietario bonsaiai. Para conocer el comportamiento del modelo base (calidad, benchmarks, arquitectura interna completa) hay que remitirse a la model card original de LiquidAI/d1-Omni-2B, ya que esta ficha solo documenta el empaquetado para NPU.
+Su relevancia ahora radica en que demuestra un patrón de despliegue en el que el NPU del portátil o del PC ejecuta directamente un modelo multimodal de 2B cuantizado, con descargas de entre 2,6 GB y 4,5 GB según la plataforma, evitando la nube y reduciendo la latencia en aplicaciones de asistente local.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible en esta ficha (modelo base d1 de Liquid AI con codificador de audio y codificador de vision) |
-| Parametros totales | 2B (segun nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base LiquidAI/d1-Omni-2B; exportado a NPU) |
+| Parámetros totales | 1.728.801.600 (metadatos Hub) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | cuantizacion propietaria para NPU (export AMD IRON, Core AI, QNN); no se especifica el esquema numerico exacto |
+| Tipos de cuantización | `q4` (AMD XDNA2), `lut8` (Core AI), paquetes QNN y ggml-hexagon (cuantización no especificada) |
 | Idiomas soportados | no disponible |
-| Licencia | lfm-open-1.0 (uso comercial solo por debajo de 10 millones de USD de facturacion anual del grupo) |
-| Formato de pesos | empaquetados bonsaiai para NPU (AMD XDNA2, Apple Core AI, Qualcomm QNN); tablas en safetensors; no compatible con transformers, llama.cpp ni ONNX |
+| Licencia | `lfm-open-1.0` (licencia del modelo base; uso comercial solo por debajo de 10 millones de USD de ingresos anuales del grupo) |
+| Formato de pesos | safetensors (tablas), paquetes IRON (`amd-xdna2`), Core AI (`coreai`), QNN (`qnn-v73`, `qnn-v81`), ggml-hexagon (`ggml-hexagon`) |
+| Tamaño del repositorio | 11,5 GB |
+| Librería | `bonsaiai` |
+| Modelo base | LiquidAI/d1-Omni-2B (commit `51918b53052eacfd24062f99f13556c3c56fcf63`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible en este repositorio no detalla la arquitectura interna del modelo base. Por la model card se deduce que d1-Omni-2B es un modelo multimodal compuesto por un modelo de lenguaje d1 de Liquid AI, un codificador de audio (empaquetado como `lfm3-audio-encoder-r1-3000`) y un codificador de vision (empaquetado como `lfm3-vision-r1-512x512`). El nombre del export de lenguaje (`d1-lfm3-r1-lut8-s512`) sugiere una variante LFM3 con tablas de busqueda (LUT8) y ventana de 512, pero no se confirma en la informacion proporcionada.
+La model card del repositorio de conversión no describe la arquitectura interna del modelo base; se limita a indicar que `bonsaiai/d1-Omni-2B` es una conversión cuantizada de `LiquidAI/d1-Omni-2B`. Por los artefactos presentes se deduce la composición: un modelo de lenguaje LFM3 (`d1-lfm3-r1-lut8-s512.coreai`), un encoder de audio (`lfm3-audio-encoder-r1-3000.coreai`) y un encoder de visión (`lfm3-vision-r1-512x512.coreai`), lo que confirma que el modelo base es multimodal de texto, audio y visión.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal en esta ficha. Toda esta informacion deberia consultarse en la model card del modelo original de Liquid AI.
-
-Lo que si documenta este repositorio es el proceso de conversion: los pesos se han cuantizado y empaquetado por separado para cada plataforma de NPU, incluyendo exports precompilados para cada variante de chip Apple (`coreai-<chip>`) y para dos arquitecturas Hexagon (qnn-v73 y qnn-v81). El paquete `any` contiene las tablas de embeddings y el tokenizer compartidos, de modo que la maquina no descarga el checkpoint original.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas del modelo base. La capa de conversión de `bonsaiai` aplica cuantización específica por plataforma (por ejemplo, `q4` para AMD y `lut8` para Core AI) y precompilación de contextos para QNN, de modo que el dispositivo no tenga que compilar ni descargar el checkpoint original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento mediante el modelo de lenguaje d1 subyacente.
-- Comprension de imagenes: responde a preguntas sobre imagenes gracias al codificador de vision empaquetado.
-- Comprension de clips de video: la model card menciona explicitamente preguntas sobre clips.
-- Entrada de audio: el codificador de audio permite formular preguntas habladas al modelo.
-- Multimodalidad combinada: preguntas sobre imagenes o clips y preguntas planteadas como un clip de audio.
-- Ejecucion en NPU de consumo sin GPU dedicada.
-- Soporte de tool calling, agentes y modo de razonamiento extendido: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional (el tag `conversational` y el rol `decision-model` aparecen en los metadatos).
+- Comprensión de imágenes y clips de vídeo mediante el encoder de visión (`lfm3-vision-r1-512x512`).
+- Comprensión de audio y preguntas formuladas como un clip, mediante el encoder de audio (`lfm3-audio-encoder-r1-3000`).
+- Ejecución local en NPU sin conversión previa por parte del usuario.
+- Selección automática de artefactos por plataforma: `bonsaiai` descarga solo lo que el NPU de la máquina puede ejecutar.
+- Soporte de `endpoints_compatible` según los tags del Hub.
+- No se documenta en la información disponible soporte explícito de tool calling, agentes multi-paso, modo thinking ni capacidades multilingües concretas.
 
 ## Casos de uso
 
-- Asistentes de accesibilidad en portatiles: un usuario con discapacidad visual puede dictar preguntas por voz sobre una imagen capturada y recibir una descripcion hablada o escrita, ejecutandose todo en la NPU del equipo sin enviar datos a la nube.
-- Analisis de imagenes en local para privacidad: en entornos sanitarios o legales, el modelo puede responder preguntas sobre fotografias o documentos escaneados sin salir del dispositivo, aprovechando el empaquetado para Apple Neural Engine o AMD XDNA2.
-- Procesamiento de clips de video en tiempo casi real: revision de grabaciones cortas de camaras de seguridad o videollamadas para responder preguntas concretas ("que persona aparece en el minuto 2"), con latencia baja al ejecutarse en NPU.
-- Transcripcion y comprension de audio en dispositivos de reunión: el codificador de audio permite resumir o consultar fragmentos de audio de reuniones en equipos Snapdragon X o Mac, sin depender de servicios externos.
-- Prototipado de aplicaciones multimodales en portatiles Copilot+ PC: desarrolladores que quieran validar flujos de vision-lenguaje-audio en hardware Qualcomm Hexagon pueden usar este paquete con el runtime bonsaiai sin convertir pesos.
-- Educacion y demostraciones: en aulas o ferias tecnologicas, ejecutar un modelo multimodal de 2B en un portatil con Ryzen AI o Apple Silicon demuestra capacidades de IA local sin infraestructura de GPU.
-- Investigacion sobre eficiencia en NPU: comparar el rendimiento del mismo modelo empaquetado para tres plataformas de NPU distintas permite estudiar diferencias de latencia y memoria entre aceleradores.
+- Asistente local de voz en portátil: el modelo puede recibir un clip de audio como pregunta y responder en texto, aprovechando el encoder de audio y el NPU del dispositivo (Ryzen AI, Apple Neural Engine o Hexagon) sin enviar datos a la nube.
+- Descripción y preguntas sobre imágenes en escritorio: el encoder de visión de 512x512 permite consultar el contenido de una imagen capturada en local, útil en herramientas de accesibilidad o revisión de documentos.
+- Análisis de clips cortos en el borde: el modelo puede responder preguntas sobre fragmentos de vídeo en máquinas con 8 GB de memoria, adecuado para triaje de grabaciones de cámara de seguridad o inspección visual en fábrica.
+- Clasificación y decisión conversacional: el rol `decision-model` lo orienta a tareas de enrutamiento o toma de decisión en flujos de atención al cliente local, con latencia baja al ejecutarse en NPU.
+- Prototipado de aplicaciones multimodales sin GPU: desarrolladores en Windows on Arm o Mac pueden probar un modelo de 2B con audio y visión usando `bonsaiai-chat systemone -m d1-Omni-2B` sin infraestructura de servidor.
+- Despliegue en dispositivos con restricciones de memoria: los paquetes QNN (`qnn-v73` de 2,67 GB y `qnn-v81` de 2,68 GB) permiten instalar el modelo en equipos Snapdragon X y X2 con 8 GB de RAM y sin compilación en el dispositivo.
+- Evaluación comparativa de NPUs: al ofrecer exports para AMD XDNA2, Apple Neural Engine y Qualcomm Hexagon, sirve para medir rendimiento y consumo de distintos aceleradores con el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio de conversión remite a la del modelo base (`LiquidAI/d1-Omni-2B`) para conocer su rendimiento, pero no incluye cifras en este repositorio.
 
 ## Requisitos de hardware
 
-- Memoria en ejecucion: 2,8 GB en las tres plataformas (AMD XDNA2, Apple Neural Engine, Qualcomm Hexagon).
-- Memoria minima de maquina: 8 GB.
-- Descarga por plataforma: 2,75 GB en AMD XDNA2, 2,62 GB en Apple Neural Engine, 2,75 GB en Qualcomm Hexagon (qnn-v73 y qnn-v81).
-- AMD: NPU Ryzen AI con XDNA2 (Strix Point y posteriores). Linux verificado; Windows a traves de XRT no verificado.
-- Apple: cualquier Mac con Core AI y macOS 27 o posterior. Exports precompilados por chip (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d); si no existe carpeta para el chip, se compila `coreai` la primera vez.
-- Qualcomm: NPU Hexagon qnn-v73 (Snapdragon X) o qnn-v81 (Snapdragon X2) sobre Windows on Arm.
-- GPU dedicada: no necesaria; el modelo esta pensado para NPU integrada.
-- Opciones de despliegue: exclusivamente el runtime bonsaiai (`bonsaiai-chat systemone -m d1-Omni-2B`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Latencia y throughput: no disponibles.
+- Memoria mínima de máquina: 8 GB en todas las plataformas soportadas.
+- Memoria en ejecución: 2,8 GB en AMD XDNA2 y Apple Neural Engine; 3,9 GB en Qualcomm Hexagon (QNN y ggml).
+- Descarga por plataforma: 2,75 GB (AMD XDNA2), 2,62 GB (Core AI), 4,54 GB (QNN v73/v81 y ggml-hexagon).
+- AMD Ryzen AI NPU (XDNA2, Strix Point y posteriores): Linux verificado; Windows mediante XRT aún no verificado. Carpeta `amd-xdna2`.
+- Apple Neural Engine: macOS 27 o posterior; carpetas `coreai` y `coreai-<chip>` (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d). Un Mac sin carpeta de su chip compila `coreai` la primera vez.
+- Qualcomm Hexagon NPU: Windows on Arm; `qnn-v73` para Snapdragon X y `qnn-v81` para Snapdragon X2; `ggml-hexagon` para cualquier HTP mediante un archivo GGUF.
+- No se soporta ejecución en GPU dedicada (A100, H100, RTX 4090) ni en CPU genérica a través de este repositorio: los archivos solo funcionan con la librería `bonsaiai` y su NPU.
+- Despliegue: `bonsaiai-chat systemone -m d1-Omni-2B`; descarga manual de una parte con `hf download bonsaiai/d1-Omni-2B --include "amd-xdna2/*"`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Despliegue en NPU |
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bonsaiai/d1-Omni-2B (esta ficha) | 2B | no disponible | texto, vision, audio | lfm-open-1.0 (comercial bajo 10 M USD) | Si, AMD XDNA2 / Apple ANE / Qualcomm Hexagon via bonsaiai |
-| LiquidAI/d1-Omni-2B (original) | 2B | no disponible | texto, vision, audio | lfm-open-1.0 | No empaquetado para NPU; requiere conversion |
-| Alternativas de 2B multimodales para NPU | no disponible | no disponible | no disponible | no disponible | no disponible |
+| bonsaiai/d1-Omni-2B | 1,73 B | no disponible | texto, audio, visión | lfm-open-1.0 (uso comercial < 10 M USD) | NPU (AMD, Apple, Qualcomm) vía bonsaiai |
+| LiquidAI/d1-Omni-2B | 2 B (según nombre) | no disponible | texto, audio, visión | lfm-open-1.0 | Hugging Face (modelo base) |
+| Alternativas de 2B multimodales en NPU | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables empaquetados para las mismas NPU en la informacion proporcionada.
+La comparativa con otros modelos de la misma categoría (2B multimodales para NPU) no está disponible en la información proporcionada. El único comparable directo documentado es el propio modelo base `LiquidAI/d1-Omni-2B`, del que este repositorio es una conversión cuantizada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos en formato estandar: solo funciona con el runtime bonsaiai, lo que limita su portabilidad y crea dependencia de una herramienta concreta.
-- La licencia lfm-open-1.0 restringe el uso comercial a organizaciones con facturacion anual agregada inferior a 10 millones de USD; por encima de ese umbral se requiere licencia adicional de Liquid AI.
-- Al ser una conversion cuantizada, la calidad puede diferir de la del modelo original; no se documenta la perdida de precision.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en esta ficha; deben consultarse en la model card del modelo base.
-- Idiomas soportados no documentados; el comportamiento multilingue es incierto.
-- Compatibilidad de plataforma limitada: Windows en AMD no verificado; macOS requiere version 27 o superior; Qualcomm solo en Windows on Arm.
-- El modelo base es de 2B parametros, por lo que su capacidad de razonamiento complejo y conocimiento factual sera inferior a la de modelos mayores; no es adecuado para tareas que exijan alta precision factual sin verificacion.
-- El soporte de tool calling y agentes no esta confirmado en esta informacion.
+- Los archivos solo se ejecutan con la librería `bonsaiai`; no son compatibles con transformers, llama.cpp ni ONNX, y `config.json` no es una configuración de transformers.
+- La licencia `lfm-open-1.0` restringe el uso comercial a grupos con ingresos anuales inferiores a 10 millones de USD; los pesos derivados cuantizados quedan bajo la misma licencia.
+- La conversión está cuantizada (`q4`, `lut8` y paquetes QNN/ggml), por lo que la precisión puede ser inferior a la del modelo base en tareas sensibles.
+- No se han publicado datos de benchmarks en este repositorio; el rendimiento real debe consultarse en la model card del modelo base.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación en la información disponible.
+- El soporte de Windows mediante XRT para AMD XDNA2 está marcado como no verificado; el soporte de Core AI requiere macOS 27 o superior.
+- El repositorio ocupa 11,5 GB en total, aunque cada máquina descarga solo la carpeta de su plataforma.
+- La ejecución está limitada a NPUs soportadas; no hay ruta documentada para GPU o CPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversion: https://huggingface.co/bonsaiai/d1-Omni-2B
-- Modelo base en Hugging Face: https://huggingface.co/LiquidAI/d1-Omni-2B
-- Licencia del modelo base: https://huggingface.co/LiquidAI/d1-Omni-2B/blob/main/LICENSE
-- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai
+- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/d1-Omni-2B
+- Modelo base: https://huggingface.co/LiquidAI/d1-Omni-2B
+- Licencia: https://huggingface.co/LiquidAI/d1-Omni-2B/blob/main/LICENSE
+- Librería bonsaiai: https://github.com/shibukawa/bonsaiai

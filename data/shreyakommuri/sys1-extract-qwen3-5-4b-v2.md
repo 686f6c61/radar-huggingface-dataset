@@ -2,89 +2,95 @@
 
 ## Resumen
 
-sys1-extract-qwen3.5-4b-v2 es un ajuste fino mediante LoRA fusionado (merged) sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario shreyakommuri. Su proposito concreto es la extraccion de JSON guiada por esquema (schema-guided JSON extraction) a partir de texto largo, con enfasis en correos electronicos, facturas y extractos bancarios procesados por OCR, y transcripciones de llamadas. No es un modelo generalista: esta especializado en convertir texto no estructurado en salida JSON valida y conforme a un esquema predefinido.
+sys1-extract-qwen3.5-4b-v2 es un ajuste fino mediante LoRA fusionado sobre Qwen/Qwen3.5-4B, desarrollado por el usuario shreyakommuri y publicado en Hugging Face bajo licencia Apache 2.0. El modelo está especializado en extracción de JSON guiada por esquema a partir de texto largo: correos electrónicos, facturas y extractos bancarios procesados con OCR, nóminas y transcripciones de llamadas y reuniones. Su enfoque es de "sistema 1": responde directamente con el JSON, sin modo de razonamiento.
 
-El modelo conserva la arquitectura del Qwen3.5-4B original, con aproximadamente 4.539 millones de parametros totales (4,54 mil millones) y un repositorio de 9,3 GB en formato safetensors. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales mas alla de las del modelo base. Al estar entrenado exclusivamente con datos sinteticos, el autor busca evitar problemas de privacidad derivados de datos reales de clientes.
+El checkpoint conserva la arquitectura del modelo base (4.660 millones de parámetros incluyendo la torre de visión, aunque el uso previsto es solo texto) y la cabeza MTP del modelo original, lo que permite decodificación especulativa. Según el autor, en el conjunto de práctica de interfaze-ai/system-one-extraction (130 registros) mejora la precisión de valores del modelo base en texto (71,5 a 89,9), imagen (51,2 a 72,5) y audio (38,9 a 47,7).
 
-Su relevancia actual radica en el auge de los pipelines de extraccion estructurada para automatizacion documental: el modelo esta pensado para desplegarse con vLLM igual que el modelo base, con el modo de razonamiento (thinking) desactivado y decodificacion JSON guiada. Es una pieza de infraestructura para tareas de extraccion, no un asistente conversacional.
+Es relevante ahora porque el modelo está pensado para despliegue en producción con vLLM y decodificación guiada por JSON schema, con una ventana de contexto de hasta 262.144 tokens, lo que lo hace apto para documentos largos y pipelines de extracción estructurada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-4B); no se detalla en la model card |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion posterior) |
+| Arquitectura | Transformer (herencia de Qwen3.5-4B, con atención y atención lineal; torre de visión incluida pero no usada) |
+| Parametros totales | 4,66B (incluye torre de visión, según model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (configurado con `--max-model-len 262144`) |
+| Tipos de cuantizacion | no disponible (pesos en bf16 tras fusionar el LoRA; no se listan cuantizaciones publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (incluye `model-mtp.safetensors` para decodificación especulativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se ha ajustado mediante LoRA, cuyos pesos se han fusionado en el modelo final, de modo que se carga igual que el modelo base. La model card no especifica la arquitectura interna mas alla de la herencia del base (transformer denso de unos 4,54 mil millones de parametros), ni detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
+El modelo es un ajuste fino LoRA (r=32, alpha=64) aplicado sobre todas las proyecciones del modelo de lenguaje del base Qwen3.5-4B: atención, atención lineal y MLP. El LoRA se fusionó en los pesos bf16, por lo que la arquitectura resultante es idéntica a la del modelo base. Se entrenó con 3.500 registros sintéticos (facturas, extractos bancarios, correos y llamadas) durante 2 épocas; las etiquetas (totales, recuentos, sumas filtradas, fechas) se calculan en código mediante generadores sintéticos, y no se usó ningún dato de SOB en el entrenamiento.
 
-El dato tecnico mas relevante es que el entrenamiento se realizo exclusivamente con datos sinteticos, orientados a la extraccion JSON guiada por esquema en textos largos (correos, facturas y extractos bancarios con OCR, transcripciones de llamadas). El autor recomienda su uso con el modo thinking desactivado y con decodificacion JSON guiada (guided JSON decoding), lo que sugiere que el ajuste esta optimizado para producir salidas estructuradas directamente, sin cadena de razonamiento intermedia.
+Una innovación destacable es que el checkpoint conserva la cabeza MTP del modelo base, lo que habilita decodificación especulativa con `--speculative-config '{"method":"qwen3_next_mtp","num_speculative_tokens":2}'`. Según el autor, en el conjunto de práctica con una sola petición el tiempo mediano baja de 1,11 s a 0,59 s y el máximo de 2,70 s a 1,11 s, sin pérdida de precisión en los valores. El modelo se entrenó sin razonamiento y la plantilla de chat tiene el modo de pensamiento desactivado por defecto.
 
 ## Capacidades
 
-- Extraccion de JSON guiada por esquema a partir de texto no estructurado.
-- Procesamiento de documentos largos: correos electronicos, facturas y extractos bancarios con OCR, transcripciones de llamadas.
-- Generacion de salida estructurada compatible con decodificacion JSON guiada en vLLM.
-- Funcionamiento con el modo thinking desactivado, orientado a latencia baja y salida directa.
-- Capacidades generales de generacion de texto, razonamiento y codigo heredadas del modelo base Qwen3.5-4B (no verificadas especificamente para este ajuste).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
+- Extracción de JSON guiada por esquema (structured output) a partir de texto largo, con decodificación guiada en vLLM.
+- Procesamiento de documentos de negocio: facturas, extractos bancarios, nóminas y correos electrónicos.
+- Procesamiento de transcripciones de llamadas y reuniones.
+- Respuesta directa sin modo de razonamiento (estilo "sistema 1"), con etiquetas think desactivadas por defecto en la plantilla de chat.
+- Compatible con chat-completions y `response_format` de tipo JSON schema.
+- Decodificación especulativa mediante la cabeza MTP heredada del modelo base.
+- Capacidad multimodal heredada del base (pipeline image-text-to-text), pero el uso previsto y las pruebas se realizan en modo solo texto.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Extraccion de datos de facturas: el modelo recibe el texto OCR de una factura y un esquema JSON (numero, fecha, emisor, lineas, importes, IVA) y devuelve el JSON relleno, lo que permite automatizar la contabilidad de proveedores sin reglas manuales por formato.
-- Procesamiento de extractos bancarios: a partir del texto OCR de un extracto, extraer movimientos estructurados (fecha, concepto, importe, saldo) conforme a un esquema fijo, adecuado para conciliacion bancaria automatizada.
-- Enriquecimiento de correos electronicos: convertir correos de clientes o proveedores en campos estructurados (pedido, referencia, fecha de entrega, contacto) para alimentar un CRM o un sistema de ticketing.
-- Analisis de transcripciones de llamadas: extraer de la transcripcion de una llamada de atencion al cliente campos como motivo, resolucion, importe o identificador de pedido, utiles para control de calidad y analitica.
-- Pipelines de ingestion documental: al cargarse con vLLM igual que el base y con decodificacion JSON guiada, encaja como etapa de extraccion dentro de un ETL documental que procesa lotes de documentos y valida la salida contra el esquema.
-- Automatizacion de back office financiero: extraccion de campos de estados de cuenta y justificantes para alimentar sistemas de auditoria o de deteccion de fraude, con la ventaja de que el entrenamiento solo uso datos sinteticos, lo que reduce el riesgo de fuga de datos reales en el ajuste.
-- Prototipado rapido de extractores por dominio: al ser un ajuste pequeno (4,54 mil millones de parametros) y con licencia Apache 2.0, sirve como base para validar esquemas de extraccion antes de invertir en modelos mayores.
+- Extracción de datos de facturas OCR: el modelo recibe el texto extraído por OCR de una factura y devuelve un JSON con los campos definidos en el esquema (importes, fechas, proveedor), aprovechando la decodificación guiada de vLLM para garantizar la validez del JSON.
+- Procesamiento de extractos bancarios: extracción de movimientos y agregados a partir de documentos largos, usando la ventana de 262.144 tokens para cubrir extractos extensos; el autor advierte de debilidades en agregados con muchas filas.
+- Procesamiento de nóminas: extracción estructurada de conceptos salariales y retenciones a partir de texto OCR de nóminas.
+- Análisis de correos electrónicos: extracción de entidades y campos de negocio (remitente, fechas, importes, referencias) de correos largos o hilos completos.
+- Resumen estructurado de transcripciones de llamadas y reuniones: conversión de transcripciones a JSON con campos definidos; el autor señala debilidades en campos de texto libre de reuniones cuando se evalúan por coincidencia exacta.
+- Pipelines de automatización documental en producción: integración con vLLM como servicio de chat-completions con JSON schema, con la opción de decodificación especulativa MTP para reducir la latencia (mediana de 1,11 s a 0,59 s en las pruebas del autor).
+- Extracción de datos de documentos escaneados: aunque las pruebas de imagen mejoran respecto al base (51,2 a 72,5 de precisión de valores), el uso recomendado en el comando de despliegue desactiva las entradas de imagen y vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados del conjunto de práctica interfaze-ai/system-one-extraction (130 registros, precisión de valores):
+
+| Modalidad | Qwen3.5-4B zero-shot | sys1-extract-qwen3.5-4b-v2 |
+|---|---|---|
+| Texto | 71,5 | 89,9 |
+| Imagen | 51,2 | 72,5 |
+| Audio | 38,9 | 47,7 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud para un modelo denso de 4,54 mil millones de parametros: en FP16/BF16 los pesos ocupan aproximadamente 9 GB, por lo que se necesitan alrededor de 10-12 GB de VRAM contando cache KV; en cuantizacion de 8 bits, unos 5-6 GB; en 4 bits, unos 3-4 GB (estimaciones, no confirmadas por el autor).
-- GPU recomendadas: no especificadas por el autor. Para FP16, una GPU con 16 GB o mas (por ejemplo, RTX 4090, A100 40 GB, H100) es suficiente en terminos de memoria; para cuantizacion en 4 bits podria caber en GPU de consumo con 8 GB, si bien no hay confirmacion oficial.
-- Cabe en GPU de consumo: probablemente si en modelos con 8-16 GB de VRAM segun cuantizacion, aunque el dato no esta confirmado.
-- Opciones de despliegue: vLLM (recomendado por el autor, igual que el modelo base, con guided JSON decoding y thinking desactivado). Otras opciones como llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 9,3 GB y los pesos están en bf16, por lo que la inferencia en bf16 requiere del orden de 10 GB o más de VRAM (estimación no confirmada por el autor).
+- GPU recomendadas: el autor probó el despliegue en RTX PRO 6000; no se indican otras GPU.
+- Cabe en GPU de consumo: no disponible (no se confirma en la información proporcionada).
+- Opciones de despliegue: vLLM (probado con vLLM 0.34.0); en sm_120 se recomienda `VLLM_USE_FLASHINFER_SAMPLER=0` porque el JIT de FlashInfer falló en la imagen del autor. Comando de ejemplo: `vllm serve shreyakommuri/sys1-extract-qwen3.5-4b-v2 --max-model-len 262144 --limit-mm-per-prompt '{"image":0,"video":0}'`.
+- Latencia y throughput estimados: con decodificación especulativa MTP y una sola petición, mediana de 0,59 s (frente a 1,11 s sin ella) y máximo de 1,11 s (frente a 2,70 s), con precisión de valores sin cambios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precisión de valores (texto, conjunto de práctica) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sys1-extract-qwen3.5-4b-v2 | 4.539.265.536 | no disponible | Extraccion JSON guiada por esquema | apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.5-4B (base) | no disponible en la informacion | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
-| Alternativas de extraccion estructurada de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| sys1-extract-qwen3.5-4b-v2 | 4,66B (incl. visión) | 262.144 | 89,9 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base, zero-shot) | 4,66B (incl. visión) | no disponible | 71,5 | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento ni de modelos comparables adicionales en la informacion proporcionada; la unica comparacion posible es con el modelo base del que deriva.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sinteticos: el rendimiento sobre documentos reales (OCR ruidoso, formatos atipicos, idiomas distintos del de entrenamiento) no esta validado en la model card.
-- Especializado en extraccion JSON: no debe emplearse como asistente general ni para tareas conversacionales o de razonamiento abierto sin evaluacion previa.
-- Requiere decodificacion JSON guiada y thinking desactivado para su uso previsto; fuera de esa configuracion el comportamiento puede degradarse.
-- Riesgo de alucinacion: como todo modelo generativo, puede inventar valores ausentes en el texto de entrada; conviene validar la salida contra el esquema y contra el documento original.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B del que deriva.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion por terceros.
-- Fecha de creacion y actualizacion muy recientes (13 de diciembre de 2026), sin historial de versiones documentado.
+- Puntos débiles declarados por el autor: agregados con muchas filas en extractos bancarios y campos de texto libre en reuniones evaluados por coincidencia exacta.
+- Entrenado con datos sintéticos (3.500 registros, 2 épocas); el rendimiento en datos reales de producción puede diferir.
+- El modelo está entrenado sin razonamiento: no debe usarse con `--reasoning-parser` y el modo de pensamiento está desactivado por defecto en la plantilla de chat.
+- Aunque el pipeline es image-text-to-text, el uso previsto es solo texto y el despliegue recomendado desactiva imagen y vídeo.
+- Idiomas soportados: no disponible; no se documenta el comportamiento multilingüe.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no cuantificado en la información disponible; la decodificación guiada por JSON schema mitiga errores de formato, no de contenido.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; verificar las condiciones de la licencia del modelo base Qwen/Qwen3.5-4B.
+- El recuento de parámetros no está verificado por la plataforma; no se debe inferir el tamaño de los pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shreyakommuri/sys1-extract-qwen3.5-4b-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Conjunto de evaluación mencionado: interfaze-ai/system-one-extraction (no se proporciona URL en la información disponible)

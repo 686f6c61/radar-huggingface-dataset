@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abdulazees1111s/adaption_tanglish_conv_translation",
+  "slug": "abdulazees1111s-adaption_tanglish_conv_translation",
+  "author": "abdulazees1111s",
+  "url": "https://huggingface.co/abdulazees1111s/adaption_tanglish_conv_translation",
+  "created_at": "2026-12-16T10:51:10.000Z",
+  "updated_at": "2026-12-16T10:51:25.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gpt_oss",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:openai/gpt-oss-120b",
+    "base_model:adapter:openai/gpt-oss-120b",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 219010158,
+  "storage_human": "219 MB",
+  "context_length": null,
+  "base_model": "openai/gpt-oss-120b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-DeepEyes TWI ablations es un conjunto de 21 checkpoints de aprendizaje por refuerzo (RL) publicados por el usuario demystifying-twi, construidos sobre Qwen2.5-VL-7B-Instruct y entrenados con GRPO sobre el dataset oficial DeepEyes de 47k ejemplos. El objetivo no es distribuir un modelo listo para producción, sino reproducir y desglosar experimentalmente el bucle "thinking with images" (TWI) del paper DeepEyes: un esquema en el que el modelo alterna razonamiento textual con llamadas a herramientas visuales (recorte, zoom, grounding por bounding box) antes de emitir una respuesta final.
+DeepEyes TWI ablations es un conjunto de 21 checkpoints de reinforcement learning (GRPO) publicados por el usuario demystifying-twi, todos ellos derivados de Qwen2.5-VL-7B-Instruct y entrenados durante 100 pasos sobre el dataset oficial DeepEyes de 47.000 muestras. El objetivo del repositorio no es distribuir un modelo final, sino documentar un estudio de ablación sobre el bucle "thinking with images" (TWI): el modelo razona, invoca una herramienta de recorte (crop) sobre la imagen y vuelve a observar el resultado antes de responder.
 
-La aportación principal del repositorio es metodológica. El autor detecta un fallo en la receta original: sin fijar `</tool_call>` como token de parada personalizado, el modelo continúa escribiendo más allá del cierre de la llamada, el entorno termina en el mismo turno con la etiqueta `<answer>` y aproximadamente el 83% de las llamadas a herramientas nunca se ejecutan, con lo que el uso de herramientas colapsa a ~0. Los checkpoints anteriores del repositorio correspondían a ese lote colapsado y permanecen en el historial de git.
+La aportación técnica más relevante es la corrección `custom_stop=['</tool_call>']` aplicada al recipe de GRPO original. Sin esa corrección, el modelo continúa escribiendo más allá del cierre de la llamada a herramienta y el entorno termina en la misma ronda, con lo que aproximadamente el 83 % de las llamadas nunca se ejecutan y el uso de herramientas colapsa a cero. El repositorio incluye, por tanto, pesos fusionados en safetensors, métricas de entrenamiento paso a paso y salidas de evaluación por fila para siete condiciones experimentales con tres ejecuciones cada una.
 
-Cada checkpoint se entrena 100 pasos de GRPO y se evalúa sobre 13 benchmarks multimodales con subconjuntos limitados a 300 filas. El repositorio incluye pesos fusionados en safetensors, trayectorias completas de evaluación y métricas de entrenamiento paso a paso, lo que lo convierte en material de ablación más que en un modelo desplegable.
+El modelo mantiene la arquitectura y el tamaño del base: un vision-language transformer de 7.000 millones de parámetros con ventana de contexto de 32.768 tokens (heredada de Qwen2.5-VL-7B-Instruct). Su interés es fundamentalmente metodológico: permite reproducir y auditar qué componentes del bucle TWI contribuyen realmente al rendimiento en benchmarks de razonamiento visual de alta resolución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base: Qwen2.5-VL-7B-Instruct), ajustado con GRPO |
-| Parametros totales | 7B (heredados del modelo base; no se detalla desglose) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-VL-7B-Instruct; no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | no disponible (no se declara lista de idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (4 ficheros por checkpoint, más config y tokenizer, cargables con transformers) |
+| Arquitectura | Vision-language transformer (Qwen2.5-VL-7B-Instruct) |
+| Parametros totales | 7B (heredados del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-VL-7B-Instruct; no se indica en la model card) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors en BF16/FP16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (4 ficheros por checkpoint, fusionados y cargables con transformers) |
+| Modelo base | Qwen/Qwen2.5-VL-7B-Instruct |
+| Metodo de entrenamiento | GRPO, 100 pasos, dataset DeepEyes 47k |
+| Checkpoints publicados | 21 (7 condiciones × 3 ejecuciones) |
+| Tamano del repositorio | 6.194,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal con encoder visual y decodificador de lenguaje, y se afina mediante GRPO (Group Relative Policy Optimization) durante 100 pasos por ejecución. El entrenamiento usa el dataset oficial DeepEyes de 47k ejemplos y el bucle TWI: el modelo puede invocar herramientas de imagen (recorte, zoom, grounding por bounding box) dentro de su trayectoria de razonamiento antes de responder. La innovación técnica clave del repositorio es la corrección del token de parada (`custom_stop=['</tool_call>']`), que impide que el modelo siga generando tras cerrar la llamada y permite que el entorno ejecute la herramienta.
+Cada checkpoint es un ajuste por RL con GRPO de Qwen2.5-VL-7B-Instruct, sin cambios en la arquitectura del transformer ni en el codificador visual. El entrenamiento parte del dataset oficial DeepEyes de 47.000 muestras y se ejecuta durante 100 pasos con el arreglo `custom_stop=['</tool_call>']`, que fuerza la detención de la generación al cerrar la etiqueta de llamada a herramienta. El entorno de agente ejecuta el recorte solicitado, devuelve la imagen recortada y permite al modelo continuar el razonamiento en rondas sucesivas hasta emitir una respuesta final.
 
-El repositorio organiza siete condiciones experimentales con tres ejecuciones cada una (21 checkpoints): el bucle TWI completo como línea base, una variante sin recorte (la herramienta devuelve la imagen completa), una variante solo con bounding box y observación textual, dos implementaciones sin herramientas (ruta plana y ruta de agente), una variante de repensamiento voluntario (el modelo decide cuántas rondas hacer) y una variante de repensamiento forzado a tres rondas. No se fija semilla explícita en ninguna receta, por lo que las tres ejecuciones difieren solo por no determinismo y la varianza entre semillas puede estar subestimada. Los shards de FSDP y del optimizador no se incluyen; solo se publican los pesos fusionados.
+Las siete condiciones experimentales cubren: el bucle TWI completo (M_full), ausencia de recorte (M_no-crop, la herramienta devuelve la imagen completa), solo grounding por bbox con observación textual (M_no23), ausencia total de herramientas en dos implementaciones (camino plano y camino de agente), repensado voluntario (el modelo decide cuántas rondas hacer) y repensado forzado a tres rondas. Se añaden condiciones entrenadas en un segundo sitio: resolución inicial reducida (lado largo 256/512/1024), blackout (lienzo del tamaño completo con la región fuera del bbox en negro), draw_bbox (imagen original con el bbox dibujado en rojo) y black_crop (imagen negra del tamaño del recorte). Cada condición se ejecutó tres veces; las ejecuciones difieren solo por no determinismo, ya que no se fijó semilla explícita.
 
 ## Capacidades
 
-- Razonamiento multimodal con imágenes: respuesta a preguntas visuales, descripción y análisis de escenas.
-- Bucle "thinking with images": invocación de herramientas de recorte, zoom y grounding por bounding box durante el razonamiento.
-- Razonamiento matemático sobre imágenes (MathVista, MathVision en la evaluación).
-- Comprensión de documentos y texto en imagen (OCR implícito vía benchmarks como MME-RealWorld y HR-Bench).
-- Conteo y percepción de detalle (POPE, Seed-Bench, MMStar).
-- Capacidad de agente multi-paso con parada controlada en `</tool_call>`.
-- Modo de repensamiento configurable: voluntario (el modelo decide rondas) o forzado a un número fijo.
-- Soporte de tool calling limitado al conjunto de herramientas visuales del entorno DeepEyes; no se documenta function calling genérico.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Razonamiento visual multi-ronda con invocación de herramienta de recorte (crop) sobre la imagen de entrada.
+- Generación de texto y descripción de imágenes heredada de Qwen2.5-VL-7B-Instruct.
+- Respuesta a preguntas de visión y matemáticas visuales (MathVista, MathVision) mediante el bucle TWI.
+- Grounding espacial: emisión de coordenadas bbox en las condiciones que lo requieren.
+- Modo de razonamiento explícito con etiquetas think antes de la respuesta final.
+- Soporte de tool calling en el formato específico del entorno DeepEyes (`</tool_call>` como delimitador de parada).
+- Ejecución de hasta 11 rondas de herramienta por consulta en el protocolo de evaluación.
+- Capacidades multilingües: no disponibles en la información proporcionada (se heredan del base, no documentadas aquí).
 
 ## Casos de uso
 
-- Investigación en RL para modelos multimodales: reproducir el bucle TWI con la corrección del token de parada y comparar las siete condiciones experimentales para aislar la contribución de cada componente (recorte, grounding, herramientas, repensamiento).
-- Análisis de fallos de agentes visuales: las trayectorias completas en `eval/<ablation>/result_<bench>_*.jsonl` permiten inspeccionar dónde se detiene el modelo, cuándo invoca herramientas y por qué falla, útil para depurar recetas de RL.
-- Estudio de estabilidad del entrenamiento: `training/metrics.csv` y `train_step_lines.log` ofrecen métricas por paso (score, loss, grad_norm, clipfrac, longitud de respuesta) para analizar la dinámica de GRPO en tareas visuales.
-- Evaluación de sensibilidad a la semilla: las tres ejecuciones por condición permiten estimar la varianza no determinista del entrenamiento, con la advertencia de que no se fijó semilla.
-- Base para experimentos de razonamiento visual de dominio específico: partir de un checkpoint TWI y afinar sobre datos propios de documentos, gráficos o imágenes médicas, aprovechando que la licencia apache-2.0 permite uso comercial.
-- Comparación de estrategias de parada de herramientas: medir el impacto del token `</tool_call>` frente a la receta original colapsada, usando los checkpoints antiguos conservados en el historial de git como control negativo.
-- Docencia y divulgación: el desglose por condiciones y las evaluaciones en subconjuntos de 300 filas facilitan explicar cómo se diseña una ablación rigurosa en RL multimodal.
+- Investigación reproducible de RL con GRPO: el repositorio permite comparar directamente siete variantes del bucle TWI con métricas paso a paso (`metrics.csv`) y salidas de evaluación por fila, lo que sirve para validar recetas de entrenamiento antes de escalar a modelos mayores.
+- Auditoría de fallos de tool calling: la corrección `custom_stop` documentada permite diagnosticar por qué recetas upstream colapsan el uso de herramientas al 0 % y verificar el arreglo en 21 checkpoints independientes.
+- Evaluación de razonamiento visual en alta resolución: los benchmarks HR-Bench 4K y 8K incluidos en el protocolo son adecuados para medir si el recorte iterativo aporta ganancia frente a la observación directa de la imagen completa.
+- Desarrollo de agentes visuales: las condiciones rethink_voluntary y rethink_forced permiten estudiar cuándo conviene que el modelo decida el número de rondas frente a forzar un presupuesto fijo, útil para diseñar controladores de agente en producción.
+- Selección de estrategia de observación: las condiciones blackout, draw_bbox y black_crop comparan cómo representar el resultado de la herramienta (recorte, máscara o anotación), un dato relevante para quien implemente su propio entorno de herramientas visuales.
+- Análisis de sensibilidad a resolución: las condiciones lowres256/512/1024 permiten estimar el coste de reducir la resolución inicial de entrada, útil para optimizar latencia y memoria en despliegues con presupuesto limitado.
+- Estudio de grounding espacial: la condición M_no23 (solo bbox con observación textual) sirve para aislar la contribución del grounding frente a la del recorte real de píxeles.
 
 ## Benchmarks y rendimiento
 
-El repositorio evalúa 13 benchmarks (mmbench_en_dev, mmmu_val, mmstar, realworldqa, vstar_bench, mme_realworld_lite, mmvet, mathvision_mini, mathvista_mini, hr_bench_4k, hr_bench_8k, seed_bench, pope) sobre subconjuntos limitados a 300 filas (V* y MM-Vet completos), con Qwen3-30B-A3B-Instruct-2507 como juez a temperatura 0. La métrica principal asigna 0 a las filas que se detienen a mitad del bucle de herramientas sin respuesta final. Los números absolutos no son comparables con los de los papers, que usan conjuntos completos.
+El repositorio publica evaluaciones sobre 13 benchmarks (mmbench_en_dev, mmmu_val, mmstar, realworldqa, vstar_bench, mme_realworld_lite, mmvet, mathvision_mini, mathvista_mini, hr_bench_4k, hr_bench_8k, seed_bench y pope) en subconjuntos limitados a 300 filas (V* y MM-Vet completos). El juez es Qwen3-30B-A3B-Instruct-2507 con temperatura 0 en el primer lote, y Qwen3.8-27B en el segundo, por lo que los valores absolutos no son comparables entre tablas ni con los números de los papers.
 
-| Benchmark | Resultado | Nota |
-|---|---|---|
-| Resto de benchmarks | no disponible en la información proporcionada | Los ficheros `final_acc*.json` contienen los resultados, pero no se reproducen cifras en la model card |
-| HR-Bench 4K (conjunto completo, protocolo oficial de 4 ciclos) | 75,00 (toolstop run1) frente a 75,1 del paper | Re-evaluación de base + toolstop ×3 que reproduce el paper |
+| Dato | Valor |
+|---|---|
+| HR-Bench 4K, toolstop run1 (protocolo completo, 800 filas) | 75,00 (paper: 75,1) |
+| Resto de resultados por condición | Publicados en `eval/<ablation>/final_acc*.json`; no se incluyen cifras agregadas en la model card |
+| Métrica primaria | Filas que se detienen a mitad del bucle sin respuesta final puntúan 0 |
 
-No se han publicado en la información disponible tablas comparativas con otros modelos. Las cifras por benchmark están en los ficheros de evaluación del repositorio, no en la model card.
+No se han publicado resultados de benchmarks agregados en la información disponible más allá del dato de HR-Bench indicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo base (7B), en fp16 requiere aproximadamente 14-16 GB solo para pesos, más memoria para el encoder visual y el contexto.
-- GPU recomendadas: no especificadas en la información proporcionada; por tamaño, una A100 40GB, H100 o L40S son opciones seguras para fp16 con contexto largo.
-- GPU de consumo: no confirmado; una RTX 4090 (24 GB) podría alojar los pesos en fp16, pero no hay datos de prueba publicados ni cuantizaciones oficiales.
-- Opciones de despliegue: los pesos se cargan con transformers (formato safetensors fusionado). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no hay GGUF publicado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 16-18 GB para los 7B parámetros más el codificador visual y el buffer de imágenes.
+- VRAM estimada con cuantización de 8 bits: en torno a 9-10 GB; con 4 bits, en torno a 6-7 GB (estimaciones estándar para un VLM de 7B; el repositorio no publica cuantizaciones).
+- GPU recomendadas: A100 40/80 GB o H100 para evaluación con lotes grandes; RTX 4090 (24 GB) suficiente para inferencia en BF16 con una imagen por petición.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 (24 GB) y, con cuantización, en GPUs de 12-16 GB.
+- Opciones de despliegue: transformers (pesos safetensors fusionados), vLLM (usado en la evaluación del propio repositorio, con límite de 12 imágenes por petición), TGI; llama.cpp y Ollama no están documentados para este checkpoint.
+- Latencia y throughput: no disponibles; el repositorio solo publica logs de evaluación sin métricas de rendimiento.
+- Almacenamiento: el repositorio ocupa 6.194,9 GB, pero cada checkpoint individual pesa aproximadamente el tamaño de un modelo 7B en BF16 (unos 15-16 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepEyes TWI ablations (este) | 7B | no disponible | RL con herramientas visuales, 21 checkpoints de ablación | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible en esta ficha | Modelo multimodal instruct sin bucle de herramientas | apache-2.0 | Hugging Face, ampliamente distribuido |
-| DeepEyes original (paper) | 7B | no disponible en esta ficha | Bucle TWI completo con la receta original | no disponible en esta ficha | no disponible en esta ficha |
+| DeepEyes TWI ablations (este) | 7B | 32.768 | RL GRPO con bucle TWI y ablaciones | Apache-2.0 | Hugging Face (demystifying-twi/deepeyes) |
+| Qwen2.5-VL-7B-Instruct | 7B | 32.768 | VLM instructivo sin bucle de herramientas | Apache-2.0 | Hugging Face (Qwen/Qwen2.5-VL-7B-Instruct) |
+| DeepEyes original (paper) | 7B | 32.768 | RL GRPO con thinking with images | No disponible en la información | No disponible en la información |
 
-La comparación con el modelo base es directa: este repositorio añade el ajuste GRPO con herramientas visuales y la corrección del token de parada, mientras que Qwen2.5-VL-7B-Instruct es un instruct multimodal sin ese bucle. Frente al DeepEyes del paper, la diferencia es la corrección del fallo de parada y el desglose en siete condiciones; la re-evaluación de HR-Bench 4K sugiere que la corrección reproduce los resultados del paper.
+Frente al base Qwen2.5-VL-7B-Instruct, este repositorio añade el bucle de recorte iterativo y la corrección del delimitador de parada, pero no cambia tamaño ni contexto. Frente al DeepEyes original, la diferencia principal es la corrección `custom_stop` y la publicación de las 21 condiciones de ablación con trazas completas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para producción: es un conjunto de checkpoints de ablación con 100 pasos de entrenamiento y 0 descargas; no hay garantías de robustez.
-- Sesgos: no documentados en la información proporcionada; hereda los del modelo base Qwen2.5-VL-7B-Instruct, no evaluados aquí.
-- Riesgo de alucinación: no cuantificado; los benchmarks incluyen POPE y MMStar, pero no se publican cifras en la model card.
-- Contexto e idiomas: no se declaran límites de contexto ni lista de idiomas soportados.
-- Varianza entre ejecuciones: no se fijó semilla en ninguna receta, por lo que las tres ejecuciones difieren solo por no determinismo y la varianza real entre semillas puede estar subestimada.
-- Anomalía no explicada: mathvision_mini es sistemáticamente inferior en las ejecuciones entrenadas en octubre.
-- Evaluación no comparable con papers: los subconjuntos de 300 filas impiden comparar números absolutos con los resultados de conjuntos completos.
-- Licencia: apache-2.0 permite uso comercial, pero al derivar de Qwen2.5-VL-7B-Instruct conviene verificar las condiciones del modelo base.
-- Tamaño del repositorio: 5995,7 GB, lo que dificulta la descarga completa; los pesos útiles son solo los safetensors fusionados de cada checkpoint.
-- Los checkpoints antiguos del historial de git corresponden al lote colapsado (uso de herramientas ~0) y no deben usarse como referencia de rendimiento.
+- No se fijó semilla explícita en ninguna receta: las tres ejecuciones por condición difieren solo por no determinismo, por lo que la varianza entre semillas puede estar subestimada.
+- mathvision_mini aparece sistemáticamente más bajo en las ejecuciones entrenadas en octubre, sin explicación documentada.
+- Los resultados se calculan sobre subconjuntos de 300 filas (salvo V* y MM-Vet), por lo que no son comparables con cifras de papers sobre conjuntos completos.
+- El juez cambia entre el primer lote (Qwen3-30B-A3B-Instruct-2507) y el segundo (Qwen3.8-27B), lo que impide comparar puntuaciones absolutas entre tablas.
+- En `draw_bbox_toolstop_run6` hay filas con error por el límite de vLLM de 12 imágenes por petición (mmmu_val índices 3414 y 3431), puntuadas como 0.
+- Hay filas sin respuesta final (87 en `none`, 80 en `draw_bbox` sobre 3695) que agotan las 11 rondas y puntúan 0 según el protocolo.
+- El repositorio no incluye shards de FSDP ni estado de optimizador; solo los pesos fusionados.
+- El tamaño del repositorio (6.194,9 GB) lo hace poco práctico para descarga completa; conviene descargar solo el checkpoint de interés.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo hereda los sesgos y riesgos de alucinación de Qwen2.5-VL-7B-Instruct, no evaluados en esta model card.
+- No se documentan idiomas soportados ni evaluaciones multilingües específicas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/demystifying-twi/deepeyes
+- Modelo en Hugging Face: https://huggingface.co/demystifying-twi/deepeyes
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Dataset de evaluación citado: https://huggingface.co/datasets/Icey444/tsv_sample
-- Paper DeepEyes: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Dataset de evaluación citado (subconjuntos de 300 filas): https://huggingface.co/datasets/Icey444/tsv_sample
+- Paper de DeepEyes: no disponible en la información proporcionada
+- Repositorio de código del recipe GRPO: no disponible en la información proporcionada

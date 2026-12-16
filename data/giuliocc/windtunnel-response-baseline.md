@@ -2,98 +2,80 @@
 
 ## Resumen
 
-Windtunnel-response-baseline es un modelo estadistico de clasificacion tabular publicado por Giuliocc en Hugging Face. No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un modelo de respuesta logistica con regularizacion L2, ajustado para predecir la respuesta a items concretos de instrumentos preelectorales CES (Comparative Study of Electoral Systems). El modelo consume unicamente celdas agregadas de edad y educacion como variables de entrada.
+`windtunnel-response-baseline` es un artefacto de investigación publicado por el usuario Giuliocc en Hugging Face, etiquetado como `survey-research`, `weighted-response-distributions` y `exact-instrument`, y clasificado en el pipeline como `tabular-classification`. No es un modelo de lenguaje: es un paquete que contiene un runtime en Python (`runtime.py::predict`) junto con artefactos de pesos y manifiestos que reproducen distribuciones de respuesta registradas para 52 instrumentos exactos del CES24 (panel opt-in emparejado con ponderación `commonweight`).
 
-El artefacto se enmarca en una linea de investigacion de encuestas (tag `survey-research`) y se distribuye como un baseline reproducible dentro de un proyecto denominado Wind Tunnel, con un runtime de inferencia en TypeScript documentado aparte. Su relevancia es metodologica: sirve como referencia de comparacion frente a comparadores triviales (uniforme y marginal) para medir la capacidad predictiva de un modelo lineal sobre preguntas exactas de un cuestionario.
+El artefacto forma parte del proyecto TACITUS, en el que cumple el rol de `research-baseline`. Su función es la réplica exacta de respuestas históricas condicionadas a un instrumento concreto (hash del instrumento, ID de pregunta, celda demográfica gruesa edad-educación y modo explícito). Cualquier cambio de redacción, contexto previo, idioma, opciones, celdas no soportadas o modos de oleadas futuras provoca abstención por diseño.
 
-El modelo esta pensado para un unico caso de uso: estimar respuestas registradas de una ola de encuesta concreta. El propio autor advierte que no soporta preguntas nuevas, transferencia geografica ni capacidades prospectivas. No dispone de descargas ni likes en el momento de la consulta y su licencia es Apache 2.0.
+Es relevante ahora como ejemplo de empaquetado reproducible y verificable (hashes SHA-256 de cada artefacto y del manifiesto, revisión fijada por commit inmutable) para investigación de encuestas, y como caso claro de frontera entre "modelo" y "runtime de replay estadístico" que conviene distinguir al evaluar artefactos en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica con penalizacion L2 ponderada (modelo lineal, no transformer) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada tabular de celdas edad-educacion) |
-| Tipos de cuantizacion | no disponible (no aplica a un modelo lineal) |
-| Idiomas soportados | en |
+| Arquitectura | No disponible (artefacto tabular de replay estadístico; no es una red neuronal ni un transformer) |
+| Parametros totales | No disponible (no se declara recuento de parámetros) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (no aplica; opera sobre un instrumento de encuesta y una celda demográfica) |
+| Tipos de cuantizacion | No aplica (pesos y artefactos verificados por hash, no cuantizados) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el autor referencia un fichero `linear.json` con items y un runtime TypeScript; no se especifica safetensors ni GGUF) |
+| Formato de pesos | Artefactos locales verificados por SHA-256 cargados por `runtime.py`; el formato exacto de los ficheros de pesos no se detalla en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador tabular de respuesta construido como regresion logistica con regularizacion L2 ponderada, identificado internamente como `human_response_linear_v1` version 1.0.0. La entrada se limita a celdas gruesas de edad y educacion (`a2-e1` en el ejemplo de la model card), y la salida son probabilidades sobre las opciones del item correspondiente del registro de preguntas. El artefacto incluye un hash SHA-256 de integridad (`6ef0398ff506fc8184c01029f3773ba3a96002d2e70c0046e59b35711517fd23`).
+No hay arquitectura neuronal: el artefacto es un runtime determinista en Python que carga pesos y manifiestos verificados por hash y devuelve distribuciones de respuesta registradas condicionadas a un instrumento exacto. El baseline y el replay entre oleadas usan únicamente la biblioteca estándar de Python, según la model card.
 
-No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, ni si hubo etapas de ajuste adicionales. La model card menciona comparadores de referencia (uniforme, marginal y lineal) evaluados sobre el mismo conjunto, lo que sugiere un diseno de validacion conocido-item sobre instrumentos preelectorales CES exactos. La reproducibilidad se apoya en una funcion `probabilities` del paquete `windtunnel_response.baseline` y en un runtime TypeScript descrito en `INTEGRATION.md`.
+Los datos de origen son el dataset `Giuliocc/windtunnel-response-data` y, para el replay entre oleadas, `Giuliocc/windtunnel-ces-cross-wave`. Las respuestas provienen del CES24, un panel opt-in emparejado con ponderación `commonweight`, no una muestra probabilística. No se documentan volúmenes de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, porque el artefacto no se entrena como un modelo generativo. La innovación técnica destacable es el mecanismo de abstención controlada: el runtime verifica cada artefacto y el mapeo de IDs de opción, y rechaza entradas cuyo enunciado, contexto, idioma, opciones, celda o modo no coincidan exactamente con los registrados.
 
 ## Capacidades
 
-- Estimacion de probabilidades de respuesta para items exactos de instrumentos preelectorales CES.
-- Clasificacion tabular a partir de celdas agregadas de edad y educacion.
-- Integracion mediante API Python (`from windtunnel_response.baseline import probabilities`).
-- Runtime alternativo en TypeScript documentado para despliegue en aplicaciones web.
-- Verificacion de integridad del artefacto mediante hash SHA-256 publicado.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No soporta generacion de texto, codigo, matematicas ni vision.
-- Multilingue: solo ingles (`en`).
-- No dispone de modo thinking ni capacidades de audio.
+- Replay exacto de distribuciones de respuesta para 52 instrumentos CES24 identificados por hash.
+- Verificación de integridad de artefactos y manifiestos mediante SHA-256 y revisión fijada por commit inmutable.
+- Abstención explícita ante cambios de redacción, contexto previo, idioma, opciones, celdas no soportadas o modos de oleadas futuras.
+- Salida como distribución de respuestas registradas, incluyendo incertidumbre ofrecida y condicionada a haber respondido; se excluyen registros ausentes, saltados y no preguntados.
+- Replay entre oleadas mediante el dataset `windtunnel-ces-cross-wave`.
+- Soporte de intervalos de referencia publicados condicionados a los instrumentos y modelos fijos.
+- No soporta generación de texto, razonamiento, código, visión, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Baseline metodologico en investigacion de encuestas: sirve como referencia lineal contra la que comparar modelos mas complejos sobre los mismos items CES, gracias a que el autor publica comparadores uniforme, marginal y lineal con metricas de Brier.
-- Validacion de pipelines de imputacion de respuestas: el modelo permite estimar la distribucion de respuesta esperada por celda de edad y educacion y contrastarla con la observada en una ola concreta.
-- Reproducibilidad de experimentos: la publicacion del hash SHA-256 y de la version del metodo (`human_response_linear_v1` 1.0.0) permite replicar exactamente la inferencia en entornos de investigacion.
-- Integracion en aplicaciones TypeScript: el runtime documentado en `INTEGRATION.md` facilita incorporar la estimacion de probabilidades en herramientas web de analisis de encuestas sin depender de Python.
-- Auditoria de sesgo y soporte: la model card remite a una divulgacion de sesgo y soporte en la evaluacion y los datasets, util para revisiones eticas de instrumentos preelectorales.
-- Docencia y formacion en estadistica aplicada: como ejemplo minimo y reproducible de modelo de respuesta con regularizacion L2 sobre variables sociodemograficas agregadas.
+- Auditoría de reproducibilidad de resultados de encuesta: fijar la revisión `5a3bd6e14c1bdfaacd26c57131e5a4fe21c3ff10` y ejecutar `runtime.py::predict` sobre `example-request.json` para comprobar que las distribuciones de respuesta coinciden byte a byte con las registradas.
+- Validación de pipelines de investigación: usar la abstención controlada como test de integración para verificar que un sistema detecta cambios de enunciado, idioma u opciones antes de procesar respuestas.
+- Replicación metodológica en ciencias sociales: comparar distribuciones registradas entre oleadas con el dataset `windtunnel-ces-cross-wave` para estudiar estabilidad de respuestas en instrumentos idénticos.
+- Docencia y formación en metodología de encuestas: ilustrar la diferencia entre una distribución de respuestas registradas condicionada a haber respondido y una predicción prospectiva, usando el runtime como ejemplo ejecutable.
+- Referencia para empaquetado verificable de artefactos de investigación: el patrón de manifiesto con SHA-256, revisión inmutable y `source-receipts.json` con derechos CC0 y fechas sirve como plantilla para publicar otros baselines reproducibles.
+- Evaluación de fronteras de uso responsable: servir como caso de estudio de un artefacto que declara explícitamente qué no debe hacerse con él (pronóstico prospectivo, inferencia causal, predicción de creencias de personas nombradas, mensajería persuasiva o personalizada).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre instrumentos CES preelectorales exactos:
-
-| Candidato | National TV | Within-cell TV | Within-cell half Brier |
-|---|---:|---:|---:|
-| uniform | 0.2202 | 0.2313 | 0.3073 |
-| marginal | 0.0121 | 0.0723 | 0.2588 |
-| linear | 0.0120 | 0.0372 | 0.2545 |
-| champion | 0.0120 | 0.0372 | 0.2545 |
-
-El candidato `linear` iguala al `champion` en las tres metricas. La mayor ganancia frente al comparador marginal se observa en Within-cell TV (0,0372 frente a 0,0723) y en Within-cell half Brier (0,2545 frente a 0,2588).
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que la actualización añade evidencia local de replay y evaluación verificada, y que los pesos de 52 instrumentos cualificaron la comparación estrecha registrada, pero no se incluyen métricas numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; es un modelo lineal tabular sin requisitos de GPU.
-- GPU recomendadas: no aplica; la inferencia puede ejecutarse en CPU.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: paquete Python `windtunnel_response.baseline` y runtime TypeScript descrito en `INTEGRATION.md`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; al tratarse de una regresion logistica sobre un numero reducido de celdas, la inferencia es de coste muy bajo, pero no se publican mediciones.
+- VRAM estimada para inferencia: no aplica; el runtime usa solo la biblioteca estándar de Python y no requiere GPU.
+- GPU recomendadas: ninguna; ejecución en CPU.
+- Cabe en cualquier máquina con Python y espacio en disco para los artefactos descargados mediante `hf download`.
+- Opciones de despliegue: descarga con `huggingface_hub` (`snapshot_download` o `hf download`) fijando la revisión, e invocación directa de `runtime.py::predict(model_dir, request)`.
+- Latencia y throughput: no disponibles; al ser un replay determinista sobre artefactos locales, la latencia depende del almacenamiento y del tamaño de los ficheros, no de cómputo acelerado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Windtunnel-response-baseline | Regresion logistica L2 tabular | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| Comparador uniforme (interno) | Baseline trivial | no aplica | no aplica | no disponible | Documentado en la evaluacion |
-| Comparador marginal (interno) | Baseline de marginales | no aplica | no aplica | no disponible | Documentado en la evaluacion |
-
-No se dispone de informacion sobre modelos externos comparables de la misma categoria en la documentacion proporcionada.
+No disponible. No se han identificado en la información proporcionada artefactos comparables de la misma categoría (replay exacto de distribuciones de respuesta de encuesta con verificación por hash y abstención controlada).
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el modelo no soporta preguntas nuevas, transferencia geografica ni capacidades prospectivas.
-- Solo estima respuestas registradas de una unica ola de encuesta.
-- Entrada restringida a celdas agregadas de edad y educacion; no incorpora otras covariables.
-- Idioma limitado a ingles.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero las probabilidades pueden no calibrarse fuera de la poblacion y los items de entrenamiento.
-- La model card remite a una divulgacion de sesgo y soporte en la evaluacion y los datasets; conviene revisarla antes de cualquier uso.
-- Licencia Apache 2.0 permite uso comercial, pero el alcance funcional del modelo es de investigacion y no de produccion general.
-- Sin descargas ni likes registrados en el momento de la consulta, lo que limita la validacion externa por parte de la comunidad.
-- El formato exacto de los pesos no se especifica; la integracion depende de un fichero `linear.json` y del runtime del proyecto.
+- El CES es un panel opt-in emparejado con ponderación `commonweight`, no una muestra probabilística; los intervalos de referencia publicados excluyen sesgo de cobertura y de no respuesta, variación de entrenamiento e incertidumbre de preguntas nuevas o familias nuevas.
+- Las celdas edad-educación son gruesas (cuatro bins de edad por tres de educación) y no resuelven identidad política, ubicación, demografía detallada ni mecanismos causales.
+- Los resultados registrados son históricos y públicos; el release no es un estudio prospectivo ni una validación independiente adjudicada por humanos. Los hashes identifican bytes, no prueban validación metodológica independiente.
+- Uso prohibido explícito: pronóstico prospectivo, inferencia causal, mensajería persuasiva o personalizada, predicción de creencias de personas nombradas, celdas edad-educación no soportadas, intervalos de incertidumbre de muestra probabilística, cambios de redacción, idioma, opciones o modos de oleadas futuras, y pronóstico político general más allá de los 52 instrumentos CES24 exactos.
+- El mismo multiplicador de respondiente se usa en todos los ítems en bootstraps emparejados; esto retiene la dependencia entre preguntas repetidas pero no convierte baterías en dominios muestreados independientes.
+- Licencia Apache 2.0 permite uso comercial del código y artefactos, pero las restricciones metodológicas y de uso descritas en la model card deben respetarse como condiciones de validez, no solo legales.
+- El artefacto tiene 0 descargas y 1 like en el momento de la consulta, y está etiquetado como `research-baseline`; no debe tratarse como un modelo listo para producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Giuliocc/windtunnel-response-baseline
-- Documentacion de integracion referenciada por el autor: `INTEGRATION.md` (en el repositorio del modelo)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Dataset de respuestas originales: https://huggingface.co/datasets/Giuliocc/windtunnel-response-data
+- Dataset de replay entre oleadas: https://huggingface.co/datasets/Giuliocc/windtunnel-ces-cross-wave
+- Métodos de modelos y datos TACITUS: https://huggingface.co/datasets/Giuliocc/doxa-methods
+- Wind Tunnel Response Lab: https://windtunnel.tacitus.me/research/response-lab

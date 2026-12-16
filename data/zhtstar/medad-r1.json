@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "zhtstar/MedAD-R1",
+  "slug": "zhtstar-medad-r1",
+  "author": "zhtstar",
+  "url": "https://huggingface.co/zhtstar/MedAD-R1",
+  "created_at": "2026-10-04T16:44:28.000Z",
+  "updated_at": "2026-12-16T12:29:06.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "visual-question-answering",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "medical-image-analysis",
+    "visual-question-answering",
+    "multimodal",
+    "reasoning",
+    "arxiv:2602.01081",
+    "en",
+    "dataset:zhtstar/MedAD-38K",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726019871,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/gate-llama-3.1-8b-instruct-l16 - Hugging Face",
-      "url": "https://huggingface.co/elrashid/gate-llama-3.1-8b-instruct-l16",
-      "snippet": "A SAE safety gate for meta-llama/Llama-3.1-8B-Instruct: logistic regression over sparse-autoencoder features of the layer-16 residual stream, scoring P (harmful) from the prompt before generation starts."
-    },
-    {
-      "title": "meta-llama/Llama-3.1-8B · Hugging Face",
-      "url": "https://huggingface.co/meta-llama/Llama-3.1-8B",
-      "snippet": "Text Generation model with 8B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

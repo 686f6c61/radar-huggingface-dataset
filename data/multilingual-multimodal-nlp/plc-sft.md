@@ -2,107 +2,105 @@
 
 ## Resumen
 
-PLC-SFT es un ajuste fino supervisado (SFT) de Qwen2.5-7B-Instruct orientado a la generacion de texto estructurado IEC 61131-3 (Structured Text, ST), el lenguaje de programacion definido por el estandar para automatas programables (PLC). Lo desarrolla el grupo Multilingual-Multimodal-NLP y se distribuye como pesos completos en BF16, sin adaptadores LoRA ni fusiones de adaptadores. El checkpoint tiene 7.615.616.512 parametros y parte de la arquitectura transformer decoder-only de Qwen2.
+PLC-SFT es un modelo de lenguaje especializado en generación de código IEC 61131-3 Structured Text (ST), el estándar de programación de autómatas programables (PLC) en entornos industriales. Lo desarrolla el grupo Multilingual-Multimodal-NLP y parte de Qwen2.5-7B-Instruct, sobre el que se ha aplicado un ajuste fino supervisado (SFT) de parámetros completos, sin adaptadores LoRA ni fusiones posteriores.
 
-El modelo resuelve un problema muy concreto: generar codigo ST compilable y funcionalmente correcto para bloques de funcion (FUNCTION_BLOCK), a partir de especificaciones en lenguaje natural. Se entrena sobre el dataset PLC-Bench, que incluye 10.000 ejemplos de SFT, 1.000 tareas composicionales y 150 tareas de dependencia/recuperacion con 520 mutantes logicos, ademas de un arnes de evaluacion MatIEC -> C -> GCC.
+El modelo resuelve un problema muy concreto: los LLM generalistas producen código PLC que a menudo no compila o no cumple la semántica de ejecución del estándar. PLC-SFT se ha entrenado con 10.000 ejemplos del dataset PLC-Bench y se evalúa con un arnés ejecutable real (`MatIEC -> C -> GCC`) que compila y simula el código generado a un periodo de escaneo de 10 ms, en lugar de usar un juez LLM.
 
-Es relevante porque aborda un dominio industrial poco cubierto por los modelos generalistas: la generacion de codigo PLC verificable mediante compilacion y ejecucion real, no solo mediante juicio humano o similitud textual. Forma parte de una familia de cuatro modelos (SFT, RL, OPD y RL-OPD) que comparten el mismo checkpoint de partida, lo que permite comparar estrategias de post-entrenamiento sobre una base identica.
+Es relevante porque forma parte de una familia de cuatro checkpoints (SFT, RL con GRPO, OPD y RL+OPD) que comparten el mismo punto de partida, lo que permite comparar de forma controlada el efecto de distintas estrategias de post-entrenamiento sobre una tarea industrial verificable. El checkpoint almacena pesos BF16 completos de aproximadamente 7,6B parámetros y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 7.615.616.512 |
+| Arquitectura | Transformer causal (Qwen2), derivado de Qwen2.5-7B-Instruct |
+| Parametros totales | 7.615.616.512 (~7,6B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens en la configuracion almacenada; 131.072 tokens con override YaRN en tiempo de ejecucion (usado en evaluacion) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 32.768 tokens en la configuracion almacenada; 131.072 tokens en evaluacion mediante override de YaRN en tiempo de ejecucion |
+| Tipos de cuantizacion | no disponible (pesos almacenados en BF16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; el entrenamiento se centra en Structured Text IEC 61131-3) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, pesos completos) |
+| Formato de pesos | safetensors (BF16, pesos completos; repo de 15,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only de la familia Qwen2, con 7.615.616.512 parametros en BF16. No emplea mezcla de expertos ni atencion lineal: es la arquitectura densa estandar de Qwen2.5-7B-Instruct, sobre la que se aplica un ajuste fino de parametros completos (full-parameter fine-tuning), sin LoRA ni fusion posterior de adaptadores.
+La arquitectura es un transformer causal Qwen2 de aproximadamente 7,6B parámetros, heredado de Qwen2.5-7B-Instruct. El ajuste es de parámetros completos (full-parameter SFT), sin LoRA ni merge de adaptadores, y se realizó con ms-swift 3.12.6 en BF16 con ZeRO-2 sobre dos GPU H20. El entrenamiento consistió en una época y 144 pasos, optimizador AdamW con tasa de aprendizaje 1e-5 y decaimiento coseno, longitud empaquetada de 3.072 tokens, pérdida solo sobre los tokens del asistente y semilla 42.
 
-El entrenamiento usa ms-swift 3.12.6 con BF16, ZeRO-2, dos GPU H20, una epoca (144 pasos), AdamW con tasa de aprendizaje 1e-5 y decaimiento coseno, longitud empaquetada de 3.072 tokens, perdida solo sobre el turno del asistente y semilla 42. El corpus consta de 10.000 ejemplos procedentes de 2.034 unidades de programa, divididos en 9.003 ejemplos de optimizacion y 997 de validacion. De ellos, 9.435 (94,35%) son cinco formas de tarea derivadas de 1.887 programas sinteticos controlados, por lo que las filas no son aplicaciones industriales independientes. El checkpoint publicado es el paso 144 final y no ha recibido actualizaciones posteriores de RL ni de OPD; los otros tres modelos de la familia parten de este mismo punto. El checkpoint es anterior a una aclaracion de redaccion sobre semantica de temporizadores usada en la evaluacion actual.
+El corpus de entrenamiento contiene 10.000 ejemplos procedentes de 2.034 unidades de programa, divididos por pares de primitivas fuente o sintéticas en 9.003 ejemplos de optimización y 997 de validación. De ellos, 9.435 (el 94,35%) son cinco formas de tarea derivadas de 1.887 programas sintéticos controlados; la propia model card advierte que las filas no son aplicaciones industriales independientes. El checkpoint corresponde al paso 144 final de SFT y no ha recibido actualizaciones posteriores de RL ni de OPD. Un detalle relevante: el checkpoint es anterior a una aclaración de redacción sobre semántica de temporizadores que usa la evaluación actual.
 
 ## Capacidades
 
-- Generacion de codigo IEC 61131-3 Structured Text, en particular bloques de funcion (FUNCTION_BLOCK) con declaracion de variables, entradas y salidas.
-- Generacion de codigo destinado a compilacion real mediante MatIEC y ejecucion con GCC, no solo a coincidencia textual.
-- Razonamiento composicional sobre especificaciones en lenguaje natural que describen comportamiento por ciclo de scan.
-- Conversacion multi-turno mediante plantilla de chat (chat template de Qwen2), heredada del modelo base.
-- Capacidad de generacion de codigo general y texto, heredada de Qwen2.5-7B-Instruct, aunque el ajuste se centra en ST.
-- Soporte de tool calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
-- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
-- Modo de razonamiento explicito (etiquetas think): no documentado en la model card.
-- Vision y audio: no disponibles.
+- Generación de código IEC 61131-3 Structured Text, en particular bloques de función (`FUNCTION_BLOCK`) y tipos de datos definidos por el usuario (`DUT`).
+- Cumplimiento de reglas estructurales del estándar: declaración de variables, interfaces de entrada/salida y asignaciones por ciclo de escaneo.
+- Generación de código orientado a compilación con MatIEC y posterior compilación a C con GCC.
+- Razonamiento de tareas composicionales: combinación de primitivas conocidas para construir programas nuevos.
+- Capacidad conversacional heredada del modelo base (formato chat con plantilla de mensajes, rol de sistema y usuario).
+- Soporte de tool calling / function calling: no documentado en la model card (heredado potencialmente del base, pero no verificado).
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas.
+- Capacidades especiales: no se documentan modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Generacion de bloques de funcion PLC a partir de especificaciones: el modelo recibe una descripcion de entradas, salidas y comportamiento por scan y devuelve codigo ST con declaraciones completas, listo para pasar por MatIEC y GCC. Es su caso de uso principal y el unico evaluado de forma ejecutable.
-- Prototipado rapido de logica de control: un ingeniero describe el comportamiento deseado de un bloque (por ejemplo, un enclavamiento con temporizador) y obtiene una primera version compilable que puede revisar y ajustar en el entorno de desarrollo del PLC.
-- Generacion de variantes de codigo para pruebas: a partir de un bloque de referencia, producir versiones con entradas o condiciones distintas para alimentar bancos de pruebas automatizados.
-- Asistencia en migracion entre entornos de automatizacion: traducir especificaciones textuales de logica de control a ST estandar IEC 61131-3 como punto de partida para la adaptacion al fabricante concreto.
-- Investigacion sobre generacion de codigo verificable: servir como linea base SFT frente a los modelos RL, OPD y RL-OPD de la misma familia, con el arnes de PLC-Bench como evaluador comun.
-- Docencia y formacion en IEC 61131-3: generar ejemplos de bloques de funcion con distintos niveles de complejidad para ilustrar patrones de programacion de PLC.
-- Generacion de codigo auxiliar en pipelines de validacion: producir candidatos de codigo ST que un sistema posterior compile y ejecute contra trazas fijas para filtrar respuestas incorrectas.
+- Generación asistida de bloques de función PLC: el modelo produce `FUNCTION_BLOCK` completos con declaración de variables e interfaz, listos para pasar por MatIEC y compilar. Es adecuado porque se ha entrenado específicamente con ese formato y se evalúa con compilación real.
+- Migración y reescritura de lógica heredada a Structured Text: dado un requisito funcional expresado en lenguaje natural, el modelo genera el bloque equivalente en ST, útil en proyectos de modernización de líneas de producción.
+- Generación de plantillas para tipos de datos de usuario (DUT): creación de estructuras de configuración y estados para máquinas, con declaraciones tipadas conformes al estándar.
+- Prototipado rápido de lógica de control en simuladores: los bloques generados se pueden ejecutar en el arnés MatIEC/GCC a 10 ms de escaneo para validar comportamiento antes de desplegar en hardware.
+- Docencia y formación en IEC 61131-3: el modelo sirve como generador de ejemplos y ejercicios de código ST con estructura canónica, útil en cursos de automatización.
+- Evaluación comparativa de estrategias de post-entrenamiento: al compartir punto de partida con PLC-RL, PLC-OPD y PLC-RL-OPD, este checkpoint actúa como línea base de SFT en experimentos reproducibles con semilla fija.
+- Generación de código para tareas composicionales: el modelo combina primitivas familiares para resolver tareas nuevas; en el conjunto de composición de 1.000 tareas obtiene una puntuación media de 66,80/100.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion ejecutable registrados por el autor:
+Evaluación ejecutable registrada en la model card (una respuesta por tarea, semilla 42, temperatura 0,7, top-p 0,8, top-k 20, penalización de repetición 1,05, límite de salida de 8.192 tokens, contexto de 131.072 tokens con override YaRN):
 
-| Conjunto de evaluacion | Puntuacion media de escenario / 100 | Compila | Todos los escenarios pasan |
+| Conjunto de evaluacion | Puntuacion media / 100 | Compila | Todos los escenarios pasan |
 |---|---:|---:|---:|
 | Composicion, 1.000 tareas | 66,80 | 756/1000 | 630/1000 |
 | Dependencia/recuperacion, 150 tareas | 2,66 | 43/150 | 0/150 |
 
-En el conjunto de 150 tareas de desafio, 29 respuestas alcanzaron el limite de tokens de salida y esos resultados se mantienen en las puntuaciones. La puntuacion promedia el porcentaje de escenarios superados por tarea; los fallos de compilacion o de interfaz puntuan cero. El exito de tarea completa exige que pasen todos los escenarios. La evaluacion usa una respuesta por tarea, semilla 42, temperatura 0,7, top-p 0,8, top-k 20, penalizacion por repeticion 1,05, limite de salida de 8.192 tokens y contexto de 131.072 tokens mediante override YaRN en tiempo de ejecucion. El conjunto de composicion incluye 13 tareas basicas retenidas y 987 tareas sinteticas con pares de primitivas familiares no vistas en entrenamiento; el de desafio tiene 15 familias de dependencia/recuperacion con diez variantes cada una, con referencias y trazas congeladas tras el entrenamiento. La puntuacion estricta `FUNCTION_BLOCK DUT` y el enlace al unico nombre de bloque generado dan resultados identicos para este checkpoint.
-
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras metricas estandar.
+Notas de la evaluación: la puntuación promedia el porcentaje de escenarios superados por tarea; los fallos de compilación o de interfaz puntúan cero. El éxito de tarea completa exige que pasen todos los escenarios. En el conjunto desafiante de 150 tareas, 29 respuestas alcanzaron el límite de tokens de salida y esos resultados se mantienen en la puntuación. No se ha usado juez LLM, reparación de código ni remuestreo por corrección. El conjunto de composición incluye 13 tareas básicas retenidas y 987 tareas sintéticas con pares retenidos de primitivas familiares. El conjunto desafiante tiene 15 familias de dependencia/recuperación con diez variantes relacionadas cada una, con referencias y trazas congeladas tras el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo para pesos, mas memoria para cache KV y activaciones; en la practica se recomienda al menos 24 GB para contextos moderados.
-- VRAM estimada con cuantizacion de 8 bits: en torno a 8 GB para pesos; con 4 bits, en torno a 4-5 GB, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: el autor entreno con dos H20; para inferencia encajan A100, H100, L40S y H20. En consumer, una RTX 4090 (24 GB) permite BF16 con contexto limitado o cuantizacion para contextos mayores.
-- Cabe en GPU consumer: si, en tarjetas de 24 GB en BF16 con contexto reducido, o en tarjetas de 12-16 GB con cuantizacion.
-- Opciones de despliegue: transformers (ejemplo oficial en la model card), text-generation-inference (etiqueta endpoints_compatible) y, previsiblemente, vLLM y llama.cpp mediante conversion a GGUF, aunque no se documentan en la model card.
-- Latencia y throughput estimados: no disponibles.
-- Nota importante: la configuracion almacenada mantiene contexto de 32.768 tokens y sin override YaRN; la carga por defecto difiere de la configuracion de evaluacion, que aplica YaRN factor 4,0 sobre 32.768 para alcanzar 131.072 tokens.
+- VRAM estimada para inferencia en BF16: aproximadamente 15-16 GB solo para pesos, más KV cache; con contexto de 32.768 tokens la memoria adicional es significativa.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB; en 4 bits, en torno a 4-5 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: H20 (usadas en el entrenamiento), A100 40/80 GB, H100; para inferencia en BF16 con contexto largo se recomienda al menos 24 GB.
+- Cabe en GPU de consumo: sí en cuantización de 4 u 8 bits en tarjetas con 12-24 GB (RTX 3090, RTX 4090, RTX 4080); en BF16 completo requiere 24 GB o más.
+- Opciones de despliegue: transformers (documentado con ejemplo de código), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible` en el Hub), vLLM y llama.cpp/Ollama no están documentados por el autor, aunque el formato safetensors es compatible con las principales pilas de inferencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en PLC-Bench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PLC-SFT | 7,6 B | 32.768 (131.072 con YaRN) | SFT de parametros completos sobre Qwen2.5-7B-Instruct para ST IEC 61131-3 | Apache 2.0 | Hugging Face |
-| PLC-RL | no disponible | no disponible | SFT + GRPO con recompensa ejecutable | no disponible | Hugging Face |
-| PLC-OPD | no disponible | no disponible | SFT + OPD con referencia privilegiada | no disponible | Hugging Face |
-| PLC-RL-OPD | no disponible | no disponible | SFT + RL y OPD combinados | no disponible | Hugging Face |
-| Qwen2.5-7B-Instruct | 7,6 B | 32.768 (128K con YaRN) | Modelo generalista de instrucciones | Apache 2.0 | Hugging Face |
+| PLC-SFT (este) | ~7,6B | 32.768 (131.072 con YaRN) | 66,80 / 2,66 | Apache 2.0 | Hugging Face |
+| PLC-RL | ~7,6B | no disponible | no disponible en esta ficha | Apache 2.0 (presumible, misma familia) | Hugging Face |
+| PLC-OPD | ~7,6B | no disponible | no disponible en esta ficha | Apache 2.0 (presumible, misma familia) | Hugging Face |
+| PLC-RL-OPD | ~7,6B | no disponible | no disponible en esta ficha | Apache 2.0 (presumible, misma familia) | Hugging Face |
+| Qwen2.5-7B-Instruct (base) | ~7,6B | 32.768 nativo | no disponible | Apache 2.0 | Hugging Face |
 
-Los tres modelos companeros de la familia parten del mismo checkpoint SFT, por lo que la comparativa directa de rendimiento entre ellos requeriria los resultados publicados en sus respectivas model cards, que no se incluyen en la informacion disponible. Frente a Qwen2.5-7B-Instruct, PLC-SFT sacrifica cobertura generalista a cambio de especializacion en ST verificable.
+Los tres modelos hermanos (PLC-RL, PLC-OPD y PLC-RL-OPD) parten de este mismo checkpoint de SFT, por lo que la comparación directa aísla el efecto de GRPO con recompensa ejecutable y de OPD con referencia privilegiada. No se dispone en la información proporcionada de resultados numéricos de esos modelos ni del base en el arnés PLC-Bench.
 
 ## Limitaciones y advertencias
 
-- Rendimiento casi nulo en tareas de dependencia/recuperacion: 2,66 sobre 100, 43 de 150 compilaciones y 0 de 150 tareas con todos los escenarios superados. El propio autor senala que estas puntuaciones cercanas al suelo evidencian una capacidad limitada.
-- El corpus de entrenamiento es mayoritariamente sintetico: el 94,35% de los ejemplos derivan de 1.887 programas sinteticos controlados y las filas no son aplicaciones industriales independientes, lo que limita la generalizacion a entornos reales.
-- El checkpoint precede a una aclaracion de semantica de temporizadores usada en la evaluacion actual, por lo que puede haber una discrepancia menor entre el comportamiento entrenado y el evaluado.
-- La configuracion almacenada usa contexto de 32.768 tokens sin YaRN; la carga por defecto no reproduce la configuracion de evaluacion (131.072 tokens con YaRN).
-- Los resultados se basan en una sola semilla de entrenamiento y una sola semilla de decodificacion, sin intervalos de confianza.
-- Riesgo de alucinacion en especificaciones ambiguas o incompletas: el modelo puede generar codigo que compile pero no cumpla el comportamiento descrito, como muestra la diferencia entre 756 compilaciones y 630 tareas totalmente correctas en el conjunto de composicion.
-- Idiomas soportados no documentados; el ajuste se centra en la generacion de codigo ST y no se garantiza calidad en conversacion general.
-- Sesgos conocidos: no documentados en la model card.
-- Uso previsto limitado a investigacion sobre generacion y adaptacion de PLC/ST; no se documenta validacion para uso industrial en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero la ausencia de garantias y de validacion industrial hace recomendable una revision humana y pruebas ejecutables antes de desplegar codigo generado en un PLC real.
+- Rendimiento muy bajo en tareas de dependencia y recuperación: 2,66/100 y 0/150 tareas con todos los escenarios superados. No es fiable para lógica con dependencias entre bloques o recuperación de estados.
+- Sesgo de dominio: el 94,35% de los ejemplos de entrenamiento provienen de programas sintéticos controlados, no de aplicaciones industriales reales; la generalización a código de producción es incierta.
+- Riesgo de alucinación en interfaces y nombres de variables: los fallos de compilación o de interfaz puntúan cero, y en el conjunto de composición 244 de 1.000 tareas no compilan.
+- Diferencia entre configuración almacenada y evaluación: el config guarda 32.768 tokens de contexto sin YaRN; la evaluación usó 131.072 tokens con un override en tiempo de ejecución. Cargar por defecto no reproduce el contexto de evaluación.
+- El checkpoint es anterior a una aclaración de semántica de temporizadores usada en la evaluación actual, lo que puede introducir discrepancias en tareas con temporizadores.
+- Resultados basados en una única semilla de entrenamiento y una única semilla de decodificación; no hay intervalos de confianza publicados.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar el cumplimiento de las obligaciones de atribución y de la licencia del modelo base Qwen2.5-7B-Instruct.
+- No se documentan idiomas soportados ni capacidades de tool calling o agentes; no asumir su disponibilidad en producción sin verificación.
+- El número de descargas (74) y likes (0) indica un modelo muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Multilingual-Multimodal-NLP/PLC-SFT
+- Repositorio GitHub (código y evaluador): https://github.com/zwpride/PLC-Bench
+- Directorio Industrial-Coder / PLC-Coder: https://github.com/CSJianYang/Industrial-Coder/tree/main/PLC-Coder
+- Colección PLC-Bench en Hugging Face: https://huggingface.co/collections/Multilingual-Multimodal-NLP/plc-bench-6b1e82e9279c29b5f1b10a88
 - Dataset y evaluador PLC-Bench: https://huggingface.co/datasets/Multilingual-Multimodal-NLP/PLC-Bench
-- Modelo PLC-RL: https://huggingface.co/Multilingual-Multimodal-NLP/PLC-RL
-- Modelo PLC-OPD: https://huggingface.co/Multilingual-Multimodal-NLP/PLC-OPD
-- Modelo PLC-RL-OPD: https://huggingface.co/Multilingual-Multimodal-NLP/PLC-RL-OPD
 - Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Modelo hermano PLC-RL: https://huggingface.co/Multilingual-Multimodal-NLP/PLC-RL
+- Modelo hermano PLC-OPD: https://huggingface.co/Multilingual-Multimodal-NLP/PLC-OPD
+- Modelo hermano PLC-RL-OPD: https://huggingface.co/Multilingual-Multimodal-NLP/PLC-RL-OPD

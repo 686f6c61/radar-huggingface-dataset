@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Inkling-Mythic-Create (v5.2) es un ajuste fino supervisado y post-entrenado del modelo thinkingmachines/Inkling-2-Mini, desarrollado por AEON-7 (ÆON FORGE) para la competición White Circle HALO, en la pista de post-entrenamiento `ft-inkling`. El modelo base es un transformer con mezcla de expertos (MoE) y arquitectura de capas en bucle ("looped"), con 26.386 millones de parametros totales y aproximadamente 5.400 millones activos por token, 24 capas de decodificador (12 de ellas compartidas y ejecutadas 3 veces, 48 aplicaciones de capa), enrutamiento 8-de-128 y un ViT nativo integrado.
+Inkling-Mythic-Create (v5.2) es un ajuste fino (post-entrenamiento) del modelo base thinkingmachines/Inkling-2-Mini, desarrollado por AEON-7 (ÆON FORGE). Se trata de un transformer MoE con arquitectura de capas en bucle (looped transformer): 24 capas de decodificador, de las cuales las 12 centrales comparten pesos y se ejecutan tres veces, lo que da 48 aplicaciones de capa efectivas, con enrutamiento MoE de 8 sobre 128 expertos, atención híbrida local/global y un ViT nativo.
 
-El objetivo del post-entrenamiento es especializar el modelo en tareas de creacion tecnica verificable: scripting CAD con CadQuery, simulaciones y visualizaciones HTML5/Python autocontenidas, matematicas con respuesta comprobable, y llamadas a herramientas en JSON estricto sin bloques de codigo. Ademas incorpora un modo directo sin razonamiento explicito mediante `reasoning_effort=0`, que el modelo base no respeta.
+El modelo fue entrenado para la White Circle HALO Competition (pista de post-entrenamiento ft-inkling) mediante un pipeline lineal: SFT por etapas (P1-P3), SMPO (optimización de preferencias sin referencia) y GRPO offline anclado en v4. Todas las etapas emplean LoRA solo sobre las proyecciones de atención (r=16, alpha=32), fusionadas en los pesos, de modo que el repositorio contiene un modelo completo servible y no un adaptador.
 
-La relevancia actual reside en su receta de post-entrenamiento en una sola pipeline lineal (SFT por etapas, SMPO sin referencia y GRPO offline anclado a la revision v4) aplicada exclusivamente sobre las proyecciones de atencion mediante LoRA fusionado, manteniendo congelados los expertos MoE, el ViT y las normas. El resultado es un modelo completo y servible, no un adaptador, con licencia Apache-2.0 y foco exclusivo en ingles.
+Su relevancia radica en que, partiendo de un modelo base con 26.400 millones de parámetros totales y unos 5.400 millones activos, consigue mejoras muy marcadas en tareas estructuradas de salida directa (SVG, SQL, tool calling, HTML5 interactivo) sin tocar los expertos MoE ni el ViT congelados, y con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas en bucle (looped transformer), atencion hibrida local/global, ViT nativo |
-| Parametros totales | 26.386.412.544 (26,4B) |
-| Parametros activos | ~5,4B por token |
-| Longitud de contexto | 20.480 tokens en evaluacion (vLLM `--max-model-len 20480`); entrenamiento SFT hasta 16.384 |
-| Tipos de cuantizacion | No disponible (expertos en MXFP8/NVFP4 en el modelo base; el repo publica safetensors sin cuantizar) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer MoE con capas en bucle (looped transformer), atención híbrida local/global y ViT nativo |
+| Parametros totales | 26,4B (según model card del base) |
+| Parametros activos | ~5,4B (MoE, 8 de 128 expertos) |
+| Longitud de contexto | No disponible de forma explícita; la evaluación se realizó con `--max-model-len 20480` y entrenamiento hasta 16384 |
+| Tipos de cuantizacion | Expertos MoE en MXFP8/NVFP4 (congelados); no se documentan otras cuantizaciones del checkpoint |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini consta de 24 capas de decodificador, de las cuales las 12 centrales son capas de pesos compartidos que se ejecutan 3 veces (48 aplicaciones efectivas de capa). El enrutamiento MoE selecciona 8 expertos de 128 por token, con expertos almacenados en precision mixta MXFP8/NVFP4, y combina atencion local y global junto con un ViT nativo para entrada de imagen. El post-entrenamiento toca unicamente las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `relative_position_bias` y `o_proj`) en las 24 capas, es decir, 120 tensores, con una norma relativa media de delta frente al modelo original de 0,0089. La auditoria de fusion confirma que solo esos 120 tensores cambian y que 0 de 129 tensores no objetivo muestreados (expertos, vision, normas, embeddings) presentan diferencias.
+El modelo base Inkling-2-Mini consta de 24 capas de decodificador; las 12 centrales comparten pesos y se aplican tres veces (48 aplicaciones de capa), con enrutamiento MoE de 8 sobre 128 expertos, atención híbrida local/global y un ViT nativo. El post-entrenamiento de Inkling-Mythic-Create modifica únicamente las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `relative_position_bias`, `o_proj`) en las 24 capas, es decir, 120 tensores, con una norma relativa media de delta frente al modelo stock de 0,0089. La estructura de capas en bucle, el router, los expertos MoE congelados en NVFP4/MXFP8, las normas, los embeddings y el ViT nativo no se entrenan; la auditoría de fusión confirmó exactamente 120 tensores modificados y 0 diferencias en 129 tensores no objetivo muestreados.
 
-La receta se ejecuta en una pipeline lineal desde el modelo original: SFT por etapas (P1 con max_length 8192 y lr 5e-5 durante 440 pasos; P2 con 16384 y lr 2,5e-5 durante 92 pasos; P3 de forma larga con 16384 y lr 1,5e-5 durante 72 pasos, con coseno, packing, perdida solo en completions y semillas 42), seguida de SMPO (optimizacion de preferencias sin modelo de referencia sobre 2.556 pares, beta 1,0, target_margin 0,4, lr 2e-5, 313 pasos) y de GRPO offline anclado a v4 (279 grupos, 1.116 secuencias pre-puntuadas por verificador, `loss_type: grpo`, `advantage_method: quantile_norm`, `kl_beta: 0.08`, lr 5e-6, `max_completion_length` 12288). Cada etapa es un LoRA solo de atencion (r=16, alpha=32) fusionado en los pesos. El entrenamiento se ejecuto en 1x NVIDIA H200 con la imagen `halo:hopper-1.3.0`, commit `4a6c0a60`, semilla 42. La perdida final de entrenamiento fue 0,0047 y la KL respecto a v4 se mantuvo por debajo de ~0,0025 por paso.
+El pipeline de entrenamiento fue lineal y por etapas: SFT escalonado (P1 con longitud máxima 8192, lr 5e-5, 440 pasos; P2 con 16384, lr 2,5e-5, 92 pasos; P3 con 16384 en formato largo, lr 1,5e-5, 72 pasos; coseno, packing, pérdida solo en completions, semilla 42), seguido de SMPO sobre 2556 pares (JSON sin vallas frente a JSON con vallas, conciso frente a bucle/padding/truncado, matemáticas/física/simulación verificadas frente a fallidas; beta 1,0, target_margin 0,4, lr 2e-5 coseno, 313 pasos) y, finalmente, GRPO offline anclado en v4 con 279 grupos y 1116 secuencias pre-puntuadas por verificadores (CadQuery, HTML5 creativo, física, matemáticas e IFEval), `advantage_method: quantile_norm`, `kl_beta: 0,08`, lr 5e-6 coseno, `max_completion_length` 12288, pérdida de entrenamiento 0,0047 y KL frente a v4 por debajo de ~0,0025 por paso. El entrenamiento se ejecutó en 1x NVIDIA H200 con el framework Halo (imagen `halo:hopper-1.3.0`, semilla 42).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Scripting 3D CAD con CadQuery, orientado a geometria verificable.
-- Generacion de simulaciones y visualizaciones fisicas y matematicas ejecutables en Python.
-- Generacion de HTML5 autocontenido: fractales interactivos, visuales y juegos.
-- Matematicas con respuesta verificable.
-- Llamadas a herramientas en JSON estricto sin bloques de codigo (bare JSON), con esquemas no vistos en entrenamiento.
-- Modo directo sin razonamiento explicito mediante `reasoning_effort=0`, respetado en el 100% de los casos evaluados.
-- Capacidad de vision heredada del ViT nativo del modelo base (no reentrenada en este ajuste).
-- Capacidades multilingues limitadas al ingles.
+- Generación de texto y razonamiento en inglés, con modo directo sin bloque de pensamiento (`reasoning_effort=0`).
+- Generación de laboratorios y juegos interactivos HTML5 autocontenidos.
+- Generación de diagramas SVG directos.
+- Llamadas a herramientas en JSON estructurado sin vallas (bare JSON tool calls).
+- Consultas SQL, expresiones regulares y extracción de datos estructurados.
+- Razonamiento matemático y de física con verificación.
+- Capacidad multimodal de entrada imagen-texto (hereda el ViT nativo del base, aunque congelado).
+- Modo de razonamiento configurable mediante `reasoning_effort`.
+- Capacidad de generación de código CadQuery (limitada; ver limitaciones).
 
 ## Casos de uso
 
-- Generacion de scripts CAD en produccion: el modelo produce codigo CadQuery para piezas parametricas que puede validarse con un verificador geometrico antes de enviarse a fabricacion, gracias a su entrenamiento especifico en esta API.
-- Simulaciones fisicas educativas: genera scripts Python autocontenidos que reproducen experimentos (pendulos, colisiones, campos) y que pueden ejecutarse directamente en un cuaderno o en un runner aislado.
-- Visualizaciones HTML5 interactivas: crea paginas HTML5 con canvas y JavaScript para fractales, diagramas y juegos ligeros que se sirven como artefactos estaticos sin dependencias externas.
-- Integracion en agentes con function calling estricto: su salida bare JSON con esquemas no vistos (71,7% de acierto estricto en 60 esquemas nuevos) permite conectarlo a orquestadores que exigen JSON valido sin texto adicional.
-- Modo directo de baja latencia: con `reasoning_effort=0` evita bloques de razonamiento, lo que reduce tokens de salida y latencia en tareas de formato fijo o generacion de codigo corto.
-- Evaluacion de matematicas con verificacion automatica: util en pipelines de generacion de problemas y soluciones donde la respuesta final se comprueba con un solver simbologico.
-- Prototipado de contenido creativo tecnico: generacion de demos interactivas y visuales para documentacion o presentaciones, con la ventaja de que el resultado es ejecutable.
+- Generación de dashboards científicos interactivos: el modelo produce HTML5 autocontenido con verificadores reales (headless Chrome con teclado y ratón), adecuado para prototipado rápido de laboratorios educativos.
+- Diagramas SVG directos: con `reasoning_effort=0` y límite de 2k tokens, genera SVG válidos sin bloque de pensamiento, útil en pipelines de documentación técnica automatizada.
+- Data extraction y SQL: genera consultas SQL, regex y extracciones estructuradas en JSON sin vallas, integrable en pipelines ETL y agentes de datos.
+- Tool calling en agentes: emite llamadas a herramientas en JSON limpio, adecuado para orquestación multi-paso en frameworks de agentes.
+- Juegos HTML5 jugables: genera juegos autocontenidos con controles verificables, útil para demos interactivas y prototipos de producto.
+- Asistente conversacional en inglés con modo directo: para respuestas rápidas sin razonamiento extendido cuando la latencia importa.
+- Evaluación de investigación en post-entrenamiento: artefacto de competición con receta reproducible (SFT + SMPO + GRPO) y datos de evaluación congelados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion Mythic-Create de 4 pilares: 160 prompts retenidos por 3 semillas consecutivas (480 ejecuciones por modelo), con verificadores deterministas, generacion en vLLM v0.35.0 sobre H200 con `--max-model-len 20480`, temperatura 0,6 y top_p 0,95.
+Evaluación B1-B5 con 190 prompts nuevos por semilla (semillas 2001-2003, 570 ejecuciones por modelo), verificadores deterministas, generación con vLLM v0.35.0 en H200, `--max-model-len 20480`, T 0,6 / top_p 0,95:
 
-| Metrica | Stock | v5.2 | Delta (IC 95%) |
-|---|---:|---:|---|
-| 4 pilares agrupados (n=480/modelo) | 41,9% | 68,5% | +26,7 pts [+19,2, +34,4] |
-| P1 HTML5 interactivo, visuales y juegos (36 prompts) | 44,4% | 56,5% | +12,0 [+0,9, +25,0]; topes de 16k: 40 -> 19 de 108 |
-| P2 simulaciones fisicas y matematicas (24 prompts) | 62,5% | 59,7% | -2,8 [-15,3, +9,7] (IC cruza 0) |
-| P2 con 18 simulaciones nuevas retenidas | 72,2% | 59,3% | -13,0 [-24,1, -1,9] (regresion, IC excluye 0) |
-| P3 tool calls, 60 esquemas no vistos, effort 0: JSON estricto sin fences | 0,0% | 71,7% | +71,7 [+61,1, +81,1] |
-| P3 laxo (cualquier llamada valida; fences y thinking permitidos) | 95,6% | 99,4% | +3,9 [+0,6, +7,8] |
-| P4 modo directo (effort 0): sin bloque de razonamiento (obedecido) | 0,0% | 100,0% | +100,0 |
-| P4 obedecido y funcionalmente correcto | 0,0% | 80,0% | +80,0 [+70,0, +89,2] |
-| P4 funcional con independencia de la obediencia | 90,0% | 80,0% | -10,0 [-20,0, -0,8] (regresion, IC excluye 0) |
-
-El modelo base no respeta `reasoning_effort=0` (abre bloque de razonamiento de todos modos), por lo que sus filas estrictas y de obediencia son 0 por construccion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Bloque | Tamaño | Stock | v5.2 | Delta pts [IC 95%] | W/L/T |
+|---|---|---:|---:|---|---|
+| Interactive Science Dashboards | 40 prompts, effort 0,9, 16k | 66,7% | 78,3% | +11,6 [+2,5, +20,8] | 16/5/19 |
+| Direct SVG Diagrams | 40 prompts, effort 0, 2k | 0,0% | 65,0% | +65,0 [+55,0, +75,0] | 36/0/4 |
+| Direct Data: SQL, Regex & Extraction | 40 prompts, effort 0, 2k | 0,0% | 88,3% | +88,3 [+78,3, +96,7] | 36/0/4 |
+| Unseen Tool Calling | 40 prompts, effort 0, 2k | 0,0% | 70,8% | +70,8 [+56,7, +83,3] | 31/0/9 |
+| Playable HTML5 Games + Control Checks | 30 prompts, effort 0,9, 16k | 50,0% | 73,3% | +23,3 [+11,1, +35,6] | 17/2/11 |
+| **Pooled B1-B5** | 190 prompts, 570 runs/modelo | **21,9%** | **75,3%** | **+53,4 [+47,0, +59,6]** | 136/7/47 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 53 GB solo para pesos, mas cache KV y overhead; en la practica requiere 80 GB o mas por instancia para contexto largo (20k tokens).
-- GPU recomendadas: NVIDIA H200 (configuracion usada en la evaluacion), H100 80 GB, A100 80 GB. Con cuantizacion a 8 bits podria caber en GPUs de 48-80 GB, aunque no se publican pesos cuantizados en el repo.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en BF16; requeriria cuantizaciones de 4 bits no publicadas oficialmente.
-- Opciones de despliegue: vLLM (verificado en v0.35.0 con `--max-model-len 20480`), transformers; el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados. No se confirma soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 158,5 GB y el modelo tiene 26,4B parámetros totales con expertos en MXFP8/NVFP4, por lo que la inferencia en precisión nativa requiere GPUs de centro de datos.
+- GPU recomendadas: NVIDIA H200 (usada en el entrenamiento y la evaluación); presumiblemente H100/A100 de 80 GB o superiores para inferencia en precisión nativa.
+- GPU de consumo: no disponible; el tamaño del repositorio y el formato de expertos sugieren que no cabe en GPUs de consumo sin cuantización adicional no documentada.
+- Despliegue: vLLM (v0.35.0 documentado en la evaluación, con `--max-model-len 20480`); compatible con transformers. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Inkling-Mythic-Create v5.2 | 26,4B | ~5,4B | 20.480 (eval.) | Apache-2.0 | Ajuste especializado en CAD, HTML5, simulaciones y JSON estricto |
-| thinkingmachines/Inkling-2-Mini (stock) | 26,4B | ~5,4B | No disponible | Apache-2.0 | Modelo base; no respeta `reasoning_effort=0`; 41,9% en el benchmark de 4 pilares |
-| Inkling-Mythic-Create v4 | 26,4B | ~5,4B | No disponible | Apache-2.0 | SFT + SMPO, sin GRPO; checkpoint `v4-locked` |
-| Inkling-Mythic-Create sft-v4 | 26,4B | ~5,4B | No disponible | Apache-2.0 | Solo SFT (P1 a P3) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-Mythic-Create v5.2 | 26,4B totales / ~5,4B activos | No disponible (eval a 20480) | Apache-2.0 | Hugging Face (151 descargas) |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales / ~5,4B activos | No disponible | Apache-2.0 | Hugging Face |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de comparaciones con modelos de otros desarrolladores en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Regresion en simulaciones fisicas y matematicas: -13,0 puntos en las 18 simulaciones nuevas retenidas (IC 95% excluye 0) y -10,0 puntos en correccion funcional del modo directo. El ajuste mejora formato y obediencia a costa de calidad funcional en algunas tareas.
-- Solo ingles: no se ha entrenado ni evaluado en otros idiomas.
-- Es un artefacto de investigacion y competicion; no hay garantias de robustez en produccion.
-- Riesgo de alucinacion inherente al modelo base, especialmente en matematicas y fisica donde la verificacion automatica es imprescindible.
-- Los expertos MoE, el ViT y las normas estan congelados; las capacidades de vision no se han ajustado y pueden degradarse respecto al modelo base en tareas especificas.
-- El modo directo (`reasoning_effort=0`) es obediente pero funcionalmente inferior: 80,0% frente a 90,0% del stock con independencia de la obediencia.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantias y con pocas descargas (5) y sin validacion externa.
-- El repo ocupa 158,5 GB, lo que implica requisitos de almacenamiento considerables.
-- No se publican pesos cuantizados oficiales (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
+- Solo soporta inglés; no se documentan capacidades multilingües.
+- No es un modelo de CAD: el autor lo indica explícitamente, pese a incluir CadQuery en los datos de entrenamiento.
+- Artefacto de investigación y competición; no está validado para producción general.
+- Riesgo de alucinación en tareas fuera del dominio entrenado (SVG, HTML5, SQL, tool calling, matemáticas).
+- Los expertos MoE, el ViT y las normas están congelados; las capacidades heredadas del base no se han reforzado.
+- El modo `reasoning_effort=0` exige que el modelo no emita bloque de pensamiento; los resultados de evaluación solo cuentan si se obedece esa restricción.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base también es Apache-2.0, por lo que las obligaciones de atribución aplican.
+- Repositorio de 158,5 GB: el almacenamiento y el ancho de banda de descarga son considerables.
+- Solo 151 descargas y 1 like en el momento de la consulta: comunidad muy reducida, sin validación externa extensa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AEON-7/Inkling-Mythic-Create
-- Writeup y demos (HF Space): https://huggingface.co/spaces/AEON-7/inkling-mythic-create-halo
-- Codigo, receta y evaluacion (GitHub, rama `submission-v5_2`): https://github.com/AEON-7/halo/tree/submission-v5_2
-- Dataset de entrenamiento: https://huggingface.co/datasets/AEON-7/Inkling-Mythic-Create-Data-v4
-- Dataset de evaluacion: https://huggingface.co/datasets/AEON-7/Inkling-Mythic-Create-Eval-v5_2
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Writeup (HF Space): https://huggingface.co/spaces/AEON-7/inkling-mythic-create-halo
+- Código, receta y evaluación: https://github.com/AEON-7/halo/tree/submission-v5_2
+- Dataset de entrenamiento: https://huggingface.co/datasets/AEON-7/Inkling-Mythic-Create-Data-v4
+- Dataset de evaluación: https://huggingface.co/datasets/AEON-7/Inkling-Mythic-Create-Eval-v7

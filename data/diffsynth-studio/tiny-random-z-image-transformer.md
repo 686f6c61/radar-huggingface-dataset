@@ -2,83 +2,87 @@
 
 ## Resumen
 
-El modelo `DiffSynth-Studio/tiny-random-z-image-transformer` es un checkpoint publicado en Hugging Face por DiffSynth-Studio, el equipo detrás del framework de difusión DiffSynth. Por su nombre y por el tag `diffusers`, se trata de un transformer de imagen de tipo "tiny" y "random": es decir, un modelo de pesos aleatorios de tamano minimo, pensado como fixture de pruebas para pipelines de difusion, no como un modelo generativo utilizable. El repositorio apenas ocupa espacio en disco y el recuento real de parametros en safetensors es de 317.896, lo que confirma su naturaleza de juguete.
+`tiny-random-z-image-transformer` es un modelo de difusion extremadamente pequeno publicado por DiffSynth-Studio en Hugging Face, disenado explicitamente como banco de pruebas para la libreria `diffusers`. Segun la model card, se trata de una version "tiny" del modelo `Tongyi-MAI/Z-Image`, con pesos inicializados de forma aleatoria y un total de 317.896 parametros, lo que lo situa en el orden de unos cientos de miles de parametros en lugar de miles de millones.
 
-La relevancia de este tipo de checkpoints es fundamentalmente de ingenieria: sirven para validar la carga de pesos, la compatibilidad con `diffusers`, la orquestacion de pipelines y las pruebas de integracion continua sin necesidad de descargar modelos de varios gigabytes. No hay informacion publica sobre arquitectura detallada, datos de entrenamiento ni capacidades funcionales, y la model card no aporta descripcion tecnica (solo instrucciones genericas de descarga via ModelScope).
+Su proposito no es generar imagenes utiles, sino servir como fixture de test: permite validar pipelines de difusion, carga de pesos en formato `safetensors`, integracion con `diffusers` y flujos de CI sin consumir recursos de GPU ni requerir descargas grandes (el repositorio ocupa 0,0 GB). Es relevante para desarrolladores que contribuyen a `diffusers` o a DiffSynth-Studio y necesitan un modelo reproducible y ligero para pruebas unitarias.
 
-Por tanto, esta ficha debe leerse como la de un artefacto de test, no como la de un modelo de IA generativa listo para produccion. Cualquier uso que requiera calidad de imagen, coherencia semantica o condicionamiento textual no es viable con estos pesos.
+Al tratarse de un artefacto de test, no dispone de model card tecnica detallada, idiomas declarados, benchmarks ni informacion sobre datos de entrenamiento. Toda la informacion disponible se limita a los metadatos del Hub y a la unica frase de la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para imagenes (inferido del nombre y del tag `diffusers`); detalle no disponible |
+| Arquitectura | Transformer de difusion (variante "tiny" de Tongyi-MAI/Z-Image; detalles de bloques no disponibles) |
 | Parametros totales | 317.896 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; pesos en safetensors sin cuantizar |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin terminos concretos publicados en la model card) |
+| Licencia | other |
 | Formato de pesos | safetensors |
+| Libreria | diffusers |
+| Tamano del repositorio | 0,0 GB |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-11-26 |
 
 ## Arquitectura y entrenamiento
 
-El nombre del repositorio indica un transformer asociado a un pipeline de imagen (`z-image-transformer`) en version `tiny` y con inicializacion `random`. Esto encaja con el patron habitual de DiffSynth-Studio para publicar checkpoints de prueba que reproducen la interfaz de un modelo real pero con dimensiones reducidas y pesos sin entrenar. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, mecanismo de atencion, tipo de autoencoder asociado ni esquema de condicionamiento.
+La informacion disponible indica unicamente que se trata de un modelo "tiny" de `Tongyi-MAI/Z-Image` para testing, empaquetado para la libreria `diffusers` y distribuido en `safetensors`. El nombre del repositorio sugiere que el componente es un transformer de difusion (probablemente un DiT o variante similar), pero no se han publicado detalles sobre el numero de capas, dimensiones de atencion, mecanismo de condicionamiento, tipo de scheduler ni resolucion de imagen objetivo.
 
-No hay datos publicados sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La model card no incluye descripcion arquitectonica: unicamente comandos de descarga via ModelScope y un aviso de que el autor no ha proporcionado una introduccion detallada.
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre tecnicas de alineacion como RLHF o DPO. Dado que la model card lo describe como "tiny-random", es razonable asumir que los pesos son aleatorios o inicializados sin entrenamiento real, pero esto no se confirma de forma explicita en la informacion proporcionada.
 
 ## Capacidades
 
-- No se han publicado capacidades funcionales en la informacion disponible.
-- Al ser un modelo de pesos aleatorios de 317.896 parametros, no se espera generacion de imagenes coherente.
-- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues, vision, audio ni modo de razonamiento extendido.
-- Uso previsto inferido: pruebas de carga de pesos y de integracion con `diffusers`.
+- Carga y ejecucion dentro de pipelines de `diffusers` como fixture de test.
+- Validacion de integracion de pesos en formato `safetensors`.
+- Pruebas unitarias y de CI para desarrolladores de `diffusers` o DiffSynth-Studio.
+- No se ha documentado generacion de imagen de calidad, tool calling, agentes, capacidades multilingues ni modos especiales (thinking, vision, audio).
+- No se ha documentado soporte de texto a imagen funcional mas alla de la ejecucion del pipeline.
 
 ## Casos de uso
 
-- Pruebas unitarias de carga de safetensors: permite verificar que un pipeline lee correctamente un checkpoint de difusion sin descargar pesos de gran tamano.
-- Integracion continua en repositorios de difusion: sirve como fixture ligero para validar cambios en la API de `diffusers` o en el codigo de DiffSynth-Studio.
-- Desarrollo de utilidades de conversion de formato: al ser un checkpoint minimo, agiliza la validacion de scripts que convierten safetensors a otros formatos.
-- Pruebas de empaquetado y distribucion: util para comprobar flujos de descarga via ModelScope SDK o `git clone` en entornos con ancho de banda limitado.
-- Docencia y demostraciones de estructura de repositorios de modelos: muestra el esqueleto de un checkpoint de difusion sin ruido de pesos reales.
-- Validacion de pipelines de orquestacion (por ejemplo, schedulers o wrappers propios) antes de sustituir el checkpoint por un modelo entrenado.
+- Pruebas unitarias en `diffusers`: el modelo puede cargarse en pipelines de difusion para verificar que la API, los schedulers y la carga de `safetensors` funcionan correctamente sin necesidad de GPU ni de pesos grandes.
+- Integracion continua (CI): al ocupar 0,0 GB y tener 317.896 parametros, es adecuado para jobs de CI que validan cambios en el codigo de `diffusers` o en DiffSynth-Studio en segundos.
+- Desarrollo de nuevas capas o schedulers: permite iterar sobre componentes de difusion con un modelo de juguete antes de escalar a modelos reales como `Tongyi-MAI/Z-Image`.
+- Test de compatibilidad de formatos: util para verificar conversiones entre `safetensors` y otros formatos de pesos en pipelines de difusion.
+- Reproduccion de bugs: al ser deterministico y pequeno, sirve para reproducir errores de carga o de ejecucion reportados en issues de `diffusers`.
+- Validacion de entornos de despliegue: permite comprobar que un entorno (Docker, venv, versiones de `torch` y `diffusers`) es capaz de instanciar un pipeline de difusion antes de desplegar modelos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo de pesos aleatorios de 317.896 parametros, cualquier metrica de calidad generativa careceria de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint completo ocupa practicamente nada en disco (repo de 0,0 GB).
-- GPU recomendadas: cualquier GPU, incluida CPU, es suficiente para cargar y ejecutar el modelo.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) y en entornos sin GPU.
-- Opciones de despliegue: `diffusers` como libreria principal; no se ha validado con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; con 317.896 parametros la latencia es despreciable, pero no produce salidas utiles.
+- VRAM estimada para inferencia: inferior a 1 GB; con 317.896 parametros en fp32 los pesos ocupan aproximadamente 1,3 MB, por lo que cabe en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) es sobrada.
+- Cabe en GPU consumer: si, en todas, e incluso en CPU.
+- Opciones de despliegue: `diffusers` (libreria nativa), y potencialmente `torch` puro; no se ha documentado soporte en vLLM, llama.cpp, Ollama ni TGI (no aplica a modelos de difusion).
+- Latencia y throughput estimados: no disponibles; al ser un modelo de test con pesos aleatorios, las metricas de generacion no son representativas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DiffSynth-Studio/tiny-random-z-image-transformer | 317.896 | no aplica | no evaluado (pesos aleatorios) | other | Hugging Face / ModelScope |
-| Otros checkpoints `tiny-random-*` de `diffusers` | del orden de miles a millones | no aplica | no evaluado (fixtures) | normalmente Apache-2.0 | Hugging Face |
-| Modelos de difusion de imagen entrenados (por ejemplo, SDXL, FLUX) | miles de millones | no aplica | benchmarks publicos por sus autores | varian | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Proposito |
+|---|---|---|---|---|
+| DiffSynth-Studio/tiny-random-z-image-transformer | 317.896 | no disponible | other | Fixture de test para `diffusers` |
+| Tongyi-MAI/Z-Image | no disponible en la informacion | no disponible | no disponible | Modelo de difusion de referencia del que deriva el tiny |
+| Otros modelos "tiny-random" de `diffusers` (p. ej. fixtures de test del propio Hub) | orden de miles a millones | no disponible | variable | Fixtures de test para pipelines |
 
-La comparativa con modelos de difusion reales solo tiene sentido como referencia de escala: este checkpoint es entre tres y cuatro ordenes de magnitud mas pequeno que un modelo de imagen de produccion.
+La comparativa se limita a modelos de la misma categoria (fixtures de test y su modelo de referencia); no se dispone de datos de benchmarks ni de especificaciones detalladas de los alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: no generan imagenes utiles ni mantienen coherencia semantica.
-- Sin model card tecnica: no hay informacion sobre sesgos, datos ni metodologia.
-- Licencia `other` sin terminos publicados: no se puede asumir uso comercial libre; hay que contactar con el autor.
-- Sin idiomas declarados: no aplica como modelo de lenguaje.
-- No apto para produccion: cualquier despliegue orientado a usuarios finales carece de sentido.
-- Riesgo de confusion: el nombre puede llevar a pensar que es un modelo de imagen funcional; conviene etiquetarlo como fixture en cualquier catalogo interno.
+- Los pesos son de un modelo "tiny-random" para testing; no se espera que genere imagenes coherentes ni utiles.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de calidad.
+- La licencia es "other", sin terminos explicitos en la informacion disponible; conviene revisar el repositorio antes de cualquier uso fuera de testing.
+- No se ha documentado soporte multilingue ni de contexto; no aplica a un modelo de difusion de estas caracteristicas.
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero si se usa como si fuera un modelo de generacion real, los resultados seran ruido.
+- No usar en produccion para generacion de imagen; su unico proposito documentado es testing.
+- El modelo fue creado y actualizado en 2026-11-26; puede estar sujeto a cambios o eliminacion por parte del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DiffSynth-Studio/tiny-random-z-image-transformer
-- ModelScope (referenciado en la model card): https://www.modelscope.cn/models/DiffSynth-Studio/tiny-random-z-image-transformer
-- Documentacion de contribucion de ModelScope citada en la model card: https://modelscope.cn/docs/ModelScope%E6%A8%A1%E5%9E%8B%E6%8E%A5%E5%85%A5%E6%B5%81%E7%A8%8B%E6%A6%82%E8%A7%88
+- Modelo de referencia citado en la model card: https://huggingface.co/Tongyi-MAI/Z-Image
 - Libreria `diffusers`: https://github.com/huggingface/diffusers
-- DiffSynth-Studio (proyecto del autor): https://github.com/modelscope/DiffSynth-Studio
+- Organizacion DiffSynth-Studio en Hugging Face: https://huggingface.co/DiffSynth-Studio

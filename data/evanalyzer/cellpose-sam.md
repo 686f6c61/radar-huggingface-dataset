@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Cellpose-SAM es un modelo de segmentación de imágenes biológicas que combina la arquitectura Cellpose, especializada en la detección de células, con el mecanismo de atención y los pesos preentrenados de SAM (Segment Anything Model). Lo publica el usuario `evanalyzer` en Hugging Face y resuelve el problema de la segmentación celular genérica en microscopía, una tarea crítica en pipelines de análisis de imagen biomédica donde los métodos clásicos requieren ajuste de parámetros por tipo de imagen.
+Cellpose-SAM `cpsam_v2` es un modelo de segmentación de células en imágenes de microscopía desarrollado por Pachitariu, Rariden y Stringer (MouseLand) y publicado originalmente en `mouseland/cellpose-sam`. Este repositorio concreto (`evanalyzer/cellpose-sam`) es una conversión del checkpoint original de PyTorch a formato safetensors, sin reentrenamiento ni ajuste fino: los pesos son idénticos y solo cambia el contenedor del fichero.
 
-La relevancia del modelo radica en la combinación de dos enfoques complementarios: Cellpose aporta un entrenamiento específico sobre flujos de gradiente y máscaras celulares, mientras que SAM aporta capacidad de segmentación zero-shot y generalización a dominios visuales amplios. El resultado es un modelo que aspira a segmentar células sin reentrenamiento específico por dataset.
+El modelo parte del codificador de imágenes de Segment Anything (SAM, Meta) y lo adapta a la tarea de segmentación celular, prediciendo un campo de flujos (`dY`, `dX`) y la probabilidad de célula por píxel. La conversión se realizó para el proyecto EVAnalyzer, una implementación en Rust que ejecuta el modelo sin depender de Python ni PyTorch, lo que reduce la huella de despliegue en pipelines de bioimagen.
 
-La información pública disponible es muy limitada: la model card no incluye especificaciones técnicas, datos de entrenamiento, benchmarks ni detalles de arquitectura más allá de la licencia BSD-3-Clause. Los datos que figuran a continuación se basan en la información disponible y en el conocimiento general de las arquitecturas Cellpose y SAM, indicando explícitamente cuando un dato no está confirmado por el autor.
+Es relevante porque demuestra que el modelo puede ejecutarse en entornos ligeros (Rust, C++) mediante safetensors estándar, manteniendo la fidelidad numérica verificada frente al módulo `CPSAM` original de Cellpose. El fichero pesa aproximadamente 1,2 GB en precisión f32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la describe; el nombre sugiere combinación de Cellpose y SAM) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin capacidades lingüísticas declaradas) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible |
+| Arquitectura | Vision Transformer tipo SAM (ViT) adaptado a segmentación celular |
+| Parametros totales | no disponible (el fichero f32 ocupa ~1,2 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada por tiles de 256 × 256 px) |
+| Tipos de cuantizacion | no disponible (pesos en f32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | BSD-3-Clause (pesos originales); codificador SAM subyacente Apache-2.0 |
+| Formato de pesos | safetensors (extensión `.evanet`, renombrable a `.safetensors`) |
+
+Configuración interna declarada en los metadatos del fichero: `in_channels: 3`, `tile_size: 256`, `patch_size: 8`, `embed_dim: 1024`, `depth: 24`, `num_heads: 16`, `mlp_dim: 4096`, `neck_dim: 256`, `out_channels: 3`.
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura, el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste fino como RLHF o DPO (no aplicables en un modelo de segmentación de imagen). Por el nombre del repositorio, cabe inferir una integración de los bloques de Cellpose (encoder/decoder con predicción de flujos y máscaras celulares) con el image encoder de SAM (ViT con atención, típicamente ViT-B, ViT-L o ViT-H en la familia SAM original). No hay confirmación por parte del autor sobre qué variante de SAM se emplea ni sobre el esquema de entrenamiento.
+El modelo es un Vision Transformer con 24 bloques, dimensión de embedding 1024, 16 cabezas de atención y MLP de 4096, con parche de 8 × 8 píxeles y entrada de 3 canales. Incluye tablas de posición relativa con tamaños originales de SAM (27 filas en los bloques con ventana y 127 en los bloques globales). La cabeza de salida produce 3 canales: los flujos `dY` y `dX` y el logit de probabilidad de célula, a partir de los cuales se obtienen las máscaras mediante el postprocesado de seguimiento de flujos de Cellpose.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o estrategias de destilación. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y no debe tomarse como dato verificado.
+La conversión elimina el prefijo `module.` de DataParallel, conserva los nombres de tensor de PyTorch de Cellpose y descarta la matriz `W2` (identidad fija del pixel shuffle de salida, verificada como identidad antes de eliminarla) y los parámetros `diam_labels` y `diam_mean`, que la red no emplea. La fidelidad se comprobó ejecutando el módulo `CPSAM` original en CPU sobre tres tiles fijos de 256 × 256 (gris con canales a cero, gris replicado en todos los canales y un solo canal).
+
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card advierte que los datos de entrenamiento de Cellpose están licenciados bajo CC-BY-NC.
 
 ## Capacidades
 
-- Segmentación de imágenes de microscopía: el modelo está orientado a la detección y delineación de células e instancias biológicas.
-- Segmentación de instancias: por la herencia de Cellpose, se espera que produzca máscaras por objeto y no solo una máscara binaria global.
-- Generalización zero-shot: la integración de SAM sugiere capacidad de segmentar objetos no vistos durante el entrenamiento, aunque no está confirmado por el autor.
-- Procesamiento de imágenes 2D: no se documenta soporte para volúmenes 3D ni para vídeo.
-- Tool calling / function calling: no aplica.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales (thinking mode, visión general, audio): no documentadas; el modelo es específico de segmentación celular.
+- Segmentación de células en imágenes de microscopía mediante predicción de campo de flujos y probabilidad celular.
+- Entrada por tiles de 256 × 256 píxeles con 3 canales; normalización recomendada `normalize99` (percentiles 1 y 99) antes de trocear.
+- Salida de 3 canales (`dY`, `dX`, logit de probabilidad) que se convierten en máscaras con el postprocesado de seguimiento de flujos de Cellpose.
+- Ejecución independiente de Python/PyTorch mediante la implementación en Rust de EVAnalyzer.
+- Carga directa en el módulo `CPSAM` de Cellpose reinsertando la matriz identidad `W2`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente de visión).
 
 ## Casos de uso
 
-- Análisis de imágenes de microscopía de fluorescencia: el modelo puede generar máscaras de células individuales para cuantificar número, área y morfología en experimentos de biología celular, reduciendo el ajuste manual de parámetros que exigen los métodos clásicos.
-- Conteo celular automatizado en placas de cultivo: integrado en un pipeline de adquisición de imágenes, permite contar células por campo de forma reproducible y escalable a cientos de imágenes.
-- Segmentación en imágenes de tejidos con tinción: útil para separar núcleos y citoplasmas en preparaciones histológicas, siempre que el dominio de imagen se parezca al de los datos de entrenamiento (no verificado).
-- Preprocesado para modelos downstream: las máscaras generadas pueden alimentar clasificadores de fenotipo celular o modelos de análisis morfológico en pipelines de cribado de fármacos.
-- Anotación asistida en investigación: el modelo puede generar propuestas de máscara que un experto revisa y corrige, acelerando la creación de datasets etiquetados.
-- Análisis de alto contenido (high-content screening): con imágenes de múltiples pocillos, el modelo puede segmentar células por condición experimental y alimentar métricas agregadas de respuesta celular.
-- Docencia y prototipado: al ser de código abierto con licencia BSD-3-Clause, sirve para construir demos de segmentación sin restricciones de uso comercial.
+- Segmentación de células en imágenes de microscopía de fluorescencia: el modelo recibe tiles normalizados de 256 × 256 px y devuelve flujos y probabilidad celular que se convierten en máscaras para cuantificar número y morfología de células.
+- Pipelines de bioimagen en producción sin Python: al ser un safetensors estándar y existir una implementación en Rust (EVAnalyzer), puede integrarse en servicios de análisis de imágenes sin arrastrar el stack de PyTorch.
+- Procesamiento por lotes de grandes volúmenes de tiles: la arquitectura ViT con entrada fija de 256 × 256 permite trocear imágenes grandes y procesar tiles de forma independiente y paralelizable.
+- Herramientas de escritorio o embebidas de análisis celular: el fichero único de ~1,2 GB en f32 y la ausencia de dependencias de Python facilitan el empaquetado en aplicaciones nativas.
+- Reproducción y validación de resultados: los tiles de referencia incluidos permiten comprobar que una implementación alternativa reproduce las salidas del `CPSAM` original.
+- Investigación en segmentación celular: sirve como punto de partida para experimentos de comparación de arquitecturas o de postprocesado de flujos, al estar los pesos en un formato abierto y documentado.
+- Integración en flujos de análisis con otras herramientas que lean safetensors: cualquier runtime capaz de cargar safetensors puede consumir los pesos renombrando la extensión a `.safetensors`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el autor no publica tamaño del modelo ni pesos).
-- GPU recomendadas: no disponible. Si la variante de SAM integrada es ViT-B, una GPU consumer de gama media-alta (RTX 3060 12 GB o superior) podría ser suficiente; si es ViT-H, se requeriría una GPU de 24 GB o más. Esta estimación es orientativa y no está confirmada.
-- Cabe en consumer GPU: probablemente sí en el caso de variantes pequeñas de SAM, pero no hay confirmación del autor.
-- Opciones de despliegue: no documentadas. Al no publicarse formato de pesos, no se puede confirmar compatibilidad con ONNX Runtime, TorchScript, TensorRT o el ecosistema Cellpose original.
+- VRAM estimada para inferencia: no disponible de forma explícita; los pesos en f32 ocupan ~1,2 GB, por lo que se necesita al menos esa cantidad más el margen de activaciones para tiles de 256 × 256 px.
+- GPU recomendadas: no disponible; el modelo original se ejecuta en CPU (f32) en la verificación de la conversión, y en GPU cabe en tarjetas consumer con suficiente VRAM para 1,2 GB de pesos más activaciones.
+- Cabe en GPU consumer: previsiblemente sí en tarjetas con varios GB de VRAM (no se especifica el mínimo exacto).
+- Opciones de despliegue: implementación en Rust de EVAnalyzer (`.evanet`), carga en `CPSAM` de Cellpose con PyTorch, o cualquier runtime que lea safetensors.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| evanalyzer/cellpose-sam | Segmentación celular + SAM | no disponible | Imagen 2D | BSD-3-Clause | Hugging Face, sin descargas registradas |
-| Cellpose (original) | Segmentación celular | no disponible en esta ficha | Imagen 2D | BSD-3-Clause (versiones recientes) | GitHub y PyPI, ampliamente usado |
-| SAM (Meta) | Segmentación general | ViT-B/L/H (hasta 636 M en ViT-H) | Imagen 2D | Apache 2.0 | Meta AI, ampliamente adoptado |
-| SAM 2 (Meta) | Segmentación de imagen y vídeo | no disponible en esta ficha | Imagen y vídeo | Apache 2.0 | Meta AI |
+| evanalyzer/cellpose-sam (esta conversión) | no disponible (~1,2 GB en f32) | tiles 256 × 256 px, 3 canales | pesos idénticos a `cpsam_v2`; sin benchmarks propios | BSD-3-Clause (datos de entrenamiento CC-BY-NC) | Hugging Face, safetensors |
+| mouseland/cellpose-sam (original) | no disponible | tiles 256 × 256 px, 3 canales | referencia original de Cellpose-SAM | BSD-3-Clause | Hugging Face, checkpoint PyTorch |
+| Cellpose (versiones previas) | no disponible | imágenes de microscopía | no disponible en esta ficha | BSD-3-Clause | GitHub MouseLand |
 
-La comparativa se basa en el conocimiento general de estos modelos; el autor de `cellpose-sam` no proporciona métricas ni comparaciones oficiales. La falta de benchmarks impide establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay información sobre arquitectura, datos de entrenamiento, tamaño del modelo ni formato de pesos, lo que impide evaluar su idoneidad en producción.
-- Sin benchmarks publicados: no se puede verificar su rendimiento frente a Cellpose o SAM en tareas estándar de segmentación celular.
-- Sin descargas ni validación comunitaria: el repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso real ni de reproducibilidad.
-- Riesgo de sobreajuste al dominio: si el modelo se entrenó con un conjunto limitado de tipos de imagen, su generalización a otras modalidades (microscopía de contraste de fases, imagen intravital, etc.) es incierta.
-- Riesgo de alucinación de máscaras: como todo modelo de segmentación, puede generar objetos espurios o fusionar instancias en imágenes con bajo contraste o solapamiento celular.
-- Licencia BSD-3-Clause: permite uso comercial y modificación con atribución, pero no exime de las obligaciones de la licencia de SAM subyacente si se redistribuyen pesos derivados; conviene revisar la procedencia de los pesos.
-- Sin soporte declarado para 3D, vídeo ni imágenes multiespectrales.
-- Fecha de creación futura (2026-11-25): el repositorio parece reciente o con metadatos inconsistentes, lo que refuerza la cautela sobre su madurez.
+- Licencia de los datos de entrenamiento: la model card advierte que los datos de Cellpose están bajo CC-BY-NC; conviene verificar su compatibilidad con uso comercial antes de desplegar.
+- Licencias combinadas: los pesos son BSD-3-Clause (Cellpose, HHMI) y el codificador SAM subyacente es Apache-2.0 (Meta); deben respetarse ambas.
+- Repositorio no oficial: esta conversión no está afiliada ni respaldada por MouseLand ni por Meta.
+- Sin reentrenamiento: los pesos son idénticos al original; cualquier limitación del modelo original se mantiene.
+- Entrada restringida: solo tiles de 256 × 256 px con 3 canales; requiere normalización `normalize99` previa y troceado manual de imágenes grandes.
+- Postprocesado obligatorio: la salida son flujos y logits, no máscaras; es necesario aplicar el seguimiento de flujos de Cellpose para obtener segmentaciones.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de segmentaciones erróneas en imágenes fuera de la distribución de entrenamiento.
+- Sin datos de benchmarks ni de latencia publicados en esta ficha.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/evanalyzer/cellpose-sam
-- Cellpose (proyecto original, referencia): https://github.com/MouseLand/cellpose
-- Segment Anything (SAM, Meta AI): https://github.com/facebookresearch/segment-anything
-- SAM 2 (Meta AI): https://github.com/facebookresearch/sam2
-- Paper de Cellpose: https://www.nature.com/articles/s41592-020-01018-x
-- Paper de SAM: https://arxiv.org/abs/2304.02643
+- Repositorio Hugging Face: https://huggingface.co/evanalyzer/cellpose-sam
+- Modelo original: https://huggingface.co/mouseland/cellpose-sam
+- Proyecto EVAnalyzer: https://github.com/evanalyzer/evanalyzer
+- Cellpose (MouseLand): https://github.com/MouseLand/cellpose
+- Segment Anything (Meta): https://github.com/facebookresearch/segment-anything
+- Safetensors: https://github.com/huggingface/safetensors
+- Artículo Cellpose-SAM: https://doi.org/10.1101/2025.04.28.651001

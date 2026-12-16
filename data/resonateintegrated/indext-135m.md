@@ -2,52 +2,55 @@
 
 ## Resumen
 
-InDEXt-135M es un modelo publicado en Hugging Face por el usuario ResonateIntegrated bajo licencia Unlicense. El nombre sugiere un modelo de aproximadamente 135 millones de parametros, una escala propia de modelos pequenos orientados a inferencia en CPU o en GPUs de gama baja. Sin embargo, la model card publicada no contiene ninguna descripcion funcional, tecnica ni de uso: solo incluye la declaracion de licencia.
+InDEXt-135M (InDEX-Transformer) es un modelo de lenguaje causal bilingüe inglés/ruso de 135,2 millones de parámetros desarrollado por ResonateIntegrated y entrenado completamente desde cero sobre un tokenizador BPE propio de 32.768 tokens (InDEXt-BPE-32k). Su diseño apuesta por una topología "deep-and-narrow" de 24 capas con dimensión oculta de 576, atención de consultas agrupadas (GQA 9Q/3KV), RoPE con theta 100.000, QK-Norm, SwiGLU y regularización Z-loss, optimizado con el optimizador Muon para los parámetros matriciales y AdamW para embeddings y parámetros 1D.
 
-No se dispone de informacion sobre arquitectura, datos de entrenamiento, tokenizador, idiomas soportados ni capacidades. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (27 de noviembre de 2026), lo que apunta a una publicacion inicial sin documentacion asociada.
+El modelo se distribuye en formato `safetensors` con pesos atados entre entrada y salida, y está pensado para ejecutarse en GPU de consumo o incluso CPU sin dependencias externas más allá de `torch`, `tokenizers` y `safetensors`. Su relevancia radica en ser un ejemplo reproducible de entrenamiento completo desde cero (tokenizador, preentrenamiento de 437,5M de tokens vistos y SFT posterior) en aproximadamente una hora sobre una única NVIDIA A100-SXM4-40GB, lo que lo convierte en una referencia útil para experimentación educativa y despliegues de muy baja huella.
 
-Dada la ausencia de metadatos tecnicos, esta ficha se limita a reflejar lo verificable desde el repositorio y marca explicitamente como "no disponible" cualquier dato que no pueda confirmarse. Cualquier evaluacion de capacidades requeriria inspeccionar los pesos y el tokenizador directamente.
+La ventana de contexto es de 2048 tokens, la licencia es Apache 2.0 y el checkpoint publicado corresponde a la versión final tras fine-tuning supervisado con plantilla de chat basada en los tokens especiales `user` y `assistant`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 135M (inferido del nombre, no confirmado) |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Unlicense (dominio publico) |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer causal tipo Llama (RMSNorm, GQA, RoPE, SwiGLU, sin sesgos) con QK-Norm por cabeza |
+| Parametros totales | ~135,2M (embeddings de entrada/salida atados) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | F16 (~270 MB) y Q8_0 (~145 MB) recomendados para GGUF; bfloat16 en entrenamiento |
+| Idiomas soportados | Inglés y ruso (bilingüe) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`); exportable a GGUF |
+| Capas | 24 |
+| Dimension oculta | 576 |
+| FFN intermedio | 1536 (SwiGLU) |
+| Cabezas de atencion | 9 query / 3 KV, head_dim 64 |
+| Tokenizador | InDEXt-BPE-32k, BPE a nivel de byte, 32.768 tokens |
+| Tokens especiales | `endoftext` (0), `pad` (1), `user` (2), `assistant` (3) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer decoder-only, un modelo MoE, una arquitectura hibrida o cualquier otra variante. Tampoco se indica el numero de capas, dimensiones ocultas, cabezas de atencion ni el tipo de tokenizador.
+La arquitectura sigue el esquema de un transformer causal denso con disposición "deep-and-narrow": 24 capas, dimensión 576 y FFN de 1536 con activación SwiGLU. La atención emplea GQA con 9 cabezas de consulta y 3 de clave/valor (head_dim 64), RoPE con theta 100.000 para soportar hasta 2048 tokens, RMSNorm en bloques pre-norm y QK-Norm específica por cabeza. Los embeddings de entrada y salida están atados. El tokenizador InDEXt-BPE-32k es un BPE a nivel de byte con normalización Unicode NFC, entrenado sobre 140.000 documentos balanceados 50/50 entre inglés (HuggingFaceTB/smollm-corpus) y ruso (HuggingFaceFW/fineweb-2), con vocabulario alineado a múltiplos de 128 para eficiencia en Tensor Cores.
 
-No hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Cualquier afirmacion al respecto seria especulativa.
+El preentrenamiento usó 1.080 millones de tokens únicos (`train.bin`) más 10 millones de validación, con una mezcla del 35% fineweb-edu-dedup (inglés), 25% cosmopedia-v2 (inglés) y 40% fineweb-2 rus_Cyrl (ruso). Se ejecutaron 6.675 pasos con batch efectivo de 65.536 tokens por paso (~437,5M de tokens vistos). Los parámetros matriciales se optimizaron con Muon (lr 0.008, ortogonalización Newton-Schulz de 3 pasos, weight_decay 0.1) y el resto con AdamW (lr 1.2e-3, betas 0.9/0.95, weight_decay 0.1), en precisión mixta bfloat16 con `torch.compile` y FlashAttention nativo para GQA. Todo el pipeline, incluido el SFT, se completó en aproximadamente una hora sobre una A100-SXM4-40GB. El SFT empleó 50 millones de tokens empaquetados (60% inglés / 40% ruso) de smoltalk y ru_turbo_saiga, con enmascaramiento de pérdida aplicado solo a los tokens de respuesta del asistente, durante 2 épocas con Muon (lr 3e-3) y AdamW (lr 4e-4).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta modo de razonamiento extendido (thinking mode), vision ni audio.
-- El unico dato verificable es el tamano aproximado (135M), que situaria al modelo en la categoria de modelos pequenos para generacion de texto o tareas auxiliares, pero esto no esta confirmado por el autor.
+- Generación de texto causal en inglés y ruso, con soporte de conversación multi-turno mediante la plantilla `user`/`assistant`.
+- Instrucciones conversacionales básicas y explicaciones sencillas tras el fine-tuning supervisado.
+- Generación bilingüe de texto en registro general, orientada a tareas ligeras de chat.
+- No dispone de modo de razonamiento extendido, tool calling, function calling ni capacidades de agente multi-paso.
+- Sin capacidades de visión, audio ni multimodalidad.
+- Sin decodificación especulativa ni mecanismos de atención lineal o SSM.
+- Plantilla de chat sin prompts de sistema: el modelo espera turnos `user` seguidos de `assistant` terminados en `endoftext`.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades reales del modelo. A modo de orientacion generica para modelos de ~135M de parametros, y siempre sujeto a validacion empirica previa:
-
-- Clasificacion de texto y etiquetado: modelos de este tamano pueden emplearse para tareas discriminativas simples si se dispone de un cabezal ajustado, pero no hay evidencia de que este modelo lo soporte.
-- Generacion de texto auxiliar en entornos con recursos muy limitados: la escala sugerida permitiria inferencia en CPU, aunque se desconoce la calidad de salida.
-- Filtrado o preprocesado en pipelines: posible uso como componente ligero, pendiente de evaluacion.
-- Prototipado educativo: utilidad potencial para experimentar con modelos pequenos, sin garantias de rendimiento.
-- Pruebas de integracion en frameworks de inferencia locales: valido como banco de pruebas una vez identificado el formato de pesos.
-- Investigacion sobre modelos de nueva publicacion: interes como objeto de estudio dada la ausencia de documentacion.
-
-En todos los casos, la recomendacion es inspeccionar primero los archivos del repositorio (config.json, tokenizer, pesos) antes de plantear cualquier uso en produccion.
+- Experimentación educativa con entrenamiento desde cero: el modelo permite reproducir el pipeline completo (tokenizador, preentrenamiento y SFT) en una sola A100 durante aproximadamente una hora, lo que lo hace adecuado para cursos, talleres y validación de técnicas como Muon o QK-Norm.
+- Chat ligero en inglés y ruso en entornos con recursos limitados: con 135,2M de parámetros y cuantización Q8_0 (~145 MB), puede ejecutarse en CPU o en GPU de consumo para asistentes conversacionales de baja latencia en aplicaciones de borde.
+- Generación de texto bilingüe en dispositivos empotrados o navegador: el tamaño reducido y el formato safetensors permiten integrarlo en demos locales sin infraestructura de servidor.
+- Evaluación comparativa de optimizadores y arquitecturas: sirve como referencia para medir el efecto de Muon frente a AdamW, QK-Norm o GQA en modelos de escala reducida con presupuesto de cómputo acotado.
+- Prototipado rápido de interfaces conversacionales: la plantilla de chat con tokens especiales definidos y el script CLI incluido (`chat_indext.py`) permiten levantar un asistente de prueba en minutos.
+- Base para fine-tuning posterior en dominios concretos: al ser Apache 2.0 y estar entrenado en inglés y ruso, puede adaptarse con SFT adicional a tareas específicas de clasificación, resumen o generación controlada en esos idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; para un modelo de ~135M en FP16 se situaria en torno a 0,3 GB de pesos, pero se desconoce el formato real de los pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano sugerido, pero no confirmado.
-- Opciones de despliegue: no disponible; habria que verificar el formato de pesos para determinar si es compatible con llama.cpp, vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 270 MB en F16 y 145 MB en Q8_0 para los pesos; con overhead de activaciones y contexto de 2048 tokens, menos de 1 GB en la mayoría de configuraciones.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; el modelo se entrenó en NVIDIA A100-SXM4-40GB, pero la inferencia funciona en GPU de consumo como RTX 3060, RTX 4060 o superiores, así como en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna, e incluso en CPU con cuantización Q8_0.
+- Opciones de despliegue: PyTorch nativo con `safetensors` y `tokenizers` (script `chat_indext.py` incluido); exportación a GGUF para `llama.cpp` u Ollama, mapeando `q_norm.weight` y `k_norm.weight` a una arquitectura GGUF que soporte QK-Norm (por ejemplo `qwen3` u `olmo2`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor indica que el pipeline completo de entrenamiento y SFT tomó aproximadamente una hora en una A100-40GB, pero no se reportan cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin datos de arquitectura, entrenamiento y rendimiento. Como referencia de categoria (modelos de ~100-150M de parametros), podrian considerarse alternativas como SmolLM-135M o Qwen2.5-0.5B, pero la comparacion carece de base al no disponer de especificaciones del modelo evaluado.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| InDEXt-135M | ~135,2M | 2048 | Inglés, ruso | Apache 2.0 | Entrenado desde cero con Muon y QK-Norm; SFT bilingüe |
+| SmolLM-135M | 135M | 2048 | Inglés (principalmente) | Apache 2.0 | Referencia de la familia SmolLM de HuggingFace; entrenado con datos mayoritariamente en inglés |
+| Qwen2.5-0.5B | ~494M | 32.768 | Multilingüe | Apache 2.0 | Mayor tamaño y contexto, pero requiere más recursos |
+| Llama 3.2 1B | ~1,2B | 128K | Multilingüe | Llama 3.2 Community License | Escala superior y restricciones de licencia distintas |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| InDEXt-135M | ~135M (inferido) | no disponible | Unlicense | Practicamente inexistente |
-| SmolLM-135M (referencia) | 135M | 2K-8K segun variante | Apache 2.0 | Completa |
-| Qwen2.5-0.5B (referencia) | 494M | 32K | Apache 2.0 | Completa |
-
-Los datos de las filas de referencia corresponden a modelos publicos conocidos y se incluyen solo como orientacion de categoria; no implican equivalencia funcional con InDEXt-135M.
+La comparación con SmolLM-135M es la más directa por escala y licencia, aunque InDEXt-135M añade soporte bilingüe inglés/ruso explícito y QK-Norm. No se dispone de datos de benchmarks para comparar rendimiento numérico entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, tokenizador, contexto ni calidad de salida.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir informacion sobre el entrenamiento ni la alineacion.
-- Sesgos desconocidos: sin datos sobre el corpus, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas soportados sin confirmar: no se puede asumir competencia en castellano ni en ingles.
-- Licencia Unlicense: permite uso comercial y modificacion sin restricciones, pero implica ausencia de garantias por parte del autor.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad, lo que incrementa el riesgo de que el repositorio contenga pesos incompletos o no funcionales.
-- No apto para produccion sin una evaluacion previa exhaustiva de pesos, tokenizador y comportamiento.
+- A 135,2M de parámetros, el modelo está pensado para tareas conversacionales ligeras y explicaciones básicas; no es adecuado para razonamiento multi-paso complejo, demostraciones matemáticas, generación de código ni recuperación factual de temas especializados.
+- Riesgo de alucinación elevado en consultas factuales, especialmente fuera de los dominios cubiertos por los corpus de entrenamiento (fineweb-edu, cosmopedia y fineweb-2 ruso).
+- Ventana de contexto limitada a 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Soporte lingüístico restringido a inglés y ruso; el rendimiento en otros idiomas, incluido el español, no está garantizado ni documentado.
+- La plantilla de chat no admite prompts de sistema; introducir mensajes de sistema puede degradar la calidad de las respuestas.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo no ha sido evaluado para aplicaciones de producción críticas y no se han publicado evaluaciones de sesgos ni de seguridad.
+- El modelo se creó en noviembre de 2026 y no registra descargas ni likes en Hugging Face en el momento de la consulta, por lo que carece de validación comunitaria.
+- Para exportar a GGUF es necesario mapear los pesos de QK-Norm a una arquitectura compatible, lo que añade complejidad al despliegue en `llama.cpp` u Ollama.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ResonateIntegrated/InDEXt-135M
-- No se han encontrado papers, blogs, repositorios adicionales ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/ResonateIntegrated/InDEXt-135M
+- Corpus de preentrenamiento inglés: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Corpus de preentrenamiento ruso: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset de SFT inglés: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Dataset de SFT ruso: https://huggingface.co/datasets/IlyaGusev/ru_turbo_saiga

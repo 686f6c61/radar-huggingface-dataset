@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Arbora Qwen3-8B path scorer v2 es un componente auxiliar de decodificacion especulativa, no un modelo de lenguaje independiente. Se trata del "path scorer" del drafter DFlash2 asociado a Qwen3-8B, entrenado con la funcion de perdida de arbol (tree loss) del selector de rutas del propio drafter, en el paso 4.000 de entrenamiento. Lo publica el autor anonimo `arbora-anon` como parte de la liberacion de codigo del paper "Arbora: Making Better Use of the Draft Tokens from Block Diffusion Drafters", actualmente en revision anonima.
+Arbora Qwen3-8B path scorer (v2) es un componente auxiliar publicado por el usuario anónimo `arbora-anon` como parte de la liberación de código del artículo "Arbora: Candidate-Aware Mixture of Speculators for Block Diffusion Drafters", actualmente en revisión anónima. No es un modelo generativo completo, sino un conjunto de tres tensores (`candidate_selector.*`) que implementan el path scorer del drafter DFlash2 de Qwen3-8B (`arbora-qwen3-8b-dflash2-drafter`), entrenado con la función de pérdida de árbol (*tree loss*) del path selector de dicho drafter, en el paso 4.000 de entrenamiento.
 
-El modelo base declarado es `z-lab/Qwen3-8B-DFlash-b16`, un drafter de difusion por bloques construido sobre Qwen3-8B. El repositorio pesa solo 0,2 GB porque contiene unicamente tres tensores (`candidate_selector.*`) en formato safetensors, no los pesos completos de un transformer. Su funcion es puntuar y seleccionar rutas candidatas entre los tokens propuestos por el drafter de difusion por bloques, mejorando la tasa de aceptacion de la decodificacion especulativa.
+Su función es puntuar rutas candidatas dentro de un esquema de decodificación especulativa por difusión de bloques, permitiendo seleccionar las trayectorias más probables antes de que el modelo objetivo las verifique. Se integra en el drafter mediante el script `build_scorer_export.py` del repositorio Arbora y corresponde a la fila "Arbora w/o experts" en la comparativa del artículo.
 
-Es relevante para investigadores que trabajen en aceleracion de inferencia y decodificacion especulativa con drafters de difusion por bloques: el artefacto permite reproducir la fila "Arbora w/o experts" del paper integrandolo en el drafter mediante un script de construccion. No es utilizable de forma autonoma para generacion de texto.
+El repositorio ocupa 0,2 GB y contiene únicamente el fichero `qwen3-8b-path-scorer.safetensors`. Se publica bajo licencia Apache 2.0, con avisos de terceros en `NOTICE`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | componente auxiliar (path scorer) de un drafter de difusion por bloques sobre Qwen3-8B; no es un transformer completo |
-| Parametros totales | no disponible (el repo contiene tres tensores `candidate_selector.*`, tamano de repo 0,2 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | Path scorer (selector de candidatos) acoplado a un drafter de difusion de bloques DFlash2 sobre Qwen3-8B |
+| Parametros totales | No disponible (el repo contiene solo tres tensores `candidate_selector.*`; el tamaño del fichero es de 0,2 GB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (`qwen3-8b-path-scorer.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es el path scorer del drafter DFlash2 de Qwen3-8B. Los drafters de difusion por bloques generan varios tokens candidatos por paso; el path scorer se encarga de puntuar las rutas (combinaciones de tokens candidatos) para seleccionar la mas probable y maximizar la aceptacion por parte del modelo objetivo. Se entrena con la tree loss definida por el selector de rutas del drafter, lo que alinea el scorer con la estructura de arbol de las propuestas.
+El componente es un path scorer que se inserta en el drafter DFlash2 (un drafter de difusión de bloques para decodificación especulativa) asociado al modelo objetivo Qwen3-8B. El path scorer recibe las rutas candidatas generadas por el drafter y las puntúa mediante el módulo `candidate_selector`, que se materializa en tres tensores exportados en el fichero safetensors. La integración se realiza con el script `arbora/path_scorer/build_scorer_export.py`, que toma el directorio del drafter, el fichero safetensors y un directorio de salida, y produce el drafter con nombre local `qwen3-8b-drafter-path-scorer` (la fila "Arbora w/o experts" del artículo).
 
-El checkpoint corresponde al paso 4.000 de entrenamiento. Los datos de entrenamiento son respuestas generadas por el propio modelo objetivo (Qwen3-8B) ante una coleccion de prompts que no se ha liberado; el codigo del paper incluye la receta y los scripts para reconstruir el dataset de entrenamiento a partir de cualquier fichero de prompts. No se dispone de informacion sobre numero de tokens, composicion del dataset ni uso de RLHF o DPO.
+El entrenamiento emplea la *tree loss* del path selector del drafter, y el checkpoint publicado corresponde al paso 4.000. Los datos de entrenamiento se construyen a partir de respuestas generadas por el propio modelo objetivo, según la receta y los scripts descritos en el repositorio de código del artículo. No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que el componente no es un modelo de lenguaje autónomo sino un módulo de puntuación.
 
 ## Capacidades
 
-- Puntuacion y seleccion de rutas candidatas entre los tokens propuestos por el drafter DFlash2 de Qwen3-8B.
-- Mejora de la tasa de aceptacion en decodificacion especulativa (objetivo del componente).
-- Integracion en el drafter mediante `arbora/path_scorer/build_scorer_export.py`.
-- No genera texto de forma autonoma: hereda las capacidades del modelo objetivo Qwen3-8B solo a traves del pipeline completo de decodificacion especulativa.
-- No soporta tool calling, agentes ni capacidades multimodales por si mismo.
-- Capacidades multilingues: no disponibles (dependen del modelo objetivo y del drafter).
+- Puntuación de rutas candidatas para el drafter DFlash2 de Qwen3-8B en decodificación especulativa por difusión de bloques.
+- Selección de trayectorias (*path selection*) guiada por la pérdida de árbol del drafter.
+- Integración con el pipeline Arbora de decodificación especulativa (variante sin expertos).
+- No dispone de capacidades generativas propias: no genera texto, código ni matemáticas de forma autónoma.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües, de visión ni de audio.
+- No se documenta modo de razonamiento (*thinking mode*) ni etiquetas think.
 
 ## Casos de uso
 
-- Aceleracion de inferencia de Qwen3-8B: integrar el scorer en el drafter DFlash2 para aumentar la aceptacion de tokens especulativos y reducir la latencia por token en despliegues de produccion.
-- Reproduccion de resultados de investigacion: replicar la fila "Arbora w/o experts" del paper para comparar con otras variantes de seleccion de rutas.
-- Experimentacion con tree loss: usar el checkpoint como referencia para estudiar el efecto del paso de entrenamiento (4.000) en la calidad de seleccion.
-- Base para ablaciones: sustituir o reentrenar el scorer con la receta publicada y comparar tasas de aceptacion frente a este checkpoint.
-- Evaluacion de drafters de difusion por bloques: medir el impacto del path scorer en la longitud media de aceptacion sobre distintos prompts y dominios.
-- Pipeline de decodificacion especulativa en servidores de inferencia: desplegar junto al drafter y al modelo objetivo para reducir coste computacional en cargas de generacion largas.
+- Aceleración de la inferencia de Qwen3-8B en producción: el path scorer permite al drafter DFlash2 priorizar las rutas candidatas más prometedoras antes de la verificación por el modelo objetivo, reduciendo el número de tokens rechazados en decodificación especulativa.
+- Investigación en decodificación especulativa: sirve como punto de partida reproducible para experimentar con selectores de candidatos en drafters de difusión de bloques, al estar el código y la receta de entrenamiento publicados en el repositorio Arbora.
+- Reproducción de resultados del artículo: corresponde a la configuración "Arbora w/o experts", útil para comparar el efecto del path scorer frente a variantes con mezcla de especuladores.
+- Evaluación de técnicas de *tree loss*: el checkpoint en el paso 4.000 permite analizar la convergencia de la pérdida de árbol en el path selector sin reentrenar desde cero.
+- Integración en pipelines de serving con drafter dedicado: al exportarse con `build_scorer_export.py` sobre un directorio de drafter, puede incorporarse a un servidor de inferencia que ya use el drafter DFlash2 de Qwen3-8B.
+- Estudio de compromiso latencia-calidad: al ser un componente ligero (0,2 GB) acoplado a un drafter existente, facilita medir el impacto del path scorer en el throughput sin modificar el modelo objetivo.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el scorer aislado; depende del drafter DFlash2 y del modelo objetivo Qwen3-8B (8.000 millones de parametros) que se carguen en el pipeline completo.
-- GPU recomendadas: no disponibles en la informacion proporcionada; para el pipeline completo con Qwen3-8B se requiere hardware capaz de alojar el modelo objetivo y el drafter.
-- Ajuste en GPU de consumo: no disponible; el scorer en si ocupa 0,2 GB, pero el pipeline completo excede el rango tipico de GPU de consumo para un modelo de 8B en precision completa.
-- Opciones de despliegue: integracion mediante el codigo de Arbora (`build_scorer_export.py`); no se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma aislada; el componente añade 0,2 GB de pesos al drafter DFlash2 y al modelo objetivo Qwen3-8B, por lo que el requisito real depende del drafter y del modelo objetivo.
+- GPU recomendadas: no disponibles en la información proporcionada; el artículo no detalla el hardware de evaluación en la model card.
+- Compatibilidad con GPU de consumo: no disponible; depende del drafter y del modelo objetivo sobre los que se aplique.
+- Opciones de despliegue: integración mediante el script `arbora/path_scorer/build_scorer_export.py` del repositorio Arbora; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| arbora-qwen3-8b-path-scorer-v2 | path scorer de drafter | no disponible (3 tensores) | no disponible | Apache 2.0 | Hugging Face |
-| z-lab/Qwen3-8B-DFlash-b16 (modelo base) | drafter de difusion por bloques | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen3-8B (modelo objetivo) | LLM denso | 8.000 M | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| arbora-qwen3-8b-path-scorer-v2 | Path scorer para drafter DFlash2 (Qwen3-8B) | No disponible (0,2 GB en safetensors) | No disponible | Apache-2.0 | Hugging Face (repo `arbora-anon/arbora-qwen3-8b-path-scorer-v2`) |
+| arbora-qwen3-8b-dflash2-drafter | Drafter de difusión de bloques DFlash2 | No disponible | No disponible | No disponible | Referenciado en la model card como drafter base |
+| z-lab/Qwen3-8B-DFlash-b16 | Modelo base del drafter | No disponible | No disponible | No disponible | Hugging Face (`z-lab/Qwen3-8B-DFlash-b16`) |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con otros path scorers o drafters.
+No se dispone de datos comparativos de rendimiento entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje utilizable de forma autonoma: solo funciona integrado en el drafter DFlash2 y el pipeline de decodificacion especulativa.
-- El dataset de entrenamiento no se ha liberado; la reproducibilidad depende de reconstruirlo con los scripts del paper.
-- El checkpoint corresponde a un unico paso de entrenamiento (4.000); no se documenta su comportamiento en otros pasos ni su robustez fuera del dominio de prompts usado.
-- Sin datos publicados de benchmarks, tasa de aceptacion ni latencia: no es posible validar su rendimiento sin ejecutar la evaluacion por cuenta propia.
-- Idiomas soportados no documentados; el comportamiento multilingue depende del modelo objetivo.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero deben revisarse los avisos de terceros en `NOTICE` y las licencias del modelo base y del modelo objetivo.
-- Paper en revision anonima: los resultados pueden cambiar en la version final.
+- El componente no es un modelo generativo: no puede usarse de forma aislada para tareas de texto, código o razonamiento.
+- Requiere el drafter DFlash2 de Qwen3-8B y el script `build_scorer_export.py` del repositorio Arbora para su uso; sin ellos, el fichero safetensors carece de utilidad práctica.
+- La model card no documenta sesgos conocidos, riesgos de alucinación ni limitaciones idiomáticas del componente.
+- El artículo asociado está en revisión anónima, por lo que los resultados y la metodología pueden cambiar antes de la publicación final.
+- No se documentan restricciones adicionales de uso comercial más allá de la licencia Apache 2.0; deben revisarse los avisos de terceros en `NOTICE`.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha validado su uso en producción.
+- No se especifican requisitos de hardware ni compatibilidad con frameworks de serving, lo que dificulta su integración directa en entornos de producción sin trabajo adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/arbora-anon/arbora-qwen3-8b-path-scorer-v2
-- Modelo base: https://huggingface.co/z-lab/Qwen3-8B-DFlash-b16
-- Codigo del paper (anonimo): https://anonymous.4open.science/r/arbora-7ABE
+- Modelo base del drafter: https://huggingface.co/z-lab/Qwen3-8B-DFlash-b16
+- Código e instrucciones del artículo (revisión anónima): https://anonymous.4open.science/r/arbora-7ABE

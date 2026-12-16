@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Darja-Tokenizer-50M es un tokenizador byte-level BPE entrenado desde cero por touati-kamel sobre el Algerian Darja Corpus, un corpus de dariya argelina (الدارجة الجزائرية / dziri). No es un modelo de lenguaje: es un componente de tokenizacion publicado como artefacto independiente con pipeline `feature-extraction`, pensado como tokenizador oficial del modelo Darja-GPT-50M. Su vocabulario es de 24.000 tokens y su proposito es resolver la fragmentacion excesiva que los tokenizadores multilingues genericos (LLaMA-3, Qwen2.5, Mistral) aplican al arabe dialectal magrebi.
+Darja-Tokenizer-50M es un tokenizador byte-level BPE entrenado desde cero sobre el corpus Algerian Darja Corpus por el autor touati-kamel. No es un modelo de lenguaje generativo, sino un artefacto de tokenizacion especializado en darja argelina (dziri), la variante dialectal del arabe hablada en Argelia, que mezcla escritura arabe, arabizi (transliteracion latina con digitos como 3, 7, 9) y code-switching con frances e ingles. Su vocabulario es de 24.000 tokens y su proposito es eliminar la fragmentacion excesiva que sufren los tokenizadores multilingues genericos (LLaMA-3, Qwen2.5, Mistral) cuando se aplican a este dialecto.
 
-El problema que aborda es triple: sobre-tokenizacion de prefijos coloquiales (غادي, رانا, ما...ش) y raices verbales dialectales, desperdicio de ventana de contexto (en un presupuesto de 1.024 tokens apenas caben unas 400 palabras con tokenizadores genericos) y gestion del code-switching arabe-latin (arabizi con digitos 3, 7, 9 y prestamos franceses). Al ser byte-level BPE, modela bytes UTF-8 en bruto y garantiza cero tokens desconocidos en enunciados de script mixto.
+El tokenizador es el companero oficial del modelo Darja-GPT-50M y esta disenado para reducir la "fertilidad" (tokens por palabra) en un 38,6% frente a Qwen2.5, segun los datos de la model card. Al emplear byte-level BPE sobre bytes UTF-8 crudos, garantiza cero tokens desconocidos (`<unk>`) en cualquier mezcla de escrituras, lo que resulta critico para conversaciones reales en darja donde el cambio de alfabeto es constante.
 
-Es relevante ahora porque demuestra que tokenizadores especializados en dialectos de bajos recursos pueden igualar o superar a tokenizadores dedicados de dariya con vocabularios mucho mayores (DarijaBERT con 80.000 tokens, DziriBERT con 50.000) usando solo 24.000 entradas, y superar en eficiencia a tokenizadores de LLMs arabes de gran escala en un 12-13 % de fertilidad.
+Es relevante porque los dialectos arabes de bajos recursos suelen quedar mal cubiertos por los tokenizadores de los grandes modelos, inflando las secuencias entre un 50% y un 100% y desperdiciando ventana de contexto. Un tokenizador especifico como este permite a modelos compactos (como el propio Darja-GPT-50M) aprovechar mucho mejor un presupuesto de contexto reducido, como 1.024 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Byte-level BPE (Byte-Pair Encoding a nivel de byte) |
-| Parametros totales | no disponible (es un tokenizador, no un modelo neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (el tokenizador no define contexto; la model card menciona un presupuesto de referencia de 1.024 tokens) |
-| Tipos de cuantizacion | no aplica (artefacto de tokenizacion) |
-| Idiomas soportados | ar (arabe, con foco en dariya argelina); arabizi latino y code-switching frances/ingles por construccion byte-level |
-| Licencia | apache-2.0 |
-| Formato de pesos | tokenizer de `transformers` (fast tokenizer; ficheros vocab/merges y `tokenizer.json`) |
+| Arquitectura | Tokenizador byte-level BPE (no es un modelo de red neuronal) |
+| Parametros totales | No aplica (tokenizador; el modelo asociado Darja-GPT-50M tiene 50M) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica al tokenizador (el modelo asociado usa 1.024 tokens) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Arabe (ar), con foco en darja argelina, arabizi y code-switching frances/ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Ficheros de tokenizador de Hugging Face `transformers` (vocabulario y merges BPE); no son pesos safetensors ni GGUF |
+| Tamano de vocabulario | 24.000 tokens |
+| Pipeline | feature-extraction |
+| Libreria | transformers |
+| Dataset de entrenamiento | touati-kamel/algerian-darja-corpus |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador emplea byte-level BPE, una variante de BPE que opera sobre la representacion en bytes UTF-8 del texto en lugar de sobre caracteres Unicode. Esta eleccion tiene dos consecuencias tecnicas: elimina por completo la posibilidad de tokens `<unk>` (cualquier secuencia de bytes es representable) y modela de forma nativa el script mixto arabe/arabizi sin necesidad de normalizacion previa. El vocabulario final es de 24.000 tokens e incluye tokens especiales y etiquetas de control de dominio (`<cooking>`, `<general>`, `<podcast>`, `<sports>`, `<story>`, `<tech>`), que la model card justifica como parte de la logica de merging y del control de dominio.
+El tokenizador emplea byte-level Byte-Pair Encoding (BPE), una variante que opera sobre bytes UTF-8 en lugar de caracteres Unicode. Esto le permite representar cualquier secuencia de texto sin tokens desconocidos, algo especialmente util en darja, donde coexisten caracteres arabes, digitos arabizi y letras latinas con diacriticos del frances. El vocabulario final es de 24.000 tokens, un tamano compacto pensado para acompanar a un modelo de 50M de parametros.
 
-El entrenamiento se realizo sobre el Algerian Darja Corpus (dataset `touati-kamel/algerian-darja-corpus`). La model card documenta un pipeline de entrenamiento y procesamiento de fronteras automatizado via `TemplateProcessing`, pero no detalla el numero exacto de tokens de entrenamiento ni la composicion porcentual del corpus. No se documentan fases de RLHF, DPO ni ajuste supervisado, lo cual es coherente con la naturaleza del artefacto.
+El entrenamiento se realizo sobre el Algerian Darja Corpus, que segun la model card contiene 11.151 documentos y 34.336.366 palabras (186.106.376 caracteres), distribuidos en dominios etiquetados como `<cooking>`, `<general>`, `<podcast>`, `<sports>`, `<story>` y `<tech>`. La model card describe un proceso de validacion con 5 folds estratificados por dominio (`StratifiedGroupKFold`) y proteccion contra duplicados cercanos, de modo que la familia de tokenizadores personalizados se evaluo estrictamente out-of-fold, sin solapamiento entre entrenamiento y prueba. El artefacto publicado se verifico ademas sobre 335 documentos estrictamente reservados (1.013.800 palabras), obteniendo una fertilidad de 1,474 (6,625 bytes por token, 0,00% UNK), coherente con la media out-of-fold de 1,476.
+
+La model card menciona tambien etiquetas de control de dominio y un proceso de `TemplateProcessing` para el manejo automatizado de fronteras, ademas de una justificacion de fusion de tokens orientada a preservar prefijos coloquiales como `غادي`, `رانا` o la construccion `ما...ش`.
 
 ## Capacidades
 
-- Tokenizacion eficiente de dariya argelina en script arabe, con fertilidad de 1,431 tokens por palabra en el benchmark interno.
-- Cobertura de arabizi (transliteracion latina con digitos 3, 7, 9) sin tokens desconocidos.
-- Manejo nativo de code-switching arabe-frances-ingles en el mismo enunciado.
-- Cero tasa de `<unk>` (0,00 %) gracias al esquema byte-level.
-- Etiquetas de control de dominio para condicionar la tokenizacion por registro (`<cooking>`, `<tech>`, etc.).
-- Compatibilidad con la libreria `transformers` como fast tokenizer y con `endpoints_compatible`.
-- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidades de agente: es exclusivamente un tokenizador.
+- Tokenizacion eficiente de texto en darja argelina escrita en caracteres arabes.
+- Manejo nativo de arabizi (transliteracion latina con digitos como 3, 7, 9) sin tokens desconocidos.
+- Soporte de code-switching entre arabe, frances e ingles en una misma frase.
+- Cero tokens `<unk>` gracias a la codificacion a nivel de byte.
+- Reduccion de la fertilidad (tokens por palabra) frente a tokenizadores multilingues genericos, segun la model card un 38,6% menos que Qwen2.5.
+- Etiquetas de control de dominio para segmentar el texto por tematica (`<cooking>`, `<general>`, `<podcast>`, `<sports>`, `<story>`, `<tech>`).
+- Compatible con la libreria `transformers` y con el pipeline `feature-extraction`.
+- No genera texto, no razona, no hace tool calling ni soporta agentes: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- Entrenamiento de LLMs compactos en dariya: usar el tokenizador como capa de entrada de Darja-GPT-50M o de cualquier modelo causal de menos de 100M parametros, aprovechando la reduccion de longitud de secuencia para aumentar el horizonte efectivo de atencion en presupuestos de contexto pequenos.
-- Preprocesado de corpus dialectales magrebies: normalizar y tokenizar grandes volumenes de texto argelino procedente de redes sociales, foros y transcripciones antes de alimentar pipelines de clasificacion o clustering.
-- Sistemas de moderacion de contenido en argelino: al no fragmentar prefijos coloquiales ni arabizi, los clasificadores basados en este tokenizador reciben representaciones mas compactas y estables para detectar discurso toxico en registro informal.
-- Busqueda y recuperacion de informacion dialectal: indexar documentos en dariya con un tokenizador de baja fertilidad reduce el tamano del indice invertido y mejora la precision de coincidencias en terminos coloquiales que los tokenizadores MSA parten en caracteres sueltos.
-- Analisis de sentimiento en atencion al cliente argelina: tokenizar conversaciones multi-turno que mezclan arabe, arabizi y frances para alimentar modelos de clasificacion de quejas y solicitudes en centros de soporte locales.
-- Investigacion en tokenizacion multilingue: servir como baseline dialectal en estudios comparativos de fertilidad, dado que la model card publica un benchmark controlado sobre 30 tokenizadores con intervalos de confianza al 95 %.
-- Construccion de datasets paralelos arabe-dariya: la tokenizacion byte-level sin `<unk>` facilita el alineamiento a nivel de subword entre variantes MSA y dialectal.
+- Entrenamiento de modelos de lenguaje en darja: usar este tokenizador como base para modelos compactos (como Darja-GPT-50M) que necesitan exprimir al maximo una ventana de contexto reducida, evitando la fragmentacion excesiva que imponen los tokenizadores multilingues.
+- Preprocesamiento de corpus dialectales: tokenizar grandes volumenes de texto argelino mixto (arabe, arabizi, frances) para tareas de analisis, indexacion o clasificacion sin perder informacion por tokens desconocidos.
+- Sistemas de atencion al cliente en dialecto argelino: tokenizar conversaciones reales donde el usuario alterna alfabetos, garantizando que el texto llegue integro al modelo y no se fragmente en exceso.
+- Clasificacion de textos por dominio: aprovechar las etiquetas de control de dominio para segmentar y categorizar documentos del corpus en cocina, deportes, tecnologia, relatos, podcasts o general.
+- Investigacion en eficiencia de tokenizacion: emplear el tokenizador como referencia en estudios comparativos de fertilidad y bytes por token frente a otros tokenizadores arabes y multilingues.
+- Pipelines de extraccion de caracteristicas: integrar el tokenizador en flujos de `feature-extraction` para alimentar modelos encoder o clasificadores sobre texto en darja.
+- Normalizacion y analisis de arabizi: procesar publicaciones en redes sociales donde el argelino se escribe en alfabeto latino con digitos, sin perder cobertura por caracteres fuera de vocabulario.
 
 ## Benchmarks y rendimiento
 
-Benchmark de fertilidad publicado en la model card: 200 documentos estrictamente reservados (341.424 palabras, 1.855.532 caracteres) sobre seis dominios, texto bruto sin etiquetas ni tokens especiales.
+La model card incluye una comparativa de fertilidad sobre el corpus completo (11.151 documentos, sin fuga de datos) frente a 30 tokenizadores de pesos abiertos. La tabla mostrada en la informacion proporcionada esta truncada, por lo que solo se reproducen las filas disponibles:
 
-| Tokenizador | Familia | Vocab | Fertilidad (menor mejor) | Bytes/token | UNK % | Tokens adicionales vs. Darja-Tokenizer |
-|---|---|---|---|---|---|---|
-| Darja-Tokenizer-50M (este) | Byte-level BPE | 24.000 | 1,431 | 6,80 | 0,00 % | baseline |
-| SI2M-Lab/DarijaBERT | WordPiece (dariya) | 80.000 | 1,427 | 6,81 | 0,00 % | -0,3 % [-1,1 %, +0,6 %] |
-| alger-ia/dziribert | WordPiece (dziri) | 50.000 | 1,429 | 6,80 | 0,00 % | -0,1 % [-1,1 %, +0,8 %] |
-| UBC-NLP/MARBERT | WordPiece (dialectos arabes) | 100.000 | 1,440 | 6,75 | 0,06 % | +0,6 % [-0,7 %, +1,8 %] |
-| inceptionai/jais-family-590m | BPE (arabe/ingles) | 84.992 | 1,639 | 5,93 | 0,00 % | +12,7 % [+11,3 %, +14,0 %] |
-| ALLaM-AI/ALLaM-7B-Instruct | BPE (LLM arabe) | 64.000 | 1,651 | 5,89 | 0,00 % | +13,3 % [+11,9 %, +14,6 %] |
-| CAMeL-Lab/camelbert | WordPiece (mixto arabe) | 30.000 | 1,658 | 5,87 | 0,31 % | +13,7 % [+12,4 %, +14,8 %] |
-| aubmindlab/arabertv2 | WordPiece (arabe) | 64.000 | 1,756 | 5,54 | 0,54 % | +18,5 % [+17,7 %, +19,4 %] |
-| aubmindlab/aragpt2-base | BPE (LM causal arabe) | 64.000 | 1,774 | 5,48 | 0,00 % | +19,4 % [+17,2 %, +21,4 %] |
-| bigscience/bloom-560m | Byte-level BPE (multilingue) | 250.680 | 1,799 | 5,41 | 0,00 % | +20,4 % [+19,3 %, +21,5 %] |
-| FacebookAI/xlm-roberta-base | SentencePiece (multilingue) | 250.002 | 1,961 | 4,96 | 0,00 % | +27,0 % [+26,1 %, +28,0 %] |
-| facebook/mbart-large-50 | SentencePiece (multilingue) | 250.054 | 1,961 | 4,96 | 0,00 % | +27,0 % [+26,1 %, +28,0 %] |
-| mistralai/Mistral-Nemo-Base-2407 | Tekken (multilingue) | 131.072 | 1,990 | 4,89 | 0,00 % | +28,1 % [+27,0 %, +29,1 %] |
-| openai/gpt-oss-20b | Byte-level BPE | 200.019 | 2,040 | 4,77 | 0,00 % | +29 % (intervalo truncado en la fuente) |
+| Tokenizador | Rol / Arquitectura | Vocab | Fertilidad (menor mejor) | Bytes/token | UNK % | Diferencia vs. el nuestro (IC 95%) | Tie Tier |
+|---|---|---|---|---|---|---|---|
+| alger-ia/dziribert | Encoder (WordPiece darija) | 50.000 | 1,448 | 6,68 | 0,01% | -0,8% [-1,0%, -0,6%] | T1 |
+| SI2M-Lab/DarijaBERT | Encoder (WordPiece darija) | 80.000 | 1,450 | 6,67 | 0,00% | -0,7% [-0,9%, -0,5%] | T1 |
+| Custom Darja 24K BPE (5-fold OOF) | Decoder BPE personalizado | 24.000 | 1,459 | 6,62 | 0,00% | Baseline (5-fold OOF) | T2 |
+| UBC-NLP/MARBERT | Encoder (WordPiece dialectal) | 100.000 | 1,464 | 6,60 | 0,09% | (truncado) | (truncado) |
 
-Lectura de los datos: el tokenizador no supera de forma estadisticamente significativa a DarijaBERT ni a DziriBERT (los intervalos cruzan cero), pero iguala su eficiencia con un vocabulario entre 2 y 3,3 veces menor, lo que reduce el coste de la capa de embedding en modelos compactos. Frente a tokenizadores de LLMs arabes de gran escala y multilingues genericos, la mejora es significativa y crece hasta el 28-29 % en tokenizadores multilingues de vocabulario muy grande.
+El artefacto publicado (`touati-kamel/darja-tokenizer-50m-conditioned`) obtuvo 1,474 de fertilidad, 6,625 bytes por token y 0,00% de UNK sobre los 335 documentos reservados. La model card cita ademas una reduccion de fertilidad del 38,6% frente a Qwen2.5, aunque la fila correspondiente no aparece en el fragmento disponible.
 
 ## Requisitos de hardware
 
-- El tokenizador en si no requiere GPU: la tokenizacion es una operacion de CPU y consume del orden de megabytes en RAM.
-- VRAM para inferencia: no aplica al tokenizador; depende del modelo que lo utilice. La model card referencia Darja-GPT-50M, un modelo de aproximadamente 50M parametros, que en fp16 ocupa unos 100 MB y en int8 unos 50 MB de pesos.
-- GPU recomendadas: cualquier GPU consumer sirve para el modelo companion de 50M (GTX 1650, RTX 3060, RTX 4090); para entrenamiento de modelos mayores con este tokenizador se recomienda A100 o H100.
-- Cabe en GPU consumer: si, con holgura, incluso en GPUs de gama baja o en CPU.
-- Opciones de despliegue: `transformers` (fast tokenizer), `tokenizers` de Hugging Face, y despliegue del modelo companion via vLLM, llama.cpp u Ollama segun el formato de pesos disponible.
-- Latencia y throughput: no disponibles para el tokenizador; el benchmark reporta solo fertilidad y bytes por token, no velocidad de codificacion.
+- VRAM para inferencia: practicamente nula; un tokenizador no requiere GPU y se ejecuta en CPU con consumo de memoria del orden de decenas de megabytes (vocabulario de 24.000 tokens y tabla de merges).
+- GPU recomendadas: no aplica; cualquier CPU es suficiente.
+- Cabe en cualquier GPU consumer y en entornos sin GPU.
+- Opciones de despliegue: libreria `transformers` (clase de tokenizador rapida), integrable en pipelines de entrenamiento e inferencia; tambien puede exportarse a formatos compatibles con otros frameworks segun necesidad.
+- Latencia y throughput: no se han publicado mediciones especificas en la informacion disponible; al ser un tokenizador byte-level rapido, el coste dominante sera el del modelo que lo utilice, no el del tokenizador.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Tipo | Vocab | Fertilidad en dariya | UNK % | Licencia | Disponibilidad |
+| Tokenizador | Tipo | Vocab | Fertilidad en darja | UNK % | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Darja-Tokenizer-50M | Byte-level BPE | 24.000 | 1,431 | 0,00 % | Apache 2.0 | Hugging Face |
-| SI2M-Lab/DarijaBERT | WordPiece | 80.000 | 1,427 | 0,00 % | no disponible en la informacion proporcionada | Hugging Face |
-| alger-ia/dziribert | WordPiece | 50.000 | 1,429 | 0,00 % | no disponible en la informacion proporcionada | Hugging Face |
-| UBC-NLP/MARBERT | WordPiece | 100.000 | 1,440 | 0,06 % | no disponible en la informacion proporcionada | Hugging Face |
-| Qwen2.5 (tokenizador) | BPE multilingue | no disponible | reduccion del 39,2 % citada en la model card a favor del tokenizador Darja | no disponible | no disponible en la informacion proporcionada | Hugging Face |
+| Darja-Tokenizer-50M | BPE byte-level personalizado | 24.000 | 1,459 (OOF) / 1,474 (reservado) | 0,00% | Apache 2.0 | Abierto en Hugging Face |
+| alger-ia/dziribert | WordPiece encoder darija | 50.000 | 1,448 | 0,01% | No disponible en la informacion | Abierto en Hugging Face |
+| SI2M-Lab/DarijaBERT | WordPiece encoder darija | 80.000 | 1,450 | 0,00% | No disponible en la informacion | Abierto en Hugging Face |
+| UBC-NLP/MARBERT | WordPiece encoder dialectal | 100.000 | 1,464 | 0,09% | No disponible en la informacion | Abierto en Hugging Face |
+| Tokenizadores multilingues genericos (LLaMA-3, Qwen2.5, Mistral) | BPE/SentencePiece | Variable | Peor fertilidad segun la model card (38,6% mas tokens que el nuestro frente a Qwen2.5) | No disponible | Segun cada modelo | Abiertos |
 
-La ventaja diferencial de este tokenizador no es la fertilidad bruta, que empata con los tokenizadores dedicados a dariya, sino la combinacion de vocabulario pequeno, cero UNK y compatibilidad nativa con arabizi y code-switching.
+La comparativa completa con los 30 tokenizadores no esta disponible en el fragmento proporcionado. Los dos tokenizadores WordPiece especificos de darija (dziribert y DarijaBERT) logran una fertilidad ligeramente inferior (1,448 y 1,450) con vocabularios mucho mayores (50.000 y 80.000), mientras que este tokenizador alcanza 1,459 con solo 24.000 tokens, lo que supone una ventaja de eficiencia en tamano de vocabulario.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no responde a prompts; usarlo como tal produce resultados invalidos.
-- El benchmark de fertilidad es interno y autopublicado por el autor; no se han publicado evaluaciones externas independientes.
-- El vocabulario de 24.000 tokens puede penalizar en tareas multilingues generales o en arabe estandar formal (MSA), donde tokenizadores de mayor vocabulario tienen mejor cobertura.
-- El rendimiento esta medido exclusivamente sobre dariya argelina; la generalizacion a otras variedades magrebies (marroqui, tunecina) no esta documentada.
-- Las etiquetas de control de dominio deben gestionarse explicitamente en produccion; un uso incorrecto puede introducir tokens especiales no deseados en las secuencias.
-- Riesgo de sesgo: el corpus de entrenamiento proviene de fuentes dialectales no especificadas en detalle, por lo que pueden persistir sesgos de dominio, registro y origen geografico.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene verificar la licencia del modelo companion Darja-GPT-50M antes de desplegarlo en produccion.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
-- No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset, lo que dificulta auditar posibles contaminaciones.
+- No es un modelo generativo: no produce texto, no razona ni responde preguntas; solo tokeniza.
+- Su cobertura esta orientada a darja argelina; el rendimiento en arabe estandar moderno u otros dialectos (marroqui, tunecino, egipcio) no esta documentado en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del dataset de entrenamiento (`touati-kamel/algerian-darja-corpus`) por si impone restricciones adicionales.
+- El vocabulario compacto de 24.000 tokens puede penalizar ligeramente la fertilidad frente a tokenizadores especificos de darija con vocabularios de 50.000 a 80.000 tokens, como muestran los datos (1,459 frente a 1,448 y 1,450).
+- La model card menciona etiquetas de control de dominio y `TemplateProcessing`; su comportamiento exacto en produccion debe validarse con el modelo asociado, ya que la documentacion disponible esta parcialmente truncada.
+- No se han publicado mediciones de latencia, throughput ni evaluaciones en tareas posteriores (downstream) en la informacion disponible.
+- El numero de descargas y likes es cero en el momento de la consulta, lo que indica un artefacto muy reciente o poco adoptado; conviene validar su estabilidad antes de usarlo en produccion.
 
 ## Enlaces
 
-- Tokenizador en Hugging Face: https://huggingface.co/touati-kamel/darja-tokenizer-50m
-- Dataset de entrenamiento: https://huggingface.co/datasets/touati-kamel/algerian-darja-corpus
-- Modelo companion Darja-GPT-50M: https://huggingface.co/touati-kamel/darja-gpt-50m
+- Hugging Face del tokenizador: https://huggingface.co/touati-kamel/darja-tokenizer-50m
+- Dataset asociado: https://huggingface.co/datasets/touati-kamel/algerian-darja-corpus
+- Modelo asociado Darja-GPT-50M: https://huggingface.co/touati-kamel/darja-gpt-50m
+- Tokenizador condicionado (artefacto verificado): https://huggingface.co/touati-kamel/darja-tokenizer-50m-conditioned
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- Tokenizador DarijaBERT: https://huggingface.co/SI2M-Lab/DarijaBERT
-- Tokenizador DziriBERT: https://huggingface.co/alger-ia/dziribert
-- Tokenizador MARBERT: https://huggingface.co/UBC-NLP/MARBERT
+- Tokenizador comparado alger-ia/dziribert: https://huggingface.co/alger-ia/dziribert
+- Tokenizador comparado SI2M-Lab/DarijaBERT: https://huggingface.co/SI2M-Lab/DarijaBERT
+- Tokenizador comparado UBC-NLP/MARBERT: https://huggingface.co/UBC-NLP/MARBERT

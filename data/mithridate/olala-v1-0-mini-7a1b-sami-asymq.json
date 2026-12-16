@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "MIThridate/Olala-v1.0-mini-7A1B-SAMI-AsymQ",
+  "slug": "mithridate-olala-v1-0-mini-7a1b-sami-asymq",
+  "author": "MIThridate",
+  "url": "https://huggingface.co/MIThridate/Olala-v1.0-mini-7A1B-SAMI-AsymQ",
+  "created_at": "2026-12-16T04:42:06.000Z",
+  "updated_at": "2026-12-16T05:01:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "ro",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "zh"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "olala",
+    "mamba",
+    "hybrid",
+    "moe",
+    "asymq",
+    "geodesic",
+    "dpo",
+    "tool-calling",
+    "reasoning",
+    "romanian",
+    "text-generation",
+    "llama-cpp",
+    "ro",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "zh",
+    "base_model:OVHaiLLM/Olala-v1.0-mini-7A1B-SFT",
+    "base_model:quantized:OVHaiLLM/Olala-v1.0-mini-7A1B-SFT",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6775272608,
+  "parameters_human": "6.78B",
+  "storage_bytes": 7070556800,
+  "storage_human": "7.1 GB",
+  "context_length": 100000,
+  "base_model": "OVHaiLLM/Olala-v1.0-mini-7A1B-SFT",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Mithridate VI — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Mithridate_VI",
+      "snippet": "Mithridate « Eupator2 » le Grand (en grec moderne : Μιθριδάτης Εὐπάτωρ) 3, plus couramment appelé Mithridate VI du Pont ou …Read more"
+    },
+    {
+      "title": "Mithridate VI - Encyclopédie de l'Histoire du Monde",
+      "url": "https://www.worldhistory.org/trans/fr/1-916/mithridate-vi/",
+      "snippet": "Aug 2, 2024 · Mithridate se déclara ennemi de Rome au début de son règne et mena trois guerres distinctes contre les Romains - …Read more"
+    },
+    {
+      "title": "Mithridate - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Mithridate",
+      "snippet": "According to historian Christopher Hill, Oliver Cromwell took a large dose of mithridate as a precaution against the plague and found …Read more"
+    },
+    {
+      "title": "Mithridate — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Mithridate",
+      "snippet": "Le nom Mithridate, ou Mithradate, dérive du dieu-soleil Mithra de la mythologie persane et de la racine indo-européenne da, « …Read more"
+    },
+    {
+      "title": "MITHRIDATE",
+      "url": "https://shop.mithridate.com/",
+      "snippet": "Explore the official MITHRIDATE site. Shop the latest ready-to-wear apparel and accessories."
+    }
+  ]
+}

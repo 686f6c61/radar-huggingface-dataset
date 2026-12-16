@@ -2,81 +2,88 @@
 
 ## Resumen
 
-`SadraCoding/swin-fft-ai-image-detector` es un modelo publicado en Hugging Face por el usuario SadraCoding, cuyo nombre sugiere un detector de imágenes generadas por IA basado en una arquitectura Swin Transformer combinada con características del dominio de la frecuencia (FFT, transformada rápida de Fourier). El repositorio tiene un tamaño de 1,4 GB en formato safetensors, lo que es coherente con un backbone de tipo Swin de tamaño medio, aunque no se especifica el número exacto de parámetros.
+Swin-FFT AI Image Detector es un clasificador binario de imagenes que estima si una imagen ha sido generada por IA o es real. Lo desarrolla el usuario SadraCoding y se publica en Hugging Face con el identificador `SadraCoding/swin-fft-ai-image-detector`. El modelo parte de un backbone Swin preentrenado y afinado desde `umm-maybe/AI-image-detector`, al que se le anade una rama de dominio frecuencial basada en la transformada rapida de Fourier (FFT) y una pequena CNN que procesa el espectro de magnitud.
 
-La model card publicada por el autor es prácticamente vacía: solo contiene la declaración de licencia `cc-by-4.0`. No se documentan la arquitectura exacta, los datos de entrenamiento, el pipeline de Hugging Face, los idiomas soportados ni los resultados de evaluación. Cualquier uso en producción requeriría una validación empírica independiente por parte del integrador.
+La propuesta tecnica es un hibrido: las caracteristicas visuales del backbone Swin (1024 dimensiones) se concatenan con las 128 dimensiones extraidas por la rama FFT, y esa representacion conjunta alimenta una cabeza de dos clases (indice 0 para imagen generada por IA, indice 1 para imagen real). El modelo no es compatible con las APIs estandar `pipeline()` o `from_pretrained()` de Transformers para construir la rama FFT; requiere el codigo del repositorio GitHub del autor.
 
-El modelo es relevante en el contexto del creciente interés por la detección de contenido sintético (deepfakes visuales, imágenes generadas por difusión o GAN), pero su falta de documentación y su nulo historial de uso (0 descargas, 0 likes en el momento de la consulta) lo sitúan como un artefacto experimental más que como una herramienta lista para producción.
+Es relevante porque combina dos senales complementarias (dominio espacial y dominio frecuencial) en un clasificador ligero de ~241K parametros adicionales sobre el backbone, y porque la deteccion de imagenes sinteticas es un problema activo para plataformas de contenido, medios y verificacion. No obstante, el propio autor advierte que la prediccion debe tratarse como una senal, no como prueba de autenticidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere Swin Transformer con características FFT) |
-| Parametros totales | No disponible (repo de 1,4 GB en safetensors) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Hibrida: backbone Swin (vision transformer jerarquico) + rama CNN sobre espectro FFT 2D |
+| Parametros totales | No disponible (el backbone Swin no se detalla; la rama FFT tiene ~241K parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada 224 x 224) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors/PyTorch; no se documentan cuantizaciones) |
+| Idiomas soportados | No aplica (clasificacion de imagen) |
+| Licencia | CC BY-NC 4.0 (uso no comercial) |
+| Formato de pesos | PyTorch / safetensors (repo de 1.4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El identificador del modelo (`swin-fft`) sugiere una combinación de un backbone Swin Transformer (atención con ventanas desplazadas jerárquicas, típica en visión por computador) con representaciones espectrales obtenidas mediante FFT, un enfoque habitual en detección de imágenes sintéticas porque las imágenes generadas por modelos de difusión y GAN presentan artefactos característicos en el dominio de la frecuencia.
+El modelo es un clasificador binario de imagenes. La entrada RGB pasa por un backbone Swin afinado que produce un vector de 1024 caracteristicas. En paralelo, la imagen se redimensiona a 224 x 224, se convierte a escala de grises en rango [0, 1], se le resta la media para suprimir la componente continua (DC), se aplica una ventana de Hann para reducir el leakage espectral en los bordes, se calcula la FFT 2D centrada con `fftshift`, se toma el logaritmo de la magnitud `log(1 + |F|)` descartando la fase, se estandariza el espectro por imagen y se procesa con cuatro bloques convolucionales (32, 64, 128 y 128 canales) seguidos de global average pooling, produciendo un vector de 128 dimensiones. La rama FFT tiene aproximadamente 241K parametros.
 
-No hay datos sobre el conjunto de entrenamiento (número de imágenes, proporción de reales frente a sintéticas, generadores cubiertos), ni sobre el proceso de ajuste (fine-tuning, RLHF, DPO u otros). Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Las dos representaciones se concatenan y pasan por dropout hasta una cabeza de dos logits: indice 0 para imagen generada por IA, indice 1 para imagen real. El clasificador original del modelo base `umm-maybe/AI-image-detector` fue reemplazado. El autor no reporta una comparacion aislada del backbone Swin sin la rama FFT, por lo que no se reclama una mejora de exactitud atribuible a la rama frecuencial. El dataset de entrenamiento referenciado es ArtiFact (disponible en Kaggle). No se documentan en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se uso RLHF o DPO (no aplica en clasificacion).
 
 ## Capacidades
 
-- Clasificación binaria de imágenes (real frente a generada por IA), según se deduce del nombre del modelo; no confirmado en la model card.
-- Posible explotación de artefactos espectrales mediante FFT para mejorar la detección, según la convención de nombres.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documentan capacidades multilingües (es un modelo de visión, no de texto).
-- No se documentan modos especiales como thinking mode, visión multimodal o audio.
+- Clasificacion binaria de imagenes: distingue imagen generada por IA (indice 0) de imagen real (indice 1).
+- Analisis en dominio espacial mediante backbone Swin y en dominio frecuencial mediante FFT 2D con magnitud logaritmica estandarizada.
+- Procesamiento por lotes: la CLI permite pasar un directorio de imagenes con `--limit` y guardar resultados en CSV o JSON.
+- Salida tecnica opcional con puntuaciones y umbrales (`--technical`), y generacion de figura explicativa.
+- Calibracion: el repositorio incluye un archivo `calibration.json` junto a los checkpoints `best/` y `last/`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un clasificador de vision, no un modelo generativo).
+- No dispone de modo thinking, vision generativa ni audio.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: integrado como clasificador previo a la publicación de imágenes, para marcar posibles contenidos sintéticos y derivarlos a revisión humana. Requiere validación previa con un conjunto propio, dado que no hay métricas publicadas.
-- Verificación periodística: apoyo a redacciones para triaje rápido de imágenes recibidas de agencias o redes sociales, siempre como señal auxiliar y nunca como prueba definitiva.
-- Investigación en forense digital: uso como baseline experimental para comparar con detectores propios, aprovechando la posible componente FFT del diseño.
-- Automatización de pipelines de curación de datasets: filtrado de imágenes sintéticas antes de incorporarlas a conjuntos de entrenamiento de otros modelos.
-- Detección en marketplaces y plataformas de comercio: identificación de imágenes de producto generadas artificialmente que puedan inducir a error al comprador.
-- Análisis de campañas de desinformación: procesamiento por lotes de imágenes virales para estimar la proporción de contenido sintético en una muestra.
+- Moderacion de contenido en plataformas: el modelo puede puntuar imagenes subidas por usuarios para marcar posibles imagenes sinteticas antes de revision humana, usando la salida tecnica con umbrales calibrados.
+- Verificacion periodistica: como senal preliminar en redacciones para priorizar que imagenes requieren verificacion manual, dado que el autor insiste en tratar la prediccion como senal y no como prueba.
+- Filtrado en pipelines de datos: descartar o etiquetar imagenes generadas por IA en conjuntos de datos de entrenamiento para reducir contaminacion sintetica.
+- Analisis forense de imagenes: la rama FFT aporta una vista del espectro de magnitud que puede complementar analisis manuales de artefactos frecuenciales.
+- Investigacion en deteccion de deepfakes: punto de partida reproducible (codigo en GitHub, checkpoint en Hugging Face) para comparar enfoques espaciales frente a hibridos con FFT.
+- Procesamiento por lotes en CI o scripts: la CLI acepta directorios completos y exporta CSV/JSON, lo que facilita integrarlo en tareas de auditoria de colecciones de imagenes.
+- Demostraciones y prototipos: al ser un modelo pequeno en la rama FFT y con inferencia en PyTorch, sirve para prototipar flujos de deteccion en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no reporta una comparacion aislada del backbone Swin sin la rama FFT, por lo que no se reclama mejora de exactitud atribuible a dicha rama.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; un repo de 1,4 GB en safetensors sugiere que la inferencia en fp16 o fp32 cabe holgadamente en GPUs de consumo, pero no se confirma el número de parámetros.
-- GPU recomendadas: no documentadas por el autor. Por tamaño de repo, una RTX 3060 de 12 GB o superior debería ser suficiente para inferencia en fp16, aunque es una estimación no verificada.
-- Cabe en GPU de consumo: probablemente sí, en función del tamaño real del backbone (no confirmado).
-- Opciones de despliegue: no documentadas. Al ser safetensors, sería desplegable con `transformers` si la arquitectura es compatible, o con `onnxruntime`/`TensorRT` tras conversión, pero no hay instrucciones ni código de ejemplo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo pesa 1.4 GB e incluye checkpoints `best/` y `last/`; el backbone Swin tipico de este tipo de tareas suele requerir entre 1 y 2 GB en FP32 y menos en FP16, pero no se documenta.
+- GPU recomendadas: no disponible. Al ser un clasificador de vision de tamano moderado, es probable que funcione en GPU consumer (por ejemplo, RTX 3060 o superiores), pero no hay datos del autor.
+- Cabe en GPU consumer: probablemente si, aunque no confirmado en la informacion disponible.
+- Opciones de despliegue: requiere el codigo del repositorio GitHub (`src/detect.py`) y el checkpoint descargado con `huggingface_hub.snapshot_download` en `outputs/full/`. No es compatible con `pipeline()` ni `from_pretrained()` de Transformers para construir la rama FFT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un clasificador de vision de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa: no se conocen parámetros, contexto ni métricas del modelo. Como referencia cualitativa de la categoría (detección de imágenes generadas por IA), existen detectores comerciales y académicos como los basados en UniversalFakeDetect o CNNDetection, pero no se han proporcionado datos que permitan una comparación numérica con este modelo concreto.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SadraCoding/swin-fft-ai-image-detector | No disponible | No aplica | No disponible | CC-BY-4.0 | Hugging Face |
-| Alternativas de la categoría | No disponible | No aplica | No disponible | Variable | No disponible |
+| SadraCoding/swin-fft-ai-image-detector | Hibrido Swin + FFT, clasificacion binaria | No disponible (rama FFT ~241K) | Imagen 224 x 224 | CC BY-NC 4.0 | Hugging Face + GitHub |
+| umm-maybe/AI-image-detector | Clasificador de imagen (modelo base) | No disponible | No disponible | No disponible | Hugging Face |
+| Otros detectores de imagen IA | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: no hay información sobre datos de entrenamiento, sesgos ni cobertura de generadores, lo que impide evaluar su robustez frente a modelos de difusión recientes.
-- Riesgo elevado de falsos positivos y falsos negativos en dominios no representados en el entrenamiento (fotografía profesional retocada, imágenes médicas, ilustración digital).
-- Sin métricas publicadas: no se puede afirmar su precisión, recall ni AUC en ningún conjunto de referencia.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar la obligación de citar al autor en productos derivados.
-- No se documenta el pipeline de Hugging Face, por lo que la integración con `transformers` puede requerir código personalizado.
-- Posible dependencia de artefactos espectrales: los generadores que aplican post-procesado o recompresión agresiva pueden evadir la detección.
-- No apto como única prueba en contextos de moderación o forense sin revisión humana.
+- La prediccion es una senal, no una prueba de autenticidad; el propio autor lo advierte.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion.
+- No es compatible con las APIs estandar de Transformers (`pipeline()`, `from_pretrained()`) para construir la rama FFT; hay que usar el codigo del repositorio GitHub.
+- No se reporta comparacion aislada del backbone Swin sin la rama FFT, por lo que la contribucion de la rama frecuencial no esta cuantificada.
+- No se documentan sesgos conocidos, tasas de alucinacion (no aplica a clasificacion) ni evaluacion por subconjuntos del dataset ArtiFact.
+- El modelo puede degradarse frente a generadores de imagen no representados en el dataset de entrenamiento; no se documenta la cobertura de generadores.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica validacion externa muy limitada.
+- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SadraCoding/swin-fft-ai-image-detector
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Hugging Face: https://huggingface.co/SadraCoding/swin-fft-ai-image-detector
+- GitHub (codigo fuente): https://github.com/SadraCoding/swin-fft-ai-image-detector
+- Modelo base: https://huggingface.co/umm-maybe/AI-image-detector
+- Dataset ArtiFact (Kaggle): https://www.kaggle.com/datasets/awsaf49/artifact-dataset
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

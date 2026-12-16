@@ -2,47 +2,50 @@
 
 ## Resumen
 
-yinyue-models es un repositorio personal publicado en Hugging Face por el usuario myyinyue, orientado a experimentos de generacion de video y "AI comic-drama" (漫剧, narrativa audiovisual tipo comic animado). No se trata de un modelo fundacional con una arquitectura documentada, sino de una coleccion en construccion de pesos de modelos, LoRAs y flujos de trabajo de ComfyUI que el autor va subiendo progresivamente. La model card es explicita al respecto: "Model weights, LoRAs and ComfyUI workflows, moved in bit by bit".
+Yinyue es un repositorio de Hugging Face creado por el usuario myyinyue que no contiene un modelo propio, sino un pipeline de produccion de video generativo con IA construido sobre modelos open-weight ejecutados en ComfyUI. El objetivo declarado es la generacion de "comic dramas" y vlogs con IA de forma reproducible, con una regla de diseno central: mantener la consistencia del personaje entre planos mediante keyframes de referencia en lugar de confiar solo en el prompt de texto.
 
-El repositorio esta etiquetado con `comfyui` y `video-generation`, y declara soporte para chino (`zh`) e ingles (`en`). En el momento de la consulta registra 0 descargas y 0 likes, fue creado el 25 de noviembre de 2026 y actualizado el mismo dia, lo que indica un proyecto incipiente y sin adopcion publica verificable.
+El flujo se organiza en cuatro etapas: guion asistido por LLM, generacion de keyframes con FLUX.1-schnell, generacion de video por plano con modelos clase Wan 2.2 o MiniMax H3, y postproduccion en un editor no lineal convencional. El repositorio incluye un workflow congelado de FLUX.1-schnell en formato API de ComfyUI y dos artefactos verificados (una imagen fija y un clip de video) con hashes SHA256 documentados.
 
-Por su naturaleza, no es un modelo que se pueda evaluar como una entidad unica: carece de pipeline declarado, licencia explicita y especificaciones tecnicas publicadas. Cualquier evaluacion rigurosa exige inspeccionar directamente los archivos del repositorio (pesos, configs, workflows `.json` de ComfyUI) para determinar que modelo base subyace y como se compone el pipeline de generacion de video.
+En el momento de la consulta el repositorio tiene 0 descargas, 0 likes y un tamano de 0.0 GB, lo que indica que los checkpoints grandes aun no se han subido y que el proyecto se encuentra en fase de validacion del pipeline. Es relevante como referencia practica de orquestacion de modelos generativos en ComfyUI, no como modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (`zh`), ingles (`en`) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio aloja pesos de modelos, LoRAs y workflows de ComfyUI, sin formato declarado) |
+| Arquitectura | No aplica: repositorio de workflows y pipeline, no un modelo unico. Usa FLUX.1-schnell (texto a imagen) y Wan 2.2 TI2V-5B (imagen a video) |
+| Parametros totales | No disponible (depende del modelo subyacente; Wan 2.2 TI2V-5B tiene 5B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp8 (FLUX.1-schnell en ComfyUI), fp16 (Wan 2.2 TI2V-5B) |
+| Idiomas soportados | zh, en |
+| Licencia | MIT |
+| Formato de pesos | Workflows JSON en formato API de ComfyUI; checkpoints de los modelos subyacentes no incluidos en el repo |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del modelo o modelos alojados. El repositorio se describe como un contenedor de pesos, LoRAs y workflows de ComfyUI para generacion de video orientada a narrativa comic, pero no se especifica el modelo base, el tipo de transformer de difusion, el esquema de atencion ni el paradigma de generacion (texto-a-video, imagen-a-video o video-a-video).
+No se trata de un modelo entrenado por el autor, sino de un pipeline que compone modelos preentrenados de terceros. La etapa de keyframes emplea FLUX.1-schnell, un modelo de difusion texto a imagen, con assets de referencia de personaje para fijar rostro y vestuario. La etapa de video usa modelos de imagen a video de la clase Wan 2.2 (se cita TI2V-5B) y MiniMax H3. La etapa de guion se apoya en un LLM no especificado en la informacion disponible.
 
-Tampoco se documentan datos de entrenamiento: numero de tokens o frames, composicion del dataset, uso de RLHF/DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card no incluye informacion de entrenamiento ni de procedencia de los pesos.
+No hay datos de entrenamiento, numero de tokens, composicion de dataset ni procesos de RLHF o DPO, porque el repositorio no entrena modelos. La innovacion tecnica declarada es metodologica: la consistencia de personaje entre planos mediante keyframes de referencia, y la congelacion de workflows en formato API de ComfyUI para garantizar reproducibilidad. Los artefactos verificados documentan parametros concretos: la imagen FLUX.1-schnell fp8 se genero a 832x1216 con seed 1125001 en una Kaggle T4, y el clip Wan 2.2 TI2V-5B fp16 a 480x832, 49 frames, 24 fps y seed 1125002, tambien en Kaggle T4.
 
 ## Capacidades
 
-- Generacion de video en el ecosistema ComfyUI: el repositorio esta etiquetado como `video-generation` y orientado a flujos de trabajo de ComfyUI, lo que sugiere pipelines de difusion para sintesis de video.
-- Soporte de LoRAs: la model card menciona explicitamente LoRAs, lo que implica personalizacion o adaptacion de estilo sobre un modelo base.
-- Workflows de ComfyUI: se distribuyen flujos de trabajo reutilizables, presumiblemente para reproducir los experimentos del autor.
-- Idiomas: chino e ingles declarados en los metadatos.
-- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponible.
+- Generacion de imagenes fijas (keyframes y storyboard) mediante FLUX.1-schnell en ComfyUI.
+- Generacion de video imagen a video por plano con Wan 2.2 TI2V-5B y modelos clase MiniMax H3.
+- Consistencia de personaje entre planos mediante assets de referencia y keyframes.
+- Borrador de guion y lista de planos asistido por LLM.
+- Flujo reproducible: workflows congelados en formato API de ComfyUI con seeds y hashes documentados.
+- Soporte de idiomas zh y en en la documentacion y los prompts del pipeline.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de narrativa audiovisual tipo comic animado: el repositorio esta disenado para experimentos de "AI comic-drama"; un desarrollador podria cargar los workflows de ComfyUI y los LoRAs para generar escenas cortas con estilo consistente.
-- Reutilizacion de workflows en ComfyUI: los flujos `.json` permiten replicar el pipeline del autor en una instalacion local de ComfyUI, sirviendo como punto de partida para experimentos propios.
-- Aplicacion de LoRAs de estilo: si los LoRAs incluidos adaptan un modelo base de video, podrian usarse para fijar una estetica concreta en la generacion de clips.
-- Investigacion de pipelines de video generativo: util como referencia de como se compone un flujo de generacion de video en ComfyUI (carga de modelo, sampler, condicionamiento, decodificacion de frames).
-- Base para fine-tuning posterior: los pesos y LoRAs pueden servir como material de partida para adaptaciones adicionales, siempre que la licencia lo permita (no declarada).
-- Experimentacion multilingue zh/en: los prompts en chino e ingles serian los idiomas soportados segun los metadatos.
+- Produccion de comic dramas con IA: el pipeline encadena guion, keyframes con rostro y vestuario fijos y video por plano, de modo que un equipo pequeno puede generar episodios cortos manteniendo coherencia visual entre escenas.
+- Vlogs generativos: la etapa de video imagen a video permite animar retratos o escenas fijas generadas con FLUX y montarlas con voz en off en un editor convencional.
+- Prototipado rapido de storyboards: el workflow de FLUX.1-schnell congelado permite generar stills a 832x1216 en una GPU T4 de Kaggle, util para validar direccion de arte antes de producir video.
+- Reproduccion de experimentos en entornos limitados: al estar validado en Kaggle T4 con fp8 y fp16, sirve como receta para equipos sin acceso a GPUs de datacenter.
+- Integracion en ComfyUI como base de automatizacion: los workflows en formato API pueden invocarse por script para generar lotes de planos de forma desatendida.
+- Evaluacion de consistencia de personaje: el roadmap contempla publicar resultados de un benchmark de consistencia, lo que convierte el repo en punto de partida para medir esta metrica en pipelines propios.
+- Base para kits de reproduccion: el proyecto hermano yinyue-repro-kit permite reconstruir el entorno completo en una maquina nueva con un solo comando.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del modelo base y del tipo de cuantizacion, que no se declaran.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el entorno declarado; no se documentan vLLM, llama.cpp, Ollama ni TGI (orientados a LLM, no a pipelines de difusion de video).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; los artefactos verificados se generaron en una Kaggle T4 (16 GB de VRAM) con FLUX.1-schnell en fp8 y Wan 2.2 TI2V-5B en fp16, lo que sugiere que ambos caben en 16 GB en esas configuraciones.
+- GPU recomendadas: Kaggle T4 verificada; no se documentan otras GPU.
+- Cabe en GPU consumer: si, segun la evidencia de la T4, que es una GPU de gama media de datacenter con 16 GB; no se detallan pruebas en RTX 4090 u otras consumer.
+- Opciones de despliegue: ComfyUI (formato API de workflows); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se conocen solo las especificaciones de salida: imagen 832x1216 y video 480x832, 49 frames a 24 fps.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque no se especifica el modelo base ni la tarea exacta (texto-a-video, imagen-a-video, etc.), y el repositorio no publica metricas.
+| Proyecto | Tipo | Modelos incluidos | Licencia | Estado |
+|---|---|---|---|---|
+| myyinyue/yinyue-models | Pipeline y workflows ComfyUI | No incluye checkpoints; usa FLUX.1-schnell y Wan 2.2 | MIT | Validacion, 0 descargas |
+| myyinyue/wan22-comfyui-workflows | Pack de workflows ComfyUI para Wan 2.2 | Workflows, no checkpoints | No disponible | Proyecto hermano |
+| myyinyue/yinyue-repro-kit | Kit de reproduccion en un comando | Entorno y scripts | No disponible | Proyecto hermano |
+
+No se dispone de datos para comparar rendimiento con otros pipelines equivalentes.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia: no se declara licencia, lo que impide determinar si el uso comercial esta permitido. Tratar como no apto para produccion hasta verificar.
-- Proyecto personal e incipiente: 0 descargas y 0 likes, creado y actualizado el mismo dia; sin validacion de la comunidad.
-- Sin documentacion tecnica: no hay arquitectura, parametros, contexto ni datos de entrenamiento, lo que impide evaluar calidad o idoneidad.
-- Procedencia de pesos desconocida: al ser un contenedor de pesos y LoRAs de terceros, pueden aplicar licencias y restricciones adicionales no reflejadas en el repositorio.
-- Riesgo de sesgos y alucinacion visual: no evaluable sin datos; en generacion de video, los sesgos del modelo base subyacente se heredan.
-- Idiomas limitados a zh/en segun metadatos; no se declara soporte de castellano.
-- Sin garantias de mantenimiento: el autor indica que sube contenido "poco a poco", por lo que la estructura del repositorio puede cambiar sin aviso.
+- El repositorio no contiene pesos de modelo: su utilidad depende de descargar FLUX.1-schnell, Wan 2.2 y los modelos de guion por separado, con sus propias licencias.
+- El tamano del repo es de 0.0 GB y las descargas son 0, por lo que los checkpoints prometidos en el roadmap aun no estan publicados.
+- La consistencia de personaje es el punto critico declarado por el autor; no hay benchmark publicado que la cuantifique todavia.
+- Los resultados verificados son dos artefactos (una imagen y un clip de 49 frames), insuficientes para evaluar calidad en produccion.
+- Solo se documentan pruebas en Kaggle T4; no hay datos de rendimiento en otras GPU ni de latencia.
+- Idiomas limitados a zh y en segun los metadatos; no se documenta soporte para castellano.
+- La licencia MIT cubre el contenido del repositorio, pero no necesariamente los modelos de terceros que el pipeline invoca.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible, al no tratarse de un modelo de lenguaje propio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/myyinyue/yinyue-models
-- ComfyUI (entorno declarado): https://github.com/comfyanonymous/ComfyUI
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Proyecto hermano de workflows Wan 2.2: https://huggingface.co/myyinyue/wan22-comfyui-workflows
+- Kit de reproduccion: https://huggingface.co/myyinyue/yinyue-repro-kit

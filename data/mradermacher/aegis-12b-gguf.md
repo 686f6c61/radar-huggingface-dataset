@@ -2,51 +2,51 @@
 
 ## Resumen
 
-AEGIS-12B es un modelo de lenguaje de aproximadamente 11.900 millones de parametros desarrollado originalmente por el usuario Ggabc y distribuido en formato GGUF por mradermacher. El modelo se presenta con los tags `aegis-m4`, `offline-survival`, `emergency-preparedness`, `civil-engineering` y `safety-dpo`, lo que sugiere un entrenamiento orientado a dominios de preparacion ante emergencias, supervivencia sin conexion e ingenieria civil, con un ajuste de alineacion de seguridad mediante DPO. El modelo base esta etiquetado como multimodal, aunque la informacion disponible no detalla la naturaleza exacta de esa multimodalidad.
+AEGIS-12B-GGUF es la version cuantizada en formato GGUF del modelo AEGIS-12B, desarrollado originalmente por Ggabc y convertido por mradermacher. Se trata de un modelo de lenguaje de 11.907.350.576 parametros (aproximadamente 12B) con capacidades multimodales, orientado a dominios de supervivencia offline, preparacion ante emergencias e ingenieria civil, con un enfoque de respuestas fundamentadas en evidencia ("evidence-grounded") y ajuste mediante DPO de seguridad ("safety-dpo").
 
-La version aqui documentada es una cuantizacion estatica en formato GGUF generada por mradermacher a partir de los pesos originales en safetensors y bfloat16. Se ofrecen multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de los ficheros mmproj para el componente multimodal), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo con 8 GB de VRAM hasta estaciones de trabajo.
+El modelo esta disenado para escenarios donde la fiabilidad y la trazabilidad de la informacion son criticas, como la gestion de emergencias o la asistencia tecnica en entornos con conectividad limitada. Soporta portugues e ingles, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en productos.
 
-El modelo es relevante por su enfoque de dominio especifico (respuesta ante emergencias y supervivencia) y por su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales. No obstante, la informacion publica disponible es muy limitada: no hay datos de benchmarks, no se especifica la longitud de contexto y la model card del cuantizador se limita a describir los ficheros generados.
+La relevancia de esta ficha radica en que ofrece cuantizaciones estaticas en multiples niveles (desde Q2_K hasta Q8_0, ademas de f16 y suplementos multimodales mmproj), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores. El repositorio ocupa 83,7 GB en total debido a la gran cantidad de variantes disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como multimodal; transformer presumiblemente) |
-| Parametros totales | 11.907.350.576 (~11,9 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo transformer multimodal; detalles no especificados) |
+| Parametros totales | 11.907.350.576 (~12B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (mmproj), Q8_0 (mmproj), Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | portugues (pt), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); original en safetensors y bfloat16 |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; suplementos mmproj en f16 y Q8_0 |
+| Idiomas soportados | pt, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones), safetensors y bfloat16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Ggabc/AEGIS-12B. Los tags indican que se trata de un modelo multimodal (`multimodal`), con pesos originales en `safetensors` y `bfloat16`, y que ha recibido un ajuste de alineacion de seguridad mediante DPO (`safety-dpo`). El tag `evidence-grounded` sugiere un entrenamiento orientado a respuestas fundamentadas en evidencia, aunque no se especifica la metodologia concreta.
+La informacion disponible no detalla la arquitectura interna del modelo base Ggabc/AEGIS-12B mas alla de que se trata de un modelo multimodal (etiqueta "multimodal" y presencia de ficheros mmproj para el proyector de vision) con pesos en bfloat16 y safetensors. El modelo emplea ajuste por DPO orientado a seguridad ("safety-dpo") y un enfoque de generacion fundamentada en evidencia ("evidence-grounded"), segun las etiquetas de la model card.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o tecnicas de decodificacion especulativa. La model card del cuantizador no incluye informacion sobre el entrenamiento del modelo original; unicamente documenta el proceso de cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) y advierte de que las cuantizaciones ponderadas con imatrix no estaban disponibles en el momento de la publicacion.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas especificas (como decodificacion especulativa o atencion lineal). La cuantizacion GGUF realizada por mradermacher es estatica (quantize_version: 2, output_tensor_quantised: 1), sin cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
 - Generacion de texto conversacional en portugues e ingles.
-- Capacidades multimodales segun el tag `multimodal` del modelo base (los ficheros mmproj permiten el procesamiento de entradas adicionales, aunque no se detalla el tipo exacto).
-- Orientacion a dominios de preparacion ante emergencias, supervivencia sin conexion e ingenieria civil.
-- Alineacion de seguridad mediante DPO (`safety-dpo`).
-- Respuestas fundamentadas en evidencia (`evidence-grounded`), segun la etiqueta del autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (proyector multimodal) en f16 y Q8_0, lo que indica soporte de entrada de imagenes junto con texto.
+- Razonamiento orientado a dominios de emergencia, supervivencia offline e ingenieria civil.
+- Respuestas fundamentadas en evidencia ("evidence-grounded"), pensadas para reducir afirmaciones no verificables en contextos criticos.
+- Ajuste de seguridad mediante DPO ("safety-dpo").
+- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona explicitamente).
+- Capacidades multilingues limitadas a portugues e ingles.
 
 ## Casos de uso
 
-- Asistencia en preparacion ante emergencias: el modelo puede generar guias y listas de verificacion para situaciones de emergencia (kits de supervivencia, protocolos de evacuacion), aprovechando su entrenamiento especifico en `emergency-preparedness`.
-- Consultas de ingenieria civil basica: apoyo en la redaccion de documentacion tecnica, explicacion de procedimientos y resumen de normativa, dado el tag `civil-engineering`.
-- Despliegue en entornos sin conexion: al distribuirse en GGUF, puede ejecutarse localmente con llama.cpp u Ollama en escenarios de campo o sin acceso a internet, coherente con el tag `offline-survival`.
-- Atencion al usuario en portugues e ingles: conversaciones multi-turno para usuarios lusofonos, uno de los pocos modelos de este tamano con soporte explicito de portugues.
-- Generacion de material formativo: creacion de contenido didactico sobre primeros auxilios, gestion de riesgos y protocolos de seguridad, con el sesgo de seguridad introducido por el DPO.
-- Prototipado en hardware de consumo: gracias a las cuantizaciones Q4_K_M (7,5 GB) y Q5_K_M (8,6 GB), puede ejecutarse en GPUs de gama alta de consumo para pruebas y desarrollo.
-- Analisis de documentacion multimodal: si el componente mmproj se utiliza con el runtime adecuado, podria procesar entradas adicionales junto con texto (tipo exacto no especificado).
+- Asistencia en gestion de emergencias: el modelo puede responder consultas sobre protocolos de actuacion, primeros auxilios o evaluacion de riesgos, apoyandose en su ajuste de seguridad DPO y su enfoque fundamentado en evidencia para priorizar respuestas fiables en situaciones criticas.
+- Soporte tecnico de ingenieria civil en campo: con capacidades multimodales, puede analizar imagenes de estructuras o planos junto con texto para orientar inspecciones o diagnosticos preliminares en obras sin acceso a internet.
+- Sistemas de ayuda offline para supervivencia: despliegue en dispositivos locales (portatiles, estaciones de campo) mediante GGUF en llama.cpp u Ollama, ofreciendo consultas sobre tecnicas de supervivencia, orientacion o recursos basicos sin conectividad.
+- Formacion y simulacros de preparacion civil: generacion de escenarios, checklists y material formativo en portugues para programas de proteccion civil, aprovechando el soporte nativo de portugues.
+- Analisis de documentacion tecnica con imagenes: interpretacion de fotografias de danos, esquemas o senalizacion combinada con texto para apoyar evaluaciones rapidas en terreno.
+- Chatbot de consulta ciudadana en portugues: atencion de preguntas frecuentes sobre protocolos de emergencia o normativa basica, con respuestas trazables y ajustadas a seguridad.
+- Prototipado de asistentes multimodales en local: uso como base para experimentar con entrada de imagenes y texto en entornos de desarrollo sin depender de APIs en la nube, gracias a las cuantizaciones GGUF y los ficheros mmproj.
 
 ## Benchmarks y rendimiento
 
@@ -54,49 +54,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - Q2_K: ~4,9 GB.
-  - Q3_K_S: ~5,6 GB; Q3_K_M: ~6,2 GB; Q3_K_L: ~6,7 GB.
-  - Q4_K_S: ~7,1 GB; Q4_K_M: ~7,5 GB.
-  - Q5_K_S: ~8,4 GB; Q5_K_M: ~8,6 GB.
-  - Q6_K: ~9,9 GB.
-  - Q8_0: ~12,8 GB.
-  - Componente multimodal: mmproj-f16 ~0,2 GB; mmproj-Q8_0 ~0,3 GB.
-- GPU recomendadas: RTX 3060 12 GB o superior para Q4/Q5; RTX 4090 (24 GB) para Q8_0 con contexto amplio; A100/H100 para despliegues concurrentes de alta demanda.
-- Cabe en GPU de consumo: si, desde una RTX 3060 12 GB (Q4_K_M) o una RTX 4060 Ti 16 GB (Q6_K/Q8_0). Las cuantizaciones Q2/Q3 caben en GPUs de 6-8 GB con contexto limitado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o vLLM con soporte GGUF). El modelo esta etiquetado como `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin contar overhead de contexto ni KV cache):
+  - Q2_K: ~4,9 GB
+  - Q3_K_S: ~5,6 GB
+  - Q3_K_M: ~6,2 GB
+  - Q3_K_L: ~6,7 GB
+  - IQ4_XS: ~6,8 GB
+  - Q4_K_S: ~7,1 GB
+  - Q4_K_M: ~7,5 GB
+  - Q5_K_S: ~8,4 GB
+  - Q5_K_M: ~8,6 GB
+  - Q6_K: ~9,9 GB
+  - Q8_0: ~12,8 GB
+  - Suplemento multimodal mmproj: 0,2 GB (f16) o 0,3 GB (Q8_0)
+- GPU recomendadas: no disponible de forma especifica; por tamano, las cuantizaciones Q4_K_S/Q4_K_M (~7-7,5 GB) encajan en GPUs de consumo con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080), mientras que Q8_0 (~12,8 GB) requiere al menos 16 GB de VRAM (RTX 4090, A100 40 GB, H100) o descarga parcial a CPU.
+- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q4_K_M para GPUs de 6-8 GB; Q5 y superiores requieren 10-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (LM Studio, text-generation-webui). El modelo base tambien puede servirse con vLLM o TGI en formato safetensors/bfloat16.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables directos en la misma categoria (dominio de emergencias/supervivencia con soporte de portugues). Como referencia generica de tamano similar, se puede comparar con otros modelos de ~12 B, aunque sin datos de rendimiento del AEGIS-12B la comparacion es solo estructural:
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo comparte categoria (12B, multimodal, licencia Apache 2.0, cuantizaciones GGUF) con otros modelos de ~12B de la familia abierta, pero no se aportan numeros que permitan una comparacion rigurosa.
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Idiomas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| AEGIS-12B (este) | ~11,9 B | no disponible | Apache 2.0 | GGUF, safetensors | pt, en |
-| Modelos ~12 B de proposito general | ~12 B | variable | variable | safetensors, GGUF | multilingue |
-| Modelos de dominio de emergencias | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks que permitan una comparacion de rendimiento fiable.
+| AEGIS-12B-GGUF | ~12B | no disponible | Apache 2.0 | GGUF (multiples cuantizaciones) + safetensors | Multimodal, pt/en, safety-DPO |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados: no es posible evaluar su calidad objetiva frente a alternativas.
-- La longitud de contexto no esta documentada, lo que dificulta planificar casos de uso con conversaciones largas.
-- Solo se declaran portugues e ingles; el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion inherente a los modelos de ~12 B, especialmente en dominios tecnicos como ingenieria civil o emergencias, donde los errores pueden tener consecuencias graves.
-- El tag `safety-dpo` indica alineacion de seguridad, pero no se detalla el conjunto de datos ni los criterios aplicados; no debe asumirse una robustez de seguridad verificada.
-- La multimodalidad esta etiquetada pero no documentada: el tipo de entradas soportadas (imagen, audio u otras) no se especifica.
-- El modelo base Ggabc/AEGIS-12B tiene muy poca traccion (0 descargas, 0 likes en la version GGUF), lo que sugiere escasa validacion por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el autor del modelo base no ofrece garantias sobre el origen de los datos de entrenamiento.
-- No se dispone de informacion sobre sesgos conocidos; se recomienda auditoria previa a produccion.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
+- Riesgo de alucinacion: presente como en cualquier LLM; el enfoque "evidence-grounded" busca mitigarlo, pero no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de contexto o idioma: solo se declaran portugues e ingles; el contexto maximo no esta disponible, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, sin restricciones adicionales conocidas.
+- Caveats para produccion: las cuantizaciones de baja precision (Q2_K, Q3_K_S/M) degradan la calidad; la model card recomienda Q4_K_S/Q4_K_M como equilibrio rapido y Q8_0 como mejor calidad. Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion. El modelo multimodal requiere cargar el fichero mmproj correspondiente. No hay datos de benchmarks que avalen el rendimiento en tareas estandar.
+- El modelo esta orientado a dominios muy especificos (emergencias, supervivencia, ingenieria civil); su comportamiento fuera de esos dominios no esta documentado.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/mradermacher/AEGIS-12B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/AEGIS-12B-GGUF
 - Modelo base: https://huggingface.co/Ggabc/AEGIS-12B
 - Pagina de descargas del cuantizador: https://hf.tst.eu/model#AEGIS-12B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

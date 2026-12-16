@@ -2,104 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX-Quality es una cuantización de 4 bits del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, empaquetada específicamente para el runtime MLX de Apple. La desarrolla el usuario independiente Shiftedx y está pensada para ejecutar un modelo de mezcla de expertos (MoE) con capacidades de visión y texto sobre hardware Apple Silicon, aprovechando la memoria unificada en lugar de GPUs dedicadas. El modelo base es un MoE con 55.964.637.075 parámetros totales según el recuento real de safetensors, aunque la nomenclatura comercial lo denomina "35B-A3B", lo que sugiere 35.000 millones de parámetros totales y 3.000 millones activos por token en el checkpoint original.
+Qwen4-35B-A3B-MLX-Quality es una cuantizacion de 4 bits en formato MLX del modelo Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) multimodal de Qwen con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La ha publicado el usuario Shiftedx en Hugging Face para ejecucion local en Apple Silicon mediante MLX y MLX-VLM, con soporte de entrada imagen-texto y pesos en safetensors.
 
-La relevancia de esta ficha está en que no se trata de una cuantización genérica: la receta "Quality" aplica precisiones mixtas selectivas (8 bits en 142 módulos, 6 bits en 120 módulos de expertos compartidos y BF16 en 60 proyecciones recurrentes de entrada), reconstruidas directamente desde el checkpoint original. Además, conserva la torre de visión a precisión de origen y usa cuantización afín de 4 bits con tamaño de grupo 64 para los pesos de lenguaje.
+El paquete aplica una receta de cuantizacion mixta: pesos de lenguaje en 4 bits afines con grupo de 64, tablas n-gram PLE con grupo de 64, routers elegibles en 8 bits, 142 modulos reconstruidos en 8 bits, 120 modulos de expertos compartidos en 6 bits y 60 proyecciones recurrentes de entrada en BF16 desde el checkpoint original, mientras que la torre de vision conserva la precision de origen. El autor la marca como superseded por Shiftedx/Qwen4-35B-A3B-MLX-4bit (r1gd2), con una divergencia KL media frente a BF16 de 0,540 y top-1 del 78,3 %, frente a 0,172 y 89,2 % de la version recomendada.
 
-El autor publica una cualificación de benchmarks propia (Shiftedx Bench v0.5.1) sobre un Apple M4 Max con 64 GiB de memoria unificada, con resultados separados por categorías (calidad, contexto largo, tool calling, agéntico y visión) en lugar de una puntuación compuesta. Es un artefacto de despliegue local, no un modelo entrenado desde cero.
+Su relevancia practica es acotada: sirve como referencia historica de una receta de cuantizacion MLX para Qwen4 MoE y para reproducir los resultados del banco Shiftedx Bench, pero para despliegues nuevos conviene usar la variante r1gd2 o una cuantizacion de mayor fidelidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + visión), pesos en formato MLX; modelo base qwen4_moe |
-| Parametros totales | 55.964.637.075 (recuento real de safetensors); denominación comercial 35B-A3B |
-| Parametros activos | 3.000 millones según la nomenclatura "A3B" del modelo base (dato no confirmado en la información proporcionada) |
-| Longitud de contexto | 65.536 tokens efectivos probados; el benchmark cubre prompts de 4.096, 16.384, 65.536 y 131.072 tokens, con fallo de recuperación a 131.072 |
-| Tipos de cuantizacion | 4 bits afín (grupo 64) en pesos de lenguaje; 8 bits afín en routers elegibles; 8 bits en 142 módulos; 6 bits en 120 módulos de expertos compartidos; BF16 en 60 proyecciones recurrentes de entrada; torre de visión a precisión de origen |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (qwen4_moe) multimodal, con torre de vision y proyecciones recurrentes; el autor menciona pesos MTP nativos en el checkpoint de origen |
+| Parametros totales | 35B (35.000 millones, segun el identificador del modelo; recuento no verificado) |
+| Parametros activos | A3B (aproximadamente 3.000 millones activos, segun el identificador) |
+| Longitud de contexto | Hasta 131.072 tokens en el banco; contexto efectivo probado de 65.536 tokens |
+| Tipos de cuantizacion | 4-bit affine (grupo 64) en pesos de lenguaje y tablas PLE; 8-bit affine en routers elegibles y 142 modulos; 6-bit en 120 modulos de expertos compartidos; BF16 en 60 proyecciones recurrentes de entrada y en la torre de vision |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 33,3 GB de repositorio |
+| Formato de pesos | Safetensors (MLX), 33,3 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidades multimodales (pipeline image-text-to-text), que incluye una torre de visión y, según la model card, pesos nativos MTP (multi-token prediction) disponibles en el checkpoint fuente. La model card menciona además "proyecciones recurrentes de entrada" y "tablas n-gram PLE", lo que apunta a componentes híbridos o de atención lineal en la arquitectura original, aunque no se detalla su funcionamiento.
+El modelo base es Qwen4-35B-A3B, un MoE multimodal de Qwen con torre de vision y pipeline image-text-to-text. El autor indica que incluye pesos MTP (multi-token prediction) nativos en el checkpoint de origen, aunque el paquete publicado es un pack autoregresivo y el banco se ejecuto con MTP en profundidad "not-applicable". El paquete se construyo a partir del espejo BF16 de Unsloth, verificando que los 33 shards de origen coincidian con la publicacion oficial de Qwen.
 
-Esta ficha no entrena el modelo: parte del espejo BF16 de Unsloth, verifica que los 33 shards de origen coinciden con el release oficial de Qwen (hash a hash) y aplica una cuantización por capas con precisión selectiva. Los routers elegibles se cuantizan a 8 bits para preservar la estabilidad del enrutamiento MoE, los expertos compartidos a 6 bits y las proyecciones recurrentes de entrada se mantienen en BF16. No hay información sobre el dataset de entrenamiento, número de tokens, RLHF o DPO del modelo base en la documentación proporcionada.
+La cuantizacion se realizo con cuantizacion afina por grupos (grupo 64 en 4 bits para lenguaje y tablas PLE, 8 bits para routers elegibles) y una receta "Quality" que reconstruye selectivamente modulos sensibles a mayor precision: 142 modulos en 8 bits, 120 modulos de expertos compartidos en 6 bits y 60 proyecciones recurrentes de entrada en BF16. El modelo paso una carga estricta (strict load). No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de razonamiento configurable (`reasoning_effort=high` en las pruebas del autor).
-- Comprensión de imagen y texto (pipeline image-text-to-text), con torre de visión a precisión completa.
-- Tool calling y function calling, con soporte de llamadas XML de Qwen mediante un parche incluido para MLX-VLM.
-- Razonamiento agéntico multi-paso (categoría "Agentic" del benchmark, 2/2 en la ejecución original).
-- Procesamiento de contexto largo: recuperación verificada hasta 65.536 tokens.
-- Codificación JSON nativa mediante esquemas JSON (con parche `native-json.patch`).
-- Codificación de mensajes nativa de Qwen4 con `preserve_thinking` habilitado.
-- Capacidades multilingües: no disponible.
+- Generacion de texto autoregresiva en modo de razonamiento alto (`reasoning_effort=high`).
+- Entrada multimodal imagen-texto mediante torre de vision a precision original.
+- Soporte de tool calling y function calling: en el banco, 6/6 casos con los ajustes recomendados y esquemas JSON nativos; el autor incluye un parche que habilita llamadas a herramientas en XML de Qwen.
+- Razonamiento agente multi-paso: 2/2 casos en modo greedy y 1/2 con ajustes recomendados.
+- Contexto largo: recuperacion verificada hasta 65.536 tokens; fallo en los centinelas de recuperacion a 131.072 tokens.
+- Salida JSON estructurada mediante esquemas nativos de Qwen4.
+- Capacidades multilingues: no disponible.
+- Modo thinking con etiquetas think y `preserve_thinking` habilitado en la codificacion nativa de mensajes.
 
 ## Casos de uso
 
-- Asistente local multimodal en Mac: ejecutar el modelo con MLX-VLM sobre Apple Silicon para conversaciones texto-imagen sin conexión a la nube, aprovechando los 64 GiB de memoria unificada del M4 Max probado.
-- Análisis de documentos con contexto largo: procesar contratos o informes de hasta 65.536 tokens con recuperación fiable de pasajes, útil para resumen y extracción de datos.
-- Automatización de tool calling: integrar el servidor OpenAI-compatible de MLX-VLM con llamadas XML de Qwen para orquestar APIs internas en flujos de automatización.
-- Agentes de múltiples pasos: usar el modo de razonamiento alto y el soporte agéntico para tareas que requieren planificación y ejecución secuencial de acciones.
-- Extracción estructurada con JSON: emplear los esquemas JSON nativos para generar salidas parseables en pipelines de datos, con el parche de JSON nativo aplicado.
-- Prototipado de aplicaciones de visión: describir imágenes, responder preguntas visuales o clasificar contenido gráfico en entornos de desarrollo sobre macOS.
-- Evaluación y benchmarking local: reproducir Shiftedx Bench con las configuraciones fijadas (sampler, presupuesto de 133.120 tokens, KV sin cuantizar) para comparar variantes de cuantización.
+- Evaluacion de recetas de cuantizacion MLX: usar este paquete como referencia para medir la divergencia KL y top-1 frente a BF16 al comparar recetas (Quality frente a r1gd2 o Unsloth 4-bit), reproduciendo el banco Shiftedx Bench v0.5.1 con la revision fijada.
+- Inferencia local en Apple Silicon: ejecutar el modelo en un Mac con memoria unificada de 64 GiB (host de referencia: Apple M4 Max) mediante `mlx_vlm.server` con `--max-kv-size 65536` y el parche del procesador nativo de Qwen4.
+- Asistente multimodal de escritorio: procesar imagenes y texto en un flujo image-text-to-text local para tareas de descripcion, extraccion de informacion o preguntas sobre capturas, aprovechando que la torre de vision conserva BF16.
+- Automatizacion con tool calling: integrar el servidor OpenAI-compatible de MLX-VLM con el parche de llamadas XML para exponer herramientas a un agente local; el banco reporta 6/6 en la categoria de tool calling con ajustes recomendados.
+- Flujos de razonamiento con contexto largo: analisis de documentos de hasta 65.536 tokens con `reasoning_effort=high` y salida JSON, donde el banco reporta 13/15 en contexto largo con los ajustes recomendados.
+- Reproduccion de benchmarks: usar los casos y manifiestos publicados (`cases.jsonl`, `settings.json`, `native-json.patch`) para validar configuraciones de sampler, presupuesto de contexto y precision de KV antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con Shiftedx Bench v0.5.1 sobre Apple M4 Max (64 GiB), revisión `cb11e46`, MLX 0.32.5, MLX-VLM bb22412, decodificación autorregresiva, KV cache desactivada, una sola petición:
+Resultados del banco Shiftedx Bench v0.5.1 sobre la revision `cb11e4613a870a4f4b00950ae62f9e5c49bb3a52`, host Apple M4 Max con 64 GiB de memoria unificada, MLX 0.32.5, MLX-VLM bb22412, decodificacion autoregresiva, KV sin cuantizar, una sola peticion activa y presupuesto de servidor de 133.120 tokens:
 
-| Lane | Original (greedy) | Recommended settings + JSON schemas | Tiempo medio (original) |
-|---|---:|---:|---:|
-| Quality | 4/10 (40,0 %) | 7/10 | 1,75 s |
-| Long context | 5/15 (33,3 %) | 13/15 | 25,26 s |
-| Tool calling | 5/6 (83,3 %) | 6/6 | 1,01 s |
-| Agentic | 2/2 (100,0 %) | 1/2 | 5,32 s |
-| Vision | 1/4 (25,0 %) | 4/4 | 0,99 s |
+| Categoria | Greedy original | Ajustes recomendados + esquemas JSON |
+|---|---:|---:|
+| Quality | 4/10 (40,0 %) | 7/10 |
+| Long context | 5/15 (33,3 %) | 13/15 |
+| Tool calling | 5/6 (83,3 %) | 6/6 |
+| Agentic | 2/2 (100,0 %) | 1/2 |
+| Vision | 1/4 (25,0 %) | 4/4 |
 
-Notas del autor: los centinelas de recuperación pasaron a 65.536 tokens y fallaron a 131.072; el estado de 260.096 tokens no se ejecutó. Los fallos de JSON estricto incluyeron salida con vallas Markdown en 9 casos de contexto largo, 1 de calidad y 3 de visión. El tiempo total medido de la ejecución original fue de 417,13 segundos. No se publican cifras de MMLU, HumanEval ni GSM8K en la información disponible.
+Tiempos y memoria del pase greedy: Quality 1,75 s de media, Long context 25,26 s, Tool calling 1,01 s, Agentic 5,32 s, Vision 0,99 s; tiempo total de peticiones medido 417,13 s. La tasa de decodificacion (tok/s) y la memoria activa pico no se reportan.
+
+Comparacion de fidelidad frente a BF16 declarada por el autor:
+
+| Paquete | KL media vs BF16 | Top-1 |
+|---|---:|---:|
+| Qwen4-35B-A3B-MLX-Quality (este) | 0,540 | 78,3 % |
+| Shiftedx/Qwen4-35B-A3B-MLX-4bit (r1gd2, GPTQ) | 0,172 | 89,2 % |
+| Unsloth 4-bit | 0,174 | 89,0 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Repositorio de 33,3 GB en safetensors; se necesita memoria unificada suficiente para pesos más caché KV y activaciones.
-- Host de referencia del autor: Apple M4 Max con 64 GiB de memoria unificada, con MLX 0.32.5 y MLX-VLM revisión bb22412.
-- No cabe en GPUs consumer tipo RTX 4090 (24 GB) por el tamaño de pesos; está diseñado para Apple Silicon con memoria unificada amplia (M-series Max/Ultra).
-- Despliegue mediante `mlx_vlm.server` con `--trust-remote-code --max-kv-size 65536`; requiere aplicar el parche `qwen4-native-processor.patch` para el servidor OpenAI-compatible.
-- Presupuesto de petición usado en benchmarks: 133.120 tokens totales, una secuencia activa, KV sin cuantizar.
-- Throughput y latencia de decodificación: no disponibles (el autor no reporta tok/s).
+- Tamano del repositorio: 33,3 GB en safetensors MLX; el peso en memoria durante la inferencia es del mismo orden, mas la cache KV.
+- Host de referencia del autor: Apple M4 Max con 64 GiB de memoria unificada, ejecutando con presupuesto de 133.120 tokens y KV sin cuantizar.
+- No se proporcionan estimaciones de VRAM para GPU NVIDIA ni GPU recomendadas (A100, H100, RTX 4090); el formato MLX esta orientado a Apple Silicon.
+- Despliegue: `mlx_vlm.server` (servidor OpenAI-compatible) con `--trust-remote-code` y `--max-kv-size 65536`, aplicando antes el parche `qwen4-native-processor.patch` sobre MLX-VLM revision bb22412.
+- Versiones probadas: MLX 0.32.5, Transformers 5.26.0, MLX-VLM bb22412.
+- Latencia observada en el banco: entre 0,99 s y 25,26 s de media por caso segun categoria; throughput en tok/s no disponible.
+- No hay datos de despliegue con vLLM, llama.cpp, Ollama ni TGI para este paquete.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Fidelidad vs BF16 (KL / top-1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MLX-Quality (esta ficha) | 55,96 B reales (MoE, ~3 B activos) | 65.536 efectivos | Apache 2.0 | safetensors MLX | Cuantización selectiva 4/6/8 bits + BF16 |
-| Qwen/Qwen4-35B-A3B (base) | 35 B nominales (MoE) | no disponible | Apache 2.0 | safetensors BF16 | Checkpoint original, sin cuantizar |
-| unsloth/Qwen4-35B-A3B | 35 B nominales (MoE) | no disponible | Apache 2.0 | safetensors BF16 | Espejo BF16 usado como fuente |
-
-No se dispone de datos de benchmarks comparativos con otras alternativas en la información proporcionada.
+| Qwen4-35B-A3B-MLX-Quality | 35B totales, A3B activos | 65.536 efectivos (131.072 probados) | 0,540 / 78,3 % | Apache 2.0 | Hugging Face, MLX |
+| Shiftedx/Qwen4-35B-A3B-MLX-4bit (r1gd2) | 35B totales, A3B activos | No disponible | 0,172 / 89,2 % | Apache 2.0 | Hugging Face, MLX; marcado como reemplazo |
+| Unsloth 4-bit de Qwen4-35B-A3B | 35B totales, A3B activos | No disponible | 0,174 / 89,0 % | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B totales, A3B activos | No disponible | Referencia (0) | Apache 2.0 | Hugging Face, checkpoint oficial |
 
 ## Limitaciones y advertencias
 
-- Resultados de benchmark específicos de una revisión, runtime y host concretos; cambiar precisión de pesos, KV, modo de razonamiento o plantilla invalida la comparación.
-- Fallo de recuperación en contexto largo a 131.072 tokens: el contexto efectivo fiable es 65.536.
-- Fallos de JSON estricto por salida con vallas Markdown en varios casos; requiere el parche de JSON nativo y esquemas para mitigarlo.
-- El modo agéntico empeoró con los ajustes recomendados (2/2 a 1/2), lo que indica sensibilidad a la configuración del sampler.
-- Requiere aplicar un parche a una revisión concreta de MLX-VLM (`bb22412`); otras revisiones pueden no funcionar.
-- Pesos MTP nativos no incluidos en este paquete (solo en el checkpoint fuente).
-- Idiomas soportados no documentados; riesgo de comportamiento desigual fuera de los idiomas del modelo base.
-- Riesgo de alucinación y sesgos del modelo base no evaluados en esta cuantización.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- Solo 630 descargas y 0 likes: artefacto reciente (diciembre de 2026) sin validación comunitaria amplia.
+- El propio autor marca este paquete como superseded: la variante r1gd2 tiene una divergencia KL tres veces menor (0,172 frente a 0,540) y un top-1 de 89,2 % frente a 78,3 %. No deberia usarse en produccion nueva.
+- El banco es propio del autor (Shiftedx Bench v0.5.1), con 37 casos y sin puntuacion compuesta de inteligencia; las cifras son especificas de la revision, el contrato de ejecucion y el host.
+- Los resultados con ajustes recomendados combinan sampler y esquemas JSON; no se aisla el efecto de cada uno y no hay control FP8.
+- Fallos de JSON estricto: 9 casos de contexto largo, 1 de calidad y 3 de vision devolvieron salida envuelta en bloques Markdown y se contabilizaron como fallo.
+- La recuperacion en contexto largo falla a 131.072 tokens; el contexto efectivo probado es de 65.536.
+- El servidor requiere aplicar un parche a MLX-VLM revision bb22412 y usar `--trust-remote-code`; sin el parche no se habilitan las llamadas a herramientas XML nativas de Qwen.
+- La torre de vision mantiene BF16, por lo que el ahorro de memoria de la cuantizacion es menor en cargas multimodales.
+- Sesgos conocidos y comportamiento multilingue: no disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las dependencias (MLX-VLM, codigo con `trust-remote-code`) deben revisarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Shiftedx/Qwen4-35B-A3B-MLX-Quality
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante recomendada (r1gd2): https://huggingface.co/Shiftedx/Qwen4-35B-A3B-MLX-4bit
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Espejo BF16 de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B
-- Revisión del modelo base citada: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
-- Revisión de MLX-VLM usada: https://github.com/Neywa-Labs/mlx-vlm/commit/bb224121e7f5a88ba727635a2f1ae7a4a9b0ccb1
-- Benchmark Shiftedx Bench v0.5.1: https://huggingface.co/datasets/Shiftedx/shiftedx-bench/tree/9a43027a84dc4a4a283220f58314b5768245ec58
-- Revisión del modelo evaluada: https://huggingface.co/Shiftedx/Qwen4-35B-A3B-MLX-Quality/tree/cb11e4613a870a4f4b00950ae62f9e5c49bb3a52
+- Revision del espejo Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B/tree/9b467e7598180d34a90bd4af55f7720b514627ab
+- Revision oficial de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
+- Revision evaluada del paquete: https://huggingface.co/Shiftedx/Qwen4-35B-A3B-MLX-Quality/tree/cb11e4613a870a4f4b00950ae62f9e5c49bb3a52
+- Commit de MLX-VLM requerido: https://github.com/Neywa-Labs/mlx-vlm/commit/bb224121e7f5a88ba727635a2f1ae7a4a9b0ccb1
+- Dataset del banco: https://huggingface.co/datasets/Shiftedx/shiftedx-bench/tree/9a43027a84dc4a4a283220f58314b5768245ec58

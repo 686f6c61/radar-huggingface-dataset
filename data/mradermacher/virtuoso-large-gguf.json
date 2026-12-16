@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Virtuoso-Large-GGUF",
+  "slug": "mradermacher-virtuoso-large-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Virtuoso-Large-GGUF",
+  "created_at": "2025-06-19T15:16:41.000Z",
+  "updated_at": "2026-12-16T06:38:07.000Z",
+  "license": "qwen",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:arcee-ai/Virtuoso-Large",
+    "base_model:quantized:arcee-ai/Virtuoso-Large",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 154,
+  "trending_score": 0,
+  "parameters": 72706203648,
+  "parameters_human": "72.71B",
+  "storage_bytes": 520404527328,
+  "storage_human": "520.4 GB",
+  "context_length": 131072,
+  "base_model": "arcee-ai/Virtuoso-Large",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

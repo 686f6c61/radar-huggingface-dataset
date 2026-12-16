@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT3.0",
+  "slug": "dealignai-deepseek-v4-1-flash-1214-uncensored-janght3-0",
+  "author": "dealignai",
+  "url": "https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT3.0",
+  "created_at": "2026-12-15T23:07:06.000Z",
+  "updated_at": "2026-12-16T04:37:26.000Z",
+  "license": "dealignai-community-v0.3",
+  "license_family": "non-commercial",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh",
+    "es",
+    "fr",
+    "ru",
+    "th"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "deepseek_v41",
+    "apple-silicon",
+    "dgx-spark",
+    "256gb",
+    "jang",
+    "janght",
+    "deepseek",
+    "deepseek-v4.1",
+    "deepseek-v4.1-flash",
+    "deepseek-v4.1-flash-1214",
+    "moe",
+    "quantized",
+    "vision-language",
+    "multimodal",
+    "reasoning",
+    "thinking",
+    "tool-calling",
+    "agentic",
+    "dspark",
+    "speculative-decoding",
+    "engram",
+    "1m-context",
+    "uncensored",
+    "abliterated",
+    "harmbench",
+    "mmlu",
+    "dealignai",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "zh",
+    "es",
+    "fr",
+    "ru",
+    "th",
+    "base_model:dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED",
+    "base_model:quantized:dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 57575638128,
+  "parameters_human": "57.58B",
+  "storage_bytes": 411913962512,
+  "storage_human": "411.9 GB",
+  "context_length": null,
+  "base_model": "dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Dealign.ai — Eric Jang | AI Alignment Research & Open Weights",
+      "url": "https://dealign.ai/",
+      "snippet": "European zero-retention inference cloud explicitly crediting dealignai across 4 live DeepSeek V4.1 & GLM-5.3 endpoints."
+    },
+    {
+      "title": "dealignai (dealign.ai) – Spaces - Hugging Face",
+      "url": "https://huggingface.co/dealignai/spaces",
+      "snippet": "No cheap template tricks, no fine tuning here. Do the hard work of actually understanding."
+    },
+    {
+      "title": "dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8 · Hugging Face",
+      "url": "https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8",
+      "snippet": "Image-Text-to-Text model with 763B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "dealign.ai (@dealignai) / X",
+      "url": "https://x.com/dealignai",
+      "snippet": "Local inference on Apple Silicon is exploding, and new engines are showing up every month. Tomorrow at AiOS, two of their creators …"
+    },
+    {
+      "title": "dealignai - Numes",
+      "url": "https://numes.ai/models/dealignai",
+      "snippet": "Dec 6, 2026 · Models Lab dealignai Models Task All tasks Privacy Any Sort Most used (30 days) Filters 4 models Stats: last 24h · …"
+    }
+  ]
+}

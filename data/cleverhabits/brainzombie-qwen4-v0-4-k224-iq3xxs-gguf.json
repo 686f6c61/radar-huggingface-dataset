@@ -5,7 +5,7 @@
   "author": "cleverhabits",
   "url": "https://huggingface.co/cleverhabits/brainzombie-qwen4-v0.4-k224-iq3xxs-gguf",
   "created_at": "2026-12-13T07:43:10.000Z",
-  "updated_at": "2026-12-13T09:16:32.000Z",
+  "updated_at": "2026-12-15T20:37:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

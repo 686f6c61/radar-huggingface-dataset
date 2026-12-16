@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "wikimind/wikimind-4-5B-E2B-small-assistant-GGUF",
+  "renamed_at": "2026-12-16T07:03:35.036Z",
   "benchmarks": [],
   "sources": []
 }

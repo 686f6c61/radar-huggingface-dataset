@@ -2,107 +2,92 @@
 
 ## Resumen
 
-`arena-education/monthly-algo-probs` es un repositorio de pesos de siete pequenos transformers entrenados especificamente para tareas algoritmicas, publicado por ARENA (Alignment Research Engineer Accelerator) como material didactico para el capitulo 1 de su programa de interpretabilidad mecanistica. No es un modelo de lenguaje de proposito general: es una coleccion de artefactos de investigacion disenados para que estudiantes e investigadores hagan ingenieria inversa de los circuitos internos que resuelven cada tarea.
+`arena-education/monthly-algo-probs` es un repositorio de pesos de siete transformadores pequenos entrenados por ARENA (Alignment Research Engineer Accelerator) para tareas algoritmicas concretas, disenados especificamente para su uso en ejercicios de interpretabilidad mecanica. No es un modelo de proposito general: cada fichero contiene un modelo diminuto (entre 1 y 2 capas, con dimensiones de 24 a 96) entrenado de forma aislada sobre una unica tarea, como clasificar palindromos, calcular la suma de dos numeros de cuatro digitos o aplicar un cifrado Cesar.
 
-Cada uno de los siete modelos resuelve una unica tarea acotada (detectar palindromos, encontrar el primer caracter unico, sumar numeros de cuatro digitos, ordenar listas, calcular el signo de una suma acumulada, aplicar el cifrado Cesar y predecir trigramas plantados). Las arquitecturas son deliberadamente minusculas, con configuraciones de una o dos capas, entre una y tres cabezas de atencion y dimensiones de modelo de entre 24 y 96, lo que las hace tratables para analisis exhaustivo de activaciones, atencion y MLPs.
+El interes del repositorio es pedagogico y de investigacion: permite a estudiantes e investigadores abrir el modelo con TransformerLens, inspeccionar sus pesos y circuitos internos, y practicar tecnicas de reverse engineering de redes neuronales sobre problemas cuyo comportamiento es facil de caracterizar. Los modelos se distribuyen como `state_dict` de PyTorch compatibles con `HookedTransformer` (TransformerLens 2/3) y con `TransformerBridge` (TransformerLens 4) tras conversion de claves.
 
-El repositorio es relevante en el contexto de la interpretabilidad mecanistica porque proporciona casos de estudio controlados, reproducibles y de bajo coste computacional. Los pesos se distribuyen como `state_dict` de PyTorch compatibles con TransformerLens, y el codigo asociado (datasets, `create_model`, `load_model`) vive en el repositorio de GitHub de ARENA. El repo de Hugging Face ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
+El repositorio no incluye licencia explicita, no declara idiomas y no tiene pipeline asignado. Su tamano es practicamente nulo (0.0 GB), coherente con la escala de los modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer estilo GPT (TransformerLens `HookedTransformer`), attention-only en la mayoria de variantes |
-| Parametros totales | No disponible (modelos de entre 1 y 2 capas, d_model 24-96; conteo exacto no publicado) |
+| Arquitectura | Transformer (variantes attn-only con LayerNorm, o con capa MLP y sin LayerNorm segun la tarea) |
+| Parametros totales | No disponible de forma agregada; por modelo es del orden de miles a decenas de miles (d_model entre 24 y 96, 1-2 capas) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en precision original de PyTorch) |
-| Idiomas soportados | No disponible (tareas sobre secuencias de caracteres/digitos, no modelado de lenguaje natural) |
+| Tipos de cuantizacion | No disponible (pesos en punto flotante PyTorch) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje natural; opera sobre secuencias simbolicas) |
 | Licencia | No disponible |
-| Formato de pesos | PyTorch `state_dict` (`.pt`), compatible con TransformerLens 2/3 `HookedTransformer` y convertible a TransformerLens 4 `TransformerBridge` |
-
-Configuracion por tarea segun la model card:
-
-| Carpeta | Tarea | Fichero | Configuracion |
-|---|---|---|---|
-| `july23_palindromes` | Es palindromo? | `palindrome_classifier.pt` | 2 capas, 2 cabezas, d_model 28, attention-only, LN |
-| `august23_unique_char` | Primer caracter unico | `first_unique_char_model.pt` | 2 capas, 3 cabezas, d_model 42, attention-only, LN |
-| `september23_sum` | Suma de dos numeros de 4 digitos | `sum_model.pt` | 2 capas, 3 cabezas, d_model 48, attention-only, LN |
-| `october23_sorted_list` | Ordenar una lista | `sorted_list_model.pt` | 1 capa, 2 cabezas, d_model 96, attention-only, LN |
-| `november23_cumsum` | Signo de la suma acumulada | `cumsum_model.pt` | 1 capa, 1 cabeza, d_model 24, d_mlp 8, sin LN |
-| `january24_caesar_cipher` | Rotacion de cifrado Cesar | `caesar_cipher_model_{easy,medium,hard}.pt` | 2 capas, 2 cabezas, d_model 48, attention-only, LN |
-| `november24_trigrams` | Siguiente token con trigramas plantados | `trigram_model.pt` | 1 capa, 1 cabeza, d_head 16, d_model 32, d_mlp 20, sin LN |
+| Formato de pesos | PyTorch `state_dict` (`.pt`) guardado desde `HookedTransformer` de TransformerLens 2/3 |
 
 ## Arquitectura y entrenamiento
 
-Los siete modelos son transformers decoder-only de escala minima construidos con TransformerLens. La mayoria son attention-only (sin MLP) y emplean LayerNorm; las variantes `cumsum` y `trigrams` prescinden de LayerNorm y si incluyen MLP con dimensiones reducidas (d_mlp 8 y 20 respectivamente). Las dimensiones de cabeza y modelo varian por tarea, con rangos de d_model entre 24 y 96 y entre una y tres cabezas de atencion.
+Cada uno de los siete modelos es un transformador muy pequeno con configuracion especifica por tarea:
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta de los datasets, ni si se emplearon tecnicas de RLHF o DPO (poco probables dado el caracter supervisado y acotado de las tareas). Tampoco se documentan innovaciones arquitectonicas mas alla de la propia configuracion minima. El interes tecnico reside precisamente en la simplicidad: cada modelo es un sujeto de estudio para tecnicas como analisis de circuitos, atribucion por path patching o direcciones de activacion.
+| Carpeta | Tarea | Configuracion |
+|---|---|---|
+| `july23_palindromes` | Detectar si una secuencia es palindromo | 2 capas, 2 cabezas, d_model 28, attn-only, LayerNorm |
+| `august23_unique_char` | Primer caracter unico | 2 capas, 3 cabezas, d_model 42, attn-only, LayerNorm |
+| `september23_sum` | Suma de dos numeros de 4 digitos | 2 capas, 3 cabezas, d_model 48, attn-only, LayerNorm |
+| `october23_sorted_list` | Ordenar una lista | 1 capa, 2 cabezas, d_model 96, attn-only, LayerNorm |
+| `november23_cumsum` | Signo de la suma acumulada | 1 capa, 1 cabeza, d_model 24, d_mlp 8, sin LayerNorm |
+| `january24_caesar_cipher` | Rotacion de cifrado Cesar (variantes easy/medium/hard) | 2 capas, 2 cabezas, d_model 48, attn-only, LayerNorm |
+| `november24_trigrams` | Siguiente token con trigramas plantados | 1 capa, 1 cabeza, d_head 16, d_model 32, d_mlp 20, sin LayerNorm |
 
-Los pesos se copiaron byte a byte del repositorio de ARENA (ultimo commit `6a34ff0d0`, 2024-11-01) y se cargan mediante `create_model` y `load_model` definidos en el codigo del capitulo 1. Para TransformerLens 4 es necesario convertir las claves con `convert_tl_checkpoint`; con TransformerLens 3 se cargan directamente en `HookedTransformer.load_state_dict`.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. Los datos y el codigo de entrenamiento (`create_model`, `load_model`, datasets) viven en el repositorio de ARENA (`ARENA_materials`), en la carpeta `chapter1_transformer_interp/exercises/monthly_algorithmic_problems/`. Los pesos se copiaron byte a byte desde ese repositorio en el commit `6a34ff0d0` (2024-11-01).
+
+Una particularidad tecnica documentada: `november23_cumsum/cumsum_model.pt` se entreno con ids de token negativos (valores de -5 a +5). TransformerLens 3 hacia wrap-around de ids negativos, de modo que el valor v usaba la fila `v % 11` de la matriz de embeddings. El dataset actual `CumsumDataset` usa `v + 5`, por lo que `load_model()` aplica `W_E = t.roll(W_E, 5, dims=0)`; quien cargue el fichero a mano debe replicar ese desplazamiento.
 
 ## Capacidades
 
-- Clasificacion de palindromos sobre secuencias de caracteres.
-- Deteccion del primer caracter unico en una secuencia.
-- Suma aritmetica de dos numeros de cuatro digitos.
-- Ordenacion de listas.
-- Calculo del signo de la suma acumulada (cumsum).
-- Aplicacion del cifrado Cesar en tres niveles de dificultad (easy, medium, hard).
-- Prediccion del siguiente token en secuencias con trigramas plantados.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso general ni capacidades multilingues.
-- No dispone de modo thinking, vision ni audio.
-- Orientado a analisis de interpretabilidad mecanistica (hooks, cache de activaciones, manipulacion de residuos y cabezas).
+- Clasificacion de palindromos sobre secuencias simbolicas (`july23_palindromes`).
+- Localizacion del primer caracter unico en una secuencia (`august23_unique_char`).
+- Aritmetica: suma de dos numeros de cuatro digitos (`september23_sum`).
+- Ordenacion de listas (`october23_sorted_list`).
+- Calculo del signo de una suma acumulada (`november23_cumsum`).
+- Aplicacion de cifrado Cesar con distintos niveles de dificultad (`january24_caesar_cipher`).
+- Prediccion del siguiente token en secuencias con trigramas plantados (`november24_trigrams`).
+- Inspeccion de pesos y activaciones mediante TransformerLens (`HookedTransformer`, `TransformerBridge`), incluyendo acceso a matrices `W_Q`, `W_K`, `W_V`, `W_O`, `W_E` y `W_U` por cabeza.
+- No soporta tool calling, agentes, razonamiento multilingue ni generacion de texto abierto: cada modelo esta especializado en una unica tarea algoritmica.
 
 ## Casos de uso
 
-- Docencia en interpretabilidad mecanistica: el modelo de palindromos y el de primer caracter unico sirven como ejercicios guiados para que estudiantes aprendan a identificar cabezas y circuitos con TransformerLens.
-- Investigacion de circuitos: el modelo de suma de cuatro digitos permite estudiar como se implementa la aritmetica en transformers pequenos mediante atencion y MLP, replicando y extendiendo analisis publicados sobre sumas.
-- Validacion de tecnicas de atribucion: el modelo de ordenacion de listas, con una sola capa y dos cabezas, es un banco de pruebas controlado para comparar path patching, attribution patching y metodos de ablacion.
-- Estudio de aritmetica acumulada: la variante `cumsum` sin LayerNorm y con MLP pequeno permite aislar el papel de la no linealidad en tareas de agregacion secuencial.
-- Analisis de robustez y generalizacion: los tres modelos de cifrado Cesar (easy, medium, hard) permiten comparar como cambia el circuito aprendido segun la dificultad del reparto de rotaciones.
-- Investigacion de memorizacion y sesgo inductivo: el modelo de trigramas plantados facilita el estudio de como una cabeza de atencion implementa copia y prediccion local en ausencia de estructura linguistica.
-- Reproducibilidad de experimentos: al ser pesos ligeros y deterministas, cualquier laboratorio con una GPU consumer puede reproducir analisis sin coste significativo.
+- Docencia en interpretabilidad mecanica: usar los modelos como banco de ejercicios en cursos o bootcamps (por ejemplo, ARENA) para que los estudiantes localicen circuitos responsables de una tarea concreta antes de pasar a modelos mayores.
+- Investigacion de circuitos en tareas controladas: analizar como un transformador de 1-2 capas implementa un algoritmo (palindromos, ordenacion, suma) y publicar diagramas de circuito reproducibles.
+- Validacion de tecnicas de atribucion: probar metodos como path patching, activation patching o ablacion de cabezas sobre modelos cuyo comportamiento es completamente conocido, antes de aplicarlos a LLMs de gran escala.
+- Desarrollo de herramientas de TransformerLens: disponer de checkpoints pequenos y rapidos de cargar para testear nuevas utilidades de conversion (`convert_tl_checkpoint`), hooks o visualizaciones sin depender de modelos de gigabytes.
+- Reproducibilidad de resultados docentes: al estar los pesos fijados en un repositorio con commit concreto, los ejercicios de un curso pueden reproducirse exactamente entre ediciones.
+- Estudio de fenomenos de tokenizacion y embeddings: el caso `november23_cumsum` con ids negativos y el roll de `W_E` sirve como ejemplo practico de como un detalle de tokenizacion afecta a la interpretacion de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, perdida ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. Los modelos estan entrenados para tareas sinteticas y el repositorio no reporta metricas de exactitud, perdida ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todos los casos, dado el tamano minimo de los modelos (d_model maximo de 96 y una o dos capas). El repositorio completo ocupa 0.0 GB.
-- GPU recomendadas: cualquier GPU con CUDA, incluidas GTX 1060, RTX 2060, RTX 3060, RTX 4090, A100 o H100. Tambien es viable en CPU.
-- Cabe holgadamente en cualquier GPU consumer, incluso en iGPU y en entornos de portatil.
-- Opciones de despliegue: TransformerLens (2, 3 o 4 con conversion de claves) es la via principal; tambien es posible cargar los `state_dict` en PyTorch puro reconstruyendo la configuracion con `create_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y no tendria sentido por el tipo de artefacto.
-- Latencia y throughput: no disponibles; irrelevantes para el proposito del repositorio.
+- VRAM estimada para inferencia: inferior a 1 MB por modelo; los `state_dict` son del orden de kilobytes a pocos megabytes, y el repositorio completo ocupa 0.0 GB.
+- GPU recomendadas: cualquier GPU moderna es sobrada; el cuello de botella no es el modelo sino el entorno de PyTorch y TransformerLens.
+- Cabe en GPU consumer: si, en cualquier GPU consumer (incluso integradas) y tambien en CPU.
+- Opciones de despliegue: no aplican servidores de inferencia tipo vLLM, TGI, llama.cpp u Ollama. La carga se hace con `transformers`/PyTorch y TransformerLens (`HookedTransformer.load_state_dict` en TL 3, o `TransformerBridge` en TL 4 tras `convert_tl_checkpoint`).
+- Latencia y throughput: no disponibles en la informacion proporcionada, pero por el tamano (1-2 capas, d_model <= 96) la inferencia es practicamente instantanea en cualquier dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `arena-education/monthly-algo-probs` | No disponible (1-2 capas, d_model 24-96) | No disponible | Interpretabilidad mecanistica sobre tareas algoritmicas | No disponible | Hugging Face + GitHub ARENA |
-| `NeelNanda/circuit-library` (referencia de la comunidad) | No disponible | No disponible | Repositorio de circuitos y modelos pequenos para interpretabilidad | No disponible | GitHub |
-| `EleutherAI/pythia-70m` | 70M | 2048 | Modelos pequenos para investigacion de entrenamiento e interpretabilidad | Apache 2.0 | Hugging Face |
-| `openai-community/gpt2` | 124M | 1024 | Modelo de lenguaje pequeno de referencia | MIT | Hugging Face |
-
-La comparativa con `pythia-70m` y `gpt2` es solo orientativa: esos modelos son de lenguaje general, mientras que `monthly-algo-probs` contiene siete artefactos especializados en tareas acotadas con fines didacticos. No se dispone de datos de rendimiento comparables.
+No disponible. No se conocen en la informacion proporcionada modelos comparables de interpretabilidad mecanica con esta misma estructura de siete tareas y estas dimensiones; los modelos habituales de interpretabilidad (por ejemplo, los del proyecto Transformer Circuits o los del propio ARENA) no se han detallado en la fuente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe emplearse para generacion de texto, traduccion, resumen ni ninguna tarea de NLP general.
-- Cada checkpoint resuelve una unica tarea; no hay un modelo unificado ni capacidad de transferencia entre tareas.
-- La licencia no esta declarada en la informacion disponible; es imprescindible contactar con el autor antes de cualquier uso comercial o redistribucion.
-- No se documentan sesgos, pero al entrenarse sobre datasets sinteticos y acotados, cualquier sesgo estaria ligado a la generacion de esos datos.
-- Riesgo de alucinacion no aplica en el sentido habitual; el riesgo real es sobreinterpretar los circuitos encontrados como generalizables a modelos mayores.
-- La longitud de contexto no esta documentada; los modelos estan pensados para secuencias cortas de caracteres o digitos.
-- Requiere TransformerLens y, en la version 4, conversion explicita de claves; la incompatibilidad entre versiones puede romper scripts antiguos.
-- Los pesos se copiaron de un commit concreto de ARENA; cambios posteriores en el repositorio de GitHub pueden no estar reflejados aqui.
+- No son modelos de proposito general: cada fichero resuelve una unica tarea algoritmica y no genera lenguaje natural ni responde a instrucciones.
+- No hay licencia declarada en el repositorio; antes de reutilizar los pesos en un producto o publicacion conviene consultar la licencia del repositorio `ARENA_materials` de origen.
+- Los modelos se entrenaron con datos sinteticos y vocabularios especificos de cada tarea; no hay garantia de generalizacion fuera de la distribucion de entrenamiento.
+- La carga manual requiere convertir las claves con `convert_tl_checkpoint` en TransformerLens 4, y aplicar el roll de 5 filas en `W_E` para `november23_cumsum`; omitir cualquiera de los dos pasos produce resultados incorrectos.
+- Los pesos se copiaron byte a byte del repositorio ARENA en el commit `6a34ff0d0`; si el codigo de ARENA evoluciona, puede haber divergencias entre `create_model` actual y la configuracion con la que se entreno cada fichero.
+- No hay informacion sobre sesgos, alucinacion o comportamiento multilingue porque el modelo no opera sobre texto libre.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/arena-education/monthly-algo-probs
-- Repositorio ARENA en GitHub: https://github.com/ARENA-education/ARENA_materials
-- Codigo del capitulo 1 (ejercicios): https://github.com/ARENA-education/ARENA_materials/tree/main/chapter1_transformer_interp/exercises/monthly_algorithmic_problems
-- Documentacion de TransformerLens: no disponible en la informacion proporcionada
-- Paper asociado: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Repositorio ARENA con codigo y ejercicios: https://github.com/ARENA-education/ARENA_materials
+- Carpeta de ejercicios de interpretabilidad (chapter 1): https://github.com/ARENA-education/ARENA_materials/tree/main/chapter1_transformer_interp/exercises/monthly_algorithmic_problems
+- Pull request sobre el roll de embeddings en `november23_cumsum`: https://github.com/ARENA-education/ARENA_materials/pull/966

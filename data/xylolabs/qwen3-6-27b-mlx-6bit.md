@@ -2,55 +2,53 @@
 
 ## Resumen
 
-Qwen3.6-27B-MLX-6bit es una cuantizacion en 6 bits del modelo Qwen3.6-27B de Alibaba Qwen, publicada por Xylolabs para su uso con la libreria MLX en hardware Apple Silicon. El modelo base es un transformer causal multimodal (texto y vision) de 27.000 millones de parametros con una longitud de contexto nativa de 262.144 tokens, extensible hasta 1.010.000. Esta version cuantizada elimina el codificador de vision y la cabeza MTP, por lo que es estrictamente texto.
+Xylolabs/Qwen3.6-27B-MLX-6bit es una cuantizacion de 6 bits en formato MLX del modelo Qwen/Qwen3.6-27B, publicada por Xylolabs para su ejecucion en hardware Apple Silicon. El modelo base es un transformer causal de 27.000 millones de parametros con arquitectura hibrida que combina capas Gated DeltaNet (atencion lineal) y Gated Attention, con una longitud de contexto nativa de 262.144 tokens extensible hasta 1.010.000.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 27B en equipos Apple con memoria unificada, manteniendo una fidelidad alta respecto al BF16 de referencia: 97,56 % de coincidencia top-1 en WikiText-2 y 98,25 % en el conjunto de chat, con un tamano de 21,856 GB. La cuantizacion se ha realizado con Full-Hessian Block-OBS, GPTQ intra-bloque y reconstruccion por bloques con group_size=64, alcanzando 6,51 bits efectivos por peso.
-
-El modelo base prioriza la utilidad en programacion agentica y la preservacion del razonamiento entre turnos, lo que lo hace adecuado para flujos de desarrollo iterativos. La licencia Apache 2.0 facilita su uso comercial, aunque conviene revisar las condiciones del modelo original.
+La cuantizacion emplea OBS/GPTQ con group_size=64 y un promedio efectivo de 6,51 bits por peso, produciendo un checkpoint de 21,856 GB repartido en cinco ficheros safetensors. El encoder de vision y la cabeza MTP del modelo original quedan excluidos, por lo que esta variante es solo de texto. La relevancia actual reside en que permite ejecutar un modelo de 27B con contexto de cientos de miles de tokens en equipos Apple con memoria unificada moderada, manteniendo una fidelidad del 97,56 % de top-1 en WikiText-2 respecto a la referencia BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal hibrido: Gated DeltaNet (atencion lineal) y Gated Attention, con FFN; 64 capas en patron 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parametros totales | 26.895.993.856 (~27B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 |
-| Tipos de cuantizacion | MLX 6 bits (afin g64) en linears; 8 bits (g64) en embed_tokens y lm_head; bfloat16 en norms. 6,51 bits efectivos por peso |
+| Arquitectura | Transformer causal hibrido: 16 bloques de (3 x (Gated DeltaNet -> FFN) + 1 x (Gated Attention -> FFN)), 64 capas |
+| Parametros totales | 27B (modelo base); tamano del repo cuantizado: 21,856 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.010.000 |
+| Tipos de cuantizacion | 6 bits MLX (OBS/GPTQ, group_size=64, 6,51 bits/peso efectivos); embed_tokens y lm_head en 8 bits affine g64; normas en bfloat16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (5 shards), libreria MLX |
+| Formato de pesos | safetensors (MLX), 5 shards: model-00001-of-00005 a model-00005-of-00005 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-27B emplea una arquitectura hibrida que combina capas de atencion lineal Gated DeltaNet con capas de atencion completa con compuerta (Gated Attention). La configuracion concreta es de 64 capas organizadas en 16 bloques, cada uno con tres sub-bloques de Gated DeltaNet seguidos de FFN y un sub-bloque de Gated Attention seguido de FFN. La dimension oculta es 5120, el FFN tiene dimension intermedia 17408 y el vocabulario esta rellenado a 248.320 tokens. Gated DeltaNet usa 48 cabezas lineales para V y 16 para QK con dimension de cabeza 128; Gated Attention usa 24 cabezas para Q y 4 para KV con dimension de cabeza 256 y RoPE de 64 dimensiones.
+El modelo base Qwen3.6-27B emplea una arquitectura hibrida con dimension oculta de 5120, embedding de 248.320 tokens (padded), 64 capas y FFN con dimension intermedia de 17408. El layout alterna capas Gated DeltaNet (atencion lineal con 48 cabezas para V y 16 para QK, dimension de cabeza 128) con capas Gated Attention clasica (24 cabezas Q, 4 KV, dimension 256, RoPE de 64). Incorpora una cabeza MTP entrenada con multi-step, aunque esta queda excluida en la cuantizacion de Xylolabs.
 
-El entrenamiento incluye preentrenamiento y postentrenamiento, con una cabeza MTP (multi-token prediction) entrenada con multiples pasos, lo que habilita decodificacion especulativa. La model card del modelo base no detalla el numero de tokens de entrenamiento ni la composicion del dataset, ni si se empleo RLHF o DPO. Esta version cuantizada omite el codificador de vision y la cabeza MTP; la cuantizacion se calibro con Full-Hessian Block-OBS, GPTQ intra-bloque y reconstruccion por bloques.
+El modelo base ha pasado por pre-entrenamiento y post-entrenamiento, con enfasis declarado en codigo agentico y razonamiento a nivel de repositorio. La cuantizacion de Xylolabs aplica OBS/GPTQ sobre los pesos del checkpoint `1cda14dd71a3` con group_size=64, midiendo la degradacion frente a la referencia BF16 con step=1024. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-turno.
-- Programacion agentica: razonamiento a nivel de repositorio y flujos de trabajo de frontend.
-- Preservacion del razonamiento: opcion de retener contexto de razonamiento de mensajes historicos para desarrollo iterativo.
-- Capacidades multilingues: no detalladas en la informacion disponible.
-- Vision: el modelo base incluye codificador de vision, pero esta version cuantizada lo omite; por tanto, no soporta imagenes.
-- Tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Modo thinking: el modelo base menciona preservacion de razonamiento; no se detalla el formato de etiquetas think en la informacion disponible.
-- Decodificacion especulativa via MTP: presente en el modelo base, omitida en esta cuantizacion.
+- Generacion de texto conversacional y de proposito general (pipeline text-generation).
+- Razonamiento y codigo agentico, con enfasis del modelo base en flujos frontend y razonamiento a nivel de repositorio.
+- Contexto muy largo: 262.144 tokens nativos, extensible a 1.010.000.
+- Thinking preservation: opcion del modelo base para retener contexto de razonamiento de mensajes historicos en desarrollo iterativo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision: no disponible en esta variante (el encoder de vision fue excluido de la cuantizacion).
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes multi-paso: no disponible de forma explicita, aunque el modelo base se presenta orientado a codigo agentico.
 
 ## Casos de uso
 
-- Asistencia de programacion en local: ejecutar el modelo en un Mac con memoria unificada para autocompletado, refactorizacion y explicacion de codigo, aprovechando su enfoque en razonamiento de repositorio y su contexto de 262.144 tokens.
-- Desarrollo agentico iterativo: usar la preservacion de razonamiento entre mensajes para mantener contexto de decisiones tecnicas a lo largo de sesiones largas de depuracion.
-- Procesamiento de documentos extensos: analizar contratos, informes o bases de codigo completas dentro de la ventana de contexto nativa sin truncamiento.
-- Generacion de codigo de frontend: crear y modificar componentes y flujos de interfaz, area en la que el modelo base declara mejoras de fluidez y precision.
-- Chatbot de atencion al cliente en local: desplegar conversaciones multi-turno con contexto largo en infraestructura Apple, sin depender de la nube.
-- Prototipado e investigacion: evaluar el comportamiento de un modelo de 27B en hardware de consumo antes de escalar a despliegues mayores.
-- Generacion de documentacion tecnica: redactar y mantener documentacion a partir de codigo y especificaciones dentro de un contexto amplio.
+- Desarrollo de codigo agentico en local sobre Apple Silicon: el modelo puede ejecutarse con mlx-lm en un Mac con memoria unificada suficiente y aprovechar el contexto de 262.144 tokens para razonar sobre repositorios completos sin fragmentar el prompt.
+- Asistente de programacion con contexto de repositorio: la ventana extensible hasta 1.010.000 tokens permite incluir arboles de ficheros, diffs y documentacion en una sola peticion para tareas de refactorizacion o revision.
+- Generacion de texto y chat general en local: el checkpoint de 21,856 GB cabe en equipos Apple con 32 GB o mas de memoria unificada, ofreciendo una alternativa sin dependencia de la nube.
+- Analisis de documentos largos: informes, libros tecnicos o expedientes de cientos de miles de tokens pueden procesarse en una unica pasada gracias al contexto nativo.
+- Prototipado de agentes conversacionales multi-turno: la opcion de thinking preservation del modelo base facilita mantener el hilo de razonamiento entre turnos en sesiones de desarrollo iterativo.
+- Evaluacion de cuantizaciones frente a BF16: el repo publica metricas KL y top-1 frente a la referencia, lo que permite usar este checkpoint como punto de comparacion en estudios de compresion de modelos.
+- Despliegue en entornos con restricciones de memoria: al reducir el checkpoint a 21,856 GB frente a los ~54 GB de BF16, viabiliza la inferencia en estaciones de trabajo Apple sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantizacion proporciona metricas de fidelidad frente al BF16 de referencia (step=1024):
+Metricas de fidelidad de la cuantizacion frente a la referencia Qwen/Qwen3.6-27B BF16 (step=1024), publicadas por el autor:
 
 | Cuantizacion | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 (%) | Chat KL | Chat top-1 (%) | Held-out KL | Held-out top-1 (%) | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -59,38 +57,38 @@ La model card de la cuantizacion proporciona metricas de fidelidad frente al BF1
 | Xylolabs MLX 4-bit | 15,495 | 0,028544 | 93,56 | no disponible | no disponible | 0,036375 | 94,11 | 7/7 |
 | Xylolabs MLX 3-bit | 13,401 | 0,081288 | 88,78 | 0,115968 | 88,80 | 0,114786 | 88,72 | 6/7 |
 
-No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) para esta cuantizacion. La model card del modelo base incluye una tabla comparativa con Qwen3.5-27B, Qwen3.5-397B-A17B, Gemma4-31B, Claude 4.5 Opus y Qwen3.6-35B-A3B, pero los valores numericos no aparecen en el extracto proporcionado.
+No se han publicado en la informacion disponible resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) para esta variante cuantizada. El modelo base remite a una figura de benchmarks en su blog, sin cifras textuales en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 21,856 GB de pesos en 6 bits; se recomienda al menos 24-32 GB de memoria unificada para margen de activaciones y cache KV.
-- Hardware objetivo: Apple Silicon con MLX (M1/M2/M3/M4 Pro, Max o Ultra). No esta pensado para GPU NVIDIA.
-- Cabe en consumer hardware Apple: si, en configuraciones con 32 GB o mas de memoria unificada; en 24 GB puede ser ajustado segun la longitud de contexto.
-- Despliegue: mlx-lm (comando `mlx_lm.generate`); no compatible directamente con vLLM, TGI, llama.cpp ni Ollama, que requieren otros formatos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada para inferencia: el checkpoint ocupa 21,856 GB en disco; en ejecucion hay que sumar el overhead de MLX y la cache KV, que crece con la longitud de contexto. Con 32 GB de memoria unificada es viable para contextos moderados; para contextos muy largos se recomienda 64 GB o mas.
+- GPU recomendadas: hardware Apple Silicon (series M con memoria unificada). El formato MLX no esta pensado para GPUs NVIDIA.
+- Cabe en consumer GPU: no aplica en el sentido habitual; en Apple Silicon cabe en equipos de 32 GB o superiores.
+- Opciones de despliegue: mlx-lm (libreria declarada en el repo); el modelo base es compatible con Hugging Face Transformers, vLLM, SGLang y KTransformers, pero esta variante cuantizada en MLX esta orientada a mlx-lm.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Qwen3.6-27B-MLX-6bit | ~27B (26,9B reales) | 262.144 nativos | MLX safetensors 6-bit | Apache 2.0 | Hugging Face |
-| Xylolabs Qwen3.6-27B-MLX-8bit | ~27B | 262.144 nativos | MLX safetensors 8-bit | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.6-27B (BF16) | ~27B | 262.144 nativos | safetensors BF16 | Apache 2.0 | Hugging Face |
-| Xylolabs Qwen3.6-27B-MLX-4bit | ~27B | 262.144 nativos | MLX safetensors 4-bit | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen3.6-27B-MLX-6bit | 27B | 262.144 (ext. 1.010.000) | MLX 6-bit, 21,856 GB | Apache 2.0 | Hugging Face (249 descargas) |
+| Xylolabs/Qwen3.6-27B-MLX-8-bit | 27B | 262.144 (ext. 1.010.000) | MLX 8-bit, 28,580 GB | Apache 2.0 | Mismo autor |
+| Xylolabs/Qwen3.6-27B-MLX-4-bit | 27B | 262.144 (ext. 1.010.000) | MLX 4-bit, 15,495 GB | Apache 2.0 | Mismo autor |
+| Qwen/Qwen3.6-27B (BF16) | 27B | 262.144 (ext. 1.010.000) | safetensors BF16 | Apache 2.0 | Hugging Face |
 
-Las variantes 4 y 8 bits del mismo autor ofrecen un compromiso entre tamano y fidelidad: la de 4 bits ocupa 15,495 GB con 93,56 % top-1 en WikiText-2, mientras que la de 8 bits ocupa 28,580 GB con 98,00 %. La de 6 bits se situa en un punto intermedio con 97,56 %. No se dispone de comparativas con cuantizaciones GGUF de otros autores en la informacion proporcionada.
+La comparativa con modelos de otros fabricantes (Gemma4-31B, Qwen3.5-27B, Claude 4.5 Opus) aparece en la figura de benchmarks del modelo base, pero sin cifras textuales en la informacion disponible; por tanto, no se incluyen valores numericos.
 
 ## Limitaciones y advertencias
 
-- Modelo solo texto: el codificador de vision del modelo base se ha eliminado, por lo que no procesa imagenes.
-- Sin cabeza MTP: no se puede usar decodificacion especulativa multi-token con esta cuantizacion.
-- Perdida de fidelidad respecto a BF16: 2,44 % de discrepancia top-1 en WikiText-2 y 1,75 % en chat; aceptable para la mayoria de usos, pero a considerar en tareas de alta precision.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad en la informacion disponible.
-- Sesgos: no documentados en la informacion proporcionada.
-- Idiomas: no se detalla la cobertura linguistica; verificar antes de desplegar en produccion multilingue.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base Qwen3.6-27B y las dependencias de MLX.
-- Compatibilidad limitada: solo MLX; no funciona con vLLM, TGI, llama.cpp ni Ollama sin conversion.
-- Contexto extensible: la extension hasta 1.010.000 tokens puede degradar la calidad y aumentar el consumo de memoria; no verificada en esta cuantizacion.
+- Esta variante excluye el encoder de vision y la cabeza MTP del modelo base: no soporta entrada de imagenes ni las ventajas de la cabeza MTP.
+- El formato MLX esta orientado a Apple Silicon; no es directamente desplegable en GPUs NVIDIA sin conversion.
+- La cuantizacion de 6 bits introduce una degradacion medible: KL de 0,005205 en WikiText-2 y top-1 del 97,56 % frente al BF16, aceptable pero no identica a la referencia.
+- Los idiomas soportados no estan declarados en la informacion disponible; no se puede asumir cobertura multilingue sin verificacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad para esta variante.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen3.6-27B y de la herramienta de cuantizacion empleada.
+- El recuento de parametros del repo no esta verificado; no deben inferirse tamanos de pesos o VRAM a partir de el.
+- No hay datos publicados de tool calling, function calling ni capacidades de agente para esta variante concreta.
+- El numero de descargas (249) y likes (0) indica una adopcion limitada; no hay evidencia comunitaria extensa de robustez en produccion.
 
 ## Enlaces
 
@@ -98,6 +96,5 @@ Las variantes 4 y 8 bits del mismo autor ofrecen un compromiso entre tamano y fi
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
 - Blog del modelo base: https://qwen.ai/blog?id=qwen3.6-27b
 - Qwen Chat: https://chat.qwen.ai
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-6bit/blob/main/BENCHMARKS.md
-- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-6bit/blob/main/BENCHMARKS.md

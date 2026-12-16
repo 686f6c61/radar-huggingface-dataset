@@ -2,76 +2,80 @@
 
 ## Resumen
 
-Hani-al/store-sales-ar-model es un repositorio de Hugging Face que, pese a su nombre y a la etiqueta de modelo, no contiene pesos de aprendizaje automatico entrenados. Segun la propia model card, se trata de un repositorio de documentacion y operacion asociado a una aplicacion interactiva de demostracion llamada "Store Sales AR" (ventas de tienda en arabe), publicada como Space en Hugging Face. El repositorio sirve como ficha de entrega del modelo vinculado a esa aplicacion, no como artefacto de inferencia.
+`Hani-al/store-sales-ar-model` es un repositorio de Hugging Face publicado por el usuario Hani-al que se presenta como una "tarjeta de ejecución y documentación" para un proyecto de análisis de ventas de tienda en árabe. Según la propia model card, el repositorio no contiene pesos de aprendizaje automático entrenados: su función es agrupar un cuaderno de Colab, enlaces a un Space de demostración y a un conjunto de datos CSV, y documentar el flujo de análisis de variables como cantidad, precio, descuento y ventas totales.
 
-La aplicacion descrita calcula ventas y descuentos con datos de caracter experimental y esta orientada a fines de prueba y educativos. La model card indica explicitamente que el repositorio no contiene pesos de machine learning entrenados, por lo que no es posible ejecutar inferencia a partir de el. El pipeline declarado es "other" y la libreria es "custom", lo que confirma que no se ajusta a los formatos estandar de transformers, diffusers ni similares.
+El repositorio está etiquetado con `pipeline_tag: other`, `library_name: custom` y el idioma `ar`, lo que indica que no es un modelo de lenguaje generativo al uso, sino un artefacto de aplicación orientado a un caso de uso concreto de análisis de datos en árabe. La model card advierte explícitamente de que los resultados son "sintéticos y educativos y no representan rendimiento de producción".
 
-Por tanto, esta ficha documenta un artefacto de tipo aplicacion/demostracion con etiquetado de modelo, no un modelo de lenguaje o vision propiamente dicho. Es relevante para desarrolladores que encuentren el repositorio y necesiten saber que no pueden descargarlo como modelo, y para quienes quieran evaluar la aplicacion de demostracion asociada.
+Su relevancia es limitada desde el punto de vista de evaluación de modelos: no hay arquitectura, parámetros, contexto ni benchmarks. Se incluye aquí como ficha descriptiva del artefacto tal y como está publicado, dejando constancia de que no es un modelo entrenado y de que cualquier uso en producción requeriría construir el componente de aprendizaje por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos de modelo) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de modelo entrenado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (ar) |
+| Idiomas soportados | arabe (`ar`) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de documentacion/operacion, sin pesos) |
+| Formato de pesos | no disponible (el repositorio contiene un cuaderno `.ipynb` y documentacion, no ficheros de pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura de red neuronal, datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion como RLHF o DPO. La model card declara de forma explicita que el repositorio es de tipo documental y operativo y que no contiene pesos de aprendizaje automatico entrenados. No hay, por tanto, innovaciones tecnicas que describir en el plano del modelado.
+No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO. La model card indica de forma explicita que el repositorio "no contiene pesos de aprendizaje automatico entrenados" y que actua como tarjeta de ejecucion y documentacion.
 
-La unica componente tecnica descrita es la aplicacion interactiva asociada (un Space de Hugging Face) con campos, botones, validacion de entradas, alertas y funciones de guardado o exportacion cuando estan disponibles. La model card menciona que se verificaron el enlace de la aplicacion, el estado HTTP, las entradas, los botones, la entrada valida, las alertas y el resultado, lo que sugiere un conjunto de pruebas manuales o de integracion sobre la interfaz, no sobre un modelo.
+El contenido tecnico documentado se limita a un cuaderno de Colab que lee un CSV real publicado en el proyecto, muestra una muestra de los datos, inspecciona tipos, valores nulos y duplicados, y genera estadisticas descriptivas. No se describe ningun proceso de entrenamiento ni innovacion tecnica asociada.
 
 ## Capacidades
 
-- Aplicacion interactiva de calculo de ventas y descuentos con datos de caracter experimental, segun la descripcion de la model card.
-- Interfaz con campos de entrada, botones de accion, validacion de entradas y mensajes de alerta.
-- Funcionalidad de guardado o exportacion de resultados cuando esta disponible en el Space.
-- Idioma de la interfaz y de la documentacion: arabe.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling ni razonamiento multi-paso.
+- Analisis descriptivo de datos de ventas: cantidad, precio, descuento e importe total de ventas, segun la descripcion del proyecto en arabe.
+- Inspeccion de calidad de datos: tipos de columna, valores nulos y duplicados mediante el cuaderno de Colab incluido.
+- Generacion de estadisticas descriptivas sobre el CSV del proyecto.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision, al no tratarse de un modelo entrenado.
+- No hay soporte documentado de tool calling, function calling ni agentes.
+- Capacidades multilingues: solo arabe (`ar`) segun las etiquetas del repositorio.
+- No se documentan capacidades especiales como modo de razonamiento, audio o vision.
 
 ## Casos de uso
 
-- Evaluacion de la demostracion interactiva: abrir el Space asociado y probar el flujo de calculo de ventas y descuentos para entender que hace la aplicacion antes de decidir si se reutiliza su logica.
-- Referencia para prototipos de calculadoras comerciales: la estructura de campos, validacion y exportacion descrita puede servir como plantilla conceptual para construir una herramienta similar en arabe.
-- Material docente: usar la aplicacion como ejemplo de entrega de una demo con documentacion de limites de uso y advertencias sobre datos experimentales.
-- Auditoria de etiquetado en Hugging Face: el repositorio sirve como caso de estudio de un artefacto etiquetado como modelo que en realidad es una aplicacion, util para disenar criterios de catalogacion.
-- Base para una futura implementacion en produccion: la model card senala que para produccion se requieren autenticacion, base de datos, pruebas automatizadas y monitorizacion de errores, lo que puede tomarse como lista de requisitos previos.
-- Verificacion de integracion con Spaces: comprobar el estado HTTP y el funcionamiento de los controles de la interfaz como parte de una rutina de control de calidad de demos publicadas.
+- Analisis exploratorio de ventas minoristas en arabe: el cuaderno de Colab permite cargar el CSV del proyecto y obtener estadisticas descriptivas de cantidad, precio, descuento y ventas totales, util como plantilla para equipos que trabajen con datos de comercio en arabe.
+- Auditoria de calidad de datos: la inspeccion de tipos, valores nulos y duplicados sirve como paso previo a cualquier pipeline de analitica o de entrenamiento posterior sobre datos de ventas.
+- Material docente y de demostracion: el repositorio enlaza un Space interactivo y un cuaderno ejecutable, por lo que puede usarse en talleres o tutoriales para mostrar un flujo completo de analisis de datos en arabe.
+- Punto de partida para un proyecto propio: al documentar el dataset y la estructura del analisis, sirve como referencia para construir un modelo predictivo de ventas que si incluya pesos entrenados.
+- Reproducibilidad de resultados: los enlaces al dataset y a los datos crudos permiten reproducir el analisis del cuaderno en un entorno Colab.
+- Integracion en un Space de demostracion: el Space asociado puede servir como interfaz publica para mostrar el analisis a usuarios no tecnicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, latencia ni throughput, y advierte que los datos experimentales no demuestran exactitud en condiciones reales.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que los resultados son sinteticos y educativos, y no rendimiento de produccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica, el repositorio no contiene pesos de modelo.
-- GPU recomendadas: no aplica para el repositorio; la aplicacion se ejecuta como Space alojado en Hugging Face.
-- Ejecucion en GPU de consumo: no aplica.
-- Opciones de despliegue: el repositorio no es desplegable como modelo en vLLM, llama.cpp, Ollama ni TGI. La aplicacion asociada se ejecuta como Space de Hugging Face.
+- VRAM estimada para inferencia: no aplica, el repositorio no contiene pesos de modelo entrenado.
+- GPU recomendadas: no disponible; el cuaderno de Colab puede ejecutarse en CPU o en el entorno gratuito de Colab.
+- Ejecucion en GPU de consumo: no aplica al no existir inferencia de un modelo.
+- Opciones de despliegue: cuaderno de Colab y Space de Hugging Face; no se documentan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, dado que el artefacto no es un modelo con pesos y su naturaleza es la de una aplicacion de demostracion documentada.
+No disponible: no se han identificado modelos comparables en la informacion proporcionada, ya que el repositorio no contiene un modelo entrenado sino un artefacto de aplicacion y documentacion.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de aprendizaje automatico entrenados; no puede usarse para inferencia.
-- La model card advierte que las salidas medicas, inmobiliarias y deportivas no constituyen decision profesional.
-- Los datos son experimentales y no demuestran exactitud en condiciones reales.
-- Para uso en produccion se requieren autenticacion, base de datos, pruebas automatizadas y monitorizacion de errores, segun el propio autor.
-- La licencia no esta disponible, por lo que no puede confirmarse el permiso para uso comercial.
-- El alcance linguistico documentado se limita al arabe.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto, al no existir un modelo subyacente descrito.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- El repositorio no contiene pesos de aprendizaje automatico entrenados; no puede usarse para inferencia de un modelo.
+- Los resultados descritos son sinteticos y educativos, no representan rendimiento de produccion, segun la propia model card.
+- La licencia no esta disponible, por lo que no puede confirmarse si se permite el uso comercial.
+- Solo se declara soporte de arabe (`ar`); no hay informacion sobre otros idiomas.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto, al no existir un modelo de lenguaje subyacente.
+- Las etiquetas incluyen `tested` y `colab`, pero no se aporta evidencia de pruebas mas alla de la ejecucion del cuaderno.
+- Antes de cualquier uso en produccion seria necesario construir y evaluar un componente de aprendizaje por separado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Hani-al/store-sales-ar-model
-- Aplicacion interactiva (Space): https://huggingface.co/spaces/Hani-al/store-sales-ar
+- Cuaderno de Colab: https://huggingface.co/Hani-al/store-sales-ar-model/blob/main/colab_store-sales-ar.ipynb
+- Space de demostracion: https://huggingface.co/spaces/Hani-al/store-sales-ar
+- Dataset: https://huggingface.co/datasets/Hani-al/store-sales-ar-dataset
+- Datos crudos: https://huggingface.co/datasets/Hani-al/store-sales-ar-dataset/tree/main/data

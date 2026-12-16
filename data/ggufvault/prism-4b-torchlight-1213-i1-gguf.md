@@ -2,86 +2,90 @@
 
 ## Resumen
 
-Prism-4B-Torchlight-1213-i1-GGUF es la version cuantizada en formato GGUF del modelo base saurabh4269/Prism-4B-Torchlight-1213, publicada por el usuario ggufvault. Se trata de una conversion orientada a inferencia local con llama.cpp, calibrada mediante importance matrix (imatrix) para reducir la perdida de calidad en las proyecciones lineales clave durante el proceso de cuantizacion. El modelo base cuenta con 4.022.468.096 parametros (aproximadamente 4.000 millones), lo que lo situa en la gama de modelos compactos aptos para hardware de consumo.
+Prism-4B-Torchlight-1213-i1-GGUF es un repositorio de pesos cuantizados en formato GGUF del modelo Prism-4B-Torchlight-1213, publicado por el usuario ggufvault. El modelo base fue desarrollado por saurabh4269 y deriva, segun la model card, de Qwen/Qwen3-4B-Instruct-2507, por lo que hereda la arquitectura Qwen3ForCausalLM con 4.022.468.096 parametros (aproximadamente 4,02 mil millones). Esta pensado para inferencia local en entornos con recursos limitados mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de 4B parametros en equipos con recursos limitados mediante cuantizaciones de 2 a 4 bits (IQ2_M, IQ3_M, IQ4_XS, IQ4_NL). El repositorio ocupa 6,9 GB e incluye la infraestructura tipica del ecosistema llama.cpp: compatibilidad con Ollama, llama-cli y endpoints compatibles.
+La relevancia de esta publicacion radica en que ofrece cuantizaciones no lineales del tipo IQ (IQ4_NL, IQ4_XS e IQ3_M) generadas con iMatrix y una proteccion especial de los tensores de salida y embeddings en Q8_0. Esto permite reducir el peso en disco y la memoria necesaria manteniendo una calidad razonable para un modelo de 4B, algo especialmente util en GPUs de consumo. El contexto maximo declarado es de 262.144 tokens (256K), lo que habilita casos de uso con ventanas muy largas en un modelo de este tamano.
 
-La informacion disponible sobre el modelo base es muy limitada: no se especifican la arquitectura interna, los datos de entrenamiento, los idiomas soportados ni los resultados de benchmarks. La model card del repositorio cuantizado deja varios campos como "TBD" (tamano por archivo, bits por peso, perplejidad en WikiText-2 y VRAM minima), por lo que muchos datos tecnicos deben considerarse no disponibles.
+El modelo base esta orientado a generacion de texto conversacional, extraccion de informacion en JSON y llamadas a herramientas, con plantilla de chat ChatML y soporte de tool calling. La licencia es Apache 2.0, lo que facilita su uso comercial y su redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado en la informacion) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M, IQ2_M (calibradas con imatrix) |
-| Idiomas soportados | no disponible |
-| Licencia | other (hereda la licencia del modelo base) |
-| Formato de pesos | GGUF (repo original en transformers/safetensors) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal, familia Qwen3) |
+| Parametros totales | 4.022.468.096 (~4,02B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix / i1-GGUF); Q8_0 en tensores de salida y embeddings |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); repo de 6,9 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base saurabh4269/Prism-4B-Torchlight-1213 en la documentacion proporcionada. El nombre y el pipeline (text-generation) sugieren un modelo de lenguaje autoregresivo, pero no se confirma si emplea attention estandar, atencion lineal, arquitectura hibrida o mecanismos MoE. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+El modelo sigue la arquitectura Qwen3ForCausalLM, un transformer causal decoder-only de la familia Qwen3. La model card indica que el modelo base es saurabh4269/Prism-4B-Torchlight-1213, cuya linea ascendente es Qwen/Qwen3-4B-Instruct-2507. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset del modelo base ni si se aplicaron tecnicas de RLHF, DPO o similares; esos datos no estan disponibles en la informacion proporcionada.
 
-La innovacion tecnica documentada en este repositorio es el proceso de cuantizacion: todos los archivos GGUF se generan con llama.cpp usando calibracion imatrix, que ajusta los pesos cuantizados segun la importancia estadistica de cada capa para minimizar la degradacion. El autor no publica los valores de perplejidad resultantes ni el tamano exacto de cada archivo, lo que impide evaluar cuantitativamente la perdida de calidad respecto al modelo original.
+Lo que si se documenta es el proceso de cuantizacion: se emplea el metodo iMatrix (i1-GGUF) con cuantizaciones no lineales IQ, proteccion de tensores de salida y embeddings en Q8_0 (perfil `sota_protect`), y un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid, con mezcla de chat, tool calling, codigo y chain-of-thought). La composicion del dataset de calibracion incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con parametros de calibracion `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). La plantilla de chat es ChatML, copiada del modelo base, con 33.920 caracteres y compatible con `--jinja`. Los tokens de parada/EOS son `<|im_end|>` y `<|im_start|>`. Los valores por defecto de muestreo en `generation_config.json` son `temperature=0.0`, `top_p=1.0` y `top_k=-1`.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag "conversational").
-- Inferencia local en formato GGUF mediante llama.cpp, Ollama y herramientas compatibles.
-- Cuantizacion en cuatro niveles (IQ2_M a IQ4_NL) para adaptarse a distintos presupuestos de memoria.
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- El soporte multilingue no esta confirmado en la informacion disponible.
+- Generacion de texto conversacional en formato ChatML, con soporte de system prompt, turnos de usuario y respuestas de asistente.
+- Extraccion de informacion estructurada: la plantilla incluye instrucciones para devolver un unico valor JSON compacto con un esquema exacto, normalizacion de fechas a YYYY-MM-DD, IDs como cadenas y `null` para valores ausentes.
+- Soporte de tool calling / function calling mediante bloques `<tool_call>` con JSON de nombre y argumentos, segun la plantilla documentada.
+- Razonamiento de tipo chain-of-thought, presente en el corpus de calibracion (mezcla de CoT y matematicas).
+- Generacion de codigo, ya que el corpus de calibracion incluye instrucciones de codigo Python.
+- Capacidades matematicas basicas, con `openai/gsm8k` como parte del corpus de calibracion.
+- Ventana de contexto muy amplia (256K tokens), adecuada para documentos largos.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con 4B parametros y cuantizacion IQ4, el modelo cabe en GPUs de consumo y permite iterar rapidamente en el desarrollo de chatbots sin depender de APIs externas.
-- Despliegue en entornos con recursos limitados: las variantes IQ2_M e IQ3_M reducen el requisito de VRAM, lo que facilita ejecutar el modelo en portatiles o mini-PCs con GPU integrada o modesta.
-- Experimentacion educativa: util para estudiar el efecto de la cuantizacion imatrix comparando la salida entre IQ2_M, IQ3_M, IQ4_XS e IQ4_NL sobre las mismas prompts.
-- Generacion de texto offline: al ejecutarse con llama.cpp, puede integrarse en aplicaciones de escritorio o moviles que requieran procesamiento de lenguaje sin conexion.
-- Evaluacion de pipelines de cuantizacion: sirve como caso de estudio para desarrolladores que quieran replicar el flujo de cuantizacion con imatrix sobre sus propios modelos.
-- Base para fine-tuning ligero: el modelo original en safetensors (4B parametros) puede ajustarse y posteriormente cuantizarse de nuevo a GGUF para despliegue.
+- Extraccion de datos estructurados de documentos: el modelo puede recibir texto de facturas, contratos o formularios y devolver un JSON compacto con el esquema solicitado, gracias a las instrucciones de extraccion incluidas en la plantilla y a la ventana de 256K tokens para documentos extensos.
+- Atencion al cliente automatizada: gestion de conversaciones multi-turno con contexto largo, usando ChatML y el system prompt para definir el rol y las reglas de negocio.
+- Agentes con tool calling: integracion en flujos donde el modelo debe invocar funciones externas (APIs, consultas a bases de datos) mediante bloques `<tool_call>` con argumentos JSON.
+- Generacion de codigo asistida en local: al estar calibrado con instrucciones de codigo Python y soportar tool calling, puede usarse en asistentes de programacion desplegados con Ollama o llama.cpp en estaciones de trabajo.
+- Resolucion de problemas matematicos paso a paso: el modelo base y el corpus de calibracion incluyen GSM8K, por lo que es adecuado para tareas de razonamiento aritmetico con explicacion intermedia.
+- Procesamiento de documentos largos en local: con 256K tokens de contexto, permite resumir, extraer o consultar contratos, informes o expedientes sin dividir el texto en fragmentos, en entornos con GPU de consumo.
+- Pipelines de CI/CD para validacion de salidas JSON: al estar orientado a devolver JSON estricto, puede integrarse en automatizaciones que requieran respuestas parseables y verificables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye referencias a graficos de "Pareto Efficiency" y "VRAM Requirements", pero los valores numericos de perplejidad (WikiText-2), tamano por archivo y bits por peso aparecen como "TBD" en la tabla de cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas para esta cuantizacion concreta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo de 4B parametros, una cuantizacion de 4 bits suele requerir aproximadamente 2,5 a 3,5 GB de VRAM, una de 3 bits en torno a 2 a 2,5 GB y una de 2 bits alrededor de 1,5 a 2 GB, aunque el autor no confirma estos valores.
-- GPU recomendadas: no especificadas. Por tamano, el modelo es apto para GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien puede ejecutarse en CPU con llama.cpp.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPUs con 6 GB o mas de VRAM en cuantizaciones de 4 bits.
-- Opciones de despliegue: llama.cpp (llama-cli), Ollama (comando documentado), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende de la cuantizacion. Con IQ4_NL o IQ4_XS (aproximadamente 4 bits por peso) se estiman en torno a 2,5-3 GB para los pesos, mas overhead de contexto KV; con IQ3_M (aproximadamente 3 bits) se reduce a unos 2-2,5 GB. Estas cifras son estimaciones basadas en el tamano de 4,02B parametros y no estan confirmadas en la informacion proporcionada.
+- GPU recomendadas: no disponibles de forma explicita en la model card. Por tamano, el modelo cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, y tambien en A100/H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 6-8 GB o mas de VRAM para cuantizaciones IQ4/IQ3, aunque el contexto de 256K incrementa mucho el uso de memoria KV.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (segun los tags del repositorio). El repositorio hermano ggufvault/Prism-4B-Torchlight-1213-GGUF ofrece cuantizaciones K-quant estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoria. A continuacion se indica la comparacion a nivel de especificaciones conocidas frente a modelos compactos habituales, marcando los datos no disponibles.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Prism-4B-Torchlight-1213-i1-GGUF (este) | 4,02B | 256K | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Cuantizacion iMatrix con proteccion Q8_0 en salida/embeddings |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B (no confirmado en detalle) | no disponible | no disponible en la informacion | safetensors (previsible) | Modelo upstream de la linea Qwen3 |
+| saurabh4269/Prism-4B-Torchlight-1213 | 4,02B | 256K (heredado) | Apache 2.0 (segun este repo) | no disponible | Modelo base sin cuantizar |
+| ggufvault/Prism-4B-Torchlight-1213-GGUF | 4,02B | 256K | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Variante con K-quants estandar |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Prism-4B-Torchlight-1213 (este) | 4,02B | no disponible | other | GGUF, safetensors |
-| Alternativa 4B tipica (p. ej. familia Llama 3.2 3B / Qwen2.5 3B) | ~3-4B | 8K-128K segun modelo | variable | GGUF, safetensors |
-| Alternativa 7B tipica (p. ej. Mistral 7B) | ~7B | 8K-32K | Apache 2.0 | GGUF, safetensors |
-
-Los datos de rendimiento, contexto y licencia de las alternativas deben consultarse en sus respectivas fichas; no se incluyen aqui cifras concretas por no estar en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y hereda las restricciones del modelo base; es imprescindible consultar el repositorio original saurabh4269/Prism-4B-Torchlight-1213 antes de cualquier uso comercial.
-- No hay informacion sobre sesgos, alucinacion ni calidad multilingue del modelo base.
-- Las cuantizaciones de 2 y 3 bits (IQ2_M, IQ3_M) pueden degradar notablemente la coherencia y el razonamiento; el autor no publica perplejidad para cuantificar esa perdida.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validacion comunitaria del proceso de cuantizacion.
-- Varios campos de la model card estan sin completar (tamano de archivo, bits por peso, VRAM minima), lo que dificulta planificar el despliegue.
-- No se confirma el soporte de tool calling ni de agentes; no debe asumirse para produccion.
-- Al ser una cuantizacion de terceros, no hay garantia de que el proceso imatrix se haya validado contra el modelo original.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen3, hereda los sesgos del modelo base, que no se documentan aqui.
+- Riesgo de alucinacion: presente como en cualquier modelo de 4B; la plantilla de extraccion JSON reduce el riesgo en tareas estructuradas, pero no lo elimina.
+- Limitaciones de contexto o idioma: el contexto maximo es de 256K tokens, pero el uso de ventanas muy largas incrementa el consumo de memoria KV y puede degradar la calidad; los idiomas soportados no estan documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y redistribucion con atribucion; deben respetarse las condiciones de la licencia del modelo base y de Qwen3.
+- Caveat para produccion: las cuantizaciones IQ3_M e IQ4 introducen perdida de precision frente al modelo original; para tareas sensibles conviene validar con Q4_K_M o superiores. La plantilla de chat incluye logica Jinja compleja (macros de extraccion de facturas) que puede comportarse de forma inesperada con entradas fuera de dominio.
+- La model card no documenta el proceso de entrenamiento del modelo base ni sus datos, por lo que no se puede evaluar su procedencia con el detalle habitual.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-i1-GGUF
 - Modelo base: https://huggingface.co/saurabh4269/Prism-4B-Torchlight-1213
-- llama.cpp (runtime recomendado): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Variante con K-quants estandar: https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-GGUF
+- Linea ascendente Qwen3: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

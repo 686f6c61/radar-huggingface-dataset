@@ -2,103 +2,101 @@
 
 ## Resumen
 
-LatentMux Descript Audio Codec ONNX es un paquete de exportaciones ONNX estandarizadas del codec neuronal de audio DAC (Descript Audio Codec), empaquetado por ai-inspire dentro de su coleccion LatentMux Neural Codec ONNX. El modelo original fue desarrollado por Descript y adaptado a ONNX por la comunidad onnx-community. Resuelve el problema de comprimir y reconstruir audio de alta fidelidad en un espacio latente discreto, lo que permite almacenamiento eficiente, transmision a bajo bitrate y su uso como representacion intermedia en pipelines de generacion o procesamiento de audio.
+LatentMux DAC ONNX es un paquete de exportaciones ONNX del códec de audio neuronal Descript Audio Codec (DAC), preparado por ai-inspire dentro de su colección LatentMux Neural Codec ONNX Collection. El repositorio agrupa los grafos oficiales de onnx-community para tres frecuencias de muestreo (44,1 kHz, 24 kHz y 16 kHz) en dos precisiones (FP32 e INT8), con checksums SHA-256 verificados y un manifiesto legible por máquina. El objetivo es ofrecer una vía estandarizada y lista para streaming de comprimir y reconstruir audio mediante ONNX Runtime desde Rust, C++ o Python.
 
-El bundle incluye tres variantes muestreadas a 44,1 kHz, 24 kHz y 16 kHz en mono, con grafo de codificador y decodificador separados. La variante de 44,1 kHz es la mas completa: incluye precisiones FP32 e INT8, alcanza un bitrate de aproximadamente 7,75 kbps y es la unica recomendada por el autor para produccion, ya que las variantes de 24 kHz y 16 kHz presentan un defecto conocido en el decodificador upstream que devuelve menos muestras de las esperadas en bloques multiframe.
+El códec subyacente es un autoencoder con cuantización vectorial residual (RVQ) de 10 bits y un hop de 512 muestras. Según las mediciones del propio autor con `latentmux bench` sobre CPU de ONNX Runtime con 2 hilos, la variante de 44,1 kHz en FP32 alcanza un SNR de 15,23 dB, un SegSNR de 17,06 dB y una correlación de Pearson de 0,9850, con un bitrate efectivo de 8,408 kbps y un tamaño de bitstream de 2.111 bytes para 2 segundos de audio. La variante INT8 mejora ligeramente la fidelidad medida (SNR 15,77 dB, Pearson 0,9868) pero es aproximadamente 3,3 veces más lenta en CPU sin VNNI.
 
-La relevancia actual del paquete radica en su orientacion a inferencia nativa en Rust, C++ y Python mediante ONNX Runtime, con checksums SHA-256 verificados y un contrato de tensores documentado. Esto lo hace adecuado para integrarse en aplicaciones de escritorio, servidores y entornos embebidos sin depender de PyTorch, aunque el rendimiento medido en CPU es modesto y el modelo no incorpora capacidades generativas.
+Su relevancia práctica radica en que permite integrar un códec de audio de alta fidelidad en aplicaciones nativas multiplataforma sin depender de PyTorch, usando los execution providers de ONNX Runtime (CPU, CUDA, TensorRT, DirectML, CoreML, ROCm, OpenVINO, WebGPU). El repositorio ocupa 1,3 GB en total, repartidos en 12 ficheros binarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codec neuronal de audio DAC con Residual Vector Quantization (RVQ), codificador y decodificador convolucionales exportados a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio); hop = 512 muestras por frame |
-| Tipos de cuantizacion | FP32 (44k, 24k, 16k) e INT8 (solo 44k) |
-| Idiomas soportados | no disponible (procesa audio, no texto; sin restriccion idiomatica declarada) |
+| Arquitectura | Autoencoder neuronal con cuantizacion vectorial residual (RVQ) de 10 bits; exportado a grafos ONNX (encoder y decoder separados) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; hop de 512 muestras y ventana de audio arbitraria por frames |
+| Tipos de cuantizacion | FP32 e INT8 (QDQ) para las tres frecuencias de muestreo |
+| Idiomas soportados | No disponible (el modelo opera sobre senal de audio, no sobre texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (encoder y decoder separados por tasa de muestreo) |
+| Formato de pesos | ONNX (encoder y decoder por separado, en FP32 e INT8) |
+| Frecuencias de muestreo | 44,1 kHz, 24 kHz y 16 kHz, mono |
+| Bitrates | ~7,75 kbps (44k), ~15,0 kbps (24k), ~3,75 kbps (16k) |
+| Tamano del repositorio | 1,3 GB (12 ficheros binarios, 1.348.173.030 bytes) |
+| Pipeline | audio-to-audio |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codec neuronal de audio basado en cuantizacion vectorial residual (RVQ) de 10 bits por frame, con un hop de 512 muestras. El codificador transforma la forma de onda PCM de entrada en indices de codebook (`int64`) y el decodificador reconstruye la senal a partir de esos indices. Los grafos ONNX incluidos provienen de los repositorios oficiales de onnx-community para las tasas de 44,1, 24 y 16 kHz, y el modelo base original es `descript/dac_44khz`.
+El modelo base es el Descript Audio Codec (DAC) de descriptinc, un códec neuronal de audio que combina un encoder convolucional, una cuantización vectorial residual de 10 bits con un hop de 512 muestras y un decoder convolucional que reconstruye la señal PCM. El repositorio no entrena ningún modelo nuevo: redistribuye los grafos ONNX oficiales de `onnx-community/dac_44khz-ONNX`, `onnx-community/dac_24khz-ONNX` y `onnx-community/dac_16khz-ONNX`, derivados a su vez de `descript/dac_44khz`, y añade cuantización INT8, verificación de integridad y una capa de estandarización para su uso desde el CLI de LatentMux.
 
-No se dispone de informacion sobre el numero de parametros, el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card se centra en el empaquetado ONNX y no en el proceso de entrenamiento original. La innovacion destacable del paquete es la estandarizacion de I/O con contrato de tensores documentado, checksums SHA-256 por artefacto y soporte de multiples execution providers de ONNX Runtime (CPU, DirectML, CUDA, TensorRT, CoreML, ROCm, OpenVINO, WebGPU).
+El contrato de tensores es explícito. El encoder de cada variante recibe `input_values [1, 1, N_samples]` en `float32` y devuelve índices de libro de códigos `int64`; el decoder recibe `audio_codes [1, n_q, T_frames]` en `int64` y devuelve audio PCM reconstruido. Esta separación encoder/decoder permite flujos de streaming (codificar y decodificar por tramos) y el uso del códec como representación latente discreta para modelos generativos o de compresión. No se documentan en la información disponible detalles sobre el dataset de entrenamiento original de DAC, el número de tokens de audio ni si hubo etapas de ajuste fino con pérdidas perceptuales adicionales.
 
 ## Capacidades
 
-- Compresion de audio a un espacio latente discreto con RVQ de 10 bits.
-- Reconstruccion de audio PCM a partir de indices de codebook.
-- Soporte de tres tasas de muestreo: 44,1 kHz, 24 kHz y 16 kHz en mono.
-- Bitrates aproximados de 7,75 kbps (44k), 15,0 kbps (24k) y 3,75 kbps (16k).
-- Ejecucion via ONNX Runtime en CPU, DirectML, CUDA, TensorRT, CoreML, ROCm, OpenVINO y WebGPU.
-- Uso desde Rust, C++ y Python mediante ONNX Runtime.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No dispone de capacidades multilingues, vision ni audio generativo.
+- Compresión y descompresión de audio mono a 44,1 kHz, 24 kHz y 16 kHz con bitrates de ~7,75, ~15,0 y ~3,75 kbps respectivamente.
+- Codificación a representación latente discreta mediante RVQ de 10 bits, apta como entrada para modelos generativos de audio.
+- Reconstrucción de audio PCM a partir de índices de libro de códigos, con fidelidad medida de SNR 15,23–15,77 dB y Pearson 0,985–0,987 en la variante de 44,1 kHz.
+- Ejecución multiplataforma vía ONNX Runtime con soporte de CPU, CUDA, TensorRT, DirectML, CoreML, ROCm, OpenVINO y WebGPU.
+- Ejecución en streaming: el contrato de tensores por frames permite procesar audio por tramos sin cargar la señal completa.
+- Verificación de integridad mediante SHA-256 por fichero y manifiesto `manifest.json` legible por máquina.
+- No dispone de capacidades de texto, visión, tool calling ni razonamiento; es exclusivamente un códec de audio.
 
 ## Casos de uso
 
-- Almacenamiento eficiente de audio: el codec de 44,1 kHz reduce senal mono a unos 8,4 kbps efectivos, lo que permite archivar horas de audio en un espacio muy reducido manteniendo un SNR medido de 15,23 a 15,77 dB.
-- Transmision de audio a bajo ancho de banda: la variante de 16 kHz a 3,75 kbps es adecuada para voz en redes restringidas, aunque su decodificador presenta el defecto upstream de longitud de salida y requiere validacion previa.
-- Preprocesamiento para pipelines de generacion de audio: los indices de codebook sirven como representacion intermedia discreta para modelos que operan sobre tokens de audio.
-- Integracion en aplicaciones de escritorio nativas: los grafos ONNX se ejecutan desde Rust o C++ con ONNX Runtime, sin dependencia de PyTorch ni de Python en produccion.
-- Procesamiento en servidor con aceleracion: el soporte de CUDA, TensorRT, ROCm y OpenVINO permite desplegar el codificador y el decodificador en infraestructura GPU para lotes de audio.
-- Verificacion de integridad en despliegues: los checksums SHA-256 por artefacto y el `manifest.json` facilitan la validacion de binarios en pipelines de CI/CD y en distribuciones empaquetadas.
-- Prototipado rapido en Python: el ejemplo de la model card con `hf_hub_download` y `onnxruntime.InferenceSession` permite inspeccionar el contrato de tensores y validar el flujo encoder-decoder en pocas lineas.
+- Compresión de audio en aplicaciones nativas de escritorio o móvil: el paquete ofrece grafos ONNX autónomos que se pueden cargar desde Rust, C++ o Python sin dependencia de PyTorch, con bitrates de 3,75 a 15 kbps adecuados para almacenamiento local o transmisión con ancho de banda limitado.
+- Transmisión de voz en tiempo real: la variante de 16 kHz a ~3,75 kbps y el contrato de tensores por frames permiten codificar y decodificar tramos consecutivos en un pipeline de streaming, con la salvedad de que en CPU sin VNNI conviene usar FP32 por rendimiento.
+- Preprocesado para modelos generativos de audio: la salida de índices RVQ del encoder sirve como representación discreta de entrada para modelos de síntesis, conversión de voz o generación musical que operen sobre tokens de códec.
+- Archivado de grabaciones con control de tamaño: la variante de 44,1 kHz a ~7,75 kbps reduce el tamaño de un WAV de 44,1 kHz/16 bits en más de un orden de magnitud manteniendo un SNR medido de 15,23 dB y Pearson 0,9850.
+- Integración en pipelines de servidor con aceleración GPU: los grafos ONNX se pueden desplegar sobre CUDA, TensorRT, ROCm u OpenVINO según el hardware disponible, lo que permite reutilizar el mismo artefacto en entornos heterogéneos.
+- Verificación de integridad en cadena de suministro de modelos: el manifiesto `manifest.json` con SHA-256 por fichero facilita auditar los artefactos descargados antes de cargarlos en producción.
+- Telefonía y voz sobre IP con ancho de banda restringido: la variante de 16 kHz a ~3,75 kbps es adecuada para canales de voz de banda estrecha donde el coste por minuto de transmisión es crítico.
 
 ## Benchmarks y rendimiento
 
-Datos medidos con `latentmux bench` sobre ONNX Runtime en CPU con 2 hilos, para la variante de 44,1 kHz:
+Mediciones publicadas por el autor con `latentmux bench` sobre ONNX Runtime CPU con 2 hilos, para la variante de 44,1 kHz:
 
-| Variante | Precision | Tamano `.nmc` (2,0 s) | kbps efectivos | Encode (ms) | Decode (ms) | SNR (dB) | SegSNR (dB) | Pearson | warm_rtf | RAM pico |
+| Variante | Precision | `.nmc` (2,0 s) | kbps efectivos | Encode (ms) | Decode (ms) | SNR (dB) | SegSNR (dB) | Pearson | `warm_rtf` sintesis | RAM pico |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| dac 44,1k | FP32 | 2.111 B | 8,408 | 19.358,2 | 33.561,6 | 15,23 | 17,06 | 0,9850 | 11,926 | 347,76 MB |
-| dac 44,1k | INT8 | 2.111 B | 8,408 | 43.958,6 | 86.414,3 | 15,77 | 17,76 | 0,9868 | 39,486 | 306,75 MB |
+| `dac` (44,1k) | FP32 | 2.111 B | 8,408 | 19.358,2 | 33.561,6 | 15,23 | 17,06 | 0,9850 | 11,926 | 347,76 MB |
+| `dac` (44,1k) | INT8 | 2.111 B | 8,408 | 43.958,6 | 86.414,3 | 15,77 | 17,76 | 0,9868 | 39,486 | 306,75 MB |
 
-El autor indica que, en CPUs x86_64 sin VNNI, la emulacion QDQ de ONNX Runtime hace que INT8 sea aproximadamente 3,3 veces mas lento que FP32, por lo que recomienda FP32 para uso en CPU. No se han publicado resultados de benchmarks comparativos con otros codecs en la informacion disponible.
+No se han publicado en la información disponible resultados de benchmarks para las variantes de 24 kHz y 16 kHz, ni comparaciones con otros códecs en el mismo formato de tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo esta disenado principalmente para inferencia en CPU y los tamanos de artefacto oscilan entre 22,33 MiB (encoder INT8 44k) y 207,06 MiB (decoder FP32 44k).
-- RAM pico medida en CPU: 347,76 MB con FP32 y 306,75 MB con INT8 para la variante de 44,1 kHz.
-- GPU recomendadas: no especificadas por el autor; el soporte declarado incluye CUDA, TensorRT, ROCm, DirectML, CoreML y WebGPU via ONNX Runtime.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los grafos (inferior a 210 MiB por artefacto), aunque no se aportan mediciones en GPU.
-- Opciones de despliegue: ONNX Runtime (CPU, DirectML, CUDA, TensorRT, CoreML, ROCm, OpenVINO, WebGPU) y la CLI LatentMux (`latentmux -i audio.wav -c:a dac --precision fp32 audio_dac.nmc`).
-- Latencia y throughput: en CPU de 2 hilos, encode de 19,4 s y decode de 33,6 s para 2,0 s de audio en FP32 (warm_rtf 11,926); en INT8, 44,0 s y 86,4 s respectivamente (warm_rtf 39,486). No se aportan datos de latencia en GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita; los grafos FP32 del decoder rondan los 200–207 MiB y los del encoder los 84–87 MiB, por lo que el pico de memoria en CPU medido es de 347,76 MB (FP32) y 306,75 MB (INT8) para la variante de 44,1 kHz.
+- GPU recomendadas: no se especifican modelos concretos; el paquete declara compatibilidad con los execution providers CUDA, TensorRT, DirectML, CoreML, ROCm, OpenVINO y WebGPU de ONNX Runtime, lo que cubre GPU NVIDIA, AMD, Apple Silicon e Intel.
+- Cabe en GPU de consumo: sí, los grafos individuales (encoder o decoder) ocupan menos de 210 MiB en FP32, por lo que caben en cualquier GPU de consumo con al menos 1 GB de VRAM libre; no se han publicado mediciones de latencia en GPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, Rust, C#) con los execution providers anteriores; CLI de LatentMux (`latentmux -i audio.wav -c:a dac --precision fp32 audio_dac.nmc`).
+- Latencia y throughput estimados: en CPU de 2 hilos, encode de 19,4 s y decode de 33,6 s para 2 s de audio en FP32 (warm_rtf 11,926); en INT8, encode de 44,0 s y decode de 86,4 s (warm_rtf 39,486). El autor advierte que en CPU x86_64 sin VNNI la emulación QDQ hace que INT8 sea ~3,3 veces más lenta que FP32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / tasa | Bitrate | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LatentMux DAC ONNX (este) | no disponible | 44,1 / 24 / 16 kHz mono | 7,75-15,0 kbps | MIT | ONNX en Hugging Face |
-| descript/dac_44khz (upstream) | no disponible | 44,1 kHz | ~7,75 kbps | MIT | PyTorch en Hugging Face |
-| onnx-community/dac_44khz-ONNX | no disponible | 44,1 kHz | ~7,75 kbps | no disponible en la informacion | ONNX en Hugging Face |
-| EnCodec (referencia de categoria) | no disponible en la informacion | multiple | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
+| Modelo | Tipo | Frecuencias | Bitrate | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| LatentMux DAC ONNX (este) | Codec neuronal RVQ | 16 / 24 / 44,1 kHz | 3,75–15 kbps | MIT | ONNX FP32/INT8 | Paquete estandarizado con SHA-256 y manifiesto |
+| descript/dac_44khz | Codec neuronal RVQ | 44,1 kHz | ~7,75 kbps | MIT | PyTorch | Modelo base original; requiere PyTorch |
+| onnx-community/dac_44khz-ONNX | Codec neuronal RVQ | 44,1 kHz | ~7,75 kbps | MIT | ONNX | Grafo upstream; sin empaquetado ni manifiesto |
+| EnCodec (Meta) | Codec neuronal RVQ | 24 / 48 kHz | 1,5–24 kbps | No disponible en la información | PyTorch | Alternativa de la misma categoría; no comparado en los benchmarks disponibles |
 
-La comparativa se limita a las variantes del propio DAC y sus exportaciones upstream, ya que la informacion proporcionada no incluye datos de otros codecs neuronales como EnCodec, SoundStream o SNAC. No se dispone de cifras de rendimiento comparativas entre ellos en este contexto.
+No se han publicado en la información disponible comparaciones directas de SNR o latencia frente a EnCodec, SoundStream u otros códecs neuronales.
 
 ## Limitaciones y advertencias
 
-- Defecto conocido en las variantes de 24 kHz y 16 kHz: el decodificador upstream devuelve menos muestras de las esperadas en bloques multiframe (por ejemplo, 15.992 muestras frente a 25.600 esperadas), por lo que el autor recomienda la variante de 44,1 kHz para produccion.
-- Las variantes de 24 kHz y 16 kHz solo incluyen grafos FP32; no hay INT8 para ellas en esta release.
-- En CPUs x86_64 sin VNNI, la variante INT8 de 44 kHz es aproximadamente 3,3 veces mas lenta que FP32 por la emulacion QDQ de ONNX Runtime.
-- El rendimiento en CPU es limitado: un warm_rtf de 11,926 en FP32 implica que procesar audio en tiempo real requiere aceleracion por hardware o lotes no interactivos.
-- El modelo procesa audio mono; no se documenta soporte estereo ni multicanal.
-- No es un modelo generativo ni de lenguaje: no soporta tool calling, agentes, razonamiento ni capacidades multilingues.
-- Riesgo de artefactos de reconstruccion medido por SNR de 15,23-15,77 dB y Pearson de 0,985-0,987; la fidelidad es alta pero no lossless.
-- La licencia MIT permite uso comercial, pero deben revisarse `LICENSE` y `NOTICE.txt` por avisos de copyright y patentes del proyecto upstream Descript.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- Solo audio mono: el contrato de tensores es `[1, 1, N_samples]`; no se documenta soporte estéreo ni multicanal.
+- En CPU x86_64 sin VNNI, la variante INT8 es ~3,3 veces más lenta que FP32 por la emulación QDQ de ONNX Runtime; el autor recomienda FP32 para uso en CPU.
+- El rendimiento medido en CPU es lento en términos absolutos: warm_rtf de 11,926 en FP32 y 39,486 en INT8 para la variante de 44,1 kHz, lo que limita su uso en tiempo real sin aceleración GPU.
+- No se han publicado mediciones de latencia ni de fidelidad en GPU para este paquete.
+- La fidelidad de reconstrucción es de códec con pérdida (SNR ~15 dB en 44,1 kHz); no es adecuado para aplicaciones que exijan reconstrucción sin pérdida.
+- No se documentan sesgos, comportamiento multilingüe ni evaluación perceptual (MOS) en la información disponible.
+- La licencia MIT del paquete remite a `NOTICE.txt` y `LICENSE` para avisos de copyright y patentes del modelo upstream; conviene revisarlos antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los artefactos.
+- Los grafos provienen de `onnx-community` y del modelo base de `descriptinc`; cualquier cambio upstream no se refleja automáticamente en este paquete.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ai-inspire/latentmux-dac-onnx
+- Repositorio en Hugging Face: https://huggingface.co/ai-inspire/latentmux-dac-onnx
 - Modelo base original: https://huggingface.co/descript/dac_44khz
-- Exportaciones ONNX upstream: https://huggingface.co/onnx-community/dac_44khz-ONNX
-- Exportaciones ONNX upstream: https://huggingface.co/onnx-community/dac_24khz-ONNX
-- Exportaciones ONNX upstream: https://huggingface.co/onnx-community/dac_16khz-ONNX
-- Repositorio del codec original: https://github.com/descriptinc/descript-audio-codec
-- Manifiesto de artefactos: https://huggingface.co/ai-inspire/latentmux-dac-onnx/blob/main/manifest.json
-- Licencia: https://huggingface.co/ai-inspire/latentmux-dac-onnx/blob/main/LICENSE
-- Avisos de atribucion: https://huggingface.co/ai-inspire/latentmux-dac-onnx/blob/main/NOTICE.txt
+- Exportaciones ONNX upstream: https://huggingface.co/onnx-community/dac_44khz-ONNX, https://huggingface.co/onnx-community/dac_24khz-ONNX, https://huggingface.co/onnx-community/dac_16khz-ONNX
+- Repositorio del códec Descript Audio Codec: https://github.com/descriptinc/descript-audio-codec

@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`abia13/plant-disease-baseline-cnn` es una red neuronal convolucional (CNN) pequena, de aproximadamente 0,4 millones de parametros, escrita desde cero en PyTorch para clasificar fotografias de hojas de plantas en una de 39 clases del dataset PlantVillage (cultivo y enfermedad, o estado sano). El modelo fue desarrollado por el equipo FiveGuys en el marco del proyecto de grupo 5CCSAGAP del King's College London, con fines exclusivamente educativos, y alimenta una aplicacion de demostracion publica.
+`abia13/plant-disease-baseline-cnn` es una red neuronal convolucional (CNN) pequena, de aproximadamente 0,4 millones de parametros, escrita desde cero en PyTorch para clasificar fotografias de hojas de plantas en una de las 39 clases del conjunto PlantVillage (cultivo y enfermedad, o estado sano). El modelo lo desarrollo el equipo FiveGuys en el marco del proyecto de grupo pequeno 5CCSAGAP del King's College London, y sirve de base para una aplicacion de demostracion publica.
 
-La arquitectura es una CNN clasica de cuatro bloques convolucionales (32, 64, 128 y 256 canales) con convoluciones 3x3, normalizacion por lotes, ReLU y max pooling 2x2, seguida de global average pooling, dropout y una capa lineal que produce 39 puntuaciones. La entrada es una imagen RGB de 3 x 128 x 128 pixeles. No se emplearon pesos preentrenados: el entrenamiento parte de inicializacion aleatoria.
+El repositorio incluye dos checkpoints: `final.pt`, entrenado sobre el split completo de entrenamiento (38.812 imagenes) con dropout 0,0, y `best.pt`, el primer baseline entrenado sobre un subconjunto estratificado del 25 % con dropout 0,3. La entrada es una imagen RGB de 3 x 128 x 128 y la salida son 39 puntuaciones (una por clase), sin capa softmax incluida.
 
-El modelo es relevante unicamente como referencia educativa y como linea base minima para tareas de clasificacion de imagenes en un dominio cerrado. No esta pensado para diagnostico agricola real, y su propia model card lo advierte explicitamente. Su interes practico es limitado: sirve para ilustrar el flujo completo de entrenamiento, evaluacion y despliegue de un clasificador de imagenes con un coste computacional minimo.
+Su relevancia es fundamentalmente educativa y de referencia: es un ejemplo minimo, reproducible y con licencia MIT de un pipeline de clasificacion de imagenes desde cero, util para comparar frente a modelos preentrenados y para ilustrar buenas practicas de documentacion de limitaciones (sesgo de dominio, conjunto cerrado, calibracion de probabilidades).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con cuatro bloques convolucionales (conv 3x3 + batch norm + ReLU + max pool 2x2), global average pooling, dropout y capa lineal |
+| Arquitectura | CNN de 4 bloques convolucionales (conv 3x3 + batch norm + ReLU + max pooling 2x2, con 32, 64, 128 y 256 canales), global average pooling, dropout y capa lineal de 39 salidas |
 | Parametros totales | Aproximadamente 0,4 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision) |
-| Tipos de cuantizacion | No disponible (el autor no documenta cuantizaciones; el checkpoint se distribuye en fp32) |
+| Longitud de contexto | No aplica (modelo de vision; entrada 3 x 128 x 128 RGB) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No aplica (modelo de imagen) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint PyTorch (`best.pt`) con `state_dict`, `config` y `classes` |
+| Formato de pesos | Checkpoints PyTorch (`.pt`) con `state_dict`, `config` y `classes` |
 
 ## Arquitectura y entrenamiento
 
-La red es una CNN de tipo VGG simplificada. Cada uno de los cuatro bloques aplica una convolucion 3x3, normalizacion por lotes, activacion ReLU y max pooling 2x2, con 32, 64, 128 y 256 canales respectivamente. Tras el ultimo bloque se aplica global average pooling, dropout con tasa 0,3 y una capa lineal final que devuelve 39 puntuaciones (una por clase). La entrada se redimensiona a 128 x 128 y se normaliza por canal con media 0,485, 0,456, 0,406 y desviacion estandar 0,229, 0,224, 0,225. Omitir esta normalizacion produce predicciones incorrectas.
+La red sigue un diseno convolucional clasico tipo VGG reducido: cuatro bloques secuenciales de convolucion 3x3, normalizacion por lotes, activacion ReLU y max pooling 2x2, con un numero creciente de filtros (32, 64, 128 y 256). Tras el ultimo bloque se aplica global average pooling, dropout (0,3 en el baseline, 0,0 en el modelo final) y una capa lineal que produce 39 logits. No se usaron pesos preentrenados: el entrenamiento es from scratch.
 
-El entrenamiento se realizo desde cero, sin pesos preentrenados, sobre el dataset PlantVillage (`DScomp380/plant_village`, licencia CC0-1.0), compuesto por 55.447 fotos de hojas de 256 x 256 pixeles en 39 clases. La particion fue 70% entrenamiento, 15% validacion y 15% test, estratificada por clase con semilla fija. Se uso perdida de entropia cruzada, optimizador AdamW con tasa de aprendizaje 0,001 y weight decay 0,0001, tamano de lote 64 y semilla 2. Se entreno hasta 20 epocas con parada temprana (paciencia 3) sobre la perdida de validacion, conservando el mejor checkpoint. La ejecucion subida se entreno sobre un subconjunto estratificado del 25% del split de entrenamiento, no sobre el conjunto completo. El entrenamiento en fp32 tardo aproximadamente 12,5 minutos en una Tesla T4. Como aumento de datos se aplico rotacion de hasta 15 grados y color jitter de 0,2 solo a las imagenes de entrenamiento.
+Los datos provienen de PlantVillage (`DScomp380/plant_village`, licencia CC0-1.0), con 55.447 fotos de hojas de 256 x 256 pixeles en 39 clases. El split es 70 % entrenamiento (38.812 imagenes), 15 % validacion (8.317) y 15 % test (8.318), estratificado por clase con semilla fija. El preprocesado redimensiona a 128 x 128, convierte a tensor y normaliza por canal con media (0,485, 0,456, 0,406) y desviacion tipica (0,229, 0,224, 0,22). El baseline `best.pt` se entreno sobre un 25 % estratificado del split de entrenamiento; el modelo final `final.pt` sobre el split completo. No se documenta el uso de RLHF, DPO ni tecnicas de aumento de datos.
 
 ## Capacidades
 
-- Clasificacion de imagenes de hojas de plantas en 39 clases cerradas (cultivo y enfermedad, o sano), con salida de una puntuacion por clase.
-- Devuelve las cinco clases mas probables con sus probabilidades tras aplicar softmax, tal como se usa en la aplicacion de demostracion.
-- Entrada de imagen RGB de 128 x 128 pixeles; requiere normalizacion por canal con los valores indicados en la model card.
+- Clasificacion de imagenes de hoja en 39 clases de PlantVillage (cultivo y enfermedad, o sano).
+- Salida de 39 puntuaciones por imagen; aplicando softmax se obtienen probabilidades y un top-5.
+- Entrada de imagen RGB de 128 x 128 pixeles con normalizacion por canal obligatoria.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingues (es un modelo de vision, no de texto).
-- No dispone de modo de razonamiento (thinking), vision adicional, audio ni otras modalidades.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (es un modelo de vision sin componente de texto).
+- No dispone de modo de pensamiento, vision adicional, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Demostracion educativa de un pipeline completo de vision por computador: el modelo sirve para ilustrar en clase el flujo de carga de datos, aumento, entrenamiento, evaluacion y despliegue de un clasificador de imagenes con un coste de entrenamiento de minutos en una GPU de consumo.
-- Linea base de referencia en proyectos academicos: al tener 0,4 millones de parametros y entrenarse desde cero, permite comparar mejoras arquitectonicas o de aumento de datos contra un punto de partida reproducible y documentado.
-- Prototipo de interfaz de clasificacion de hojas: la aplicacion de demostracion permite subir una foto y ver el top-5 de clases con probabilidades, util para validar la experiencia de usuario antes de invertir en un modelo mayor.
-- Pruebas de integracion de PyTorch y Hugging Face Hub: el checkpoint incluye `state_dict`, `config` y `classes`, lo que facilita probar flujos de descarga, carga y preprocesado en entornos de desarrollo.
-- Ejercicio de analisis de limitaciones: el modelo ejemplifica problemas clasicos como el sesgo de dominio (fotos de laboratorio frente a campo), el conjunto cerrado de clases y la falta de calibracion de probabilidades, utiles para formar criterio en evaluacion de modelos.
-- Banco de pruebas de despliegue ligero: con aproximadamente 1,6 MB de pesos, es adecuado para experimentar con exportacion, cuantizacion o inferencia en CPU en entornos docentes, aunque el autor no documenta dichas conversiones.
+- Demostracion educativa en navegador: subir una foto de una hoja y mostrar las cinco clases mas probables con su probabilidad, tal como hace la aplicacion publica del proyecto.
+- Docencia de vision por computador: ejemplo minimo y reproducible de entrenamiento from scratch, con codigo de carga, preprocesado y evaluacion documentado.
+- Linea base de comparacion: referencia de rendimiento para medir la mejora que aportan modelos preentrenados (ResNet, EfficientNet, ViT) sobre el mismo conjunto PlantVillage.
+- Prototipado de pipelines de clasificacion de imagenes: sirve para validar la infraestructura de carga de checkpoints, normalizacion y despliegue antes de escalar a un modelo mayor.
+- Analisis de sesgos de dominio: permite estudiar experimentalmente la caida de precision al pasar de fotos de laboratorio a fotos de campo con fondos desordenados.
+- Evaluacion de calibracion de probabilidades: util para ilustrar por que una probabilidad alta no garantiza una prediccion correcta en conjuntos cerrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que existen resultados por clase y una evaluacion sobre el split de test retenido del 15%, pero los valores numericos no se incluyen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que se reportan resultados por clase, pero no incluye cifras concretas de accuracy, F1 ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32, dado que el modelo tiene aproximadamente 0,4 millones de parametros y unos 1,6 MB de pesos.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el entrenamiento de referencia se realizo en una Tesla T4 en unos 12,5 minutos sobre el 25% del split de entrenamiento.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer actual e incluso en CPU para inferencia individual.
-- Opciones de despliegue: PyTorch nativo mediante carga del `state_dict` con el codigo del repositorio del proyecto (`src/models/registry.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB; con 0,4 millones de parametros el modelo ocupa unos pocos megabytes en precision completa.
+- GPU recomendadas: cualquier GPU consumer o incluso CPU; no requiere aceleradores de datacenter como A100 o H100.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1650, etc.) y en CPU sin problemas.
+- Opciones de despliegue: inferencia directa con PyTorch; exportacion a TorchScript u ONNX posible, aunque no documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `abia13/plant-disease-baseline-cnn` | ~0,4 M | Imagen 128 x 128 | No disponible (sin cifras publicadas en la informacion) | MIT | Hugging Face |
-| Modelos preentrenados tipo ResNet-50 ajustados a PlantVillage | ~25 M | Imagen 224 x 224 tipicamente | No disponible en la informacion | Varía segun el modelo base | Habitual en Hugging Face y torchvision |
-| Modelos tipo MobileNet ajustados a PlantVillage | ~3-4 M | Imagen 224 x 224 tipicamente | No disponible en la informacion | Varía segun el modelo base | Habitual en Hugging Face y torchvision |
+| `abia13/plant-disease-baseline-cnn` | ~0,4 M | Imagen 3 x 128 x 128 | No disponible | MIT | Hugging Face |
+| ResNet-18 preentrenado en ImageNet (fine-tuning en PlantVillage) | ~11,7 M | Imagen 3 x 224 x 224 | No disponible en la informacion | BSD-3-Clause (torchvision) | Amplia |
+| EfficientNet-B0 preentrenado en ImageNet (fine-tuning en PlantVillage) | ~5,3 M | Imagen 3 x 224 x 224 | No disponible en la informacion | Apache 2.0 (torchvision) | Amplia |
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada; la comparativa se limita a ordenes de magnitud de parametros y a la licencia, que en este caso es MIT y mas permisiva que la de muchos modelos preentrenados de referencia.
+La comparativa se limita a arquitecturas de referencia habituales para la misma tarea; no se dispone de resultados numericos de estos modelos sobre PlantVillage en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo fotos de laboratorio: PlantVillage contiene hojas individuales sobre fondo liso y condiciones controladas; se espera una precision mucho menor en fotos de campo reales.
-- Conjunto cerrado de 39 clases: una hoja de otra especie o enfermedad se forzara a una de las clases conocidas, a menudo con alta confianza.
-- Posibles puntuaciones de test optimistas: PlantVillage puede contener varias fotos de la misma hoja, por lo que una particion aleatoria puede puntuar mas alto de lo que corresponderia a hojas genuinamente nuevas.
-- Clases desequilibradas: las clases no tienen el mismo tamano, por lo que la precision varia entre ellas.
-- Probabilidades no calibradas: una probabilidad alta no garantiza una respuesta correcta.
-- Uso fuera de alcance: no debe emplearse para diagnosticar cultivos reales ni para decidir tratamientos; el autor recomienda consultar a un agronomo.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero el propio autor desaconseja cualquier uso mas alla de la demostracion educativa.
-- Entrenado sobre un subconjunto del 25% del split de entrenamiento, lo que limita aun mas su rendimiento frente a un entrenamiento completo.
+- Solo fotos de laboratorio: PlantVillage contiene hojas individuales sobre fondo plano y con iluminacion controlada; se espera una precision mucho menor en fotos de campo.
+- Conjunto cerrado: solo conoce 39 clases; una hoja de otra especie o enfermedad se forzara a una de ellas, a menudo con alta confianza.
+- Riesgo de fuga de datos: se detectaron 69 de las 8.318 imagenes de test (0,83 %) con una imagen de entrenamiento casi identica (similitud coseno >= 0,97), por lo que las metricas con split aleatorio pueden ser optimistas.
+- Clases desbalanceadas: la precision varia entre clases.
+- Probabilidades no calibradas: una probabilidad alta no garantiza acierto.
+- Restricciones de uso: la licencia MIT permite uso comercial, pero la model card desaconseja explicitamente su uso para diagnosticar cultivos reales o decidir tratamientos.
+- No apto para fotos con fondos desordenados, varias hojas o iluminacion inusual.
+- Es un modelo de curso academico; no debe usarse en produccion agricola.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abia13/plant-disease-baseline-cnn
-- Dataset PlantVillage utilizado: https://huggingface.co/datasets/DScomp380/plant_village
-- Paper de referencia sobre el dataset PlantVillage (arXiv:1511.08060): https://arxiv.org/abs/1511.08060
-- Paper de referencia citado en los tags (arXiv:1910.09700): https://arxiv.org/abs/1910.09700
+- Hugging Face: https://huggingface.co/abia13/plant-disease-baseline-cnn
+- Demo publica: https://five-guys-plant-disease.onrender.com/
+- Dataset PlantVillage: https://huggingface.co/datasets/DScomp380/plant_village
+- Paper de referencia (arXiv 1910.09700): https://arxiv.org/abs/1910.09700
+- Paper de referencia (arXiv 1511.08060): https://arxiv.org/abs/1511.08060

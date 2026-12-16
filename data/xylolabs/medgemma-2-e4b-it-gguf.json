@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/medgemma-2-E4B-it-GGUF",
   "created_at": "2026-12-04T22:15:00.000Z",
-  "updated_at": "2026-12-14T04:04:12.000Z",
+  "updated_at": "2026-12-16T02:42:45.000Z",
   "license": "health-ai-developer-foundations",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 10536,
+  "downloads_30d": 11184,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",

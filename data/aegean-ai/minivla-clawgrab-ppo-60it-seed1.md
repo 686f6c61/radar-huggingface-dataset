@@ -2,19 +2,19 @@
 
 ## Resumen
 
-MiniVLA-clawgrab-ppo-60it-seed1 es un modelo de visión-lenguaje-acción (VLA) de pequeño tamaño desarrollado por aegean-ai como parte de un material docente sobre aprendizaje por refuerzo aplicado a políticas robóticas. Concretamente, es el resultado de afinar mediante PPO (Proximal Policy Optimization) una política de imitación previa (behavioral cloning) para una tarea de recogida y entrega dispersa ("sparse delivery reward") en el entorno clawgrab. El modelo parte del checkpoint `aegean-ai/minivla-clawgrab-bc@v1` y se entrena durante 60 iteraciones con una semilla concreta (seed 1), lo que lo convierte en una variante reproducible de un experimento comparativo.
+`aegean-ai/minivla-clawgrab-ppo-60it-seed1` es un checkpoint de política para robótica manipulativa (visión-lenguaje-acción, VLA) publicado por el usuario `aegean-ai` en Hugging Face. Según la model card, se trata de un ajuste fino mediante PPO (Proximal Policy Optimization) de un modelo base denominado PicoVLA-D, entrenado contra una recompensa dispersa de tipo "delivery" (entrega de objeto), en la variante "baseline" y con la segunda semilla aleatoria. El punto de partida del entrenamiento es una política de clonación de comportamiento (behavioral cloning).
 
-El interés del modelo es principalmente didáctico y de investigación: ilustra cómo se aplica PPO con recorte de ratio (clip 0.2), control de divergencia KL (max_kl 0.01) y warmup del crítico sobre una política VLA preentrenada por imitación. No está pensado como un modelo de propósito general, sino como una política especializada para una tarea concreta de manipulación robótica simulada.
+El repositorio es extremadamente ligero: el tamaño total del repo es de 0,0 GB y los metadatos del Hub indican 915.853 parámetros en los pesos. Esto lo sitúa en la categoría de modelos diminutos, coherentes con un experimento de laboratorio o de investigación sobre aprendizaje por refuerzo en tareas de agarre ("clawgrab"), más que con un modelo de propósito general.
 
-El tamaño real de los pesos es de 915.853 parámetros, lo que lo sitúa en la categoría de modelos extremadamente ligeros, aptos para experimentación rápida y despliegue en hardware modesto. La licencia Apache 2.0 facilita su reutilización y estudio.
+Su relevancia es limitada fuera del nicho de investigación en RL para manipulación robótica: no hay pipeline declarado, no se especifican idiomas soportados y la documentación pública es mínima (solo una tabla con un campo `history` de 7 valores). Se publica bajo licencia Apache 2.0, lo que permite uso comercial y modificación sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action), política transformer de pequeño tamaño; detalles no disponibles |
-| Parametros totales | 915.853 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (VLA / política de control; arquitectura interna no documentada) |
+| Parametros totales | 915.853 (según metadatos del Hub) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
@@ -23,71 +23,61 @@ El tamaño real de los pesos es de 915.853 parámetros, lo que lo sitúa en la c
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política VLA afinada mediante PPO sobre una política de behavioral cloning. La configuración de entrenamiento documentada incluye: clip 0.2, gamma 0.99, lambda (GAE) 0.95, learning rate 3e-05, minibatch 1024, 128 entornos paralelos, horizonte 64, 4 épocas por iteración, warmup del crítico de 5 pasos, crítico desacoplado (detach_critic) y un límite de KL aproximada de 0.01. Se ejecutaron 60 iteraciones con semilla 1 y temperatura 0.5 durante el muestreo. El historial registra métricas de entrega en rollout y en modo greedy, además de la KL aproximada.
+La información disponible indica que el modelo parte de una política de clonación de comportamiento y se ajusta con PPO contra una recompensa dispersa de entrega ("sparse delivery reward"). La variante corresponde a "baseline" y a la segunda semilla ("seed1" en el identificador, descrita como "second seed"). El número de iteraciones parece reflejarse en el sufijo `60it` del nombre, aunque la model card no lo confirma explícitamente.
 
-La recompensa es dispersa ("sparse delivery reward"), lo que hace que el aprendizaje por refuerzo sea más difícil y justifica el uso de PPO con control estricto de la divergencia. No se dispone de información sobre el número de tokens, la composición del dataset ni detalles de la arquitectura interna más allá de su naturaleza VLA.
+No se documentan en la información proporcionada el número de tokens o episodios de entrenamiento, la composición del dataset, el tipo de observaciones (imágenes, estado propioceptivo, instrucciones en lenguaje), ni detalles de la arquitectura del transformer o del codificador visual. Tampoco se especifica si hubo fases adicionales de RLHF, DPO u otras optimizaciones. La única métrica mencionada es un campo `history` con una lista de 7 valores, sin nombres de métrica ni valores numéricos asociados en la información disponible.
 
 ## Capacidades
 
-- Control robótico para una tarea específica de recogida y entrega en el entorno clawgrab.
-- Procesamiento conjunto de observaciones visuales y acciones motoras (visión-lenguaje-acción).
-- Política entrenada por refuerzo con recompensa dispersa, orientada a maximizar la tasa de entrega.
-- Reproducibilidad mediante semilla fija (seed 1) y configuración documentada.
-- No se dispone de información sobre soporte de tool calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento extendido.
+- Control robótico para tareas de agarre y entrega de objetos ("clawgrab", "delivery"), presumiblemente en un entorno simulado.
+- Política entrenada por refuerzo (PPO) sobre una política previa de clonación de comportamiento.
+- No se documenta soporte de generación de texto, razonamiento, código, matemáticas ni visión general.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles.
+- No se documentan capacidades especiales (modo thinking, audio, etc.).
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo para robótica: sirve como referencia reproducible para estudiar la estabilidad de PPO sobre políticas VLA inicializadas por imitación, con métricas de KL y tasas de entrega registradas por iteración.
-- Docencia y material formativo: el modelo acompaña a una página de libro sobre PPO aplicado a VLA, por lo que es adecuado para ilustrar el flujo completo de entrenamiento (behavioral cloning seguido de PPO).
-- Comparación de semillas y variantes: al ser una variante "baseline, second seed", permite contrastar el efecto de la inicialización y la semilla en el rendimiento final de la política.
-- Experimentos de simulación a pequeña escala: su tamaño (menos de un millón de parámetros) permite ejecutar rollouts y evaluaciones en hardware convencional sin necesidad de GPU de gran capacidad.
-- Análisis de recompensas dispersas: útil para estudiar técnicas de mitigación de la escasez de señal (warmup del crítico, control de KL) en tareas de manipulación.
-- Prototipado de pipelines de evaluación: las métricas de entrega en modo greedy y rollout facilitan la construcción de harness de evaluación para políticas VLA.
+- Investigación en aprendizaje por refuerzo para manipulación: el checkpoint sirve como punto de comparación entre semillas y variantes ("baseline") en experimentos de PPO con recompensa dispersa, permitiendo medir la varianza entre semillas de entrenamiento.
+- Reproducción de experimentos de clonación de comportamiento más PPO: útil para validar pipelines de entrenamiento en los que se parte de una política BC y se refina con RL en tareas de agarre.
+- Evaluación de recompensas dispersas en entornos simulados de entrega de objetos: el modelo puede emplearse como política de referencia para estudiar la estabilidad del aprendizaje con señales de recompensa escasas.
+- Benchmark interno de algoritmos de RL: al ser un checkpoint pequeño (menos de un millón de parámetros), se puede cargar y evaluar rápidamente en ciclos de experimentación con múltiples semillas.
+- Estudio de sensibilidad a la semilla: al existir una variante "seed1" (segunda semilla), permite comparar el efecto de la inicialización y del muestreo estocástico en el rendimiento final de la política.
+- Base para ajuste fino en tareas de agarre específicas: al estar bajo Apache 2.0 y en formato safetensors, puede reutilizarse como inicialización en experimentos propios de manipulación robótica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona únicamente el historial de entrenamiento con métricas de entrega:
-
-| Iteracion | rollout_delivery | greedy_delivery | approx_kl |
-|---|---|---|---|
-| 1 | 0.68 | 0.66 | 2.4e-08 |
-| 10 | 0.698 | 0.644 | 0.0116 |
-| 20 | 0.545 | 0.648 | 0.011 |
-| 30 | 0.637 | 0.626 | 0.00928 |
-| 40 | 0.605 | 0.6 | 0.00721 |
-| 50 | 0.667 | 0.67 | 0.00969 |
-| 60 | 0.665 | 0.718 | 0.00552 |
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona un campo `history` con una lista de 7 valores, sin especificar la métrica, las unidades ni los valores numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa, dado el tamaño de 915.853 parámetros (aproximadamente 3,7 MB en fp32 y 1,8 MB en fp16).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU para inferencia; no requiere A100 ni H100.
-- Cabe holgadamente en cualquier GPU consumer e incluso en dispositivos de borde.
-- Opciones de despliegue: no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI; al ser una política VLA, su despliegue requeriría el entorno de simulación clawgrab y el código de inferencia del proyecto.
-- Latencia y throughput: no disponibles; dependerán del simulador y del bucle de control.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa, dado que el modelo tiene 915.853 parámetros (aproximadamente 3,7 MB en fp32 y 1,8 MB en fp16).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es más que suficiente; también puede ejecutarse en CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: no se documentan opciones específicas (vLLM, llama.cpp, Ollama, TGI). Al ser un modelo de política para robótica y no un LLM, estas herramientas no son directamente aplicables; el despliegue dependería del entorno de simulación o del robot objetivo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a una familia de variantes del mismo proyecto (por ejemplo, `aegean-ai/minivla-clawgrab-bc@v1` como política base de behavioral cloning), pero no se han publicado datos comparativos de rendimiento frente a otras políticas VLA.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a la familia PicoVLA-D / minivla de `aegean-ai`, pero no se detallan otras variantes (por ejemplo, otras semillas o variantes distintas de "baseline") ni sus métricas.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| minivla-clawgrab-ppo-60it-seed1 | 915.853 | no disponible | apache-2.0 | Hugging Face |
-| minivla-clawgrab-bc@v1 | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos VLA comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| aegean-ai/minivla-clawgrab-ppo-60it-seed1 | 915.853 | no disponible | no disponible | apache-2.0 | Hugging Face |
+| Otras variantes de PicoVLA-D | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una única tarea (recogida y entrega en clawgrab); no es un modelo de propósito general.
-- Entrenado con recompensa dispersa, lo que puede producir políticas frágiles fuera de la distribución de entrenamiento.
-- El historial muestra fluctuaciones en la tasa de entrega (por ejemplo, caída a 0.545 en la iteración 20), lo que indica cierta inestabilidad durante el entrenamiento.
-- No se documentan sesgos conocidos, pero al ser una política robótica entrenada en simulación, puede no transferir bien al mundo real.
-- No se dispone de información sobre limitaciones de contexto o idioma.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende del entorno y del código del proyecto para su ejecución.
-- No se han publicado evaluaciones independientes ni benchmarks estandarizados.
+- Documentación mínima: la model card no describe arquitectura, observaciones, acciones, entorno de entrenamiento ni métricas, lo que dificulta su reutilización fuera del contexto original.
+- Sesgos conocidos: no disponibles; al ser un modelo de política robótica entrenado en un entorno concreto, su comportamiento fuera de ese entorno es impredecible.
+- Riesgo de alucinación: no aplica en el sentido habitual de LLM, pero la política puede producir acciones erróneas o inseguras fuera de la distribución de entrenamiento.
+- Limitaciones de contexto o idioma: no se especifican; no hay evidencia de capacidades lingüísticas generales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales en la información disponible.
+- Caveat para producción: el checkpoint parece ser un artefacto de investigación (36 descargas, 0 likes, repo de 0,0 GB); no hay garantías de robustez, seguridad ni soporte.
+- El sufijo `seed1` sugiere que existen otras semillas; comparar resultados entre ellas es necesario antes de extraer conclusiones sobre el rendimiento de la variante "baseline".
 
 ## Enlaces
 
-- [Hugging Face: aegean-ai/minivla-clawgrab-ppo-60it-seed1](https://huggingface.co/aegean-ai/minivla-clawgrab-ppo-60it-seed1)
-- [Página del libro sobre PPO aplicado a VLA](https://aegean.ai/aiml-common/lectures/vla/ppo-vla)
-- [Checkpoint base de behavioral cloning](https://huggingface.co/aegean-ai/minivla-clawgrab-bc)
+- Hugging Face: https://huggingface.co/aegean-ai/minivla-clawgrab-ppo-60it-seed1
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

@@ -26,13 +26,13 @@
     "fp8",
     "region:us"
   ],
-  "likes": 8,
-  "downloads_30d": 0,
+  "likes": 12,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 295304963282,
   "parameters_human": "295.30B",
-  "storage_bytes": 400074635876,
-  "storage_human": "400.1 GB",
+  "storage_bytes": 400576565668,
+  "storage_human": "400.6 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "formats": [

@@ -5,7 +5,7 @@
   "author": "mavis-ai",
   "url": "https://huggingface.co/mavis-ai/Qwen3.8-27B-Q3T",
   "created_at": "2026-11-09T14:49:06.000Z",
-  "updated_at": "2026-12-12T04:28:56.000Z",
+  "updated_at": "2026-12-15T19:04:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 194,
+  "downloads_30d": 568,
   "trending_score": 0,
   "parameters": 13456936176,
   "parameters_human": "13.46B",

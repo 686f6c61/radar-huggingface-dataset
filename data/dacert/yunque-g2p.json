@@ -5,7 +5,7 @@
   "author": "dacert",
   "url": "https://huggingface.co/dacert/yunque-g2p",
   "created_at": "2026-12-14T22:47:50.000Z",
-  "updated_at": "2026-12-15T00:16:11.000Z",
+  "updated_at": "2026-12-15T22:12:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "onnx",
+    "safetensors",
     "g2p",
     "grapheme-to-phoneme",
     "phonemizer",
@@ -32,12 +33,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 66798714,
-  "storage_human": "67 MB",
+  "storage_bytes": 133503286,
+  "storage_human": "134 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

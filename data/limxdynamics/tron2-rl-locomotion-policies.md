@@ -2,98 +2,101 @@
 
 ## Resumen
 
-TRON 2 RL Locomotion Policies es una coleccion de politicas de locomocion entrenadas con aprendizaje por refuerzo (RL) para el robot humanoide TRON 2 de LimX Dynamics. El repositorio contiene tres variantes en formato ONNX que cubren tres morfologias del mismo robot: pie de suela (`SF_TRON2A`), pie con rueda (`WF_TRON2A`) y bipedo con dos brazos (`DASF_TRON2A`). No se trata de un modelo de lenguaje, sino de controladores de movimiento que se ejecutan sobre el hardware del robot o en simulacion MuJoCo.
+`limxdynamics/tron2-rl-locomotion-policies` es un conjunto de políticas de locomoción entrenadas mediante aprendizaje por refuerzo (RL) para el robot humanoide LimX TRON 2, distribuidas en formato ONNX por LimX Dynamics. El repositorio agrupa tres variantes morfológicas: `SF_TRON2A` (bípedo con pies de suela, 10 articulaciones), `WF_TRON2A` (bípedo con pies de rueda, 10 articulaciones) y `DASF_TRON2A` (bípedo con dos brazos, 26 articulaciones y 20 acciones de política, controlado mediante el SDK Centaur).
 
-Cada variante incluye una red de politica (`policy.onnx`), un codificador de historial (`encoder.onnx`) y un fichero `params.yaml` con el orden de articulaciones, la frecuencia de control, las ganancias PD, el escalado de acciones y los limites de comandos. La inferencia se realiza en CPU mediante ONNX Runtime, lo que permite desplegar las politicas tanto en el simulador como en el robot real a traves del SDK `limxsdk`.
+Cada variante incluye una red de política (`policy.onnx`), un codificador de historial (`encoder.onnx`) y un fichero `params.yaml` con el orden de articulaciones, la frecuencia de bucle, las ganancias PD, el escalado de acciones y los límites de comando. Las políticas se ejecutan en CPU con ONNX Runtime, tanto en simulación MuJoCo como en el robot real a través del repositorio `tron2_rl_deploy_python`.
 
-La relevancia de este lanzamiento reside en que LimX Dynamics publica bajo Apache 2.0 los pesos de sus politicas de locomocion junto con el codigo de despliegue, algo poco habitual en robotica humanoide comercial. Esto permite a investigadores reproducir el pipeline sim2real, auditar el comportamiento y reutilizar el esquema de control en sus propias plataformas.
+Su relevancia radica en que publica bajo licencia Apache 2.0 pesos de control entrenados con RL para un humanoide comercial, algo poco habitual en el sector, y facilita la reproducibilidad mediante una demo en el navegador (Space `tron2-teleop`) y código de despliegue abierto. No es un modelo de lenguaje: es un controlador de locomoción, por lo que las métricas de NLP no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales de politica y codificador de historial entrenadas con RL (detalles de capas no disponibles) |
+| Arquitectura | Redes neuronales de política + codificador de historial para control de locomoción RL (detalles internos de capas no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | en, zh (documentacion) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; el codificador de historial procesa observaciones pasadas) |
+| Tipos de cuantizacion | no disponible (pesos exportados en ONNX, ejecución en CPU con ONNX Runtime) |
+| Idiomas soportados | en, zh (documentación y etiquetas del repositorio) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (`policy.onnx`, `encoder.onnx`) + `params.yaml` |
-
-Variantes incluidas:
-
-| Modelo | Descripcion | Articulaciones / acciones de politica |
-|---|---|---|
-| `SF_TRON2A` | Bipedo con pies de suela | 10 / 10 |
-| `WF_TRON2A` | Bipedo con pies de rueda | 10 / 10 |
-| `DASF_TRON2A` | Bipedo de suela con dos brazos (Centaur SDK) | 26 / 20 |
+| Variantes incluidas | `SF_TRON2A` (10 articulaciones / 10 acciones), `WF_TRON2A` (10 / 10), `DASF_TRON2A` (26 / 20) |
+| Libreria | limx-dynamics |
+| Pipeline | robotics |
+| Tamano del repo | 0.0 GB (según metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-Las politicas se entrenan con aprendizaje por refuerzo en simulacion y se transfieren al robot real mediante un pipeline sim2real. La arquitectura concreta (numero de capas, dimensiones ocultas, tipo de observaciones) no se detalla en la informacion disponible. El diseno separa explicitamente una red de politica y un codificador de historial, un esquema habitual en controladores de locomocion que estiman propiedades no observables directamente (contactos, friccion, estado del terreno) a partir de una ventana de observaciones pasadas.
+El repositorio contiene políticas de locomoción obtenidas mediante aprendizaje por refuerzo para el robot TRON 2 de LimX Dynamics. Cada política se acompaña de un codificador de historial, un componente habitual en control RL de robots con patas que comprime observaciones pasadas para dar al controlador memoria a corto plazo sobre el estado del robot y las acciones previas. La salida de la política se interpreta como comandos de articulación escalados según `params.yaml`, que también define las ganancias PD, la frecuencia de bucle y los límites de comando.
 
-El fichero `params.yaml` de cada variante define los parametros de despliegue: orden de articulaciones, frecuencia del bucle de control, ganancias PD, escalado de acciones y limites de comandos. La inferencia se ejecuta en CPU con ONNX Runtime, lo que reduce los requisitos de hardware frente a soluciones basadas en GPU. No se especifican en la informacion disponible el numero de pasos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables en este dominio).
+No se dispone de información sobre el número de parámetros de las redes, la composición del dataset de entrenamiento, el número de pasos de simulación, ni si se emplearon técnicas como domain randomization o currículos de entrenamiento. Tampoco se detalla el algoritmo RL concreto (PPO, SAC, etc.). Las etiquetas del repositorio mencionan `mujoco` y `sim2real`, lo que indica que el entrenamiento se realizó en simulación y se transfirió al robot físico, pero no se aportan más detalles técnicos.
 
 ## Capacidades
 
-- Locomocion bipeda con pies de suela (`SF_TRON2A`): marcha y giro controlados por joystick.
-- Locomocion con pies de rueda (`WF_TRON2A`): desplazamiento sobre ruedas con la misma interfaz de comandos.
-- Control bimanual combinado con locomocion (`DASF_TRON2A`): 26 articulaciones gestionadas por una politica de 20 acciones a traves del Centaur SDK.
-- Ejecucion en simulacion MuJoCo y en robot real mediante `tron2_rl_deploy_python` y `limxsdk`.
-- Inferencia en CPU con ONNX Runtime, sin dependencia de GPU.
-- Interfaz de control por gamepad (L1 + B para ponerse de pie, L1 + Y para caminar, stick izquierdo para desplazamiento, stick derecho para giro).
-- Modo `--dry-run` para imprimir comandos de articulaciones sin enviarlos al robot.
-- Demo interactiva en navegador mediante el Space `tron2-teleop`, que ejecuta las tres politicas en MuJoCo.
-- No incluye capacidades de lenguaje, vision, audio ni tool calling; no es un modelo generativo.
+- Locomoción bípeda con pies de suela (`SF_TRON2A`): control de 10 articulaciones para caminar, mantenerse de pie y girar.
+- Locomoción con pies de rueda (`WF_TRON2A`): control de 10 articulaciones para desplazamiento sobre ruedas.
+- Control de bípedo con dos brazos (`DASF_TRON2A`): 26 articulaciones con 20 acciones de política, gestionado mediante el SDK Centaur.
+- Ejecución en CPU con ONNX Runtime, sin necesidad de GPU.
+- Despliegue tanto en simulación MuJoCo como en el robot real mediante `tron2_rl_deploy_python`.
+- Control por mando: L1 + B para ponerse de pie, L1 + Y para caminar, joystick izquierdo para desplazamiento y derecho para giro.
+- Modo `--dry-run` para imprimir comandos de articulación sin enviarlos al robot.
+- Demo interactiva en el navegador mediante el Space `limxdynamics/tron2-teleop` (control con W A S D, sin instalación).
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un controlador de locomoción.
 
 ## Casos de uso
 
-- Investigacion en locomocion sim2real: el pipeline permite entrenar y validar politicas en MuJoCo antes de transferirlas al TRON 2 real, con el codigo de despliegue y los pesos publicados.
-- Desarrollo de controladores para humanoides bipedos: `SF_TRON2A` sirve como linea base reproducible para comparar nuevas politicas de marcha con 10 articulaciones.
-- Robots con pies de rueda: `WF_TRON2A` permite estudiar estrategias hibridas de desplazamiento rodado y estabilizacion bipeda sobre la misma plataforma.
-- Manipulacion con locomocion: `DASF_TRON2A` integra 26 articulaciones (incluidos dos brazos) y es adecuado para experimentos donde el robot debe desplazarse y operar con las extremidades superiores.
-- Docencia y demostraciones: el Space `tron2-teleop` ejecuta las politicas en el navegador con control por teclado WASD, sin instalacion, lo que facilita talleres y presentaciones.
-- Pruebas de integracion de SDK: el modo `--dry-run` permite validar el envio de comandos de articulaciones y la configuracion de `params.yaml` antes de conectar con hardware real.
-- Benchmarking de control en CPU: al ejecutarse con ONNX Runtime en CPU, sirve para medir latencia y throughput del bucle de control en hardware de bajas prestaciones.
+- Investigación en locomoción RL: usar las políticas como línea base reproducible para comparar algoritmos de RL o técnicas de sim2real en un humanoide comercial con pesos abiertos bajo Apache 2.0.
+- Desarrollo de controladores propios: partir de `policy.onnx` y `encoder.onnx` como referencia de arquitectura de observaciones, acciones y parámetros PD antes de entrenar políticas personalizadas.
+- Simulación y validación en MuJoCo: ejecutar `tron2_mujoco_sim` con `ROBOT_TYPE=SF_TRON2A` para probar trayectorias, comandos de velocidad y límites de comando sin riesgo físico.
+- Teleoperación remota: controlar el robot TRON 2 con un mando (L1 + B para estar de pie, L1 + Y para caminar, sticks para movimiento y giro) en tareas de inspección o demostración.
+- Integración en pipelines de robótica: cargar las políticas en Python con ONNX Runtime y el SDK `limxsdk` para incorporarlas a sistemas de control de nivel bajo en el robot real.
+- Educación y divulgación: la demo en navegador (`tron2-teleop`) permite mostrar locomoción RL en tres morfologías sin instalación, útil en talleres y presentaciones.
+- Prototipado de robots con brazos: la variante `DASF_TRON2A` con 26 articulaciones y SDK Centaur sirve para experimentar con control de bípedo y brazos en un único pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de recompensa, tasas de éxito, velocidades alcanzadas ni comparativas con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; la inferencia se ejecuta en CPU con ONNX Runtime.
-- GPU recomendadas: no se requiere GPU para el despliegue descrito.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: ONNX Runtime en CPU, simulador MuJoCo (`tron2_mujoco_sim`) y robot real mediante `limxsdk` y `tron2_rl_deploy_python`.
-- Dependencias de software: numpy, scipy, pyyaml, onnxruntime, pygame y el wheel de `limxsdk` para la variante de bajo nivel.
-- Latencia y throughput estimados: no disponibles; dependen de la frecuencia del bucle de control definida en `params.yaml`, cuyo valor concreto no se detalla en la informacion proporcionada.
-- Tamano del repositorio: 0.0 GB segun los metadatos de Hugging Face, consistente con pesos ONNX de redes de politica de pequeno tamano.
+- Inferencia en CPU: las políticas están diseñadas para ejecutarse en CPU con ONNX Runtime, sin requisito de GPU.
+- VRAM estimada: no aplica (ejecución en CPU).
+- GPU recomendadas: no aplica; no se requieren GPU para la inferencia.
+- Ejecución en consumer: sí, cualquier CPU moderna es suficiente según la documentación del autor.
+- Opciones de despliegue: ONNX Runtime en Python (con `numpy`, `scipy`, `pyyaml`, `onnxruntime`, `pygame` y `limxsdk`), simulación MuJoCo mediante `tron2_mujoco_sim`, y despliegue en robot real con `tron2_rl_deploy_python`.
+- Latencia y throughput: no disponibles; la frecuencia de bucle se define en `params.yaml`, pero no se publica el valor concreto.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros repositorios de politicas de locomocion comparables con parametros, contexto o rendimiento verificables.
+| Modelo | Tipo | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `limxdynamics/tron2-rl-locomotion-policies` | Políticas RL de locomoción para TRON 2 (3 variantes) | ONNX | Apache 2.0 | Hugging Face, ModelScope, GitHub |
+| Políticas RL de otros humanoides comerciales (p. ej. Unitree) | Controladores de locomoción | No disponible en abierto en la información proporcionada | No disponible | No disponible |
+| Políticas RL de investigación (p. ej. legged_gym / Isaac Gym) | Controladores de locomoción para cuadrúpedos y humanoides simulados | Principalmente PyTorch / JIT | Varía según proyecto | Repositorios de investigación |
+
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con alternativas concretas. La principal diferencia de este repositorio es la publicación de pesos de control bajo Apache 2.0 para un humanoide comercial con tres morfologías y código de despliegue abierto.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado exclusivamente para el robot LimX TRON 2; no es portable a otras plataformas sin reentrenamiento o adaptacion del esquema de articulaciones.
-- No es un modelo de lenguaje ni un modelo generativo: no admite prompts de texto, tool calling ni razonamiento multietapa.
-- No se publican detalles de arquitectura, numero de parametros ni metricas de rendimiento, lo que limita la evaluacion independiente.
-- Los ficheros se sincronizan tal cual desde el repositorio de GitHub, que el autor declara como fuente de verdad; pueden existir desfases entre ambas copias.
-- Riesgo en despliegue real: el autor recomienda probar primero en simulacion, colgar el robot durante la puesta en marcha inicial, contar con un operador entrenado y mantener el paro de emergencia al alcance.
-- La licencia Apache 2.0 permite uso comercial, pero no se especifican garantias ni soporte para entornos de produccion.
-- La documentacion esta en ingles y chino; no hay version en castellano.
-- El repositorio registra 227 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion aun limitada.
+- No es un modelo de lenguaje: no genera texto, no razona y no tiene capacidades de visión, audio ni tool calling.
+- Los detalles de arquitectura, número de parámetros y entrenamiento no están publicados, lo que limita la reproducibilidad completa del entrenamiento.
+- El despliegue en robot real requiere probar primero en simulación, mantener el robot suspendido durante la puesta en marcha inicial, contar con un operador formado y tener el paro de emergencia al alcance.
+- Las políticas están entrenadas específicamente para el hardware TRON 2 de LimX Dynamics; no son transferibles a otros robots sin reentrenamiento.
+- No se han publicado métricas de rendimiento (velocidades, tasas de éxito, robustez ante perturbaciones), por lo que no es posible evaluar su calidad objetiva a partir de la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el uso en robot real conlleva riesgos físicos que deben gestionarse con procedimientos de seguridad.
+- El repositorio en Hugging Face es un espejo del repositorio de GitHub `tron2_rl_deploy_python`, que se indica como fuente de verdad; pueden existir desincronizaciones.
+- El tamaño del repositorio figura como 0.0 GB en los metadatos, lo que probablemente refleja un redondeo y no el tamaño real de los ficheros ONNX.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/limxdynamics/tron2-rl-locomotion-policies
-- Space de demostracion (TRON 2 Teleop): https://huggingface.co/spaces/limxdynamics/tron2-teleop
-- Codigo de despliegue: https://github.com/limxdynamics/tron2_rl_deploy_python
+- Demo en navegador (Space): https://huggingface.co/spaces/limxdynamics/tron2-teleop
+- Repositorio de despliegue: https://github.com/limxdynamics/tron2_rl_deploy_python
 - Simulador MuJoCo: https://github.com/limxdynamics/tron2_mujoco_sim
-- Espejo en ModelScope: https://www.modelscope.cn/models/LimXDynamics/tron2-rl-locomotion-policies
-- Perfil de LimX Dynamics en Hugging Face: https://huggingface.co/limxdynamics
-- Organizacion en GitHub: https://github.com/limxdynamics
-- Sitio web: https://www.limxdynamics.com/en
+- ModelScope (espejo): https://www.modelscope.cn/models/LimXDynamics/tron2-rl-locomotion-policies
+- Galería Awesome LimX: https://limxdynamics.github.io/awesome-limx/#robot=TRON2
+- Galería Awesome LimX (chino): https://limxdynamics.github.io/awesome-limx/#robot=TRON2&lang=cn
+- Perfil de Hugging Face del autor: https://huggingface.co/limxdynamics
+- GitHub del autor: https://github.com/limxdynamics
+- Web de LimX Dynamics: https://www.limxdynamics.com/en
 - Contacto: opensource@limxdynamics.com

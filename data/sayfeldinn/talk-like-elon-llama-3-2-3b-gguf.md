@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Talk Like Elon — Llama 3.2 3B es un ajuste fino mediante LoRA del modelo unsloth/Llama-3.2-3B-Instruct, desarrollado por el usuario sayfeldinn como proyecto de curso para la asignatura AI Platforms (otoño de 2026) de la FCDS de la Universidad de Alejandria. Su objetivo es responder preguntas imitando el estilo y la voz de Elon Musk, a partir de pares pregunta/respuesta extraidos de entrevistas reales. No tiene vinculacion con Elon Musk ni con sus empresas.
+Talk Like Elon es un ajuste fino mediante LoRA de Llama 3.2 3B Instruct (en su variante de Unsloth) entrenado sobre 266 pares de pregunta y respuesta extraidos de entrevistas de Elon Musk, con el objetivo de que el modelo responda imitando su estilo. El autor lo presenta como un proyecto de curso de la asignatura AI Platforms (otoño de 2026, FCDS Alexandria University) y declara explicitamente que no tiene relacion con Elon Musk.
 
-El modelo parte de la arquitectura Llama 3.2 de Meta (transformer denso de 3.212.749.888 parametros) y se distribuye unicamente en formato GGUF cuantizado Q4_K_M, con un tamano de fichero de 2019 MB. Esta pensado para inferencia en CPU mediante llama-cpp-python, que es como lo sirve el servicio FastAPI del autor, y su ventana de contexto en el ejemplo de uso se fija en 4096 tokens.
-
-Es relevante como ejemplo de fine-tuning ligero y despliegue en hardware modesto, no como modelo de proposito general: el repositorio no registra descargas ni likes, la evaluacion queda pendiente de rellenar en el notebook del autor y el alcance linguistico declarado es unicamente el ingles.
+El modelo se distribuye unicamente como un archivo GGUF cuantizado en Q4_K_M de 2019 MB, pensado para ejecutarse con llama.cpp y llama-cpp-python, incluso en CPU. Su relevancia es limitada fuera del ambito academico y de experimentacion: el conjunto de entrenamiento es muy pequeno (266 pares), el ajuste es de baja intensidad (90 pasos, LoRA r/alpha de 16/16, 3,1 minutos en una Tesla T4) y solo esta disponible en ingles. Aun asi, sirve como ejemplo reproducible de un pipeline completo de fine-tuning con Unsloth, cuantizacion a GGUF y evaluacion con ROUGE-L, similitud semantica y perplejidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.2), ajuste fino con LoRA |
-| Parametros totales | 3.212.749.888 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens en el ejemplo de uso (n_ctx=4096); maxima nativa no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
-| Formato de pesos | GGUF (talk-like-elon-llama-3.2-3b.Q4_K_M.gguf, 2019 MB) |
+| Arquitectura | Transformer decoder-only (derivado de Llama 3.2 3B Instruct) con adaptador LoRA fusionado |
+| Parametros totales | no disponible (el repo no declara el recuento verificado; el modelo base es Llama 3.2 3B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens en el ejemplo de uso con llama-cpp-python (n_ctx=4096); no se declara contexto nativo distinto |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | ingles (en) |
+| Licencia | llama3.2 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La base es Llama 3.2 3B Instruct de Meta, un transformer denso de aproximadamente 3.200 millones de parametros con atencion causal estandar. Sobre esa base se aplico un ajuste fino con LoRA (la model card etiqueta el repositorio con "unsloth" y "lora"), entrenado sobre pares pregunta/respuesta extraidos de entrevistas de Elon Musk. El autor indica que la evaluacion se hace sobre entrevistas reservadas, con particion por pagina de origen para evitar fuga de datos entre entrenamiento y prueba.
+El modelo parte de unsloth/Llama-3.2-3B-Instruct, un transformer decoder-only de la familia Llama 3.2, y aplica un ajuste fino con LoRA de rango 16 y alpha 16 sobre un dataset propio llamado elon_qa.json. El dataset consta de 266 pares de entrenamiento, 22 de validacion y 88 de test, extraidos de entrevistas de Elon Musk y divididos por pagina fuente para evitar fuga de informacion entre particiones. El entrenamiento se realizo con tasa de aprendizaje 0,0002 durante 90 pasos en una GPU Tesla T4, con un tiempo total de 3,1 minutos y una perdida final de 1,6919.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, el rango y alpha del adaptador LoRA, ni si hubo fases de RLHF o DPO adicionales. La unica innovacion tecnica documentada es el pipeline de cuantizacion a GGUF Q4_K_M para servir el modelo en CPU a traves de llama-cpp-python.
+Tras el ajuste, el adaptador se fusiono y se cuantizo a Q4_K_M (2019 MB) para su uso con llama.cpp. No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset, ni el uso de RLHF o DPO; por la naturaleza del proyecto, el procedimiento es un SFT estandar sobre datos conversacionales. La innovacion tecnica es minima: el interes esta en el flujo de trabajo (Unsloth para el LoRA, cuantizacion GGUF y evaluacion con perplejidad en CPU via llama-cpp-python).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con un estilo que imita la voz de Elon Musk.
-- Respuesta a preguntas de tematica abierta (el ejemplo de la model card es "What about Mars?").
-- Conversacion multi-turno mediante el formato de chat de Llama 3.2 Instruct (create_chat_completion).
-- Inferencia en CPU gracias a la cuantizacion Q4_K_M y a llama.cpp.
-- Capacidad de razonamiento, codigo y matematicas: heredada de la base Instruct, pero no evaluada ni documentada para este ajuste.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Multilingue: limitado al ingles segun la model card.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional en ingles, con estilo imitando a Elon Musk.
+- Razonamiento y respuesta a preguntas generales heredados del modelo base Llama 3.2 3B Instruct.
+- Soporte de chat multi-turno mediante la API de chat de llama-cpp-python.
+- Capacidad multilingue limitada: el modelo esta etiquetado solo en ingles y el ajuste se hizo sobre datos en ingles.
+- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento extendido, vision ni audio.
+- No se documenta soporte de decodificacion especulativa ni otras optimizaciones de inferencia.
 
 ## Casos de uso
 
-- Demos de imitacion de estilo: generar respuestas con la voz de Elon Musk para prototipos, charlas o material docente sobre fine-tuning con LoRA. El modelo es adecuado por su tamano reducido y su despliegue en CPU.
-- Proyecto academico de evaluacion de ajustes finos: comparar ROUGE-L, similitud semantica y perplejidad entre la base Instruct y el ajuste, como plantea el propio notebook del autor.
-- Servicio FastAPI de bajo coste: el autor lo sirve con llama-cpp-python en CPU, de modo que puede desplegarse en una instancia sin GPU para un endpoint conversacional interno.
-- Generacion de contenido satirico o divulgativo: producir parrafos con tono reconocible para blogs o guiones, siempre con aviso de que no son declaraciones reales de la persona imitada.
-- Prototipado rapido de chatbots tematicos: gracias a los 4096 tokens de contexto del ejemplo, permite conversaciones de varias rondas sobre temas concretos (espacio, empresas tecnologicas) sin infraestructura dedicada.
-- Pruebas de cuantizacion y latencia: útil para medir el rendimiento de Q4_K_M en CPU y comparar con otras cuantizaciones del mismo modelo base en entornos sin GPU.
+- Experimentacion academica y docencia: el modelo sirve como ejemplo reproducible de fine-tuning con LoRA sobre un modelo pequeno, cuantizacion a GGUF y evaluacion con metricas como ROUGE-L y perplejidad.
+- Generacion de respuestas con estilo personalizado: puede usarse en demos de chatbot que respondan con la voz de un personaje concreto, siempre que se respete la licencia y se advierta que no es el personaje real.
+- Prototipado de servicios FastAPI: el autor menciona que el modelo se sirve mediante llama-cpp-python en CPU, por lo que es adecuado para desplegar una API de chat ligera en hardware sin GPU.
+- Evaluacion comparativa de cuantizacion: permite estudiar el efecto de Q4_K_M frente al modelo fusionado en 4 bits sobre perplejidad y ROUGE-L en un caso concreto.
+- Pruebas de pipelines de datos conversacionales: util para validar la extraccion de pares pregunta-respuesta desde transcripciones y su division por fuente.
+- Demostraciones educativas de sesgo y estilo: sirve para ilustrar como un fine-tuning pequeno puede modificar el tono de un modelo base sin cambiar su conocimiento subyacente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de evaluacion (ROUGE-L, similitud semantica y perplejidad sobre entrevistas reservadas) que queda pendiente de rellenar a partir de eval/results.json, y no se aportan cifras de MMLU, HumanEval, GSM8K ni de ningun otro conjunto estandar.
+| Modelo | ROUGE-L | Similitud semantica | Perplejidad | Tamano |
+|---|---|---|---|---|
+| Base (Llama 3.2 3B Instruct) | 0,1145 | 0,2795 | 21,37 | no disponible |
+| Fine-tuned (base 4 bits + LoRA) | 0,148 | 0,2247 | 18,02 | 6443 MB |
+| Fine-tuned, Q4_K_M | 0,1451 | 0,2154 | 16,63 | 2019 MB |
+
+Las metricas se midieron sobre respuestas reales de entrevistas en el conjunto de test (88 pares). ROUGE-L y similitud semantica se calculan frente a la respuesta real; la perplejidad se mide sobre esas mismas respuestas reales. La fila cuantizada se ejecuto con llama-cpp-python en CPU. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el fichero Q4_K_M servido en CPU; en GPU, el fichero de 2019 MB requiere aproximadamente 2,5-3 GB de memoria contando overhead de contexto y runtime.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090) puede ejecutar el GGUF con llama.cpp; para despliegues con mayor concurrencia, A100 o H100 no son necesarias por el tamano del modelo.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas; tambien en CPU.
-- Opciones de despliegue: llama.cpp y llama-cpp-python (documentado por el autor), Ollama y otros runners compatibles con GGUF; vLLM y TGI no estan documentados para este repositorio.
-- Latencia y throughput: no disponibles. El autor indica que la evaluacion cuantizada se ejecuta en CPU mediante llama-cpp-python, pero no publica cifras.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con el archivo Q4_K_M de 2019 MB, incluyendo overhead de contexto de 4096 tokens; no se dispone de medicion oficial.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) deberia poder ejecutarlo; el autor lo ejecuto en CPU con llama-cpp-python.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas.
+- Opciones de despliegue: llama.cpp, llama-cpp-python, Ollama (importando el GGUF) y servidores compatibles con la API de OpenAI mediante llama.cpp; no se documenta soporte para vLLM o TGI con este formato.
+- Latencia y throughput estimados: no disponible; el unico dato es que el entrenamiento duro 3,1 minutos en una Tesla T4, no la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sayfeldinn/talk-like-elon-llama-3.2-3b-gguf | 3,21 B | 4096 en el ejemplo | GGUF Q4_K_M | llama3.2 | Ajuste LoRA de estilo, solo ingles, sin benchmarks publicados |
-| unsloth/Llama-3.2-3B-Instruct | 3,21 B | 128 K (nativo de Llama 3.2) | safetensors y GGUF | llama3.2 | Modelo base sin ajuste de estilo; proposito general |
-| meta-llama/Llama-3.2-3B-Instruct | 3,21 B | 128 K | safetensors | llama3.2 | Modelo original de Meta, referencia de calidad de la familia |
+| Talk Like Elon (este) | no disponible (base 3B) | 4096 en ejemplo | ROUGE-L 0,1451, perplejidad 16,63 en Q4_K_M | llama3.2 | GGUF en HF |
+| Llama 3.2 3B Instruct | 3B | no disponible en la informacion | ROUGE-L 0,1145, perplejidad 21,37 en el mismo test | llama3.2 | safetensors y GGUF en HF |
+| unsloth/Llama-3.2-3B-Instruct | 3B | no disponible en la informacion | no disponible | llama3.2 | safetensors en HF |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo imita a una persona real; sus respuestas no son declaraciones reales de Elon Musk y el autor declara explicitamente que no existe vinculacion con el.
-- Riesgo alto de alucinacion: al ser un ajuste de estilo sobre una base de 3B, puede atribuir opiniones o hechos falsos a la persona imitada.
-- Sesgos: los derivados de las entrevistas usadas en el entrenamiento y de la base Llama 3.2; no se documenta ninguna mitigacion.
-- Idioma: solo ingles segun la model card; el rendimiento en castellano no esta evaluado y previsiblemente sera deficiente.
-- Contexto: el ejemplo de uso fija 4096 tokens, muy por debajo de la ventana nativa de Llama 3.2; no se documenta el maximo soportado por el GGUF.
-- Licencia llama3.2: impone restricciones de uso comercial, obligaciones de atribucion y la politica de uso aceptable de Meta; conviene revisarla antes de cualquier despliegue en produccion.
-- Sin benchmarks publicados ni evaluacion completada: no hay evidencia cuantitativa de calidad frente a la base Instruct.
-- Repositorio con 0 descargas y 0 likes: no hay validacion por parte de la comunidad ni senales de mantenimiento.
-- Uso etico: la suplantacion de una figura publica puede inducir a error; cualquier despliegue deberia etiquetar claramente las respuestas como generadas.
+- Tamano de entrenamiento muy reducido (266 pares): el modelo puede sobreajustar el estilo y degradar la calidad general respecto al base.
+- La similitud semantica empeora tras el ajuste (de 0,2795 a 0,2247), lo que sugiere que la imitacion de estilo sacrifica fidelidad al contenido.
+- Riesgo de alucinacion alto: el modelo base es de 3B parametros y el ajuste no aporta conocimiento factual nuevo.
+- Solo ingles: no hay datos ni evaluacion en castellano ni en otros idiomas.
+- La licencia llama3.2 impone restricciones de uso comercial y requiere revisar los terminos de la familia Llama 3.2 antes de cualquier despliegue productivo.
+- El modelo imita a una persona real; el autor declara explicitamente que no esta afiliado a Elon Musk, y su uso para suplantacion o desinformacion es un riesgo relevante.
+- Proyecto de curso academico sin mantenimiento declarado; no hay garantias de soporte ni actualizaciones.
+- La informacion de parametros totales no esta verificada en el repo; no deben inferirse tamanos de pesos ni requisitos de VRAM a partir del recuento de parametros sin verificar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sayfeldinn/talk-like-elon-llama-3.2-3b-gguf
 - Modelo base: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct
-- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- llama-cpp-python: https://github.com/abetlen/llama-cpp-python

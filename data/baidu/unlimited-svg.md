@@ -2,93 +2,105 @@
 
 ## Resumen
 
-Unlimited SVG Works es un modelo multimodal vision-lenguaje desarrollado por Baidu que convierte cualquier imagen en un fichero SVG estructurado y editable. Se presenta como una alternativa local y compacta a APIs fronterizas para una tarea concreta: la vectorizacion de imagenes complejas, donde una salida completa puede superar los 10.000 tokens. El modelo esta publicado en Hugging Face bajo el identificador `baidu/Unlimited-SVG` y esta construido sobre DeepSeek-OCR.
+Unlimited-SVG es un modelo multimodal visión-lenguaje desarrollado por Baidu, publicado bajo el identificador `baidu/Unlimited-SVG`, que convierte cualquier imagen de entrada en un SVG estructurado y editable. El modelo se construye sobre DeepSeek-OCR y combina un codificador visual (DeepEncoder) que comprime una imagen de 2048 × 2048 píxeles en solo 1024 tokens de visión, con una arquitectura de mezcla de expertos (MoE) que activa aproximadamente 0,5B parámetros por token.
 
-El planteamiento tecnico ataca el problema por dos extremos. En la entrada, DeepEncoder comprime una imagen de 2048 x 2048 en solo 1024 tokens visuales, preservando texto pequeno, trazos finos y coordenadas espaciales exactas. En la decodificacion, una arquitectura de mezcla de expertos (MoE) activa aproximadamente 0,5B parametros por token, lo que permite mantener generacion en tiempo real mas alla de los 10.000 tokens generados.
+El problema que resuelve es el coste computacional de la generación de SVG complejos: un SVG completo para una imagen compleja puede superar los 10 000 tokens, un régimen de contexto largo donde los modelos grandes se vuelven lentos y caros. Al combinar un prefijo visual mínimo con cómputo activo disperso, Unlimited-SVG mantiene generación en tiempo real más allá de los 10 000 tokens en un modelo compacto desplegable localmente.
 
-El modelo tiene 3.336.106.240 parametros totales segun los pesos en safetensors (unos 3,34B), se distribuye con licencia MIT y se integra en el ecosistema Transformers con codigo personalizado (`trust_remote_code=True`). Su relevancia actual radica en que hace viable la conversion imagen-a-SVG de larga duracion en hardware local, sin depender de servicios externos.
+Su relevancia actual radica en que obtiene 68,6/100 en el benchmark Unlimited SVG Bench, tercero entre ocho modelos y por delante de modelos frontera como Claude Opus 5.5 (46,6) o Qwen4 Max (45,8), con licencia MIT y 3,34B parámetros totales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en DeepSeek-OCR, con encoder visual DeepEncoder y decodificador MoE (tag `deepseek_vl_v2`) |
+| Arquitectura | Transformer multimodal vision-lenguaje con mezcla de expertos (MoE), basado en DeepSeek-OCR (tipo `deepseek_vl_v2`) |
 | Parametros totales | 3.336.106.240 (~3,34B) |
-| Parametros activos | ~0,5B por token (arquitectura MoE) |
-| Longitud de contexto | No disponible de forma explicita; soporta generaciones de mas de 10.000 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16; el ejemplo de inferencia usa `torch_dtype=torch.bfloat16`) |
+| Parametros activos | ~0,5B por token |
+| Longitud de contexto | No disponible (el modelo genera secuencias de más de 10 000 tokens) |
+| Tipos de cuantizacion | No disponible (inferencia indicada en BF16) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (`model*.safetensors`), libreria Transformers con `custom_code` |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DeepSeek-OCR y conserva su esquema de vision-lenguaje: un encoder visual (DeepEncoder) que proyecta la imagen a un prefijo compacto de tokens y un decodificador de lenguaje de tipo mezcla de expertos. La innovacion principal en la entrada es la compresion agresiva: una imagen de 2048 x 2048 se reduce a 1024 tokens visuales sin perder detalles finos como texto pequeno, trazos de un pixel o coordenadas espaciales exactas, lo que reduce drasticamente el coste de atencion sobre el prefijo visual.
+Unlimited-SVG se apoya en DeepSeek-OCR y emplea dos componentes principales. En la entrada, DeepEncoder comprime una imagen completa de 2048 × 2048 píxeles en 1024 tokens de visión, preservando detalles finos como texto pequeño, trazos delgados y coordenadas espaciales exactas, lo que reduce drásticamente el prefijo visual antes de empezar la decodificación. En la decodificación, la arquitectura MoE activa solo unos 0,5B parámetros por token sobre un total de 3,34B, lo que permite sostener generación en tiempo real más allá de los 10 000 tokens.
 
-En la salida, el decodificador MoE activa solo unos 0,5B parametros por token, de modo que el coste computacional por token generado se mantiene bajo incluso en secuencias de mas de 10.000 tokens, el regimen tipico de un SVG complejo. La inferencia se plantea con atencion `eager` y en BF16. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la innovación de decodificación más allá de la combinación de prefijo visual comprimido y cómputo activo disperso. El pipeline declarado en el Hub es `image-text-to-text` y la librería `transformers`, con código personalizado (`custom_code`).
 
 ## Capacidades
 
-- Conversion de imagen a SVG: redibuja imagenes como graficos vectoriales estructurados y editables.
-- Comprension de detalles finos: texto pequeno, trazos finos y coordenadas espaciales exactas dentro de la imagen de entrada.
-- Generacion de secuencias largas: mantiene la generacion mas alla de los 10.000 tokens, necesario para SVG de imagenes complejas.
-- Inferencia global a 2048 x 2048 sin tiling, con redimensionado del lado largo y centrado en lienzo gris.
-- Manejo de transparencias: el flujo de ejemplo compone los pixeles alfa sobre blanco antes de procesar.
-- Control de muestreo por tipo de imagen: temperatura baja (0–0,3) para CAD, diagramas y graficos; temperatura alta (0,5–0,8) para escenas naturales y fotos.
-- Salida determinista en modo greedy (`do_sample=False` en Transformers, `temperature=0` en vLLM).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de audio o modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de SVG estructurado y editable a partir de una imagen de entrada (conversión imagen a SVG).
+- Comprensión de imágenes de alta resolución (hasta 2048 × 2048 píxeles) con preservación de texto pequeño, trazos finos y coordenadas espaciales.
+- Generación de secuencias largas: sostiene más de 10 000 tokens en tiempo real.
+- Evaluación de fidelidad visual y precisión semántica en cinco dimensiones: atributos, acciones, layout, escena y relaciones.
+- Capacidad multimodal imagen-texto a texto (pipeline `image-text-to-text`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Vectorizacion de logotipos y marcas: el modelo convierte un raster de un logotipo en SVG editable, util para manuales de marca y produccion grafica, gracias a su capacidad de preservar geometria y texto exactos con temperatura baja.
-- Digitalizacion de planos CAD y diagramas tecnicos: con temperatura entre 0 y 0,3 conserva la consistencia geometrica y las etiquetas, lo que permite obtener planos vectoriales reutilizables en herramientas de diseno.
-- Conversion de graficos y charts a formato vectorial: informes y dashboards generados como imagen pueden transformarse en SVG escalable para publicacion web o impresa.
-- Reconstruccion de ilustraciones y escenas naturales: con temperatura entre 0,5 y 0,8 evita bucles repetitivos y produce trazos mas variados, adecuado para ilustracion artistica vectorial.
-- Pipeline local de vectorizacion por lotes: al activar solo ~0,5B parametros por token y caber en una GPU consumer con BF16, permite procesar catalogos de imagenes en infraestructura propia sin coste por API.
-- Preprocesado para edicion grafica: generar el SVG de una captura o figura permite a disenadores retocar el resultado en Illustrator o Inkscape en lugar de redibujar desde cero.
-- Extraccion estructurada de diagramas con texto: la compresion a 1024 tokens visuales conserva texto pequeno, lo que facilita convertir esquemas con anotaciones en vectores con texto seleccionable.
+- Digitalización de diagramas técnicos: el modelo convierte capturas de diagramas de arquitectura, esquemas eléctricos o planos en SVG editable, aprovechando su capacidad de preservar coordenadas espaciales exactas y trazos finos.
+- Reconstrucción vectorial de logotipos e iconos: a partir de un PNG o JPG de baja calidad, genera un SVG limpio y escalable, útil en flujos de diseño donde se necesita vectorizar activos existentes.
+- Generación de ilustraciones para interfaces web: el modelo produce SVG directamente insertable en HTML/CSS, con layout y atributos evaluados en el benchmark (87,0% de acierto en layout).
+- Extracción de gráficos de documentos: convierte gráficas de barras, líneas o dispersión presentes en informes PDF en SVG editable para su reutilización en presentaciones o publicaciones.
+- Automatización de pipelines de diseño en CI/CD: al ser un modelo compacto (0,5B activos) y con licencia MIT, puede integrarse en servidores locales para vectorizar lotes de imágenes sin depender de APIs externas.
+- Vectorización de mapas y planos: su capacidad de preservar relaciones espaciales (67,5% en relaciones) lo hace adecuado para convertir mapas de rutas o planos de planta en SVG con elementos editables.
+- Prototipado rápido de assets gráficos: desarrolladores e investigadores pueden generar SVG de prueba en local con una GPU BF16, reduciendo la dependencia de modelos frontera como GPT-6.2 Astra o Gemini 4 Carbon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en Unlimited SVG Bench (500 imágenes, 15 categorías, 22 796 comprobaciones visuales finas):
+
+| Modelo | Rol | Overall (IC 95%) | Visual P (/100) | LPIPS (/25) | PSNR (/25) | Attr. | Action | Layout | Scene | Rel. |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPT-6.2 Astra | R | 77,7 [76,6; 78,7] | 85,0 | 19,2 | 16,0 | 79,2 | 89,0 | 93,4 | 79,8 | 85,7 |
+| Gemini 4 Carbon | R | 76,4 [75,5; 77,3] | 88,0 | 18,2 | 14,2 | 84,4 | 90,1 | 92,8 | 84,2 | 89,7 |
+| Unlimited SVG | Ours | 68,6 [67,5; 69,7] | 70,9 | 18,2 | 14,9 | 60,8 | 74,3 | 87,0 | 66,4 | 67,5 |
+| Claude Opus 5.5 | R | 46,6 [45,0; 48,2] | 45,0 | 13,2 | 10,9 | 30,8 | 42,4 | 72,7 | 29,5 | 47,6 |
+| Qwen4 Max | R | 45,8 [44,2; 47,4] | 44,1 | 13,5 | 10,2 | 32,9 | 42,4 | 72,2 | 26,3 | 43,1 |
+| GLM-5.4 | E | 38,9 [37,3; 40,6] | 37,5 | 10,9 | 9,3 | 29,5 | 37,0 | 47,6 | 28,5 | 41,8 |
+| Kimi K3.1 Pro | E | 34,5 [33,2; 35,8] | 32,5 | 9,8 | 8,5 | 25,5 | 31,9 | 41,6 | 26,2 | 36,0 |
+| DeepSeek V4.1 Flash | R | 26,6 [25,7; 27,6] | 16,9 | 9,6 | 8,6 | 13,2 | 16,4 | 20,3 | 17,2 | 18,9 |
+
+Notas de evaluación: Overall = 0,50 × Visual P + LPIPS + PSNR. R indica miembro de la mesa redonda y E un baseline externo. Los intervalos de confianza al 95% se calcularon con 5000 remuestreos bootstrap sobre las 500 imágenes de test. Las cinco últimas columnas son tasas de aprobación (%) por dimensión visual. Unlimited-SVG obtiene su mejor resultado en layout (87,0%) y el más bajo en atributos (60,8%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con ~3,34B parametros en BF16 los pesos ocupan aproximadamente 6,7 GB (coincide con el tamano del repo), a lo que hay que sumar el estado de activaciones y cache KV durante generaciones de mas de 10.000 tokens.
-- GPU recomendadas: se requiere una GPU con soporte BF16; el ejemplo oficial asume una GPU NVIDIA libre con BF16 y drivers compatibles. No se especifican modelos concretos (A100, H100, RTX 4090).
-- GPU consumer: el tamano de pesos en BF16 (~6,7 GB) es compatible con GPUs consumer de 12–16 GB o superiores, aunque el requisito exacto de VRAM para secuencias largas no esta documentado.
-- Opciones de despliegue: Transformers (con `trust_remote_code=True`, `attn_implementation="eager"`) y vLLM (el model card menciona `temperature=0` en peticiones vLLM). No se mencionan llama.cpp, Ollama ni TGI.
-- Entorno de referencia: x86-64 Linux con `uv`, Python 3.12, torch 2.6.0, torchvision 0.21.0, transformers 4.46.3, tokenizers 0.20.3, safetensors 0.8.0, accelerate 1.16.0.
-- Latencia y throughput: el model card afirma generacion en tiempo real mas alla de 10.000 tokens, pero no se publican cifras concretas de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 3,34B parámetros totales en BF16 el peso del modelo ronda los 6,7 GB, más el prefijo visual y el contexto de generación (secuencias de más de 10 000 tokens).
+- GPU recomendadas: el repositorio indica una GPU compatible con BF16; no se nombran modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: no confirmado en la información proporcionada; el tamaño del repo (13,4 GB) y los 3,34B parámetros en BF16 sugieren que puede caber en GPU de consumo con suficiente VRAM, pero no se especifica.
+- Opciones de despliegue: `transformers` (librería declarada), con `uv` en x86-64 Linux y driver NVIDIA compatible. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras concretas; la model card afirma generación en tiempo real más allá de 10 000 tokens gracias a los ~0,5B parámetros activos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La unica comparacion cualitativa del model card es frente a APIs propietarias de proposito general (mencionadas como GPT-6.2 Astra y Claude Fable 5.2), sin cifras que permitan una tabla objetiva.
+| Modelo | Parámetros | Contexto | Overall en Unlimited SVG Bench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Unlimited SVG | 3,34B totales / ~0,5B activos | No disponible | 68,6 | MIT | Hugging Face, ModelScope, demo en HF Spaces |
+| GPT-6.2 Astra | No disponible | No disponible | 77,7 | Propietaria | API |
+| Gemini 4 Carbon | No disponible | No disponible | 76,4 | Propietaria | API |
+| Claude Opus 5.5 | No disponible | No disponible | 46,6 | Propietaria | API |
+| Qwen4 Max | No disponible | No disponible | 45,8 | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Unlimited SVG | ~3,34B totales, ~0,5B activos | No disponible (generacion >10.000 tokens) | MIT | Hugging Face, ModelScope |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+Unlimited-SVG es el único modelo abierto de la comparativa con licencia MIT y pesos descargables; los modelos frontera que lo superan (GPT-6.2 Astra y Gemini 4 Carbon) son propietarios y solo accesibles vía API.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: en escenas naturales y fotos el modelo puede entrar en bucles repetitivos si se usa temperatura baja; el model card recomienda subirla a 0,5–0,8 en esos casos.
-- Fidelidad geometrica: para CAD, diagramas y graficos se debe mantener temperatura baja (0–0,3); temperaturas altas degradan la precision de geometria y texto.
-- Preprocesado obligatorio: la imagen debe redimensionarse al lado largo de 2048 px y centrarse en un lienzo gris de 2048 x 2048 sin tiling; las transparencias deben componerse sobre blanco para evitar fondos negros.
-- Carga del modelo: requiere `trust_remote_code=True` y codigo personalizado, con atencion `eager` (sin kernels optimizados tipo flash-attention en el ejemplo oficial), lo que puede limitar el rendimiento.
-- Idiomas: no se especifican los idiomas soportados, lo que impide garantizar calidad en texto no latino o no chino.
-- Licencia: MIT permite uso comercial, pero el codigo personalizado y las dependencias deben auditarse antes de desplegar en produccion.
-- Ambito limitado: el modelo esta especializado en conversion imagen-a-SVG; no se documentan capacidades generales de chat, razonamiento o tool calling.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se cuantifica; en tareas de conversión imagen a SVG puede introducir atributos o elementos no presentes en la imagen original (la tasa de acierto en atributos es la más baja, 60,8%).
+- Limitaciones de contexto o idioma: la longitud de contexto no está especificada; los idiomas soportados no están disponibles.
+- Restricciones de licencia: licencia MIT, permite uso comercial con atribución y sin garantía; no se indican restricciones adicionales.
+- Caveats para producción: el modelo requiere `custom_code` en `transformers`, lo que implica confiar en código personalizado del repositorio; la inferencia se documenta solo para x86-64 Linux con GPU NVIDIA BF16. El rendimiento en atributos (60,8%) y escena (66,4%) queda por debajo de los modelos frontera, por lo que conviene validar la fidelidad en dominios concretos antes de desplegarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/baidu/Unlimited-SVG
-- Repositorio GitHub: https://github.com/baidu/Unlimited-SVG
-- Blog del proyecto: https://Unlimited-SVG.github.io
-- Modelo en ModelScope: https://modelscope.cn/models/baidu/Unlimited-SVG
+- Hugging Face: https://huggingface.co/baidu/Unlimited-SVG
+- GitHub: https://github.com/baidu/Unlimited-SVG
+- ModelScope: https://modelscope.cn/models/baidu/Unlimited-SVG
+- Blog: https://Unlimited-SVG.github.io
+- arXiv (informe técnico): https://arxiv.org/abs/2612.24780
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/akhaliq/Unlimited-SVG-ZeroGPU
+- Repositorio del benchmark: https://github.com/ernie-research/Unlimited-SVG-Bench
 - Twitter de Baidu: https://x.com/Baidu_Inc

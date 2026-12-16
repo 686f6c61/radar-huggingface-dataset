@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Emergic speech models es una colección de modelos de voz empaquetados en un único repositorio de Hugging Face por Emergic, orientada a ejecución local en CPU mediante ONNX Runtime. No se trata de un modelo único, sino de un conjunto de cuatro componentes cuantizados a int8 que cubren transcripción de voz a texto, diarización de hablantes, verificación de locutor y detección de la propia voz del usuario. El objetivo es habilitar funciones de notas de reunión, notas de voz y dictado por voz sin que el audio abandone el ordenador del usuario.
+Emergic speech models es un repositorio de modelos de voz empaquetados en formato ONNX con cuantización int8, distribuidos por Emergic para su uso local en aplicaciones de notas de reunión, notas de voz y dictado. No se trata de un único modelo, sino de una colección de cinco carpetas que cubren transcripción automática multilingüe, diarización de hablantes, verificación de voz y dos alternativas de reconocimiento de voz en hindi. Todos los modelos están pensados para ejecutarse en CPU mediante ONNX Runtime, sin enviar audio a la nube.
 
-El repositorio agrupa derivados de tres modelos base: `moondream/parakeet-ultra` (a su vez derivado de `nvidia/parakeet-tdt-0.6b-v3`) para reconocimiento de voz en inglés y 24 lenguas europeas, `nvidia/Nemotron-3-Diarization` para diarización de hasta 8 voces, `ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large` para hindi e hinglish, y CAM++ de 3D-Speaker para huella de voz. El resultado es un stack completo de procesamiento de audio local, con verificación de integridad SHA-256 por fichero.
+La pieza principal es `parakeet-ultra-int8`, derivada de Parakeet TDT 0.6B v3 de NVIDIA y post-entrenada por Moondream, que cubre inglés y 24 idiomas europeos. Se complementa con `nemotron-3-diarization-int8` de NVIDIA para identificar quién habla, `koyal-hi-int8` (Adalat AI, 120M) e `indicconformer-hi-int8` (AI4Bharat) para hindi, y `campplus-speaker` (3D-Speaker CAM++) para huella de voz. El repositorio ocupa 1,5 GB y se publica bajo licencias por carpeta, con atribución obligatoria en varios componentes.
 
-La relevancia actual reside en su enfoque de privacidad y despliegue en el borde: todo el procesamiento ocurre en CPU vía ONNX Runtime, con pesos int8 y un tamaño total de repositorio de 1,3 GB. Esto lo hace adecuado para aplicaciones de escritorio y portátiles sin GPU dedicada, un nicho donde la mayoría de los stacks de ASR modernos dependen de aceleradores.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida y modular: Parakeet TDT (transducer) para ASR multilingüe, IndicConformer híbrido CTC+RNNT para hindi, Nemotron-3 para diarización, CAM++ para speaker embedding |
-| Parametros totales | no disponible (repositorio compuesto por varios modelos; el ASR base Parakeet TDT es de 0,6 B según el nombre del modelo upstream) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (cuantización de pesos) |
-| Idiomas soportados | en, hi, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt (25 idiomas en total) |
-| Licencia | per-folder: CC-BY-4.0 (parakeet-ultra-int8), MIT (indicconformer-hi-int8), Apache-2.0 (campplus-speaker), según carpeta para nemotron-3-diarization-int8 |
+| Arquitectura | No disponible (modelos de ASR y diarización basados en transformers/Conformer según los modelos base; detalle por carpeta no especificado) |
+| Parámetros totales | No disponible (Parakeet TDT 0.6B v3: 0,6B; Koyal Hindi: 120M; resto no disponible) |
+| Parámetros activos | No aplica (no se indica que sean MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | int8 (cuantización de pesos) |
+| Idiomas soportados | en, hi, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
+| Licencia | other (per-folder: CC-BY-4.0, MIT, Apache-2.0 según carpeta) |
 | Formato de pesos | ONNX (int8) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos desde cero: es un empaquetado de modelos upstream con cuantización int8 y exportación a ONNX. El componente ASR principal, `parakeet-ultra-int8`, deriva de `moondream/parakeet-ultra`, que a su vez proviene de `nvidia/parakeet-tdt-0.6b-v3`, un modelo transducer (TDT) de aproximadamente 0,6 B de parámetros. El componente hindi, `indicconformer-hi-int8`, deriva de AI4Bharat IndicConformer en su variante híbrida CTC+RNNT de tamaño large, diseñada para hindi e hinglish. La diarización usa `nvidia/Nemotron-3-Diarization`, capaz de distinguir hasta 8 voces. La verificación de locutor emplea CAM++ de 3D-Speaker, exportado a ONNX por k2-fsa.
+El repositorio agrupa cinco modelos independientes, cada uno con su propio origen y proceso de preparación. `parakeet-ultra-int8` parte de NVIDIA Parakeet TDT 0.6B v3, post-entrenado por Moondream y exportado a ONNX con cuantización int8. `nemotron-3-diarization-int8` deriva de NVIDIA Nemotron-3 Diarization, orientado a segmentación de hablantes. `koyal-hi-int8` usa el modelo Koyal Hindi ASR 120M de Adalat AI con el front-end `preprocessor.onnx` (nemo80.onnx de onnx-asr 0.12.0) sin modificar los pesos de Koyal. `indicconformer-hi-int8` es IndicConformer Hindi de AI4Bharat, exportado y cuantizado por Emergic. `campplus-speaker` es el modelo CAM++ de 3D-Speaker de Alibaba, convertido a ONNX por el proyecto k2-fsa sherpa-onnx.
 
-No se detallan en la información disponible los datos de entrenamiento (número de tokens, composición del dataset) ni si hubo etapas de RLHF o DPO, ya que estos modelos son principalmente de reconocimiento y procesamiento de audio, no de generación de lenguaje. La innovación técnica del repositorio es el pipeline de despliegue: cuantización int8, exportación ONNX, ejecución exclusiva en CPU y verificación de integridad SHA-256 por fichero, con cada descarga fijada a una revisión concreta del repositorio.
+Los cambios respecto a los modelos upstream se limitan a la cuantización int8 de pesos y a la exportación a ONNX cuando procede, según se detalla en el LICENSE de cada carpeta. Emergic fija cada descarga a una revisión del repositorio y verifica el SHA-256 de cada fichero antes de su uso. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de voz a texto en inglés y 24 lenguas europeas mediante Parakeet Ultra (variante TDT).
-- Reconocimiento de voz en hindi e hinglish mediante IndicConformer.
-- Diarización de hablantes: identificación de quién habla en cada momento, hasta 8 voces simultáneas.
-- Verificación de locutor y huella de voz: marca la voz del propio usuario como "You" en las transcripciones.
-- Ejecución local en CPU mediante ONNX Runtime, sin envío de audio a servidores externos.
-- Procesamiento de notas de reunión, notas de voz y dictado por voz como casos de uso objetivo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión.
+- Reconocimiento automático de voz (ASR) en inglés y 24 idiomas europeos con `parakeet-ultra-int8`.
+- Reconocimiento de voz en hindi con dos opciones: `koyal-hi-int8` (modelo por defecto desde el 26 de noviembre de 2026) e `indicconformer-hi-int8` (segunda alternativa).
+- Diarización de hablantes: identificación de quién habla y cuándo, hasta 8 voces, con `nemotron-3-diarization-int8`.
+- Verificación de hablante / huella de voz con `campplus-speaker`, para marcar la voz propia del usuario como "You".
+- Ejecución íntegra en CPU mediante ONNX Runtime, sin salida de audio del equipo.
+- Procesamiento local orientado a privacidad (el audio no abandona el ordenador).
+- No se documentan capacidades de tool calling, agentes, visión ni audio generativo.
 
 ## Casos de uso
 
-- Notas de reunión locales: el stack combina ASR (Parakeet o IndicConformer) con diarización (Nemotron-3) para generar transcripciones atribuidas a cada participante, hasta 8 voces, sin que el audio salga del equipo.
-- Dictado por voz en aplicaciones de escritorio: el modelo Parakeet Ultra int8 en ONNX permite transcripción en tiempo real en CPU, integrándose en editores de texto o formularios sin dependencia de la nube.
-- Notas de voz personales: transcripción de grabaciones de audio en inglés o lenguas europeas con latencia baja en portátiles sin GPU.
-- Identificación del propio locutor: CAM++ permite marcar automáticamente la voz del usuario como "You", útil en aplicaciones de diario personal o grabación de ideas.
-- Transcripción de contenido en hindi e hinglish: IndicConformer cubre el caso de usuarios que alternan hindi e inglés, habitual en contextos de la India o diáspora.
-- Cumplimiento y privacidad en entornos regulados: al ejecutarse íntegramente en local con verificación SHA-256, encaja en escenarios donde el audio no puede enviarse a terceros (sanidad, legal, sector público).
-- Aplicaciones offline en dispositivos de borde: el tamaño total de 1,3 GB y la ejecución en CPU permiten desplegar el stack en equipos con recursos limitados o sin conectividad.
+- Notas de reunión automáticas: combinar `parakeet-ultra-int8` para la transcripción y `nemotron-3-diarization-int8` para separar hasta 8 voces permite generar actas con atribución de intervenciones sin subir audio a la nube.
+- Dictado por voz en escritorio: `parakeet-ultra-int8` en ONNX int8 se ejecuta en CPU, lo que facilita integrar dictado multilingüe en aplicaciones de escritorio sin GPU ni conexión.
+- Notas de voz personales: transcripción local de grabaciones cortas en cualquiera de los 25 idiomas soportados, con privacidad total al no salir el audio del equipo.
+- Identificación de la voz propia: `campplus-speaker` permite etiquetar automáticamente los segmentos del usuario como "You" en transcripciones de reuniones o llamadas.
+- Transcripción en hindi para mercados indios: `koyal-hi-int8` (120M, ligero) o `indicconformer-hi-int8` como alternativas para aplicaciones de voz en hindi con requisitos de cómputo reducidos.
+- Verificación de hablante en control de acceso o autenticación local: `campplus-speaker` sirve para comparar huellas de voz sin depender de servicios externos.
+- Pipeline de subtitulado o indexación de audio multilingüe: el conjunto de modelos permite transcribir y etiquetar hablantes en 25 idiomas en un mismo flujo local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB (ejecución en CPU mediante ONNX Runtime); el repositorio completo ocupa 1,3 GB en disco.
-- GPU recomendadas: no aplica; el diseño es explícitamente para CPU.
-- Compatibilidad con GPU de consumo: no es el objetivo del repositorio; no se documenta soporte GPU.
-- Opciones de despliegue: ONNX Runtime en CPU; los ficheros son ONNX int8 y pueden cargarse con cualquier runtime compatible con ONNX.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no aplica para ejecución en CPU; los modelos están cuantizados a int8 y pensados para ONNX Runtime en CPU. No se especifican requisitos de VRAM para ejecución en GPU.
+- GPU recomendadas: no disponible (el diseño apunta a CPU; no se documentan GPUs concretas).
+- Cabe en consumer GPU: no disponible; el objetivo declarado es ejecución en CPU.
+- Opciones de despliegue: ONNX Runtime (mencionado explícitamente). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Tamaño del repositorio completo: 1,5 GB; el modelo principal Parakeet TDT 0.6B v3 en int8 y Koyal Hindi 120M son los componentes más pesados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Idiomas | Cuantización | Licencia | Despliegue |
-|---|---|---|---|---|---|---|
-| Emergic speech models (este repo) | Stack ASR + diarización + verificación | no disponible (ASR base ~0,6 B) | 25 | int8 | per-folder (CC-BY-4.0, MIT, Apache-2.0) | ONNX Runtime CPU |
-| nvidia/parakeet-tdt-0.6b-v3 (upstream) | ASR transducer | ~0,6 B | multilingüe europeo | no disponible | no disponible | GPU/CPU |
-| ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large (upstream) | ASR híbrido CTC+RNNT | large (no disponible) | hindi, hinglish | no disponible | MIT | no disponible |
-| nvidia/Nemotron-3-Diarization (upstream) | Diarización | no disponible | no disponible | no disponible | según carpeta | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Emergic speech models (parakeet-ultra-int8) | 0,6B (Parakeet TDT 0.6B v3) | No disponible | CC-BY-4.0 | ONNX int8, CPU |
+| NVIDIA Parakeet TDT 0.6B v3 | 0,6B | No disponible | No disponible en la información | Upstream de parakeet-ultra |
+| Adalat AI Koyal Hindi 120M | 120M | No disponible | CC-BY-4.0 | ONNX, hindi |
+| AI4Bharat IndicConformer (Hindi) | No disponible | No disponible | MIT | ONNX int8, hindi |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un repositorio compuesto, no un modelo único: la licencia es "per-folder", por lo que el uso comercial debe revisarse carpeta por carpeta (CC-BY-4.0, MIT, Apache-2.0 y la licencia específica de Nemotron-3-Diarization).
+- Licencia por carpeta: cada componente tiene su propia licencia (CC-BY-4.0, MIT, Apache-2.0 u "other"); es obligatorio revisar el LICENSE de cada carpeta antes de uso comercial.
+- Atribución obligatoria a Adalat AI en `koyal-hi-int8` y a NVIDIA/Moondream en `parakeet-ultra-int8`.
+- El front-end `preprocessor.onnx` de `koyal-hi-int8` proviene de onnx-asr (MIT) y no contiene pesos de Koyal; su licencia debe respetarse por separado.
 - La diarización está limitada a un máximo de 8 voces según la model card.
-- La cobertura de idiomas es amplia en Europa (24 lenguas más inglés) pero no global; el hindi se cubre mediante un modelo separado (IndicConformer) y no se documentan otras lenguas asiáticas o africanas.
-- Al ser modelos de ASR y audio, el riesgo de alucinación se manifiesta como transcripciones incorrectas o atribuciones erróneas de hablante, especialmente en audio con ruido o solapamiento de voces.
-- No se documentan sesgos específicos ni evaluaciones de robustez por acento, dialecto o condición acústica.
-- La ejecución en CPU implica límites de throughput no cuantificados en la información disponible; para volúmenes altos puede no ser adecuado.
-- El repositorio se publicó originalmente como `naklitechie/steno-speech-models`; verificar compatibilidad con versiones antiguas de Emergic.
-- No se documentan garantías de soporte ni mantenimiento a largo plazo más allá de la fijación por revisión y la verificación SHA-256.
+- No se documentan sesgos conocidos, tasas de alucinación ni límites de longitud de audio o contexto.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un paquete recién publicado (creado el 26 de noviembre de 2026), por lo que la validación comunitaria es escasa.
+- La licencia global figura como "other" con esquema per-folder, lo que complica la gestión de cumplimiento en producción.
+- No se especifican requisitos de memoria RAM ni latencias, por lo que el dimensionamiento debe hacerse empíricamente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/emergic/speech-models
 - Sitio de Emergic: https://emergic.com
-- Modelo base ASR: https://huggingface.co/moondream/parakeet-ultra
+- Modelo base Parakeet: https://huggingface.co/moondream/parakeet-ultra
 - Modelo base diarización: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Modelo base hindi: https://huggingface.co/ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large
-- Repositorio anterior: https://huggingface.co/naklitechie/steno-speech-models
-- Licencia del repositorio: https://huggingface.co/emergic/speech-models/blob/main/LICENSE
+- Modelo base Koyal Hindi: https://huggingface.co/adalat-ai/koyal-hi-120m-1.0
+- Modelo base IndicConformer: https://huggingface.co/ai4bharat/indicconformer_stt_hi_hybrid_rnnt_large
+- Repositorio anterior: naklitechie/steno-speech-models (en Hugging Face)

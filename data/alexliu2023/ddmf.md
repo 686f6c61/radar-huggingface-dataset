@@ -2,82 +2,81 @@
 
 ## Resumen
 
-DDMF (Deep learning-enabled 3D multimodal fusion) es un conjunto de modelos de segmentación 3D para imagen médica dental, publicado por JXLiu-AI y empaquetado en Hugging Face por el usuario AlexLiu2023. Acompaña al artículo "Deep learning-enabled 3D multimodal fusion of cone-beam CT and intraoral mesh scans for clinically applicable tooth-bone reconstruction", publicado en *Cell Press Patterns* en 2023. El paquete incluye dos checkpoints de PyTorch para segmentación de dientes y de hueso alveolar sobre volúmenes de CBCT (cone-beam computed tomography), y un modelo ONNX para segmentación sobre escaneos intraorales (IOS).
+DDMF (ID `AlexLiu2023/DDMF`) es un modelo de segmentación de imágenes médicas orientado a tomografía computarizada de haz cónico (CBCT) dental, publicado por el usuario AlexLiu2023 en Hugging Face. El repositorio se distribuye en formato PyTorch y ONNX, con un tamaño de 2,9 GB, lo que sugiere un modelo de segmentación 3D con un número considerable de parámetros, aunque no se han publicado detalles sobre arquitectura, número exacto de parámetros ni longitud de contexto (no aplica en un modelo de segmentación).
 
-El repositorio no es un modelo de lenguaje ni un modelo fundacional: son pesos de segmentación semántica 3D entrenados con una versión modificada de MMSegmentation. Su relevancia es acotada y de nicho: sirve como referencia reproducible para investigación en reconstrucción dental y ósea a partir de la fusión de CBCT y mallas intraorales, no como componente listo para producción clínica.
+El modelo está etiquetado con `medical-imaging`, `segmentation`, `cbct` y `dental`, lo que indica que su tarea principal es la segmentación de estructuras dentales y maxilofaciales en volúmenes CBCT. Es relevante para el ámbito de la imagen médica dental porque los modelos especializados en segmentación CBCT 3D siguen siendo escasos y suelen requerir entrenamiento propio; disponer de un checkpoint público (aunque con acceso restringido) facilita la reproducibilidad y la evaluación por parte de la comunidad.
 
-El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, un tamaño de 0.0 GB declarado y no especifica licencia, idiomas ni pipeline. La model card advierte explícitamente de que los checkpoints son archivos heredados (legacy), de que no se han revalidado las métricas del artículo para este empaquetado y de que los modelos no están aprobados para diagnóstico ni tratamiento clínico.
+El acceso al repositorio es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. No se dispone de información sobre licencia, idiomas soportados, pipeline declarado ni métricas de rendimiento publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (segmentación 3D sobre MMSegmentation modificado; detalles de backbone no especificados) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión/segmentación 3D) |
-| Tipos de cuantizacion | No disponible (se distribuyen checkpoints `.pth` en precisión original y un modelo `.onnx`) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | No disponible; la model card indica que no se afirma una licencia nueva y que deben preservarse las obligaciones de licencia del código fuente y de terceros |
-| Formato de pesos | PyTorch `.pth` (tooth_iter_160000.pth, bone_iter_160000.pth) y ONNX (ios_model.onnx) |
+| Arquitectura | no disponible (etiquetado como pytorch y onnx; presumiblemente red de segmentación 3D, sin confirmar) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplica a un modelo de segmentación) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica; modelo de imagen) |
+| Licencia | no disponible |
+| Formato de pesos | PyTorch y ONNX (tamaño del repo: 2,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de los modelos. Por el contexto del repositorio (tags `medical-imaging`, `segmentation`, `cbct`, `dental` y uso de MMSegmentation 0.15.0 con modificaciones locales), se trata de redes de segmentación 3D aplicadas a volúmenes CBCT y a escaneos intraorales. El paquete incluye dos checkpoints de CBCT (segmentación de dientes y de hueso alveolar) y un modelo ONNX para segmentación de IOS.
+No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. Las etiquetas `pytorch` y `onnx` indican que los pesos se distribuyen en ambos formatos, lo que permite inferencia tanto en entornos de entrenamiento (PyTorch) como en despliegue optimizado (ONNX Runtime). El tamaño del repositorio (2,9 GB) es compatible con una red de segmentación 3D de tamaño medio-grande, pero no permite inferir el número de parámetros ni la resolución de entrada.
 
-El entrenamiento se realizó, según la model card, en un entorno con Python 3.8, PyTorch 1.8.0, TorchVision 0.9.0, MMCV 1.3.8 y MMSegmentation 0.15.0 con modificaciones locales. Los checkpoints corresponden a la iteración 160000. No se especifican en la información disponible el número de tokens, la composición del dataset, el volumen de datos de entrenamiento ni si hubo etapas de refinamiento tipo RLHF/DPO (no aplicables a este tipo de modelo). La model card señala que el checkpoint de hueso no se presenta como el mejor checkpoint por validación y que las métricas del artículo no se han revalidado para este empaquetado.
+Tampoco se dispone de datos sobre el conjunto de entrenamiento (número de volúmenes CBCT, composición del dataset, anotaciones), el proceso de entrenamiento (función de pérdida, aumentos de datos, validación cruzada) ni posibles innovaciones técnicas como atención lineal, decodificación especulativa o módulos específicos para volúmenes 3D. Toda esta información debe considerarse no disponible hasta que el autor publique una model card detallada.
 
 ## Capacidades
 
-- Segmentación 3D de dientes sobre volúmenes CBCT (checkpoint `tooth_iter_160000.pth`).
-- Segmentación 3D de hueso alveolar sobre volúmenes CBCT (checkpoint `bone_iter_160000.pth`).
-- Segmentación sobre escaneos intraorales (IOS) mediante el modelo ONNX `ios_model.onnx`.
-- Fusión multimodal CBCT + malla intraoral para reconstrucción diente-hueso, según el artículo asociado; los scripts de despliegue y las plantillas de mandíbula necesarias no se incluyen en el repositorio.
-- Inferencia en PyTorch (checkpoints `.pth`) y en ONNX (modelo IOS).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: no es un modelo de lenguaje.
-- No dispone de capacidades multilingües, de generación de texto, de código, de matemáticas, de visión general ni de audio.
+- Segmentación de imágenes médicas en volúmenes CBCT dental (según las etiquetas del repositorio).
+- Inferencia en PyTorch y en ONNX Runtime, lo que facilita su integración en pipelines de despliegue con requisitos variados.
+- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de segmentación).
+- No se ha documentado capacidad multilingüe (no aplica; el modelo procesa imágenes, no texto).
+- No se ha documentado ninguna capacidad especial adicional (visión general, audio, modo de razonamiento, etc.) más allá de la segmentación CBCT.
 
 ## Casos de uso
 
-- Investigación en segmentación dental automatizada: cargar `tooth_iter_160000.pth` con la configuración correspondiente del repositorio de código para obtener máscaras de dientes en volúmenes CBCT y comparar con métodos de referencia en estudios académicos.
-- Segmentación de hueso alveolar en estudios de periodoncia: usar `bone_iter_160000.pth` para delimitar el hueso alveolar en CBCT como paso previo a análisis morfométricos en investigación.
-- Reconstrucción diente-hueso multimodal: combinar las predicciones de CBCT con mallas intraorales (IOS) siguiendo el pipeline del artículo, siempre que se disponga de las plantillas de mandíbula estándar y de los datos de paciente, que no se incluyen en el repositorio.
-- Segmentación de escaneos intraorales en despliegues ligeros: desplegar `ios_model.onnx` en un runtime ONNX para inferencia sobre mallas IOS en entornos de investigación con requisitos de portabilidad.
-- Reproducibilidad de resultados publicados: emplear los checkpoints archivados y las configuraciones embebidas en `notes/` del repositorio de código para replicar experimentos del artículo de *Patterns* (2023).
-- Docencia y formación en imagen médica 3D: usar el paquete como ejemplo práctico de segmentación 3D con MMSegmentation en cursos de procesamiento de imagen dental, con las advertencias de que no es un producto clínico.
-- Baseline para comparativas académicas: servir de referencia en publicaciones que evalúen nuevos métodos de segmentación dental o de fusión CBCT-IOS.
+- Segmentación automática de estructuras dentales en CBCT: el modelo se aplicaría como etapa de preprocesado en un flujo clínico o de investigación para delimitar piezas dentales, maxilar o mandíbula en volúmenes 3D, reduciendo el tiempo de anotación manual.
+- Planificación de implantes y cirugía maxilofacial: la segmentación de estructuras óseas y dentales permite generar modelos 3D sobre los que planificar la posición de implantes o trayectorias quirúrgicas.
+- Ortopedia dental y ortodoncia digital: la segmentación de piezas individuales facilita la construcción de modelos digitales para simulaciones de movimiento dental y diseño de alineadores.
+- Investigación en imagen médica: el checkpoint puede utilizarse como línea base para comparar algoritmos de segmentación 3D o para fine-tuning en datasets propios con anotaciones parciales.
+- Integración en sistemas PACS o visores DICOM: al disponer de pesos ONNX, el modelo puede desplegarse en servidores de imagen médica para previsualizar segmentaciones antes de la revisión del radiólogo.
+- Docencia y formación: permite a estudiantes de odontología y radiología visualizar segmentaciones automáticas sobre volúmenes CBCT reales para comprender la anatomía maxilofacial en 3D.
+- Control de calidad de anotaciones: el modelo puede emplearse para detectar discrepancias entre segmentaciones manuales y automáticas en conjuntos de datos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las métricas reportadas en el artículo no se han revalidado para este empaquetado y no incluye cifras de Dice, IoU ni de ningún otro indicador.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamaño de los volúmenes CBCT de entrada y de la arquitectura concreta, que no se especifica.
-- GPU recomendadas: no disponible en la información proporcionada. El entorno registrado (PyTorch 1.8.0, CUDA no especificada) sugiere GPUs compatibles con PyTorch 1.8, pero no se detallan modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada; no hay datos de memoria ni de rendimiento que permitan afirmarlo.
-- Opciones de despliegue: PyTorch para los checkpoints `.pth` (con MMSegmentation 0.15.0 modificado) y runtime ONNX para `ios_model.onnx`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (2,9 GB) sugiere que los pesos en precisión completa o media precisión pueden ocupar entre 1 y 3 GB, pero no se especifica el pico de memoria durante la inferencia 3D.
+- GPU recomendadas: no disponible. Para un modelo de segmentación 3D de este tamaño, serían razonables GPUs con al menos 8-16 GB de VRAM (RTX 3060/4070, A10, L4), pero no hay datos oficiales.
+- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX sugiere que podría ejecutarse en GPUs de consumo, pero no se ha verificado.
+- Opciones de despliegue: PyTorch (entorno de entrenamiento) y ONNX Runtime (despliegue optimizado). No se ha documentado compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de segmentación).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación con alternativas de segmentación dental o de fusión CBCT-IOS.
+No se dispone de información suficiente para comparar DDMF con alternativas concretas de segmentación CBCT dental (por ejemplo, nnU-Net, TotalSegmentator o modelos específicos de segmentación dental). Los datos de parámetros, contexto, rendimiento y licencia de DDMF no están publicados, por lo que cualquier comparación cuantitativa sería especulativa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DDMF (AlexLiu2023) | no disponible | no aplica | no disponible | no disponible | Gated en Hugging Face |
+| nnU-Net (referencia) | depende de configuración | no aplica | no disponible en esta ficha | MIT (código) | Público |
+| TotalSegmentator | no disponible | no aplica | no disponible en esta ficha | Apache 2.0 (código) | Público |
 
 ## Limitaciones y advertencias
 
-- Los modelos no están aprobados para diagnóstico clínico ni para tratamiento; su uso es exclusivamente de investigación.
-- Las métricas del artículo no se han revalidado para este empaquetado, por lo que el rendimiento real de estos checkpoints concretos es incierto.
-- El checkpoint de hueso (`bone_iter_160000.pth`) no se presenta como el mejor checkpoint por validación.
-- Los `.pth` son checkpoints legacy de PyTorch: solo deben cargarse archivos de confianza, ya que la deserialización puede ejecutar código.
-- No se incluyen datos de pacientes ni plantillas estándar de mandíbula en STL; la fusión dependiente de plantilla requiere esos activos por separado.
-- La licencia no está especificada; deben preservarse las obligaciones de licencia del código fuente y de terceros, lo que genera incertidumbre sobre el uso comercial.
-- No se dispone de información sobre sesgos, riesgo de alucinación (no aplicable a un modelo de segmentación, pero sí existe riesgo de falsos positivos y negativos en las máscaras), limitaciones de idioma ni de contexto.
-- El repositorio declara 0.0 GB de tamaño, lo que puede indicar que los pesos no están efectivamente alojados o que la información de tamaño no es fiable; conviene verificar los archivos y los checksums de `SHA256SUMS.txt` antes de su uso.
-- El pipeline no está declarado y el repositorio tiene 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
+- Sesgos conocidos: no disponibles. Al ser un modelo de imagen médica, puede heredar sesgos del conjunto de entrenamiento (demografía de los pacientes, tipo de escáner CBCT, protocolos de adquisición).
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos o negativos en la segmentación, especialmente en estructuras pequeñas o con artefactos metálicos.
+- Limitaciones de contexto o idioma: no aplica; el modelo procesa imágenes, no texto.
+- Restricciones de licencia: la licencia no está disponible y el acceso es restringido (gated). Antes de cualquier uso comercial es imprescindible contactar con el autor y verificar los términos.
+- Caveats para producción: no hay model card detallada, ni métricas de validación, ni documentación sobre el preprocesado esperado (resolución, normalización, orientación de los volúmenes). El uso clínico requeriría validación regulatoria adicional (por ejemplo, marcado CE o aprobación FDA) que no se menciona.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AlexLiu2023/DDMF
-- Artículo (DOI): https://doi.org/10.1016/j.patter.2023.100825
-- Código: https://github.com/JXLiu-AI/DDMF
-- Código original en Zenodo: https://doi.org/10.5281/zenodo.8027716
+- Hugging Face: https://huggingface.co/AlexLiu2023/DDMF
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

@@ -2,90 +2,106 @@
 
 ## Resumen
 
-RF-DETR Nano · FuryAwesome es un modelo de detección de objetos derivado por ajuste fino (fine-tuning) del modelo base Roboflow/rf-detr-nano, publicado por el usuario softandsweet en Hugging Face. Su propósito es la detección de objetos sobre imágenes individuales: recibe una imagen preprocesada a 384×384 píxeles y devuelve cajas delimitadoras en las coordenadas de la imagen original, junto con la clase detectada y su confianza. El modelo está empaquetado específicamente para su ejecución en el acelerador Furiosa RNGD (NPU), con un flujo de carga de pesos fijado a través de fxbX.
+`softandsweet/roboflow-rf-detr-nano-rngd-fxbx` es un paquete de despliegue del modelo de deteccion de objetos RF-DETR Nano de Roboflow, adaptado para ejecutarse sobre la NPU Furiosa RNGD mediante el compilador fxbX 0.10.2 y el SDK de Furiosa 2026.4.0. No es un modelo entrenado desde cero: se trata de un fine-tune o reempaquetado del checkpoint base `Roboflow/rf-detr-nano`, con pesos compilados para el acelerador RNGD y un pipeline de inferencia en formato FP32 a resolucion 384x384.
 
-El interés técnico de esta ficha reside en que no se trata de un modelo de lenguaje ni de un transformer generativo, sino de un detector de objetos (pipeline `object-detection`) adaptado a un backend de hardware concreto. El autor documenta una validación comparativa frente a la ejecución en CPU: sobre dos fotografías reales, el número de detecciones con confianza ≥ 0,5 y las clases coinciden con la referencia en CPU, con un IoU mínimo de caja de 0,999999. Además, reporta 49.521 pasos en el plan de ejecución del NPU sin fallback a CPU ni compilación en tiempo de ejecución, un tiempo de carga de 7,31 s y, excluyendo preprocesado y postprocesado, una latencia P50 de 0,920 s y P95 de 0,927 s sobre 30 iteraciones.
+Su relevancia es de infraestructura mas que de investigacion: demuestra que un detector DETR ligero puede compilarse y ejecutarse en hardware NPU dedicado con latencias de inferencia en torno a 208 ms por imagen, tras reducir el tiempo mediano de 920,4 ms a 226,2 ms en comparacion con ejecuciones repetidas sobre la misma entrada. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
 
-La relevancia del modelo es acotada pero clara: sirve como referencia de despliegue de un detector RF-DETR en hardware Furiosa RNGD, con licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB. No hay información publicada sobre composición del dataset de ajuste fino, idiomas soportados ni resultados de benchmarks estándar de detección.
+El modelo esta pensado para quienes ya trabajan con el SDK de Furiosa y quieren desplegar deteccion de objetos en RNGD sin recompilar manualmente los kernels. La model card esta escrita mayoritariamente en coreano y documenta el proceso de compilacion y los tiempos medidos, no las caracteristicas del detector en si.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos RF-DETR (familia DETR, transformer de detección); variante nano del modelo base Roboflow/rf-detr-nano |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto; entrada de imagen a 384×384) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Transformer de deteccion de objetos tipo DETR (RF-DETR Nano, base `Roboflow/rf-detr-nano`) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | FP32 (unico formato documentado en la model card) |
+| Idiomas soportados | No disponible (tarea de vision; sin idiomas declarados) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 0,1 GB; empaquetado para Furiosa RNGD vía fxbX) |
+| Formato de pesos | Safetensors (salida de `fxbx run ... -o result.safetensors`); paquete compilado para Furiosa RNGD |
+| Resolucion de entrada | 384x384 |
+| Hardware objetivo | NPU Furiosa RNGD |
+| SDK / compilador | Furiosa SDK 2026.4.0, fxbX 0.10.2 |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Roboflow/rf-detr-nano, un detector de objetos de la familia RF-DETR, que sigue el paradigma de los transformers de detección tipo DETR: predicción directa de conjuntos de cajas y clases sin componentes de propuesta de regiones ancladas. La variante nano corresponde al escalón de menor tamaño de la familia. La información disponible no detalla el número de parámetros, la profundidad del encoder/decoder ni la configuración exacta de las cabezas de detección.
+La arquitectura subyacente es RF-DETR Nano de Roboflow, un detector basado en transformer (familia DETR) disenado para ser ligero y rapido en inferencia. El repositorio no documenta el numero de parametros, la composicion del dataset de entrenamiento ni si hubo fases de ajuste fino supervisado o preferencias; toda esa informacion pertenece al modelo base `Roboflow/rf-detr-nano` y no se reproduce aqui.
 
-Respecto al entrenamiento, la model card no especifica el dataset de ajuste fino, el número de imágenes, el número de épocas ni si se aplicaron técnicas de aumento de datos o destilación. El autor documenta únicamente el proceso de validación del despliegue en hardware: preprocesado a 384×384, retorno de cajas en coordenadas de la imagen original, comparación con la referencia en CPU (igualdad en número de detecciones con confianza ≥ 0,5 y en clases, IoU mínimo de 0,999999) y métricas de ejecución en el NPU (49.521 pasos en el plan de ejecución, sin fallback a CPU ni compilación en tiempo de ejecución; carga de 7,31 s; P50 de 0,920 s y P95 de 0,927 s en 30 iteraciones). La innovación destacable es, por tanto, el empaquetado y la ruta de ejecución sobre Furiosa RNGD mediante fxbX, no una innovación arquitectónica propia.
+La innovacion tecnica de este repositorio concreto es la compilacion para la NPU Furiosa RNGD: segun la model card, se compilaron conjuntamente varios TCL que usan el mismo checkpoint, divididos por rangos de capas, y los pesos originales se verifican en Hugging Face con una revision fijada. El resultado es un paquete ejecutable con `fxbx` que reduce la latencia mediana de inferencia repetida de 920,4 ms a 226,2 ms, y que en dos ejecuciones independientes del nuevo fichero midio 208,6 ms y 208,7 ms por imagen. Esos tiempos excluyen la carga del modelo, el preprocesado y postprocesado de la imagen y la escritura del fichero de salida.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: devuelve cajas delimitadoras, clase y confianza para cada objeto detectado.
-- Entrada de imagen preprocesada a 384×384 píxeles y salida de cajas en coordenadas de la imagen original, lo que simplifica la integración en pipelines que trabajan con resoluciones nativas.
-- Ejecución en acelerador Furiosa RNGD (NPU), con plan de ejecución compilado de 49.521 pasos y sin fallback a CPU en la validación reportada.
-- Carga de pesos fijada desde el checkpoint original en Hugging Face mediante fxbX, lo que facilita la reproducibilidad del despliegue.
-- Invocación por lotes de un solo paso: la versión publicada ejecuta las etapas de inferencia como llamadas individuales, según indica el autor.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multimodalidad de lenguaje; es exclusivamente un modelo de visión para detección.
+- Deteccion de objetos en imagenes a 384x384 con salida en formato safetensors.
+- Inferencia en FP32 sobre NPU Furiosa RNGD mediante el compilador fxbX.
+- Ejecucion de un solo comando mediante `fxbx run Roboflow/rf-detr-nano --sample -o result.safetensors`.
+- Reutilizacion de un mismo checkpoint compilado en varios TCL agrupados por rangos de capas.
+- Verificacion de integridad de pesos contra una revision fijada de Hugging Face.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision multimodal ni audio: el pipeline declarado es exclusivamente `object-detection`.
 
 ## Casos de uso
 
-- Inspección visual en línea de producción: el modelo puede recibir imágenes de una cámara industrial preprocesadas a 384×384 y devolver cajas en coordenadas originales para el control de calidad, con la ventaja de ejecutarse en un NPU Furiosa RNGD de baja latencia (P50 de 0,920 s por inferencia en la validación del autor).
-- Conteo y localización de objetos en imágenes fijas: útil para inventario, auditoría de estanterías o análisis de fotografías de campo, ya que la salida incluye clase y confianza y permite filtrar por umbral (el autor valida con confianza ≥ 0,5).
-- Despliegue en entornos con acelerador Furiosa RNGD: cuando la infraestructura ya dispone de este hardware, el modelo ofrece una ruta de ejecución validada sin fallback a CPU, lo que evita la sobrecarga de cambios de contexto entre dispositivos.
-- Prototipado de pipelines de detección sobre RF-DETR: al ser un ajuste fino del modelo nano de Roboflow, sirve como punto de partida para comparar el comportamiento en NPU frente a CPU antes de escalar a variantes mayores de la familia.
-- Automatización de tareas de etiquetado asistido: las detecciones con alta confianza pueden preanotar imágenes para revisión humana, reduciendo el esfuerzo manual en la construcción de datasets.
-- Verificación de paridad hardware-software: el modelo y su documentación de validación (VALIDATION.json) permiten comprobar que un despliegue en RNGD reproduce los resultados de la referencia en CPU, lo que resulta útil en procesos de certificación interna de infraestructura.
+- Deteccion de objetos en produccion sobre NPU Furiosa RNGD: el paquete permite desplegar el detector con `fxbx` sin compilar kernels manualmente, con latencias de aproximadamente 208 ms por imagen en FP32 a 384x384.
+- Inspeccion visual en linea de fabricacion: con 208 ms por imagen se pueden procesar entre 4 y 5 imagenes por segundo por dispositivo, suficiente para cintas de inspeccion de baja o media cadencia donde se detectan defectos o piezas.
+- Conteo y localizacion de objetos en camaras fijas: el modelo devuelve cajas y clases sobre imagenes de 384x384, util para aforos, inventario en estanterias o control de presencia.
+- Prototipado de pipelines de vision en entornos Furiosa: sirve como referencia reproducible para validar el SDK 2026.4.0 y fxbX 0.10.2 antes de portar detectores propios.
+- Benchmarking de hardware NPU: los tiempos de la model card (920,4 ms frente a 226,2 ms en inferencia repetida) permiten comparar configuraciones de compilacion y agrupacion de capas.
+- Analisis de imagenes aereas o de satelite de baja resolucion: la entrada de 384x384 y la naturaleza ligera del detector encajan en tareas de deteccion de vehiculos, edificaciones o cambios de superficie en lotes grandes.
+- Integracion en sistemas embebidos con acelerador dedicado: al no requerir GPU y ejecutarse sobre RNGD con un unico comando, es adecuado para despliegues en el borde con restricciones de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K y similares no aplican a un detector de objetos; no se reportan métricas como COCO mAP).
-
-Los únicos datos de rendimiento publicados por el autor son de ejecución en Furiosa RNGD:
+La model card solo publica mediciones de latencia, no metricas de precision (mAP, IoU u otras). Los datos disponibles son:
 
 | Metrica | Valor |
 |---|---|
-| Pasos del plan de ejecución NPU | 49.521 |
-| Fallback a CPU durante la ejecución | 0 |
-| Compilación en tiempo de ejecución | 0 |
-| Tiempo de carga | 7,31 s |
-| Latencia P50 (30 iteraciones, sin pre/postprocesado) | 0,920 s |
-| Latencia P95 (30 iteraciones, sin pre/postprocesado) | 0,927 s |
-| IoU mínimo de caja frente a referencia CPU | 0,999999 |
-| Coincidencia de detecciones (confianza ≥ 0,5) y clases frente a CPU | Sí, en dos fotografías reales |
+| Latencia mediana, inferencia repetida antes | 920,4 ms |
+| Latencia mediana, inferencia repetida despues | 226,2 ms |
+| Latencia, ejecucion independiente 1 | 208,6 ms |
+| Latencia, ejecucion independiente 2 | 208,7 ms |
+| Condiciones excluidas del tiempo | Carga del modelo, preprocesado y postprocesado de la imagen, escritura del fichero |
+| Precision de entrada | FP32 |
+| Resolucion | 384x384 |
+
+No se han publicado resultados de benchmarks de precision (COCO mAP u otros) en la informacion disponible.
+
+## Requisitos de hardware
+
+- Acelerador obligatorio: NPU Furiosa RNGD; el paquete esta compilado especificamente para ese hardware y no se documenta ejecucion en GPU.
+- Software: Furiosa SDK 2026.4.0 y fxbX 0.10.2 (instalable con `python -m pip install --upgrade fxbx`).
+- VRAM: no aplica; el modelo se ejecuta en la memoria de la NPU RNGD. No se especifica el consumo de memoria del dispositivo.
+- GPU consumer: no disponible; no hay soporte documentado para RTX 4090, A100, H100 ni similares en este repositorio.
+- Opciones de despliegue: `fxbx run` como unica via documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un detector de objetos.
+- Latencia estimada: 208,6-208,7 ms por imagen en ejecuciones independientes y 226,2 ms de mediana en inferencia repetida, en FP32 a 384x384, sin contar carga de modelo ni pre/postprocesado.
+- Throughput estimado: aproximadamente 4,4 imagenes por segundo por dispositivo, derivado de la latencia medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Tamano | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| softandsweet/roboflow-rf-detr-nano-rngd-fxbx | RF-DETR nano (fine-tune) | no disponible (repo de 0,1 GB) | imagen 384×384 | Apache 2.0 | Hugging Face, empaquetado para Furiosa RNGD |
-| Roboflow/rf-detr-nano | RF-DETR nano (base) | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face (modelo base) |
-| Otras variantes RF-DETR de Roboflow | RF-DETR (small, medium, etc.) | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face |
+| `softandsweet/roboflow-rf-detr-nano-rngd-fxbx` | No disponible | 384x384 (vision) | 208,6-226,2 ms por imagen en RNGD; sin mAP publicado | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| `Roboflow/rf-detr-nano` (modelo base) | No disponible | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (referenciado como base) |
+| Otros detectores DETR ligeros (p. ej. variantes Nano de DETR) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a la relación de derivación y al empaquetado de hardware.
+La comparativa con alternativas queda limitada porque la informacion proporcionada solo describe el paquete compilado y su modelo base; no hay datos de precision ni de latencia de otros detectores para contrastar.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado información sobre sesgos del modelo; al ser un detector entrenado mediante ajuste fino sobre un dataset no documentado, puede heredar los sesgos de dicho dataset y del modelo base.
-- Riesgo de falsos positivos y falsos negativos inherente a la detección de objetos; el autor solo valida dos fotografías reales, una muestra muy reducida para extraer conclusiones de robustez.
-- La validación reportada se limita a la paridad con CPU en dos imágenes y a métricas de latencia; no hay evaluación sobre un conjunto de test amplio ni métricas de precisión (mAP) publicadas.
-- El modelo está empaquetado para Furiosa RNGD con fxbX; no se documenta su funcionamiento en otras plataformas (GPU, CPU genérica) ni los formatos de pesos exportables.
-- La versión publicada ejecuta las etapas de inferencia como llamadas individuales, lo que puede limitar el throughput en comparación con pipelines fusionados.
-- No se documentan los idiomas ni el ámbito de clases del detector; la utilidad práctica depende de que las clases del ajuste fino coincidan con las del caso de uso.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar NOTICE.md para las atribuciones y condiciones de redistribución indicadas por el autor.
+- El repositorio no publica metricas de precision (mAP, recall, IoU); no se puede evaluar su calidad de deteccion solo con la model card.
+- La ejecucion esta ligada a hardware Furiosa RNGD y a versiones concretas de software (SDK 2026.4.0, fxbX 0.10.2); cambios de version pueden invalidar los artefactos compilados.
+- Los tiempos publicados excluyen carga del modelo, preprocesado, postprocesado y escritura de fichero, por lo que la latencia extremo a extremo en produccion sera mayor.
+- La resolucion de entrada documentada es fija en 384x384 en FP32; no se describe soporte para otras resoluciones ni para cuantizacion INT8.
+- La model card esta en coreano y no detalla sesgos, dominios de entrenamiento ni clases detectadas; esa informacion debe consultarse en el modelo base `Roboflow/rf-detr-nano`.
+- El repositorio tiene 0 descargas y 0 likes, sin historial de uso ni validacion externa; conviene tratarlo como artefacto experimental.
+- Aunque la licencia es Apache 2.0, el uso comercial requiere verificar tambien las condiciones del modelo base y de las dependencias del SDK de Furiosa.
+- No hay soporte documentado para texto, agentes, tool calling ni tareas multimodales; usarlo fuera de deteccion de objetos no esta respaldado por la documentacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/softandsweet/roboflow-rf-detr-nano-rngd-fxbx
+- Repositorio en Hugging Face: https://huggingface.co/softandsweet/roboflow-rf-detr-nano-rngd-fxbx
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-nano
-- Documentación de uso y llamadas HTTP: USAGE.md (referenciado en la model card, dentro del repositorio)
-- Resultados de validación: VALIDATION.json (referenciado en la model card, dentro del repositorio)
-- Licencia y procedencia: NOTICE.md (referenciado en la model card, dentro del repositorio)
+- Documentacion de uso del paquete: `USAGE.md` (en el repositorio)
+- Validacion en NPU: `VALIDATION.json` (en el repositorio)
+- Licencia: `LICENSE` (en el repositorio)
+- Procedencia y atribucion: `NOTICE.md` (en el repositorio)

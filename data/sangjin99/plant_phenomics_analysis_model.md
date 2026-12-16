@@ -2,79 +2,84 @@
 
 ## Resumen
 
-Plant_Phenomics_Analysis_Model es un modelo de segmentación de imágenes orientado al análisis fenómico de plantas, publicado por el usuario sangjin99 en Hugging Face. Su pipeline declarado es `image-segmentation` y sus etiquetas cubren segmentación de hojas, segmentación de lesiones, segmentación de enfermedades y clasificación de enfermedades, además de términos como self-learning y self-finetuning. El repositorio ocupa aproximadamente 0,1 GB y está etiquetado con los idiomas inglés y coreano, si bien al tratarse de un modelo de visión el etiquetado lingüístico resulta poco informativo.
+Plant_Phenomics_Analysis_Model es un repositorio de modelos de visión por computador orientados al análisis fenotípico de plantas y a la detección de enfermedades foliares, desarrollado por Kim, Yong-Min, JUNG, MINAH y Go, Sangjin y publicado bajo el identificador sangjin99. El pipeline cubre tres tareas complementarias: segmentación a nivel de píxel de la hoja, clasificación de especie y enfermedad en un marco de 13 clases, y segmentación de lesiones dentro de la hoja. No es un modelo de lenguaje, sino un conjunto de modelos de segmentación y clasificación de imágenes entrenados sobre datos de plantas.
 
-La model card es, en la práctica, la plantilla genérica de Hugging Face sin rellenar: la mayoría de los campos figuran como "[More Information Needed]" y no se aportan detalles sobre arquitectura, parámetros, datos de entrenamiento ni procedimiento de evaluación. El único dataset referenciado es `mohanty/PlantVillage`, un corpus clásico de imágenes de hojas con enfermedades, y la única referencia bibliográfica es el artículo de Lacoste et al. (2019) sobre el impacto ambiental del aprendizaje automático, citado desde la plantilla y no como paper del modelo.
+El entrenamiento combina aprendizaje supervisado, aumento de datos, optimización de hiperparámetros con Optuna y aprendizaje semi-supervisado mediante self-training con imágenes etiquetadas y no etiquetadas. La mayor parte de las imágenes procede de PlantVillage, con incorporaciones puntuales de Mendeley Data (patata sana) y de AI-Hub (calabaza sana y oídio de calabaza). El repositorio ocupa 722,9 GB y está pensado como material de investigación reproducible, no como producto listo para producción.
 
-Por tanto, la relevancia actual del modelo es limitada y difícil de verificar: no hay descargas ni "likes", no se documenta el rendimiento y la información técnica disponible es mínima. Esta ficha recoge lo que puede afirmarse con rigor a partir de los metadatos y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
+Su relevancia actual radica en que ofrece un pipeline completo y reproducible (entrenamiento, evaluación, benchmarking y self-training) para una tarea agronómica crítica como es la fenotipificación y el diagnóstico temprano de enfermedades, con licencia CC BY-SA 4.0 que permite reutilización con atribución y compartir-al-igual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, ko (etiquetado del repositorio) |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | no disponible (tamaño del repo: ~0,1 GB) |
+| Arquitectura | No disponible (no se especifica en la model card; se describe como modelos de deep learning para segmentación y clasificación de imágenes) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica; modelo de imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) y coreano (ko) en la documentación y etiquetas del repositorio; el modelo procesa imágenes, no texto |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | No disponible (el repositorio ocupa 722,9 GB; no se detalla el formato de los checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card no especifica si se trata de una U-Net, un transformer de segmentación (por ejemplo, SegFormer o Mask2Former), un modelo basado en SAM o cualquier otra familia. Tampoco se indica el número de parámetros, la resolución de entrada ni la función de pérdida empleada.
+La model card no detalla la arquitectura concreta de cada modelo (no indica si se emplean U-Net, Mask R-CNN, SegFormer, ViT u otras). Se describe un pipeline de tres tareas: segmentación de hoja a nivel de píxel, clasificación de especie y enfermedad en 13 clases, y segmentación de lesiones. El entrenamiento se realizó con aprendizaje supervisado, aumento de datos, optimización de hiperparámetros mediante Optuna y aprendizaje semi-supervisado con self-training sobre imágenes etiquetadas y no etiquetadas.
 
-Respecto al entrenamiento, el único dato disponible es que el repositorio declara el dataset `mohanty/PlantVillage`. No se documentan el número de imágenes, la composición del conjunto, las técnicas de aumento de datos, el régimen de precisión (fp32, fp16, bf16) ni si hubo ajuste fino supervisado, autoaprendizaje o self-finetuning pese a que estas dos últimas aparecen como etiquetas. No hay información sobre hiperparámetros, hardware de entrenamiento ni duración del mismo.
+Los datos provienen mayoritariamente de PlantVillage (Mohanty et al., 2016), complementados con el conjunto de hoja de patata de Mendeley Data (Tilahun, 2020) y con imágenes de AI-Hub (calabaza sana y oídio de calabaza). El repositorio incluye código de entrenamiento, evaluación, benchmarking con conjuntos externos de segmentación de plantas y scripts de visualización, lo que facilita la reproducibilidad experimental.
 
 ## Capacidades
 
-- Segmentación de imágenes de plantas, con etiquetas específicas para segmentación de hojas, de lesiones y de enfermedades.
-- Clasificación de enfermedades de plantas, según las etiquetas del repositorio.
-- Análisis fenómico vegetal (fenómica de plantas), orientado a la caracterización de rasgos visibles.
-- Etiquetas de self-learning y self-finetuning, que sugieren mecanismos de autoentrenamiento o ajuste automático, aunque no se detalla su funcionamiento.
-- Soporte declarado de inglés y coreano en los metadatos, sin que se especifique cómo se aplica a una tarea de visión.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión multimodal con lenguaje natural ni modo de pensamiento.
+- Segmentación de hoja a nivel de píxel sobre imágenes de plantas.
+- Segmentación de lesiones o síntomas de enfermedad dentro de la hoja.
+- Clasificación de especie y enfermedad en un marco de 13 clases.
+- Aprendizaje semi-supervisado y self-training con imágenes etiquetadas y no etiquetadas.
+- Evaluación comparativa con conjuntos externos de segmentación de plantas.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de texto.
+- Capacidades multilingües limitadas a la documentación en inglés y coreano; el modelo opera sobre imágenes.
 
 ## Casos de uso
 
-- Diagnóstico fitosanitario en cultivos: el modelo podría emplearse para segmentar lesiones foliares en imágenes de campo y apoyar la identificación temprana de enfermedades, aunque la falta de métricas publicadas obliga a validarlo antes en el cultivo concreto.
-- Monitorización fenómica en invernadero: segmentación de hojas para estimar área foliar o cobertura vegetal a partir de fotografías periódicas, integrada en un pipeline de visión por computador.
-- Preprocesado para pipelines agronómicos: usar la máscara de hoja como paso previo a otros modelos de clasificación o conteo, reduciendo el ruido de fondo en las imágenes.
-- Investigación en fitopatología: generación de máscaras de lesión para cuantificar severidad de enfermedad en ensayos experimentales, siempre con revisión humana dada la ausencia de evaluación publicada.
-- Agricultura de precisión con drones: aplicación potencial sobre imágenes aéreas o de proximidad para detectar rodales afectados, condicionada a la resolución y al dominio de entrenamiento (PlantVillage son imágenes de laboratorio).
-- Docencia y prototipado: base para experimentos de segmentación semántica en cursos o pruebas de concepto, dado su reducido tamaño (~0,1 GB) y su licencia CC BY-SA 4.0.
+- Investigación en fenotipificación vegetal: el pipeline permite segmentar hojas y lesiones para medir área foliar, proporción de tejido afectado y evolución de síntomas en experimentos controlados, gracias a la segmentación a nivel de píxel.
+- Diagnóstico asistido de enfermedades en invernadero: la clasificación en 13 clases de especie y enfermedad permite etiquetar automáticamente imágenes capturadas en condiciones controladas, siempre que las clases coincidan con las del entrenamiento.
+- Benchmarking de arquitecturas de segmentación: el repositorio incluye scripts de evaluación comparativa con conjuntos externos, útil para comparar modelos de segmentación de hojas y lesiones en investigación.
+- Estudio de aprendizaje semi-supervisado: el código de self-training permite reproducir experimentos con imágenes etiquetadas y no etiquetadas, relevante para investigadores que trabajan con pocos datos anotados.
+- Análisis de progresión de lesiones: la segmentación de lesiones a nivel de píxel permite cuantificar la evolución de una enfermedad en series temporales de imágenes de una misma hoja.
+- Docencia y formación en visión por computador aplicada: el pipeline completo (entrenamiento, Optuna, evaluación, visualización) sirve como material didáctico reproducible para cursos de deep learning aplicado a agricultura.
+- Validación de modelos en datos propios: los scripts de evaluación permiten medir la degradación del rendimiento al pasar de imágenes de laboratorio a imágenes de campo, paso previo a cualquier despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (~0,1 GB) sugiere un modelo ligero que probablemente quepa en GPU de consumo, pero no puede confirmarse sin conocer la arquitectura.
+- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni arquitectura de los modelos).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable por el tamaño del repositorio, sin confirmación del autor.
-- Opciones de despliegue: no documentadas; al ser un modelo de segmentación de imágenes, cabría esperar integración con librerías como `transformers` o `timm`, pero no se especifica.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio (722,9 GB) sugiere que contiene múltiples checkpoints y datos, no un único modelo de inferencia.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de segmentación de imágenes); el repositorio proporciona código propio de entrenamiento y evaluación.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información publicada no permite identificar la familia arquitectónica del modelo ni establecer comparaciones fiables con alternativas de segmentación vegetal.
+No disponible. La model card no incluye comparativas con otros modelos de segmentación o clasificación de plantas, y no se dispone de datos de rendimiento para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla sin completar: no hay información sobre arquitectura, entrenamiento, evaluación ni uso previsto.
-- El dataset declarado, PlantVillage, está compuesto mayoritariamente por imágenes de laboratorio con fondo controlado, lo que puede provocar un mal rendimiento en imágenes de campo reales (dominio distinto).
-- No se han publicado métricas de segmentación (IoU, Dice) ni de clasificación, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinación o de segmentaciones incorrectas no cuantificado; se recomienda validación humana en aplicaciones críticas.
-- Sesgos potenciales derivados de la composición del dataset (especies, enfermedades y condiciones de captura sobrerrepresentadas), no documentados por el autor.
-- La licencia CC BY-SA 4.0 permite uso comercial con atribución y obliga a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo en productos propietarios.
-- El repositorio no registra descargas ni interacciones, lo que dificulta inferir validación por parte de la comunidad.
-- No se especifican requisitos de preprocesado (resolución, normalización) necesarios para reproducir resultados.
+- La mayoría de las imágenes provienen de PlantVillage, capturadas en condiciones controladas (hojas individuales sobre fondos uniformes); el rendimiento puede degradarse en imágenes de campo con fondos complejos, iluminación variable u oclusiones.
+- Las clases Squash Healthy y Squash Powdery Mildew provienen de una fuente distinta (AI-Hub), lo que puede introducir diferencias específicas de fuente en las características de las imágenes.
+- La clasificación está limitada a las 13 clases de especie y enfermedad presentes en los datos de entrenamiento; no se soportan especies o enfermedades fuera de ese conjunto.
+- Los modelos son herramientas de investigación y no sustituyen el diagnóstico de fitopatólogos o expertos agronómicos.
+- Por la política de redistribución de AI-Hub, las imágenes originales de Squash Healthy y Squash Powdery Mildew no se redistribuyen; solo se proporcionan las anotaciones, y el usuario debe obtener las imágenes directamente de AI-Hub (con registro y aprobación).
+- La licencia CC BY-SA 4.0 permite uso comercial con atribución y obligación de compartir-al-igual, pero impone condiciones que deben revisarse antes de integrar el modelo en productos propietarios.
+- No se documenta la arquitectura ni los parámetros de los modelos, lo que dificulta estimar requisitos de cómputo y reproducir el entrenamiento sin inspeccionar el código del repositorio.
+- Se recomienda validar los modelos en datos representativos del entorno objetivo antes de extraer conclusiones, especialmente con imágenes de campo o invernadero.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sangjin99/Plant_Phenomics_Analysis_Model
-- Dataset referenciado: https://huggingface.co/datasets/mohanty/PlantVillage
-- Referencia citada en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/sangjin99/Plant_Phenomics_Analysis_Model
+- Repositorio relacionado (self-training): https://huggingface.co/sangjin99/Self-Training-for-Plant-Disease-Analysis
+- Dataset en Zenodo: https://doi.org/10.5281/zenodo.23941775
+- PlantVillage (Mohanty et al., 2016): https://doi.org/10.3389/fpls.2016.01419
+- Potato Leaf (Healthy and Late Blight), Mendeley Data: https://doi.org/10.17632/v4w72bsts5.1
+- AI-Hub, imágenes de diagnóstico de enfermedades en cultivos de instalaciones: https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=153
+- AI-Hub, imágenes de diagnóstico de enfermedades en cultivos de campo abierto: https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=147

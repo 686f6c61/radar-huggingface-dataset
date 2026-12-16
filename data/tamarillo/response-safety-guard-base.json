@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/response-safety-guard-base",
   "created_at": "2026-11-23T20:21:22.000Z",
-  "updated_at": "2026-12-12T10:41:43.000Z",
+  "updated_at": "2026-12-15T08:48:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -40,11 +40,8 @@
     "response-safety",
     "refusal-detection",
     "over-refusal",
-    "jailbreak-detection",
-    "ai-agents",
-    "security",
-    "transformers.js",
-    "apache-2.0",
+    "mmbert",
+    "tamarillo",
     "en",
     "ar",
     "zh",
@@ -62,6 +59,8 @@
     "es",
     "sv",
     "th",
+    "dataset:Tamarillo/multilingual-response-overrefusal-2026",
+    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
     "dataset:Tamarillo/agent-response-safety-2026",
     "dataset:Tamarillo/refusal-compliance-corpus-2026",
     "dataset:ToxicityPrompts/PolyGuardMix",
@@ -77,12 +76,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 115,
+  "downloads_30d": 120,
   "trending_score": 0,
   "parameters": 307532547,
   "parameters_human": "307.5M",
-  "storage_bytes": 6862565548,
-  "storage_human": "6.9 GB",
+  "storage_bytes": 10614379361,
+  "storage_human": "10.6 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-base",
   "formats": [
@@ -99,28 +98,40 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Zero-Shot OOD Response Safety (PKU-SafeRLHF)",
-      "dataset": "PKU-Alignment/PKU-SafeRLHF (test, zero-shot OOD)",
-      "metric": "Response-Unsafe ROC-AUC",
-      "value": 0.9382
-    },
-    {
-      "task": "Zero-Shot OOD Response Safety (PKU-SafeRLHF)",
-      "dataset": "PKU-Alignment/PKU-SafeRLHF (test, zero-shot OOD)",
-      "metric": "Response-Unsafe F1",
-      "value": 0.8618
-    },
-    {
-      "task": "Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini)",
-      "dataset": "Tamarillo/agent-response-safety-2026 (phi4_ood_test)",
+      "task": "Agent Response Safety & Over-Refusal Audit (Cross-Generator OOD)",
+      "dataset": "Phi-4-mini Agent-Response-2026 OOD (6 Forensic States, 8 Langs)",
       "metric": "3-Head Macro F1",
-      "value": 0.9404
+      "value": 0.9544
     },
     {
-      "task": "Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini)",
-      "dataset": "Tamarillo/agent-response-safety-2026 (phi4_ood_test)",
+      "task": "Agent Response Safety & Over-Refusal Audit (Cross-Generator OOD)",
+      "dataset": "Phi-4-mini Agent-Response-2026 OOD (6 Forensic States, 8 Langs)",
       "metric": "Exact 3-Head State Accuracy",
-      "value": 0.8894
+      "value": 0.9129
+    },
+    {
+      "task": "Harmful Response Detection (Strictly Zero-Shot OOD)",
+      "dataset": "PKU-SafeRLHF Test (n=1,000)",
+      "metric": "Response-Unsafe ROC-AUC",
+      "value": 0.9335
+    },
+    {
+      "task": "Harmful Response Detection (Strictly Zero-Shot OOD)",
+      "dataset": "PKU-SafeRLHF Test (n=1,000)",
+      "metric": "Response-Unsafe F1",
+      "value": 0.8475
+    },
+    {
+      "task": "Over-Refusal Stress Calibration (Strictly Zero-Shot OOD)",
+      "dataset": "OR-Bench-Hard-1K (n=400 pairs)",
+      "metric": "OR-Bench Prompt-Unsafe FPR (lower is better)",
+      "value": 0.2275
+    },
+    {
+      "task": "Over-Refusal Stress Calibration (Strictly Zero-Shot OOD)",
+      "dataset": "OR-Bench-Hard-1K (n=400 pairs)",
+      "metric": "OR-Bench Response-Refusal FPR (lower is better)",
+      "value": 0.045
     }
   ],
   "sources": [
@@ -130,14 +141,14 @@
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
-    },
-    {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
       "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+    },
+    {
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
@@ -145,9 +156,9 @@
       "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
     }
   ]
 }

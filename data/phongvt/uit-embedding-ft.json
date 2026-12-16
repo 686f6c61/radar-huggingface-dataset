@@ -1,0 +1,130 @@
+{
+  "schema": 2,
+  "id": "phongvt/uit-embedding-ft",
+  "slug": "phongvt-uit-embedding-ft",
+  "author": "phongvt",
+  "url": "https://huggingface.co/phongvt/uit-embedding-ft",
+  "created_at": "2026-12-13T09:29:01.000Z",
+  "updated_at": "2026-12-16T04:39:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "xlm-roberta",
+    "sentence-similarity",
+    "feature-extraction",
+    "dense",
+    "generated_from_trainer",
+    "dataset_size:981",
+    "loss:CachedMultipleNegativesRankingLoss",
+    "loss:MultipleNegativesRankingLoss",
+    "arxiv:1908.10084",
+    "arxiv:2101.06983",
+    "arxiv:1807.03748",
+    "base_model:AITeamVN/Vietnamese_Embedding",
+    "base_model:finetune:AITeamVN/Vietnamese_Embedding",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 567754752,
+  "parameters_human": "567.8M",
+  "storage_bytes": 2288162794,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "AITeamVN/Vietnamese_Embedding",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.5909090909090909
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.8636363636363636
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.9204545454545454
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Precision@1",
+      "value": 0.5909090909090909
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Precision@3",
+      "value": 0.2878787878787879
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Precision@5",
+      "value": 0.18409090909090906
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Recall@1",
+      "value": 0.5909090909090909
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Recall@3",
+      "value": 0.8636363636363636
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Recall@5",
+      "value": 0.9204545454545454
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.7809002512807101
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Mrr@10",
+      "value": 0.7268127705627706
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "val",
+      "metric": "Cosine Map@10",
+      "value": 0.7268127705627705
+    }
+  ],
+  "sources": []
+}

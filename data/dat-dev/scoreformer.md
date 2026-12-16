@@ -2,104 +2,102 @@
 
 ## Resumen
 
-Scoreformer es el componente seq2seq del proyecto "Piano score models (dl-proj-2026)" publicado por el usuario dat-dev en Hugging Face. Se trata de un modelo encoder-decoder de 44,9M de parametros que convierte una interpretacion de piano (MIDI, tipicamente la transcripcion de Transkun V2 a partir de audio) en una partitura simbolica en formato MusicXML. No es un modelo de lenguaje generalista: es una herramienta especializada en transcripcion musical simbolica, entrenada sobre pares de interpretaciones alineadas con sus partituras.
+Scoreformer es un modelo de transcripción simbólica de música para piano que convierte una interpretación (MIDI, típicamente obtenido mediante Transkun V2 a partir de una grabación de audio) en una partitura escrita en formato MusicXML. Lo desarrolla el autor dat-dev dentro del proyecto `dl-proj-2026`, y forma parte de un conjunto de cuatro modelos que trabajan en cadena: un tracker de pulsos (PM2S), un modelo de compás y métrica (`v2_meter`), un etiquetador de notas (`v2_labeller`) y el propio Scoreformer, un encoder-decoder secuencia-a-secuencia que escribe tokens de partitura ventana a ventana.
 
-El repositorio agrupa tres modelos complementarios: el propio Scoreformer (`seq2seq/`), un etiquetador de notas (`v2_labeller/`, 25,6M de parametros) y un modelo de compas y metrica (`v2_meter/`, 4,8M de parametros). Scoreformer escribe tokens de partitura ventana a ventana tomando los pulsos (beats) como entrada, mientras que la variante "v2" combina un seguimiento de pulsos externo (Beat This!) con el modelo de metrica y el etiquetador de notas.
+Scoreformer tiene 44,9 millones de parámetros y se entrenó en la ejecución `sf_c128_gq30`, donde el 30 % de las ventanas de entrenamiento provienen de Gangqinpu (interpretaciones web de pop, folk, jazz y arreglos clásicos) y el resto de datos clásicos (ASAP, PERiScoPe, transcripciones reales de Transkun V2). Es relevante porque la conversión de interpretaciones expresivas a notación escrita es un problema abierto en MIR (music information retrieval), y este modelo ofrece una alternativa de extremo a extremo con métricas publicadas (MUSTER) frente al trabajo de referencia de Beyer & Dai (ISMIR 2024).
 
-Su relevancia es acotada pero clara: automatiza el paso de audio/MIDI a partitura legible, un problema clasico de music information retrieval (MIR) que hasta hace poco dependia de herramientas heuristicas. El modelo se distribuye con el codigo del proyecto, un demo web y una CLI, y su evaluacion se realiza con las metricas de Beyer & Dai (MUSTER y similitud de partitura) sobre piezas completas. La licencia no esta declarada en la model card.
+El modelo se publica con pesos en formato PyTorch, vocabulario propio (`vocab.json`), manifiesto de checksums (`manifest.json`) y código de inferencia (demo web en Gradio y herramienta de línea de comandos). No se dispone de licencia declarada ni de idiomas soportados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (seq2seq) para tokens de partitura, con beats como entrada |
-| Parametros totales | 44,9M (Scoreformer, carpeta `seq2seq/`) |
+| Arquitectura | Transformer encoder-decoder (secuencia a secuencia sobre tokens de partitura, con los pulsos como entrada) |
+| Parametros totales | 44,9 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (generacion ventana a ventana sobre la pieza) |
+| Longitud de contexto | no disponible (procesa ventanas de partitura; el tamaño de ventana no se detalla) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo simbolico musical, no linguistico) |
+| Idiomas soportados | no disponible (modelo simbólico musical, no lingüístico) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoints PyTorch (pesos y config del modelo, sin estado del optimizador); vocabulario en `vocab.json`; manifiesto con sha256 en `manifest.json` |
+| Formato de pesos | checkpoints PyTorch (solo pesos y configuración del modelo, sin estado del optimizador) |
+| Libreria | pytorch |
+| Tamano del repo | 0,9 GB |
+| Pipeline | other |
+| Ejecucion de entrenamiento | `sf_c128_gq30` (30 % de ventanas de Gangqinpu; anteriormente `sf_base_reg_cab_c128`, solo clásico) |
 
 ## Arquitectura y entrenamiento
 
-Scoreformer es un encoder-decoder transformer que genera tokens de partitura de forma secuencial por ventanas, condicionado por los pulsos de la interpretacion. El proyecto lo complementa con dos modelos auxiliares: `v2_meter` (transformer de 4,8M de parametros sobre los beats rastreados que predice inicios de compas, duraciones de pulso y compases, con decodificacion Viterbi para obtener una rejilla metrica coherente en toda la pieza) y `v2_labeller` (encoder transformer de 25,6M de parametros sobre una ventana de notas interpretadas, con cabeceras por nota para conservar/eliminar, correccion de compas, posicion en el compas, duracion escrita, pentagrama y marcas de adorno, arpegio y gracia).
+Scoreformer es un encoder-decoder transformer que genera tokens de partitura ventana a ventana tomando como entrada los pulsos (beats) de la pieza. Forma parte de la cadena `v2`: Transkun V2 produce las notas de la grabación, PM2S calcula los pulsos a partir de esas notas (sin audio), `v2_meter` decodifica una rejilla de compases y tiempos coherente para toda la pieza mediante búsqueda de Viterbi, y `v2_labeller` coloca cada nota en esa rejilla. Scoreformer es la variante secuencia-a-secuencia que escribe la partitura directamente.
 
-El entrenamiento usa ASAP (fork corregido de Beyer & Dai) con interpretaciones alineadas a partitura y anotaciones de pulso, anadiendo ruido de transcripcion sintetico ajustado a los errores reales de Transkun V2; transcripciones reales de Transkun V2 de interpretaciones de ASAP cuyo audio no se uso en su entrenamiento (test y validacion de MAESTRO); el subconjunto PERiScoPe de PianoCoRe, alineado nota a nota; y, para el modelo de metrica, Gangqinpu (pop, folk, jazz y clasico) como mitad de cada lote. La particion de test es la de Beyer & Dai: 14 piezas y 59 interpretaciones, 24 de ellas con grabacion real. El run de Scoreformer es `sf_base_reg_cab_c128`; el del etiquetador, `nl_base_gn` (paso 18.000, con jitter temporal en el entrenamiento); el de metrica por defecto, `meter_v4_gq` (paso 56.000).
+Los datos de entrenamiento incluyen ASAP (fork corregido de Beyer & Dai, con anotaciones de pulso y ruido de transcripción sintético ajustado a los errores reales de Transkun V2), transcripciones reales de Transkun V2 sobre audio de test y validación de MAESTRO, el subconjunto PERiScoPe de PianoCoRe (alineado nota a nota con partituras) y Gangqinpu (Wayne42/gangqinpu, CC BY-NC-SA 4.0), usando solo su split de entrenamiento. El split de test es el de Beyer & Dai: 14 piezas y 59 interpretaciones, 24 de ellas con grabación real. No se menciona RLHF, DPO ni decodificación especulativa en la información disponible.
 
 ## Capacidades
 
-- Conversion de interpretaciones de piano en MIDI a partitura simbolica en MusicXML.
-- Generacion de tokens de partitura ventana a ventana condicionada por pulsos, con decodificacion metrica coherente a nivel de pieza (Viterbi en `v2_meter`).
-- Prediccion de compases, duraciones de pulso y armadura de compas a partir de los beats rastreados.
-- Etiquetado por nota: conservar o eliminar notas espurias, correccion de compas, posicion en el compas, duracion escrita, pentagrama y marcas de gracia, arpegio y ornamentos.
-- Flujo completo audio a partitura mediante la CLI (`scripts/audio_to_score.py recording.wav --v2`), que encadena transcripcion (Transkun V2), seguimiento de pulsos (Beat This!) y generacion de partitura.
-- Demo web local en Gradio (`demo/app.py`, puerto 127.0.0.1:7860) que acepta una grabacion y devuelve una partitura.
-- No soporta tool calling, agentes, vision, audio nativo ni capacidades multilingues: es un modelo de dominio especifico.
+- Transcripción simbólica de piano: convierte interpretaciones MIDI en partituras MusicXML.
+- Escritura de tokens de partitura ventana a ventana con los pulsos como entrada.
+- Integración en una cadena completa de audio a partitura (Transkun V2 -> PM2S -> `v2_meter` -> `v2_labeller` o Scoreformer).
+- Soporte de vocabulario propio versionado (`vocab.json`) con verificación de compatibilidad.
+- Verificación de integridad de pesos mediante `manifest.json` con sha256.
+- Demo web (Gradio, `demo/app.py`) y herramienta CLI (`scripts/audio_to_score.py`) para inferencia.
+- No disponible: tool calling, agentes, capacidades multilingües, visión, audio directo o modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalizacion de grabaciones de piano: a partir de un audio, la CLI encadena Transkun V2, Beat This! y Scoreformer para producir un MusicXML editable, util para archivos musicales o ediciones.
-- Correccion y edicion de partituras: el MusicXML generado puede abrirse en MuseScore, Finale o Dorico para retocar notas, compases y duraciones antes de publicar.
-- Acompanamiento pedagogico: generar una partitura aproximada de una interpretacion de alumno para comparar lo tocado con lo escrito y detectar desviaciones de ritmo o notas.
-- Investigacion en MIR: el proyecto expone checkpoints por run (`runs/<run>/`), manifiesto con hashes y metricas de test, lo que permite reproducir experimentos de transcripcion simbolica y comparar variantes de metrica.
-- Prototipado de herramientas musicales: el demo Gradio y la CLI sirven de base para integrar transcripcion a partitura en aplicaciones de practica, karaoke simbolico o analisis de interpretaciones.
-- Analisis de repertorio no clasico: el modelo de metrica por defecto (`meter_v4_gq`) esta entrenado con pop, folk y jazz de Gangqinpu, lo que mejora la deteccion de compas en grabaciones no clasicas (0,79 de acierto de compas frente a 0,54 del modelo solo clasico).
-- Generacion de material de estudio: convertir interpretaciones de referencia en partituras para crear ejercicios o reducciones, siempre con revision humana dada la tasa de error del sistema.
+- Digitalización de grabaciones de piano: a partir de un archivo de audio, la cadena completa (Transkun V2 + PM2S + `v2_meter` + Scoreformer) genera una partitura MusicXML editable en programas de notación, útil para músicos que quieren recuperar la partitura de una interpretación propia.
+- Archivado y preservación de repertorio: convertir interpretaciones históricas o de dominio público en notación simbólica indexable y buscable, aprovechando que el modelo se entrenó con datos clásicos alineados (ASAP, PERiScoPe).
+- Investigación en MIR: usar Scoreformer como línea base reproducible con métricas MUSTER publicadas (10,18 real / 11,45 limpio) para comparar nuevos métodos de transcripción simbólica.
+- Educación musical: generar partituras aproximadas de interpretaciones de estudiantes para análisis de digitación, ritmo y estructura, con la advertencia de que el modelo puede cometer errores de notación.
+- Análisis de repertorio no clásico: gracias al 30 % de ventanas de Gangqinpu, el modelo cubre pop, folk y jazz además de clásico, lo que permite transcribir arreglos de piano de esos géneros.
+- Integración en pipelines de producción musical: la CLI `audio_to_score.py` y la demo Gradio permiten incorporar la conversión audio-partitura en flujos de trabajo automatizados, con descarga de modelos verificada por manifiesto.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre piezas completas con las metricas de Beyer & Dai (MUSTER y similitud de partitura). Tasa de error en %, menor es mejor. MUSTER medio en audio real (24 interpretaciones transcritas por Transkun) y MIDI limpio (59):
+Métricas de Beyer & Dai (MUSTER y similitud de partitura) sobre piezas completas. Tasa de error en %, menor es mejor. MUSTER medio en audio real (24 interpretaciones transcritas por Transkun) / MIDI limpio (59):
 
 | Sistema | MUSTER medio real / limpio |
 |---|---|
 | Beyer & Dai (ISMIR 2024, su checkpoint) | 11,14 / 11,05 |
-| seq2seq (`seq2seq/`, decodificacion metrica) | 10,65 / 11,74 |
-| v2 (`meter_v4_gq` + `v2_labeller`, con estos ajustes) | 12,70 / 15,18 |
-| v2 con modelo de metrica solo clasico (`meter_v3`, release v2-round4) | 12,31 / 14,53 |
+| v2 (`nl_v6` + `meter_v4_gq_pmhs` sobre pulsos de `pm2s_hos`, release 2026-12-03) | 10,12 / 10,39 |
+| seq2seq (`seq2seq/` = `sf_c128_gq30`, decodificación de métrica) | 10,18 / 11,45 |
+| seq2seq anterior (`sf_base_reg_cab_c128`, solo clásico) | 10,65 / 11,74 |
+| v2 anterior (`nl_gq_mc` + `meter_v4_gq` sobre pulsos de Beat This!, decodificación de beat) | 12,47 / 14,65 |
+| v2 con modelo de métrica solo clásico (`meter_v3`, release v2-round4) | 12,31 / 14,53 |
 
-Comparativa de los dos sistemas en audio real (v2 con `meter_v3`): v2 es mejor en altura (2,26 frente a 3,06), notas extra (11,80 frente a 13,48) y escritura (6,58 frente a 10,92); el modelo seq2seq es mejor en inicios (9,90 frente a 13,82), finales y notas omitidas. A nivel de ventana (PERiScoPe), v2 obtiene F1 de inicios de 0,488; con la rejilla metrica verdadera subiria a 0,857, lo que indica que la mayor parte del error de v2 proviene del modelo de metrica. En una pieza fuera del clasico (arreglo de anime en 4/4), el seq2seq cambio de compas 6 veces y escribio 37 compases extra, mientras que v2 mantuvo 4/4; es una sola pieza evaluada de oido.
+Nota: el cambio a pulsos de PM2S redujo el error de v2 en 2,1 puntos (real) y 4,1 puntos (limpio) MUSTER en ASAP, y en 0,7 puntos sobre las notas alineadas de Gangqinpu.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 44,9M de parametros (Scoreformer) y 25,6M + 4,8M (etiquetador y metrica), el conjunto es pequeno y previsiblemente cabe en GPU consumer, pero no se publican cifras.
-- GPU recomendadas: no disponible. El proyecto no especifica requisitos de GPU; el flujo completo incluye Transkun V2 y Beat This!, cuyos requisitos no se detallan.
-- Cabe en GPU consumer: no confirmado en la documentacion; por tamano de parametros es plausible, pero no hay dato oficial.
-- Opciones de despliegue: codigo del proyecto con PyTorch, entorno Conda (`environment.yml`), demo Gradio (`demo/app.py`) y CLI (`scripts/audio_to_score.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 44,9 M de parámetros, el modelo es pequeño y debería caber holgadamente en GPU consumer, pero no se confirma.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no confirmado explícitamente; por tamaño de parámetros es previsible que sí, pero no hay datos.
+- Opciones de despliegue: PyTorch con el código del proyecto (`demo/app.py` con Gradio, `scripts/audio_to_score.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MUSTER real / limpio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Scoreformer (`seq2seq/`) | 44,9M | no disponible | 10,65 / 11,74 | no disponible | Hugging Face (dat-dev/scoreformer) |
-| v2 (`v2_meter` + `v2_labeller`) | 4,8M + 25,6M | no disponible | 12,70 / 15,18 (12,31 / 14,53 con `meter_v3`) | no disponible | Hugging Face, mismo repo |
-| Beyer & Dai (ISMIR 2024) | no disponible | no disponible | 11,14 / 11,05 | no disponible | checkpoint del paper, no en este repo |
-
-No se dispone de datos de otros sistemas comparables (por ejemplo, herramientas heuristicas de transcripcion a partitura) en la informacion proporcionada.
+| Scoreformer (`seq2seq/`, `sf_c128_gq30`) | 44,9 M | no disponible | 10,18 / 11,45 | no disponible | Hugging Face (dat-dev/scoreformer) |
+| Beyer & Dai (ISMIR 2024) | no disponible | no disponible | 11,14 / 11,05 | no disponible | checkpoint citado en el paper |
+| v2 completo (`nl_v6` + `meter_v4_gq_pmhs` + `pm2s_hos`) | 25,6 M + 4,8 M + 27,5 M | no disponible | 10,12 / 10,39 | no disponible | mismo repo del proyecto |
+| `v2_labeller` + `v2_meter` anteriores (`nl_gq_mc` + `meter_v4_gq`) | 25,6 M + 4,8 M | no disponible | 12,47 / 14,65 | no disponible | mismo repo del proyecto |
 
 ## Limitaciones y advertencias
 
-- Valores de nota en el nivel metrico equivocado: el modelo de metrica escribe con frecuencia la pieza entera a mitad o doble valor (3/8 por 3/4, 2/4 por 2/2). Acierta el nivel en el 64% de las interpretaciones de test; la precision de compas por barra es 0,44 en grabaciones reales y 0,64 en PERiScoPe. Elegir el nivel a posteriori no ayudo (ronda 5).
-- La entrada MIDI se procesa a traves de un renderizado: los pulsos provienen del MIDI renderizado a audio, lo que anade una dependencia del pipeline de audio.
-- Dependencia de modelos externos: el flujo completo requiere Transkun V2 (transcripcion) y Beat This! (pulsos), cuyas limitaciones y licencias condicionan el resultado final.
-- Rendimiento fuera del clasico: en una pieza de anime en 4/4, el seq2seq cambio de compas 6 veces y genero 37 compases extra; la evaluacion es de una sola pieza y de oido.
-- El etiquetador v2 solo elimina notas cuando p(delete) > 0,95, lo que puede dejar notas espurias; las duraciones escritas se ajustan con heuristica (`manifest.json`, `settings`).
-- Licencia no declarada: no se puede confirmar el uso comercial. Gangqinpu se distribuye bajo CC BY-NC-SA 4.0, lo que afecta al modelo de metrica entrenado con sus datos.
-- Datos de entrenamiento limitados a piano y a repertorio de ASAP, MAESTRO, PianoCoRe y Gangqinpu; no hay garantia de generalizacion a otros instrumentos o generos.
-- Riesgo de alucinacion en el sentido de notas o compases inventados: el sistema genera tokens de partitura y puede producir compases o notas no presentes en la interpretacion, como muestra el caso del anime.
-- Los checkpoints solo contienen pesos y config, sin estado del optimizador; no se pueden reanudar entrenamientos desde ellos.
-- El vocabulario (`vocab.json`) esta ligado a la build de datos: el codigo rechaza vocabularios de otras builds.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- El modelo depende de la cadena completa (Transkun V2, PM2S, `v2_meter`); un error en los pulsos o en la transcripción de notas se propaga a la partitura.
+- El vocabulario (`vocab.json`) está ligado a la build de datos con la que se entrenó; usar un vocabulario de otra build produce IDs de token distintos y el código lo rechaza.
+- Los modelos de métrica y su tracker de pulsos van emparejados: un modelo de métrica para pulsos de PM2S solo se publica como default junto con los pesos de PM2S con los que se entrenó.
+- El split de test de Gangqinpu contiene todas las partituras cercanas a una de las piezas de test, lo que mitiga fuga de datos pero limita la evaluación en ese género.
+- Riesgo de alucinación en notación: el modelo puede generar notas, compases o marcas de expresión incorrectas; se recomienda revisión humana de las partituras generadas.
+- No hay información sobre sesgos, idiomas ni cuantizaciones; el modelo es simbólico musical, no lingüístico.
+- El repo ocupa 0,9 GB e incluye pesos de varios modelos y runs históricos; el despliegue requiere descargar y verificar contra `manifest.json`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dat-dev/scoreformer
-- Repositorio del proyecto (referenciado como `<the project's repo>` en la model card; URL no disponible)
-- Demo web local: `demo/app.py` (http://127.0.0.1:7860)
-- CLI: `scripts/audio_to_score.py`
-- Documentacion de experimentos: `docs/experiments.md` del proyecto
-- Paper de referencia: Beyer & Dai, ISMIR 2024 (URL no disponible)
-- Dataset ASAP (fork corregido de Beyer & Dai): URL no disponible
-- Dataset Gangqinpu: https://huggingface.co/datasets/Wayne42/gangqinpu
-- Transkun V2: URL no disponible
-- Beat This!: URL no disponible
+- Repositorio del proyecto `dl-proj-2026`: no disponible (la model card indica `<the project's repo>` sin URL)
+- Paper de referencia Beyer & Dai (ISMIR 2024): no disponible como enlace directo
+- PM2S (Liu et al., ISMIR 2022): no disponible como enlace directo
+- Gangqinpu (Wayne42/gangqinpu): no disponible como enlace directo
+- Demo web: `demo/app.py` en el repositorio del proyecto (http://127.0.0.1:7860 en local)

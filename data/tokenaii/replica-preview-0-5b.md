@@ -2,113 +2,118 @@
 
 ## Resumen
 
-Replica Preview 0.5B es un modelo de síntesis de voz (text-to-speech) desarrollado por TokenAI, diseñado para generación multilingüe de habla expresiva con clonación de voz zero-shot. Se compone de dos módulos: un modelo de lenguaje autorregresivo de tokens de habla basado en la arquitectura T3 (aproximadamente 520M de parámetros) y un vocoder S3Gen con flow-matching. El modelo completo suma 535.989.248 parámetros y se distribuye bajo licencia MIT.
+Replica Preview 0.5B es un modelo de texto a voz (TTS) multilingue desarrollado por TokenAI, disenado para sintesis de voz expresiva con clonacion de voz zero-shot. El modelo combina un modelo de lenguaje autorregresivo de tokens de habla (T3, ~520M parametros) con un vocoder basado en flow-matching (S3Gen), lo que permite generar audio de alta calidad a 24 kHz a partir de una referencia de audio de 6-10 segundos.
 
-El modelo aborda el problema de la síntesis de voz personalizada sin necesidad de entrenamiento adicional: a partir de una grabación de referencia de entre 6 y 10 segundos de audio limpio y de un solo hablante, es capaz de replicar la voz del hablante en 17 idiomas. Incorpora controles de expresividad mediante los parámetros `exaggeration` y `cfg_weight`, que permiten modular la entrega desde un tono neutro hasta una interpretación dramática.
+Con 535.989.248 parametros totales y soporte para 17 idiomas (incluyendo espanol, ingles, arabe, chino, japones, entre otros), el modelo se posiciona como una alternativa ligera y de licencia MIT para aplicaciones de sintesis de voz que requieren clonacion de voz y control expresivo mediante parametros de muestreo como `exaggeration` y `cfg_weight`. Su contexto de texto maximo de 2.048 tokens permite sintetizar fragmentos de texto relativamente largos en una sola pasada.
 
-Es relevante en el ecosistema open source porque combina clonación zero-shot, soporte multilingüe amplio y una licencia permisiva (MIT) en un tamaño de 0,5B parámetros que, según las mediciones del autor, requiere menos de 4 GB de VRAM en inferencia con bf16. No obstante, la model card advierte de que los pesos aún están siendo empaquetados para su publicación y de que las evaluaciones publicadas son limitadas.
+El modelo es relevante ahora porque combina clonacion de voz zero-shot, control expresivo y multilingue en un paquete de ~0.5B parametros que cabe en GPUs de consumo, con una licencia permisiva (MIT) que facilita su adopcion en productos comerciales. Sin embargo, el repositorio de Hugging Face indica que los pesos estan siendo empaquetados para su publicacion, por lo que la disponibilidad inmediata de los mismos puede requerir consultar la pagina oficial del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM autorregresivo de tokens de habla T3 multilingüe (~520M) + vocoder S3Gen con flow-matching |
-| Parametros totales | 535.989.248 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | T3 multilingual (~520M) speech-token LM + S3Gen vocoder (flow-matching) |
+| Parametros totales | 535.989.248 (~0.5B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens de texto |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | 17: árabe, alemán, inglés, español, francés, hindi, italiano, japonés, coreano, malayo, neerlandés, noruego, polaco, portugués, ruso, turco, chino |
+| Tipos de cuantizacion | No disponible (solo se reporta inferencia en bf16) |
+| Idiomas soportados | 17: arabe, aleman, ingles, espanol, frances, hindi, italiano, japones, coreano, malayo, neerlandes, noruego, polaco, portugues, ruso, turco, chino |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamaño del repo: 3,2 GB) |
+| Formato de pesos | safetensors (libreria chatterbox) |
+| Vocabulario de tokens de habla | 8.194 tokens |
+| Dimension de embedding de hablante | 256 dimensiones |
+| Frecuencia de muestreo | 24 kHz (mono, PCM16 WAV) |
+| Condicionamiento de referencia | ~6-10 segundos de audio limpio, claro y de un solo hablante |
+| Controles de muestreo | temperature, top_p, min_p, repetition_penalty, cfg_weight, exaggeration |
+| Valores por defecto de expresion | exaggeration = 0.5, cfg_weight = 0.5 |
+| Expresion dramatica | exaggeration ~0.7 (o superior), cfg_weight ~0.3 |
 
 ## Arquitectura y entrenamiento
 
-Replica Preview 0.5B sigue una arquitectura de dos etapas típica en TTS neuronales modernos. La primera etapa es un modelo de lenguaje autorregresivo sobre tokens de habla (arquitectura T3, ~520M de parámetros) con un vocabulario de 8.194 tokens de habla y embeddings de hablante de 256 dimensiones. La segunda etapa es un vocoder S3Gen basado en flow-matching que convierte los tokens de habla en audio PCM a 24 kHz en mono. La clonación de voz se realiza mediante condicionamiento por referencia: se introduce un audio de referencia de 6 a 10 segundos y el modelo infiere las características del hablante sin necesidad de un identificador de hablante fijo.
+Replica Preview 0.5B utiliza una arquitectura hibrida compuesta por dos modulos principales: un modelo de lenguaje autorregresivo de tokens de habla denominado T3 multilingual (~520M parametros) y un vocoder S3Gen basado en flow-matching. El modelo T3 genera secuencias de tokens de habla a partir de texto y condicionamiento de hablante (embedding de 256 dimensiones), mientras que el vocoder S3Gen convierte esos tokens en forma de onda de audio a 24 kHz. El vocabulario de tokens de habla es de 8.194 tokens.
 
-La model card no proporciona detalles sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal. Los controles de muestreo disponibles son temperatura, top_p, min_p y repetition_penalty, junto con los parámetros de expresión `exaggeration` (por defecto 0,5; ~0,7 para entrega dramática) y `cfg_weight` (por defecto 0,5; ~0,3 para entrega dramática). El condicionamiento por idioma se realiza mediante language-ID.
+El modelo soporta clonacion de voz zero-shot mediante condicionamiento con una grabacion de referencia de aproximadamente 6-10 segundos de audio limpio y de un solo hablante, sin necesidad de una lista fija de speaker-IDs. La generacion se controla mediante parametros de muestreo (temperature, top_p, min_p, repetition_penalty) y parametros de expresion (cfg_weight y exaggeration) que permiten ajustar la entrega de la voz, desde un estilo neutro (0.5/0.5) hasta una entrega dramatica (~0.7/0.3).
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card no detalla innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de voz multilingüe en 17 idiomas con condicionamiento por identificador de idioma.
-- Clonación de voz zero-shot a partir de una grabación de referencia de 6 a 10 segundos de audio limpio y de un solo hablante, sin lista fija de hablantes.
-- Síntesis de habla expresiva con control de entrega mediante `exaggeration` y `cfg_weight`.
-- Procesamiento de texto de hasta 2.048 tokens, lo que permite sintetizar fragmentos largos en una sola pasada.
-- Control de muestreo mediante temperatura, top_p, min_p y repetition_penalty.
-- Salida de audio a 24 kHz en mono, formato PCM16 WAV.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni capacidades de agente, al tratarse de un modelo de TTS.
+- Sintesis de voz multilingue en 17 idiomas con condicionamiento por language-ID.
+- Clonacion de voz zero-shot a partir de una grabacion de referencia de 6-10 segundos de audio limpio y de un solo hablante, sin lista fija de speaker-IDs.
+- Control expresivo de la entrega mediante los parametros `exaggeration` y `cfg_weight` (valores por defecto 0.5/0.5; entrega dramatica ~0.7/0.3).
+- Control de muestreo mediante temperature, top_p, min_p y repetition_penalty.
+- Contexto de texto largo de hasta 2.048 tokens para sintetizar fragmentos extensos en una sola pasada.
+- Generacion de audio a 24 kHz en formato mono PCM16 WAV.
+- No se menciona soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada (mas alla de la referencia de voz) ni modo thinking.
 
 ## Casos de uso
 
-- Audiolibros y narración automatizada: el modelo puede sintetizar pasajes de hasta 2.048 tokens de texto y controlar la expresividad con `exaggeration` y `cfg_weight` para adaptar la entrega a distintos géneros narrativos.
-- Clonación de voz para doblaje y localización: a partir de una muestra de 6 a 10 segundos de un actor de voz, se puede generar habla en cualquiera de los 17 idiomas soportados, lo que facilita la localización de contenido audiovisual.
-- Asistentes de voz personalizados: la clonación zero-shot permite dotar a un asistente conversacional de la voz del propio usuario o de una voz de marca, con salida a 24 kHz en mono y un coste de VRAM medido de 3,809 GB en bf16.
-- Generación de contenido para podcasts y vídeos: el control de expresividad permite alternar entre un tono neutro (0,5/0,5) y una entrega dramática (~0,7/0,3) sin cambiar de modelo, útil para producir varias versiones de un mismo guion.
-- Accesibilidad y lectura de textos: el modelo puede convertir documentos largos en audio gracias a su contexto de 2.048 tokens, con la posibilidad de clonar la voz del usuario para una experiencia más familiar.
-- Prototipado de interfaces de voz en investigación: la licencia MIT y el tamaño contenido (0,5B) permiten integrar el modelo en pipelines experimentales de TTS multilingüe sin restricciones comerciales, siempre que se validen la calidad y la latencia en el hardware objetivo.
-- Pruebas de concepto de doblaje multilingüe: con el condicionamiento por language-ID, un mismo texto puede sintetizarse en varios idiomas conservando las características del hablante de referencia, lo que resulta útil para demos y evaluaciones internas.
+- Audiolibros y narracion automatizada: el modelo puede sintetizar fragmentos de hasta 2.048 tokens de texto en una sola pasada, con control expresivo mediante `exaggeration` y `cfg_weight` para ajustar la entonacion narrativa. La clonacion zero-shot permite mantener una voz consistente a lo largo de un capitulo usando una referencia de 6-10 segundos.
+- Atencion al cliente con voz personalizada: integrado en un pipeline de IVR o asistente virtual, el modelo permite generar respuestas habladas con la voz de la marca clonada a partir de una grabacion de referencia, en cualquiera de los 17 idiomas soportados, con una RTF media de 0.463 (~2.22x tiempo real) en una RTX PRO 6000 Blackwell.
+- Doblaje y localizacion de contenido: al soportar 17 idiomas con condicionamiento por language-ID y clonacion de voz, el modelo puede generar versiones dobladas de un mismo contenido manteniendo la voz del hablante original en espanol, ingles, frances, aleman, etc.
+- Generacion de voces para videojuegos y animacion: el control expresivo (`exaggeration` ~0.7, `cfg_weight` ~0.3 para entrega dramatica) permite generar lineas de dialogo con distintos niveles de expresividad sin necesidad de un actor de voz para cada variacion.
+- Accesibilidad y lectura de textos: el modelo puede convertir articulos, correos o documentos en audio para usuarios con discapacidad visual, con la ventaja de una licencia MIT que permite su integracion en aplicaciones comerciales sin restricciones.
+- Prototipado rapido de productos de voz: con ~0.5B parametros y un pico de VRAM de 3.809 GB en bf16, el modelo cabe en GPUs de consumo (por ejemplo, RTX 4090) y permite iterar rapidamente en el diseno de experiencias de voz antes de pasar a modelos mayores.
+- Generacion de contenido para redes sociales y podcasts: la clonacion zero-shot permite crear narraciones con una voz concreta a partir de una muestra corta, util para creadores que quieren generar audio sin grabar cada pieza.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark de inferencia en inglés (13 de noviembre de 2026, 8 prompts fijos, semilla fija, petición única, NVIDIA RTX PRO 6000 Blackwell Server Edition):
+La model card reporta un benchmark de inferencia en ingles y de integridad de salida (2026-11-13, 8 prompts fijos en ingles, con semilla, peticion unica, NVIDIA RTX PRO 6000 Blackwell Server Edition):
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---:|
-| Prompts en inglés | 8 |
-| Audio total generado | 57,96 s |
-| Tiempo total de generación | 26,65 s |
-| Tiempo medio de generación | 3,331 s (mediana 3,205 s, P95 5,028 s) |
-| Factor de tiempo real (RTF) medio | 0,463 (~2,22x tiempo real) |
-| Tiempo de carga del modelo | 9,280 s |
-| Formato de salida | WAV PCM16 mono a 24 kHz |
-| VRAM pico asignada | 3,809 GB (3,548 GiB) |
-| VRAM pico reservada | 4,100 GB |
+| Prompts en ingles | 8 |
+| Audio total generado | 57.96 s |
+| Tiempo total de generacion | 26.65 s |
+| Tiempo medio de generacion | 3.331 s (mediana 3.205 s, P95 5.028 s) |
+| RTF medio | 0.463 |
+| Throughput aproximado | ~2.22x tiempo real |
+| Tiempo de carga del modelo | 9.280 s |
+| Formato de salida | 24 kHz mono PCM16 WAV |
+| Memoria GPU pico asignada | 3.809 GB (3.548 GiB) |
+| Memoria GPU pico reservada | 4.100 GB |
 | Muestras no finitas (NaN/Inf) | 0 |
 | Muestras recortadas (clipping) | 0 |
 
-Entropía cruzada con teacher forcing (no es MOS, WER ni CER):
+Las comprobaciones de integridad de salida pasaron 8/8: generacion de WAV, frecuencia de muestreo, formato mono, muestras finitas, sin clipping duro, sin archivos vacios y sin excepciones en tiempo de ejecucion. Se ejecuto una generacion de calentamiento antes de las muestras cronometradas.
 
-| Conjunto de evaluación | CE de texto | CE de habla |
+Tambien se reporta entropia cruzada con teacher-forcing (no es MOS, WER, CER ni puntuaciones de naturalidad humana):
+
+| Conjunto de evaluacion | Text CE | Speech CE |
 |---|---:|---:|
-| Inglés | 1,907 | 3,835 |
-| Árabe combinado | 1,744 | 4,278 |
-| Solo egipcio | 1,717 | 4,051 |
+| Ingles | 1.907 | 3.835 |
+| Arabe combinado | 1.744 | 4.278 |
+| Solo egipcio | 1.717 | 4.051 |
 
-El autor advierte de que estos resultados demuestran que el modelo carga, sintetiza los prompts probados y produce audio válido a 24 kHz sin fallos numéricos ni clipping, pero no establecen una puntuación de calidad humana, fidelidad de transcripción ni capacidad de producción bajo concurrencia.
+Estos resultados establecen que el modelo carga, sintetiza los prompts en ingles probados y produce audio valido a 24 kHz mono a la velocidad medida sin fallos numericos ni clipping. No establecen una puntuacion de calidad humana, fidelidad de transcripcion ni capacidad de produccion bajo concurrencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 3,809 GB asignados (4,100 GB reservados) en bf16 y CUDA, medido en una NVIDIA RTX PRO 6000 Blackwell Server Edition con una sola petición.
-- GPU recomendadas: el autor solo documenta la RTX PRO 6000 Blackwell Server Edition; no se han medido configuraciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: por el consumo medido (<4,1 GB reservados), es plausible en tarjetas con 8 GB o más de VRAM, pero el autor no lo ha verificado.
-- Opciones de despliegue: la librería indicada es `chatterbox`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF medio de 0,463 (~2,22x tiempo real), tiempo medio de generación de 3,331 s y P95 de 5,028 s en el hardware medido; no se han evaluado concurrencia (1/2/4/8 peticiones), inferencia por lotes, CPU ni configuraciones de baja VRAM.
+- VRAM estimada para inferencia: 3.809 GB asignados (4.100 GB reservados) en bf16 con CUDA, medido en una NVIDIA RTX PRO 6000 Blackwell Server Edition con una sola peticion.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (medida); por el perfil de memoria (~4 GB), deberia caber en GPUs de consumo como RTX 4090, RTX 3090 o superiores, aunque no se han publicado mediciones en esas GPUs.
+- Cabe en GPU de consumo: si, segun el pico de memoria de ~4 GB en bf16; no se han medido configuraciones de baja VRAM ni cuantizaciones.
+- Opciones de despliegue: la libreria indicada es `chatterbox`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: tiempo medio de generacion 3.331 s (mediana 3.205 s, P95 5.028 s), RTF medio 0.463 (~2.22x tiempo real), tiempo de carga del modelo 9.280 s. No se han medido inferencia en CPU, batch, concurrencia (1/2/4/8 peticiones) ni comportamiento con poca VRAM.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de TTS en la información proporcionada. A continuación se comparan únicamente los datos disponibles de Replica Preview 0.5B con modelos de la misma categoría según conocimiento general, indicando "no disponible" cuando no hay datos verificables en la información suministrada:
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Clonación zero-shot |
-|---|---|---|---|---|---|
-| Replica Preview 0.5B | 535.989.248 | 2.048 tokens de texto | 17 | MIT | Sí (6-10 s de referencia) |
-| XTTS-v2 (Coqui) | no disponible en la información | no disponible | 17 | Coqui Public Model License | Sí |
-| Bark (Suno) | no disponible en la información | no disponible | multilingüe | MIT | Parcial (prompt de audio) |
-| Chatterbox (Resemble AI) | no disponible en la información | no disponible | no disponible | MIT | Sí |
-
-Los datos de los modelos alternativos no provienen de la información proporcionada y no se han verificado en esta ficha; se incluyen solo como referencia de categoría.
+No se han publicado comparativas con modelos similares en la informacion disponible. La model card no incluye tablas comparativas frente a otros sistemas TTS (como XTTS, Bark, Tortoise, F5-TTS o similares), por lo que no es posible establecer una comparacion cuantitativa rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cobertura del benchmark es exclusivamente en inglés (8 prompts fijos); la inferencia en árabe y cross-lingüe no se ha medido en el informe.
-- No hay puntuación MOS ni evaluación de naturalidad humana; la escucha nativa está pendiente.
-- No se ha medido WER/CER con ASR; la entropía cruzada con teacher forcing no es una métrica de inteligibilidad.
-- La similitud de la clonación de voz no está certificada en esta ejecución (el proxy del codificador de voz no estaba disponible); no se hace ninguna afirmación de verificación de hablante.
+- La cobertura de benchmarks es solo en ingles (8 prompts fijos); la inferencia en arabe y entre idiomas no se mide en el informe.
+- No hay puntuacion MOS ni de naturalidad humana; la escucha nativa sigue pendiente.
+- No se ha medido WER/CER con ASR; la entropia cruzada con teacher-forcing no es una puntuacion de inteligibilidad.
+- La similitud de la clonacion de voz no esta certificada en esta ejecucion (el proxy de voice-encoder no estaba disponible); no se hace ninguna afirmacion de verificacion de hablante.
 - No se han medido la continuidad en formato largo (>10 s), la concurrencia (1/2/4/8 peticiones), la inferencia por lotes, la inferencia en CPU ni el comportamiento con poca VRAM.
-- El autor indica que los pesos del repositorio están siendo empaquetados para su publicación; hasta que se publiquen, el acceso se realiza a través de la página oficial del modelo.
-- No se documentan sesgos conocidos, riesgos de alucinación específicos ni restricciones de licencia para uso comercial más allá de la licencia MIT.
-- Al ser un modelo de TTS, no debe evaluarse con métricas de razonamiento o generación de texto; su uso en producción requiere validación propia de calidad, latencia y concurrencia en el hardware objetivo.
+- La entropia cruzada con teacher-forcing en ingles es practicamente plana (1.905 -> 1.907); no debe interpretarse como una mejora en ingles.
+- La calidad de la clonacion depende de la limpieza de la referencia y de que sea de un solo hablante (la model card se corta en este punto, pero la recomendacion es usar audio limpio de 6-10 s).
+- Los pesos del repositorio estan siendo empaquetados para su publicacion; hasta que se publiquen en Hugging Face, el acceso puede requerir consultar la pagina oficial del modelo.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion en TTS (por ejemplo, artefactos o pronunciacion incorrecta) ni restricciones de licencia para uso comercial mas alla de la licencia MIT.
+- La model card advierte explicitamente que los resultados no establecen capacidad de produccion bajo concurrencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tokenaii/Replica-Preview-0.5B
-- Página oficial del modelo: https://tokenai.llc/projects/models/replica-preview-0.5b
-- Página de la familia Replica Preview: https://tokenai.llc/projects/replica-preview
+- Pagina oficial del modelo: https://tokenai.llc/projects/models/replica-preview-0.5b
+- Pagina de la familia Replica Preview: https://tokenai.llc/projects/replica-preview

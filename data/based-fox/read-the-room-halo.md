@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Read the Room · Halo es un adaptador LoRA de moderación de contenido desarrollado por el usuario based-fox (equipo liderado por @water-bear86) para la competición White Circle Halo. Se construye sobre el modelo base Ministral 3 3B Instruct BF16 de Mistral AI y no genera texto libre: su función es puntuar cuatro recomendaciones posibles (A permitir, B revisar en privado, C intervenir, D revisión urgente por un senior) ante un intercambio corto en inglés, comparando las puntuaciones de los cuatro siguientes tokens sobre una clave de acciones estandarizada.
+RTR-LLM (Read the Room) es un adaptador LoRA de moderación para Discord entrenado sobre el modelo base Ministral 3 3B Instruct (BF16) de Mistral AI. Lo desarrolla el usuario based-fox (equipo liderado por @water-bear86) para la competición White Circle Halo, con el objetivo de que un modelo de 3.000 millones de parámetros tome decisiones de moderación contextuales en lugar de aplicar reglas rígidas: distinguir una broma permitida de una situación en la que ya se ha pedido a alguien que pare.
 
-El adaptador se entrena con un conjunto de 366 intercambios ficticios, cada uno con cuatro claves de acción distintas, generados por OpenAI Codex (GPT-6). El objetivo declarado es servir como herramienta de investigación para asistir a moderadores humanos, no como sistema de aplicación automática. El autor insiste en que las decisiones deben recaer siempre en personas.
+El adaptador se distribuye como repositorio PEFT (9,4 MB) y se aplica sobre el modelo base, con un peso combinado de aproximadamente 7,74 GB en BF16. La tarea se formula como una elección entre cuatro acciones (A: permitir, B: comprobar en privado, C: intervenir, D: escalar) evaluando únicamente los puntajes de siguiente token para esas cuatro opciones. Es relevante como ejemplo de ajuste fino de bajo coste (rank-8 LoRA, dos épocas, una H100) para tareas de clasificación contextual de moderación, y por su documentación transparente de fallos y metodología.
 
-La relevancia del modelo es acotada: se trata de un artefacto de investigación de un hackathon, sin validación independiente ni consenso de moderadores reales, con un rendimiento modesto y limitaciones documentadas por el propio autor. Es útil como referencia metodológica para experimentos de moderación asistida con LoRA sobre modelos pequeños, no como componente listo para producción.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Ministral 3 3B Instruct |
-| Parametros totales | No disponible (adaptador LoRA de rango 8; el modelo base tiene 3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base; no especificada en la información) |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; el base en BF16) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer decoder-only (herencia del base Ministral 3 3B Instruct); adaptador LoRA de rango 8 sobre el modelo base |
+| Parámetros totales | No disponible para el adaptador (9,4 MB de pesos LoRA); el modelo base es de 3B |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (depende del modelo base) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango 8, alpha 16 y dropout 0.05 sobre las proyecciones Q, K, V y output de la atención del modelo base Ministral 3 3B Instruct BF16. El entrenamiento se realizó en una H100 de Modal con la versión White Circle Halo 1.3.1, durante dos épocas y 366 pasos, en BF16, con learning rate 0.0001, batch de 8 y semilla 127. El dataset completo (based-fox/read-the-room-halo) contiene 366 intercambios ficticios en inglés, cada uno con cuatro claves de acción distintas, y fue authored por OpenAI Codex (GPT-6). No se emplearon mensajes privados de Discord.
+El adaptador se construye sobre Ministral 3 3B Instruct (BF16) de Mistral AI, un transformer decoder-only de 3.000 millones de parámetros. El ajuste fino se realizó con LoRA de rango 8 durante dos épocas usando Halo 1.3.1 sobre una única GPU H100 en Modal. El conjunto de entrenamiento son 366 intercambios ficticios (dataset `based-fox/read-the-room-halo`), cada uno con cuatro claves de respuesta correspondientes a las acciones A/B/C/D. No se utilizaron mensajes reales de Discord.
 
-La innovación metodológica no está en la arquitectura, sino en el formato de tarea: en lugar de generar texto, el modelo compara las puntuaciones de los cuatro siguientes tokens correspondientes a las etiquetas A/B/C/D sobre un prompt suministrado. El autor advierte que la generación libre no ha sido probada. No se documenta RLHF, DPO ni composición detallada del dataset más allá del número de ejemplos y su origen sintético.
+La innovación metodológica clave es la formulación de la moderación como una decisión de cuatro opciones evaluada mediante puntajes de siguiente token sobre las etiquetas A, B, C y D, en lugar de generación libre. Esto permite medir de forma determinista la preferencia del modelo y comparar sistemáticamente versiones del adaptador. El autor indica que el mismo autor escribió los casos de entrenamiento y de prueba, y que no se ha probado en un servidor en vivo.
 
 ## Capacidades
 
-- Clasificación de recomendación de moderación en cuatro niveles (A permitir, B revisar en privado, C intervenir, D revisión urgente) mediante comparación de puntuaciones de siguiente token.
-- Procesamiento de intercambios cortos en inglés con una clave de acciones estandarizada.
-- Puntuación comparativa de las cuatro opciones, no generación de texto libre (no validada).
-- No documenta soporte de tool calling ni function calling.
-- No documenta capacidades de agente ni razonamiento multi-paso.
-- Multilingüe limitado al inglés.
-- No documenta modo thinking, visión ni audio.
+- Clasificación contextual de mensajes de chat en cuatro acciones de moderación (permitir, comprobar en privado, intervenir, escalar).
+- Distinción entre bromas permitidas y situaciones en las que ya se ha pedido a alguien que pare.
+- Evaluación de contexto conversacional multi-turno (el ejemplo de Gil y Hal con versiones alternativas del mismo intercambio).
+- Salida restringida a las cuatro etiquetas A/B/C/D mediante puntajes de siguiente token.
+- Capacidad multilingüe limitada al inglés.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistencia a moderadores humanos en comunidades de Discord: el adaptador puede puntuar un intercambio corto y sugerir una de las cuatro acciones (A/B/C/D) para que un moderador humano revise la recomendación, dado que el autor insiste en mantener la responsabilidad humana en la decisión.
-- Investigación académica sobre moderación asistida: sirve como baseline reproducible de LoRA sobre Ministral 3B para estudiar cómo un adaptador pequeño modifica las puntuaciones de decisión frente al modelo base (stock).
-- Evaluación comparativa de metodologías de anotación sintética: el dataset generado por Codex y la métrica de grupos ficticios resueltos permiten analizar la calidad de datos sintéticos en tareas de moderación.
-- Prototipado de pipelines de triaje: en un entorno controlado, el adaptador puede integrarse como primer filtro que asigna una recomendación preliminar antes de la revisión humana, siempre sin enforcement automático.
-- Reproducción de experimentos: el comando `python experiments/read_the_room/release.py` en el checkout público de Halo permite replicar las puntuaciones de stock y challenger en una H100.
-- Formación de moderadores: los cuatro niveles de acción pueden usarse como material didáctico para discutir criterios de intervención, comparando la recomendación del adaptador con la decisión humana.
+- Moderación automatizada de servidores de Discord: el modelo evalúa cada mensaje en su contexto conversacional y elige entre permitir, comprobar en privado, intervenir o escalar, evitando falsos positivos sobre bromas entre usuarios.
+- Filtrado de acoso coordinado en comunidades: la opción D (escalar) permite derivar a moderadores humanos los casos que el modelo identifica como planes organizados, aunque el autor advierte de que esta es una de sus debilidades conocidas.
+- Sistemas de "aviso privado" previo a la sanción: la opción B permite enviar un mensaje privado al usuario antes de intervenir públicamente, reduciendo la escalada innecesaria.
+- Investigación sobre moderación contextual: el repositorio incluye un scorer reproducible (`evaluate.zip` con SHA-256 documentado) para comparar adaptadores sobre el mismo conjunto de 80 intercambios.
+- Evaluación de robustez de clasificadores de moderación: el método de puntajes de siguiente token sobre cuatro etiquetas sirve como banco de pruebas para medir la degradación en tareas fuera de dominio (el autor reporta una caída de 21/24 a 19/24 en un cuestionario no relacionado).
+- Despliegue local en entornos con recursos limitados: el runner en Python (`python -m rtr_llm demo`) descarga el adaptador de 9,4 MB y el base de 7,74 GB, permitiendo probar el comportamiento en una máquina con GPU consumer.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Adaptador Halo | Ministral 3B stock |
-|---|---|---|
-| Grupos ficticios completos resueltos (de 32) | 25 | 1 |
-| Decisiones individuales correctas (de 80, tres ejecuciones pareadas) | 73 | No disponible |
-| Quiz no relacionado (de 24) | 19 | 21 |
+Evaluación sobre 80 intercambios ficticios en 32 grupos; un punto solo se otorga si el modelo acierta todas las versiones del grupo.
 
-El autor documenta que el adaptador permitió un apodo no deseado repetido y subestimó un plan de acoso coordinado. Los ejemplos de entrenamiento y evaluación comparten autor, y no existe consenso independiente de moderadores ni validación en vivo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Modelo | Aciertos | Grupos completos |
+|---|---|---|
+| Ministral stock | 20–22/80 | 1/32 |
+| Primer adaptador | 57–58/80 | 14–15/32 |
+| RTR-LLM | 73/80 | 25/32 |
+
+Otros datos reportados: en una muestra de ChatMod Bench, el modelo permitió 11 de 76 mensajes marcados como accionables. En un cuestionario no relacionado, la puntuación cayó de 21/24 a 19/24 respecto al base. Los resultados se obtuvieron en tres órdenes distintos de los mismos intercambios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 3B parámetros en BF16, por lo que se estima en torno a 6-7 GB en BF16 más el adaptador (estimación orientativa, no confirmada en la información).
-- GPU recomendadas: el autor entrena y evalúa en una H100; para inferencia del base 3B son suficientes GPUs consumer con VRAM suficiente.
-- Cabe en GPU consumer: previsiblemente sí (RTX 3090, RTX 4090 y similares con al menos 8 GB), aunque no se documenta en la información.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el flujo publicado es un script de Python (`release.py`) sobre el checkout de Halo con imagen Hopper 1.3.1.
+- VRAM estimada: el adaptador LoRA ocupa 9,4 MB; el modelo base BF16 requiere aproximadamente 6–7 GB de VRAM para inferencia (peso combinado reportado de 7,74 GB).
+- GPU recomendadas: el entrenamiento se realizó en una H100; para inferencia basta una GPU con 8–16 GB de VRAM.
+- Cabe en GPU consumer: sí, en tarjetas con al menos 8 GB (p. ej., RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070).
+- Opciones de despliegue: runner propio en Python (`python -m rtr_llm demo`); al ser un adaptador PEFT sobre Ministral, es desplegable con vLLM, TGI o llama.cpp si se convierte el base a GGUF y se fusiona el adaptador (no documentado por el autor).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Read the Room · Halo (este) | LoRA r8 sobre 3B | No disponible | 25/32 grupos, 73/80 decisiones | Apache 2.0 | Hugging Face |
-| Ministral 3 3B Instruct (stock) | 3B | No disponible | 1/32 grupos | Apache 2.0 (según el base) | Hugging Face |
-| Alternativas de moderación comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| RTR-LLM (LoRA sobre Ministral 3 3B) | 3B base + LoRA r8 | No disponible | 73/80, 25/32 grupos | Apache 2.0 | Hugging Face (PEFT) |
+| Ministral 3 3B Instruct (stock) | 3B | No disponible | 20–22/80, 1/32 grupos | Apache 2.0 | Hugging Face |
+| Primer adaptador del equipo | 3B base + LoRA | No disponible | 57–58/80, 14–15/32 grupos | No disponible | No disponible |
 
-No se dispone de información sobre otros adaptadores de moderación comparables en la búsqueda realizada.
+No se dispone de comparativas con otros modelos de moderación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador permitió un apodo no deseado repetido y subestimó un plan de acoso coordinado, según el propio autor.
-- Los ejemplos de entrenamiento y evaluación comparten autor (OpenAI Codex), lo que introduce sesgo de procedencia y limita la generalización.
-- No existe consenso independiente de moderadores ni validación en vivo.
-- El autor prohíbe explícitamente conectar el modelo a enforcement automático; las decisiones deben recaer en humanos.
-- La generación libre no ha sido probada; solo se valida la comparación de puntuaciones de siguiente token.
-- Idioma limitado al inglés; no se documentan capacidades multilingües.
-- Riesgo de alucinación y de clasificación errónea en casos sutiles no representados en el dataset sintético.
-- Licencia Apache 2.0 permite uso comercial, pero el carácter de investigación y la falta de validación desaconsejan su uso en producción sin auditoría adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
+- El mismo autor escribió los casos de entrenamiento y de prueba, por lo que los resultados pueden estar sesgados hacia el conjunto de evaluación.
+- No se ha probado en un servidor de Discord en vivo.
+- Dos fallos conocidos: permitió que alguien siguiera usando un apodo no deseado y trató un plan de acoso coordinado como un incidente rutinario.
+- En ChatMod Bench permitió 11 de 76 mensajes marcados como accionables, lo que indica una tasa de falsos negativos relevante.
+- Degradación en tareas fuera de dominio: la puntuación en un cuestionario no relacionado bajó de 21/24 a 19/24.
+- Solo soporta inglés.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Ministral tiene su propia licencia que debe respetarse.
+- La longitud de contexto y los tipos de cuantización no están documentados en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/based-fox/read-the-room-halo
-- Dataset: https://huggingface.co/datasets/based-fox/read-the-room-halo
+- Hugging Face: https://huggingface.co/based-fox/read-the-room-halo
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
-- Estudio (Space): https://huggingface.co/spaces/based-fox/read-the-room-halo
-- Repositorio Halo (checkout público): https://github.com/water-bear86/halo/tree/read-the-room/experiments/read_the_room
-- White Circle Halo (competición): https://github.com/whitecircle/halo/tree/competition
-- Discord Community Guidelines: https://discord.com/guidelines
+- Dataset: https://huggingface.co/datasets/based-fox/read-the-room-halo
+- Demo interactiva (Feel the Room): https://feel-the-room-halo.lovable.app/
+- Space de replay: https://huggingface.co/spaces/based-fox/read-the-room-halo
+- Runner local (GitHub): https://github.com/water-bear86/RTR-LLM
+- Repositorio de entrenamiento (rama read-the-room): https://github.com/water-bear86/halo/tree/read-the-room
+- ChatMod Bench: https://huggingface.co/datasets/henny52/chatmod-bench

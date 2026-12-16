@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Inkling 2 Mini Optimized es un paquete de despliegue e inferencia optimizada publicado por Neural Nova sobre el modelo base Inkling 2 Mini de Thinking Machines Lab. No se trata de un checkpoint reentrenado ni de un fine-tune con pesos distintos: el repositorio documenta una receta de serving basada en contenedor Docker, con kernels ajustados para NVIDIA H100 y decodificacion especulativa DSpark, orientada a maximizar el throughput de generacion de texto sobre el MoE multimodal subyacente.
+Inkling-2-Mini-Optimized es un paquete de despliegue e inferencia optimizada publicado por Neural Nova sobre el modelo base Inkling-2-Mini de Thinking Machines Lab. No es un checkpoint nuevo ni un fine-tune: el repositorio documenta una receta de serving en contenedor Docker que combina decodificación especulativa DSpark con kernels compilados específicos para NVIDIA H100, aplicados sobre los pesos publicados por el modelo original. El objetivo es reducir latencia y aumentar el throughput de generación de texto sin alterar la arquitectura ni cuantizar de nuevo los pesos.
 
-El modelo base es un transformer Mixture-of-Experts multimodal con 26.4B parametros totales y aproximadamente 5.4B parametros activos por token, gracias a una arquitectura "looped" en la que las capas intermedias se ejecutan tres veces compartiendo pesos. Los pesos publicados emplean precision mixta NVFP4/MXFP8 con activaciones BF16 en la configuracion de serving probada.
+El modelo subyacente es un transformer multimodal de tipo Mixture-of-Experts con capas intermedias "looped" que se ejecutan tres veces compartiendo pesos, con 26.400 millones de parámetros totales y aproximadamente 5.400 millones de parámetros activos efectivos por token. Los pesos se publican en precisión mixta NVFP4/MXFP8 con activaciones BF16 en la configuración probada, y la ventana de contexto nativa alcanza 1.048.576 tokens (1.025.024 con DSpark activado en H100 80 GB según el ajuste automático).
 
-La relevancia de esta ficha es practica: cuantifica cuanto se gana al sustituir los kernels nativos por los optimizados de Neural Nova en un H100 80GB. Segun la model card, se registra hasta 3.98x de throughput de salida frente a kernels nativos con DSpark desactivado en la carga 4K/4K a concurrencia 1, y una mejora adicional del 4.2-6.0% cuando DSpark ya esta activo, en las pruebas 1K/1K y 4K/4K.
+La relevancia de esta ficha radica en que documenta una mejora de throughput de hasta 5,26× frente a los kernels nativos con DSpark desactivado en la carga 1K entrada / 1K salida con concurrencia 1, y un 4,32–6,61 % adicional cuando DSpark ya estaba activo. Los datos de licencia, idiomas y benchmarks de calidad del modelo base no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts multimodal con capas intermedias "looped" (ejecutadas 3 veces con pesos compartidos) |
-| Parametros totales | 26.4B |
-| Parametros activos | Aproximadamente 5.4B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos en precision mixta NVFP4/MXFP8; activaciones BF16 en la configuracion de serving probada |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio es una receta de serving; los pesos provienen del repositorio upstream) |
+| Arquitectura | Transformer Mixture-of-Experts multimodal con capas intermedias looped (ejecución triple con pesos compartidos) |
+| Parametros totales | 26,4 B |
+| Parametros activos | Aproximadamente 5,4 B efectivos por token |
+| Longitud de contexto | 1.048.576 tokens nativos; 1.025.024 seleccionados automáticamente en H100 80 GB con DSpark |
+| Tipos de cuantizacion | Pesos NVFP4/MXFP8 publicados; activaciones BF16 en la configuración probada |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Pesos servidos desde el repositorio upstream (thinkingmachines/Inkling-2-Mini); formato exacto no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture-of-Experts multimodal con 26.4B parametros totales y unos 5.4B activos por token. La innovacion estructural descrita es un esquema "looped": las capas centrales de la red se ejecutan tres veces reutilizando los mismos pesos, lo que incrementa la profundidad efectiva sin aumentar el numero de parametros. El enrutamiento MoE permite que solo una fraccion de los expertos se active en cada token, lo que explica la diferencia entre parametros totales y activos.
+El modelo base es un transformer multimodal de tipo Mixture-of-Experts con una innovación estructural: las capas centrales se ejecutan tres veces reutilizando los mismos pesos, lo que da lugar a 26,4 B de parámetros totales pero aproximadamente 5,4 B activos efectivos por token. Esta combinación de looped layers y MoE reduce el coste computacional por token frente a un modelo denso del mismo tamaño. Los pesos publicados emplean precisión mixta NVFP4/MXFP8 y las activaciones se mantienen en BF16 en la configuración de serving evaluada.
 
-En el plano del entrenamiento, la informacion disponible no detalla el volumen de tokens, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO; esos datos corresponden a la model card upstream de Thinking Machines Lab y no se reproducen en este repositorio. La contribucion tecnica de esta publicacion es de inferencia: decodificacion especulativa DSpark con siete tokens especulativos en la configuracion medida, kernels especificos para H100 con tile sizes, planificacion y profundidad de pipeline adaptados a NVFP4 en las puertas y proyecciones de los expertos, y un contenedor Docker con API en el puerto 8000 y entrypoint de benchmark.
+El repositorio de Neural Nova no entrena ni afina el modelo: su aportación es de inferencia. Incorpora DSpark, un mecanismo de decodificación especulativa que propone siete tokens por paso para que el modelo objetivo los verifique en conjunto. Además, sustituye operaciones críticas por kernels especializados para H100: proyecciones gate/up y down del MoE en NVFP4 con tamaños de tile, planificación y profundidad de pipeline ajustados a SM90 y acumulación FP32; GEMMs BF16 para proyecciones de atención y query con cargas mediante Tensor Memory Accelerator; rutas DeepGEMM BF16 para proyecciones key/value del objetivo y de DSpark; Split-K bidireccional en la proyección de salida de atención; y GEMMs sin split para las proyecciones de vocabulario y Markov. Las rutas optimizadas se instalan antes de la captura de CUDA graphs y disponen de comprobaciones de forma, dtype, layout y dispositivo con fallback nativo. No se ha publicado información sobre el dataset de entrenamiento, número de tokens, composición ni métodos de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation y el benchmark se ejecuta sobre cargas de entrada/salida de 1K/1K y 4K/4K tokens.
-- Capacidades multimodales: la arquitectura del modelo base se describe como multimodal, aunque el benchmark publicado solo cubre generacion de texto.
-- Razonamiento y codigo: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Aceleracion por decodificacion especulativa: DSpark propone multiples tokens que el modelo objetivo verifica conjuntamente, con siete tokens especulativos en la configuracion medida.
+- Generación de texto con pipeline `text-generation` y ventana de contexto nativa de hasta 1.048.576 tokens (entrada más salida).
+- Modelo multimodal según la descripción del autor, aunque las capacidades concretas de visión no se detallan en la información disponible.
+- Razonamiento multi-paso y ejecución de tareas largas favorecidas por la ventana de contexto extensa.
+- Decodificación especulativa DSpark con siete tokens propuestos por paso para acelerar la generación.
+- Serving compatible con la API de vLLM en el puerto 8000, con endpoints `/health` y `/v1/models`.
+- Ajuste automático de longitud de contexto (`--max-model-len auto`) según la memoria GPU disponible tras el warmup.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Serving de alta concurrencia en H100: el paquete esta disenado para desplegar Inkling 2 Mini en un unico H100 80GB con API compatible en el puerto 8000, lo que permite exponer el modelo como servicio interno sin ensamblar manualmente vLLM, kernels y contenedor.
-- Generacion de texto a gran escala con ventanas de 4K: la mejora de hasta 3.98x en throughput de salida en la carga 4K/4K a concurrencia 1 lo hace adecuado para tareas de resumen, redaccion o sintesis de documentos largos donde el coste por token es el factor dominante.
-- Evaluacion comparativa de optimizaciones de inferencia: los scripts benchmark-v1.1.py y serve-benchmark-v1.1.py permiten reproducir las tres ramas (nativo sin DSpark, nativo con DSpark, optimizado con DSpark) con 32 peticiones por bucle y tres bucles cronometrados por celda, util para validar mejoras de kernels antes de adoptarlas.
-- Despliegue reproducible con contenedores: la imagen fijada por digest (sha256:404e3c10...) y la verificacion de checksums SHA-256 de los scripts facilitan pipelines de CI/CD y entornos con requisitos de reproducibilidad estricta.
-- Prototipado de aplicaciones conversacionales multi-turno: al ejecutarse tras una API HTTP estandar con endpoints /health y /v1/models, puede integrarse en backends de chat o asistentes que necesiten un MoE de 26.4B con solo 5.4B activos por token.
-- Investigacion sobre decodificacion especulativa: la configuracion con siete tokens especulativos y la medicion de la tasa de aceptacion de DSpark permiten estudiar el equilibrio entre velocidad y verificacion en modelos MoE.
+- Atención al cliente con historial largo: la ventana de 1.048.576 tokens permite mantener conversaciones multi-turno con documentos adjuntos extensos sin truncar, y el throughput mejorado reduce el coste por interacción en despliegues con concurrencia moderada.
+- Procesamiento de documentos legales o técnicos extensos: la ventana de contexto permite ingerir contratos, informes o manuales completos y generar resúmenes o respuestas sobre ellos en una única pasada, con la validación de una entrada de 131.104 tokens ya realizada por el autor.
+- Generación de código en pipelines internos: el modelo puede integrarse en flujos de revisión o generación asistida de código dentro de un entorno con GPU H100, aprovechando la API compatible con vLLM y el throughput elevado en cargas 1K/1K y 4K/4K.
+- Asistentes de investigación con contexto masivo: la combinación de ventana de un millón de tokens y decodificación especulativa permite mantener en memoria artículos, notas y transcripciones y responder preguntas con latencia reducida.
+- Serving de alto rendimiento en producción: con 5,26× de throughput frente a kernels nativos sin DSpark y un 4,32–6,61 % adicional con DSpark activo, es adecuado para servicios con SLA estrictos que ya dispongan de H100 80 GB.
+- Evaluación comparativa de optimizaciones de inferencia: el repositorio documenta la configuración exacta (vLLM 0.34.0rc1, CUDA 13.0, driver 580.196.07, revisión del modelo `c9d02830...`), lo que permite reproducir benchmarks y medir el impacto de cada kernel en un entorno controlado.
+- Despliegue reproducible en contenedor: la imagen `registry.neural-nova.io/public/inkling2-mini:v1.0.2` con digest fijado permite desplegar el serving con un solo comando `docker run` en hosts Linux con NVIDIA Container Toolkit.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan tres configuraciones sobre un unico H100 80GB, con cargas 1K/1K y 4K/4K a concurrencia 1 y 4, 32 peticiones por bucle y tres bucles cronometrados por celda.
+Los datos publicados por Neural Nova corresponden a throughput de serving en una única H100 80 GB HBM3 (SM90), con tensor parallelism 1, vLLM `0.34.0rc1.dev1235+gf2f9edcac`, CUDA 13.0 y driver 580.196.07. No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
-| Comparacion | Resultado declarado |
-|---|---|
-| Optimizado con DSpark frente a kernels nativos sin DSpark | Hasta 3.98x de throughput de salida en 4K/4K a C1 |
-| Optimizado con DSpark frente a nativo con DSpark | 4.2-6.0% de mejora de throughput en 1K/1K y 4K/4K |
-| Tokens especulativos DSpark | 7 en la configuracion medida |
-| Precision de pesos | NVFP4/MXFP8 con activaciones BF16 |
-
-No se han publicado en la informacion disponible resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros): la model card indica explicitamente que la generacion de tokens aleatorios fijos es una prueba de rendimiento, no de precision.
+| Escenario | Configuración | Resultado |
+|---|---|---|
+| 1K entrada / 1K salida, concurrencia 1 | Kerns optimizados + DSpark vs. kernels nativos sin DSpark | Hasta 5,26× de throughput de salida |
+| 1K/1K y 4K/4K, con DSpark activo | Kerns optimizados vs. kernels nativos | 4,32–6,61 % adicional de throughput |
+| 64K entrada / 4K salida | Suite separada en H100 | Comparación extendida a prompts largos, valores concretos no disponibles |
+| Validación funcional v1.0.2 | Seis peticiones de generación normal en H100 | Cinco respuestas puntuadas correctas y una explicativa completada |
+| Validación de contexto largo | Entrada de 131.104 tokens | Completada con un token generado |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el hardware de referencia es una unica NVIDIA H100 de 80GB; no se publican estimaciones para otras capacidades.
-- GPU recomendadas: NVIDIA H100 80GB como plataforma objetivo; los kernels estan ajustados especificamente para H100 (tile sizes, planificacion y profundidad de pipeline para NVFP4).
-- GPU de consumo: no disponible; no se documenta soporte para RTX 4090 u otras GPU consumer.
-- Software: Docker con NVIDIA Container Toolkit en host Linux, imagen registry.neural-nova.io/public/inkling2-mini:v1.0.0, API en el puerto 8000.
-- Opciones de despliegue: contenedor Docker con vLLM y DSpark; no se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: los ficheros summary.csv y summary.json generados por el benchmark incluyen throughput agrupado y percentiles p50, p95 y p99 de TTFT, TPOT y latencia extremo a extremo en milisegundos; los valores concretos no se reproducen en la model card.
+- VRAM estimada: el modelo base tiene 26,4 B de parámetros en NVFP4/MXFP8; la configuración de referencia ocupa una H100 80 GB con contexto automático de 1.025.024 tokens. No se han publicado estimaciones para cuantizaciones adicionales.
+- GPU recomendadas: NVIDIA H100 80 GB HBM3 (SM90) es el hardware de referencia y el único validado en la información disponible. Los kernels optimizados están específicamente ajustados a H100.
+- Cabe en GPU consumer: no disponible. El paquete está orientado a H100 y no se documenta soporte para RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: imagen Docker `registry.neural-nova.io/public/inkling2-mini:v1.0.2` (digest `sha256:95b5dfa8ea7a81f253c976cbfb704a42cadc548db7ab238205a1892ea3076cf6`) sobre vLLM, con API en el puerto 8000. No se documentan despliegues con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican valores absolutos de tokens por segundo ni latencia; solo los factores relativos de mejora frente a kernels nativos.
+- Requisitos del host: Linux con Docker y NVIDIA Container Toolkit, `--ipc=host`, acceso a la GPU mediante `--gpus 'device=0'` y volumen de caché de Hugging Face para los pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling 2 Mini Optimized (Neural Nova) | 26.4B totales / ~5.4B activos | no disponible | Serving optimizado para H100 con DSpark | no disponible | Contenedor Docker con digest fijado |
-| Inkling 2 Mini (Thinking Machines Lab) | 26.4B totales / ~5.4B activos | no disponible | Modelo base multimodal | no disponible | Repositorio upstream en Hugging Face |
-| Otras alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-Optimized (Neural Nova) | 26,4 B totales, ~5,4 B activos | 1.048.576 tokens nativos | Hasta 5,26× throughput frente a kernels nativos sin DSpark en H100 | No disponible | Imagen Docker pública con digest fijado |
+| Inkling-2-Mini (Thinking Machines Lab) | 26,4 B totales, ~5,4 B activos | 1.048.576 tokens | Base de referencia; sin las optimizaciones de Neural Nova | No disponible | Repositorio Hugging Face upstream |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de contexto que permitan una comparacion cuantitativa con modelos de la misma categoria.
+No se han identificado en la información proporcionada modelos comparables de otros proveedores con los que contrastar parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos propios: es una receta de serving sobre thinkingmachines/Inkling-2-Mini, por lo que las limitaciones de capacidades, sesgos y alucinacion del modelo base aplican integramente.
-- Los kernels estan ajustados para H100; no hay garantia de rendimiento ni de funcionamiento en otras GPU, incluida la gama consumer.
-- Las cifras de hasta 3.98x y del 4.2-6.0% corresponden a un unico H100, a cargas 1K/1K y 4K/4K y a concurrencias 1 y 4; no deben extrapolarse a otros escenarios.
-- Los tres bucles cronometrados comparten un mismo servidor por rama y no establecen repetibilidad independiente del orden de servidores, segun advierte la propia model card.
-- El entrypoint de benchmark integrado en la imagen usa ajustes distintos y aceptacion sintetica de DSpark; debe sustituirse por los scripts externos v1.1 con checksums verificados.
-- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial ni las condiciones de redistribucion.
-- No se publican datos de idiomas soportados, contexto maximo ni resultados de calidad, lo que limita la evaluacion para produccion.
+- El repositorio es una receta de serving, no un checkpoint nuevo: no introduce mejoras de calidad del modelo, solo de velocidad de inferencia.
+- Las optimizaciones están validadas exclusivamente en NVIDIA H100 80 GB (SM90); su comportamiento en otras GPU, incluido Hopper con menos memoria o arquitecturas Ampere/Ada, no está documentado.
+- La ventana de contexto seleccionada automáticamente (1.025.024 tokens con DSpark) no se ha ejercitado completa; las pruebas funcionales solo cubrieron una entrada de 131.104 tokens y seis peticiones normales.
+- La licencia del modelo base y del paquete de serving no figura en la información disponible, por lo que el uso comercial requiere verificación directa con el autor antes de producción.
+- Los idiomas soportados no están documentados.
+- El riesgo de alucinación y los sesgos conocidos no se detallan en la información proporcionada; deben consultarse en la model card del modelo base.
+- La imagen Docker y los kernels optimizados dependen de versiones concretas de vLLM, CUDA y driver; cambios de versión pueden invalidar las rutas optimizadas y provocar fallback a kernels nativos con la consiguiente pérdida de rendimiento.
+- Los benchmarks publicados miden throughput relativo, no calidad de las respuestas ni latencia absoluta, y se realizaron con concurrencia 1 y 4 en una única GPU.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/neural-nova/Inkling-2-Mini-Optimized
-- Modelo base upstream: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Imagen Docker: registry.neural-nova.io/public/inkling2-mini:v1.0.0 (digest sha256:404e3c10d9e2c7ab90356715f403e1299ef8e51a1ffb44e634eaff76abc14c4e)
-- Scripts de benchmark: https://huggingface.co/neural-nova/Inkling-2-Mini-Optimized/resolve/43bdc272324ab0857051d76606eaed3e558b6f7d/benchmark-v1.1.py y https://huggingface.co/neural-nova/Inkling-2-Mini-Optimized/resolve/43bdc272324ab0857051d76606eaed3e558b6f7d/serve-benchmark-v1.1.py
+- Repositorio Hugging Face: https://huggingface.co/neural-nova/Inkling-2-Mini-Optimized
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Imagen Docker: `registry.neural-nova.io/public/inkling2-mini:v1.0.2` (digest `sha256:95b5dfa8ea7a81f253c976cbfb704a42cadc548db7ab238205a1892ea3076cf6`)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

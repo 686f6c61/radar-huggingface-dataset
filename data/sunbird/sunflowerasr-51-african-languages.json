@@ -5,7 +5,7 @@
   "author": "Sunbird",
   "url": "https://huggingface.co/Sunbird/SunflowerASR-51-african-languages",
   "created_at": "2026-07-04T23:49:43.000Z",
-  "updated_at": "2026-12-14T10:24:41.000Z",
+  "updated_at": "2026-12-16T04:31:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -132,7 +132,7 @@
     "region:us"
   ],
   "likes": 45,
-  "downloads_30d": 1595,
+  "downloads_30d": 1626,
   "trending_score": 0,
   "parameters": 1543490560,
   "parameters_human": "1.54B",

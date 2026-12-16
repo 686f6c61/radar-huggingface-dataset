@@ -1,65 +1,73 @@
 # oneiron-dev/Ornith-1.5-35B-A3B-DFlash2-GGUF
 
 ## Resumen
-Ornith-1.5-35B-A3B-DFlash2-GGUF es un modelo borrador (draft model) para decodificación especulativa, no un modelo generativo autónomo. Lo publica el usuario oneiron-dev y deriva de jzinno/Ornith-1.5-35B-A3B-DFlash2, a su vez construido sobre el modelo objetivo ornith-ai/Ornith-1.5-35B-A3B. Su función es acelerar la inferencia del modelo objetivo en llama.cpp mediante el mecanismo DFlash2, prediciendo varios tokens por paso que luego se verifican contra el modelo grande.
 
-El artefacto concreto es una cuantización GGUF del borrador con recorte de vocabulario (VocaTrim, esquema `d2t`), pensada para ejecutarse junto a una cuantización IQ4_XS del modelo objetivo. Según la model card, el borrador ocupa unos 0,66 mil millones de parámetros y añade alrededor de 1,7 GB de VRAM sobre el modelo objetivo. La relevancia es práctica: en pruebas sobre MT-Bench 80 alcanza 339,30 tok/s frente a 216,15 tok/s del modelo objetivo sin borrador, un 1,570x de aceleración.
+Ornith-1.5-35B-A3B-DFlash2-GGUF es un modelo borrador (draft model) cuantizado en formato GGUF para decodificación especulativa, publicado por oneiron-dev. No es un modelo de generación autónomo, sino un componente auxiliar diseñado para acelerar la inferencia del modelo objetivo `ornith-ai/Ornith-1.5-35B-A3B`, un transformer MoE de 35.000 millones de parámetros totales y 3.000 millones activos. El borrador se deriva de `jzinno/Ornith-1.5-35B-A3B-DFlash2` y se convierte con el script upstream `convert_hf_to_gguf.py`.
 
-Es, por tanto, una pieza de infraestructura de inferencia más que un modelo conversacional. Se distribuye bajo licencia Apache 2.0 y requiere una versión de llama.cpp que soporte `--spec-type draft-dflash2`.
+La relevancia de esta ficha radica en que cuantiza y recorta el vocabulario (técnica VocaTrim `d2t`) del borrador DFlash2 para que quepa en memoria junto al modelo objetivo en una GPU de consumo. Según las mediciones del autor en una RTX 4090 con `llama.cpp`, la variante `d2t98k-Q4_0` alcanza 339,30 tok/s frente a los 216,15 tok/s del objetivo sin borrador (1,570x de aceleración), con una longitud de aceptación viva de 3,25 tokens por paso y 20.148 MiB de VRAM pico.
+
+El modelo se distribuye con licencia Apache 2.0, está etiquetado únicamente en inglés y requiere una versión de `llama.cpp` que soporte `--spec-type draft-dflash2`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificación especulativa DFlash2 (block_size=16, 6 capas de ventana deslizante, 8 target taps) sobre transformer del modelo objetivo |
-| Parametros totales | 660.534.784 (dato de safetensors del repo) |
-| Parametros activos | no disponible (el modelo objetivo es MoE A3B, pero el borrador no declara parámetros activos) |
-| Longitud de contexto | no disponible (depende del modelo objetivo; el ejemplo de la model card usa `-c 4096`) |
-| Tipos de cuantizacion | Q4_0, Q8_0, Q4_0_D2 (cuerpo Q4_0 con selector y convolución causal en F16), con cabezas VocaTrim d2t de 65K y 98K tokens |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer borrador con 6 capas de ventana deslizante, 8 taps de objetivo, `block_size=16` (DFlash2) |
+| Parametros totales | 660.534.784 (según metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE el borrador; el objetivo sí es MoE 35B-A3B) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de ejecución usa `-c 4096`) |
+| Tipos de cuantizacion | Q4_0, Q4_0_D2, Q4_K_M, Q8_0 y variantes con VocaTrim `d2t-65K` y `d2t-98K` |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
-El borrador DFlash2 es un modelo auxiliar de decodificación especulativa que predice bloques de tokens candidatos (block_size=16) que el modelo objetivo verifica en paralelo. Incorpora 6 capas con ventana deslizante y 8 puntos de acceso (target taps) a capas concretas del modelo objetivo, con secciones de dimensión M-RoPE y metadatos de tokenizador heredados del objetivo. La conversión se realizó con `convert_hf_to_gguf.py` de llama.cpp, preservando los taps de capa 1-based exactos y el tokenizador del objetivo de forma literal.
 
-La innovación principal es el recorte de vocabulario VocaTrim: en lugar de mantener las 248.320 entradas del vocabulario completo, las variantes `d2t` reducen la cabeza a 65.536 o 98.304 tokens, lo que reduce el tamaño del borrador y acelera la verificación. Las variantes Q4_0_D2 mantienen el selector y las proyecciones de convolución causal en F16 para preservar precisión. No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF/DPO en la información disponible.
+El borrador DFlash2 es un modelo auxiliar de decodificación especulativa que propone `block_size=16` tokens en paralelo para que el modelo objetivo los verifique en una sola pasada. Consta de 6 capas con atención de ventana deslizante y 8 taps que extraen representaciones de capas intermedias del modelo objetivo; la conversión a GGUF preserva los taps exactos por índice 1-based, las secciones de dimensión M-RoPE y los metadatos del tokenizador del objetivo.
+
+Las variantes publicadas aplican cuantización Q4_0 (con selector y proyecciones de convolución causal en F16 en la variante `_D2`) y, en las versiones VocaTrim, recortan el vocabulario del borrador a 65.536 o 98.304 tokens mediante la técnica `d2t`, reduciendo el coste del head de salida. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo ajuste con RLHF o DPO.
 
 ## Capacidades
-- Aceleración de inferencia del modelo objetivo Ornith-1.5-35B-A3B mediante decodificación especulativa, no generación autónoma.
-- Predicción de borradores de tokens con profundidad configurable (`--spec-draft-n-max`, seleccionado en 4 en las pruebas).
-- Soporte de muestreo greedy y probabilístico (`--spec-draft-sampling probabilistic`).
-- Compatibilidad con cuantizaciones IQ4_XS del objetivo y caché KV q8_0.
-- Integración directa en llama.cpp sin parches de motor ni cambios en el cliente.
-- Capacidades lingüísticas limitadas a inglés (idioma declarado del artefacto).
-- No soporta tool calling, visión, audio ni modos de razonamiento propios: esas capacidades residen en el modelo objetivo.
+
+- Decodificación especulativa en paralelo con `block_size=16` tokens por paso.
+- Integración directa en `llama.cpp` mediante `--spec-type draft-dflash2` y `-md` para cargar el borrador junto al objetivo.
+- Compatibilidad con cualquier GGUF de `Ornith-1.5-35B-A3B` como modelo objetivo.
+- Soporte de muestreo greedy (`--spec-draft-sampling greedy`) y probabilístico (`--spec-draft-sampling probabilistic`).
+- Longitud de aceptación viva de 3,25 tokens por paso en greedy sobre MT-Bench 80.
+- No es un modelo de generación autónomo: no produce respuestas por sí mismo, solo propone tokens candidatos.
+- Capacidades multilingües limitadas al inglés según la etiqueta `language: en`.
 
 ## Casos de uso
-- Servicio de chat de baja latencia: desplegar el borrador junto al objetivo IQ4_XS en llama-server para elevar el throughput de 216 a 339 tok/s en cargas conversacionales, reduciendo el tiempo hasta el primer token percibido en producción.
-- Generación de código asistida: la categoría coding alcanza 376,95 tok/s (1,743x), adecuada para autocompletado en IDE o pipelines de revisión de código donde la latencia es crítica.
-- Extracción de datos estructurados: la categoría extraction logra 395,45 tok/s (1,834x), útil en procesos batch de parsing de documentos o clasificación masiva.
-- Razonamiento matemático interactivo: math llega a 422,87 tok/s (1,957x), apropiado para tutores o asistentes de resolución paso a paso.
-- Despliegue en una única RTX 4090: el conjunto objetivo más borrador más caché KV q8_0 consume 20.148 MiB, por lo que cabe en 24 GB y permite servir el modelo sin clúster.
-- Evaluación comparativa de infraestructura: usar las variantes d2t65k/d2t98k y Q4_0/Q8_0 para medir el compromiso entre VRAM, precisión y velocidad antes de fijar una configuración en producción.
-- Roleplay y escritura creativa: aunque con menor ganancia (1,320x y 1,453x), sigue aportando aceleración en cargas de texto largo.
+
+- Aceleración de servidores de chat en producción: cargar el borrador `d2t98k-Q4_0` junto al objetivo `IQ4_XS` en `llama-server` con `--spec-type draft-dflash2` para multiplicar por 1,57 el throughput en una RTX 4090, manteniendo la calidad de salida del objetivo.
+- Despliegue en GPU de consumo: con 20.148 MiB de VRAM pico (18.408 MiB del objetivo más 1.740 MiB del borrador), es viable en una RTX 4090 de 24 GB con caché KV `q8_0` y contexto de 4.096 tokens.
+- Inferencia de código y matemáticas de alta velocidad: en las categorías `coding` y `math` del benchmark, el borrador alcanza 376,95 y 422,87 tok/s respectivamente (1,743x y 1,957x sobre el objetivo plano), lo que lo hace adecuado para pipelines de generación de código interactiva.
+- Extracción estructurada de información: la categoría `extraction` logra 395,45 tok/s (1,834x) con una longitud de aceptación de 3,85 tokens, útil en tareas de parsing y extracción de campos.
+- Evaluación comparativa de borradores: servir como referencia reproducible frente a DFlash v1 `Q8_0` (319,70 tok/s) y al DFlash2 `F16` externo (311,19 tok/s) en el mismo banco MT-Bench 80.
+- Servicio multi-cliente con muestreo no greedy: con `--spec-draft-sampling probabilistic` y `T=1.0`, `top_p=0.95`, `top_k=20`, mantiene 305,03 tok/s (1,413x) sobre el objetivo plano.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre MT-Bench 80 (greedy, un usuario, caché KV q8_0, RTX 4090, llama.cpp upstream):
+Mediciones del autor en RTX 4090 con `llama.cpp` upstream, `question.jsonl` (80 prompts de MT-Bench, 8 categorías balanceadas, decodificación greedy, `q8_0` KV cache, `--spec-draft-n-max 4`):
 
-| Arm | tok/s | vs Plain | Live acc. len | VRAM pico (MiB) |
+| Arm | Weighted tok/s | vs Plain | Live acc. len | Peak VRAM (MiB) |
 |---|---:|---:|---:|---:|
-| Plain target (dos runs) | 216,15 | baseline | — | 18408 |
-| ngram-mod | 215,06 | 0,995x | — | — |
-| DFlash v1 Q8_0 | 319,70 | 1,479x | 3,07 | — |
-| DFlash2 F16 externo | 311,19 | 1,440x | 3,22 | — |
-| DFlash2 Q8_0 (vocab completo) | 325,56 | 1,506x | 3,27 | 19904 |
-| DFlash2 Q4_K_M (vocab completo) | 330,50 | 1,529x | 3,26 | 19660 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q4_0 | 339,30 | 1,570x | 3,25 | 20148 |
+| Plain target (dos runs en frío) | 216,15 | baseline | — | — |
+| `ngram-mod` | 215,06 | 0,995x | — | — |
+| DFlash v1 `Q8_0` | 319,70 | 1,479x | 3,07 | — |
+| DFlash2 `F16` externo | 311,19 | 1,440x | 3,22 | — |
+| DFlash2 Q8_0 (vocab completo) | 325,56 | 1,506x | 3,27 | 19.904 |
+| DFlash2 Q4_K_M (vocab completo) | 330,50 | 1,529x | 3,26 | 19.660 |
+| DFlash2 Q4_0-mix (vocab completo) | 329,89 | 1,526x | 3,25 | 19.720 |
+| DFlash2 Q4_0_D2 (vocab completo) | 329,65 | 1,525x | 3,25 | 19.848 |
+| Q4_0_D2 + VocaTrim d2t-65K Q8_0 | 333,21 | 1,542x | 3,19 | 20.112 |
+| Q4_0_D2 + VocaTrim d2t-98K Q8_0 | 335,87 | 1,554x | 3,24 | 20.244 |
+| Q4_0_D2 + VocaTrim d2t-65K Q4_0 | 335,88 | 1,554x | 3,20 | 20.048 |
+| Q4_0_D2 + VocaTrim d2t-98K Q4_0 | 339,30 | 1,570x | 3,25 | 20.148 |
 
-Desglose por categoría del arm ganador:
+Desglose por categoría de la variante ganadora (`d2t98k-Q4_0`):
 
-| Categoria | tok/s | vs Plain | Live acc. len |
+| Categoría | Weighted tok/s | vs Plain | Live acc. len |
 |---|---:|---:|---:|
 | coding | 376,95 | 1,743x | 3,67 |
 | extraction | 395,45 | 1,834x | 3,85 |
@@ -70,41 +78,40 @@ Desglose por categoría del arm ganador:
 | stem | 318,82 | 1,476x | 3,04 |
 | writing | 314,20 | 1,453x | 2,97 |
 
-Con muestreo no greedy (T=1,0, top_p=0,95, top_k=20, 16 prompts): objetivo solo 215,86 tok/s; borrador greedy 311,80 tok/s (1,444x); borrador probabilístico 305,03 tok/s (1,413x).
-
 ## Requisitos de hardware
-- VRAM: el conjunto objetivo IQ4_XS + borrador ganador + caché KV q8_0 consume 20.148 MiB; el objetivo solo consume 18.408 MiB, por lo que el borrador añade unos 1.740 MiB.
-- GPU recomendada: RTX 4090 (24 GB), la plataforma usada en las pruebas.
-- Cabe en GPU de consumo de 24 GB con margen ajustado; no se documenta comportamiento en GPUs de 16 GB o menos.
-- Despliegue: llama-server de llama.cpp con soporte de `--spec-type draft-dflash2`, `-ngl 99 -ngld 99`, `-fa on`, `--cache-type-k/v q8_0` y `--jinja`.
-- Throughput medido: entre 285 y 423 tok/s según categoría en el arm ganador; latencia no documentada.
-- Tamaños de archivo: d2t65k Q4_0 585 MB, d2t98k Q4_0 623 MB, d2t65k Q8_0 652 MB, d2t98k Q8_0 723 MB, Q4_0_D2 vocab completo 509 MB.
+
+- VRAM estimada: 1.740 MiB adicionales sobre el objetivo (20.148 MiB pico total con objetivo `IQ4_XS` y KV `q8_0`).
+- GPU recomendada: RTX 4090 de 24 GB, única configuración medida en la información proporcionada.
+- Cabe en GPU de consumo: sí, en RTX 4090 con contexto de 4.096 tokens y caché KV `q8_0`; no se han publicado mediciones en GPUs de menor VRAM.
+- Opciones de despliegue: `llama.cpp` upstream con `--spec-type draft-dflash2` y `llama-server`; no se indica compatibilidad con vLLM, TGI ni Ollama.
+- Latencia y throughput: 339,30 tok/s (1,570x sobre objetivo plano) en greedy; 311,80 tok/s con borrador greedy y 305,03 tok/s con borrador probabilístico en muestreo no greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Aceleracion medida | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Este modelo (d2t98k Q4_0) | Borrador DFlash2 + VocaTrim | 0,66 B | 1,570x | Apache 2.0 | Hugging Face (oneiron-dev) |
-| DFlash v1 Q8_0 (na0x2c6) | Borrador DFlash v1 | no disponible | 1,479x | no disponible | Hugging Face |
-| DFlash2 F16 externo (Cobra91310) | Borrador DFlash2 | no disponible | 1,440x | no disponible | Hugging Face |
-| ngram-mod | Borrador n-gramas | no aplica | 0,995x | integrado en llama.cpp | llama.cpp |
+| Modelo borrador | Formato | Tamaño repo | Licencia | Throughput (tok/s) | Live acc. len | VRAM pico (MiB) |
+|---|---|---:|---|---:|---:|---:|
+| DFlash2 `d2t98k-Q4_0` (este) | GGUF | 4,4 GB | Apache 2.0 | 339,30 | 3,25 | 20.148 |
+| DFlash2 `Q8_0` (vocab completo) | GGUF | no disponible | Apache 2.0 | 325,56 | 3,27 | 19.904 |
+| DFlash v1 `Q8_0` | GGUF | no disponible | no disponible | 319,70 | 3,07 | no disponible |
+| DFlash2 `F16` externo | GGUF | no disponible | no disponible | 311,19 | 3,22 | no disponible |
+| `ngram-mod` (línea base sin borrador neuronal) | integrado en llama.cpp | — | — | 215,06 | — | — |
 
 ## Limitaciones y advertencias
-- No es un modelo generativo: solo funciona emparejado con un Ornith-1.5-35B-A3B GGUF compatible; por sí solo no produce respuestas útiles.
-- Requiere una versión de llama.cpp con `--spec-type draft-dflash2`; versiones anteriores no lo cargarán.
-- La aceleración depende de la carga: cae a 1,320x en roleplay frente a 1,957x en matemáticas, por lo que el beneficio no es uniforme.
-- Solo declara inglés; el rendimiento en otros idiomas no está documentado.
-- La ventana de contexto efectiva depende del objetivo; el ejemplo usa 4096 tokens y no se documentan pruebas con contextos mayores.
-- Riesgo de alucinación heredado del modelo objetivo, no evaluado específicamente para el borrador.
-- El recorte VocaTrim reduce la cabeza a 65K o 98K tokens; no se documenta el impacto en vocabulario fuera de esos rangos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo objetivo y de las dependencias de llama.cpp.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validación comunitaria.
+
+- No es un modelo de generación autónomo: solo propone tokens candidatos y requiere el objetivo `Ornith-1.5-35B-A3B` cargado en paralelo.
+- Requiere una versión de `llama.cpp` con soporte de `--spec-type draft-dflash2`; versiones anteriores no lo cargarán.
+- Solo inglés según la etiqueta `language: en`; el rendimiento en otros idiomas no está documentado.
+- Las mediciones de rendimiento proceden de un único entorno (RTX 4090, 80 prompts de MT-Bench, `q8_0` KV cache); no hay datos en otras GPUs ni con contextos mayores.
+- El repositorio tiene 0 likes y 1.760 descargas en el momento de la consulta, lo que limita la validación comunitaria independiente.
+- Los datos de entrenamiento del borrador no están disponibles, por lo que no se puede evaluar sesgo ni riesgo de alucinación del borrador (aunque la salida final la produce el objetivo).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base `ornith-ai/Ornith-1.5-35B-A3B` debe verificarse por separado antes de desplegar en producción.
+- El estado del repo (actualizado en diciembre de 2026) sugiere una publicación reciente; conviene comprobar posibles revisiones.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/oneiron-dev/Ornith-1.5-35B-A3B-DFlash2-GGUF
-- Modelo base (borrador DFlash2): https://huggingface.co/jzinno/Ornith-1.5-35B-A3B-DFlash2
-- Modelo objetivo: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Cuantización IQ4_XS del objetivo: https://huggingface.co/bartowski/Ornith-1.5-35B-A3B-GGUF
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- Modelo intermedio DFlash2: https://huggingface.co/jzinno/Ornith-1.5-35B-A3B-DFlash2
+- Objetivo GGUF de referencia (bartowski): https://huggingface.co/bartowski/Ornith-1.5-35B-A3B-GGUF
 - Borrador DFlash v1 comparado: https://huggingface.co/na0x2c6/Ornith-1.5-35B-A3B-DFlash-GGUF
 - Borrador DFlash2 F16 externo: https://huggingface.co/Cobra91310/Ornith-1.5-35B-A3B-DFlash2-draft-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp

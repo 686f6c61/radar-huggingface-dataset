@@ -2,102 +2,90 @@
 
 ## Resumen
 
-SysOne-Micro-v1 es un encoder de 68,9 millones de parametros desarrollado por sulabhkatiyar, afinado a partir de `jhu-clsp/ettin-encoder-68m`. No es un modelo generativo: es un clasificador de decisiones tipadas que, dado un texto, una pregunta y un conjunto de opciones, devuelve una probabilidad calibrada para cada opcion. Esta disenado para las decisiones que ocurren dentro de aplicaciones de desarrollo: enrutamiento de herramientas y funciones, deteccion de intenciones, filtrado de phishing, verificacion de RAG y guardarrailes.
+SysOne-Micro-v1 es un encoder de 68,9 millones de parámetros (68.937.219 pesos en safetensors) afinado a partir de `jhu-clsp/ettin-encoder-68m` por el autor sulabhkatiyar. No es un modelo generativo: recibe un texto, una pregunta tipada y un conjunto de opciones, y devuelve una probabilidad para cada opción. Su propósito es resolver las decisiones estructuradas que aparecen dentro de aplicaciones de desarrollo: enrutado de herramientas, clasificación de intención, detección de phishing, comprobaciones de grounding en RAG y filtros de guardrails.
 
-Su relevancia actual reside en su coste de ejecucion: con menos de 70 millones de parametros y 8k tokens de contexto, puede correr en CPU o en una GPU modesta, lo que permite usarlo como primer filtro barato antes de invocar un modelo grande. La model card reporta latencias de decenas de milisegundos en una GPU de portatil (RTX 2070 Max-Q) y un rendimiento util en tareas de seleccion de herramientas y recuperacion.
+El modelo trabaja con una ventana de contexto de 8.000 tokens (7.999 tokens efectivos en la configuración por defecto) y está pensado para ejecutarse en CPU o en una GPU pequeña, lo que lo convierte en una primera capa de filtrado de bajo coste antes de invocar un modelo grande. La licencia es MIT y el repositorio ocupa 0,3 GB.
 
-El modelo se distribuye con un paquete Python propio (`sysone_micro`) que sustituye a `transformers`; no es compatible con `AutoModel`. Esta orientado exclusivamente al ingles y su licencia es MIT.
+Es relevante ahora porque el repositorio sirve actualmente el motor SysOne-Micro v2 con exactamente los mismos pesos (byte a byte) que la versión v1: las mejoras reportadas provienen de capas deterministas de inferencia (cascada de respuestas, fusión de recuperación, verificación de argumentos de herramienta), no de reentrenamiento. El modelo solo produce salidas tipadas; no genera texto libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (base: jhu-clsp/ettin-encoder-68m) |
+| Arquitectura | Encoder transformer (fine-tune de `jhu-clsp/ettin-encoder-68m`) |
 | Parametros totales | 68.937.219 (68,9 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (operativo por defecto: 7.999 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.000 tokens (7.999 tokens en la configuracion por defecto; las peticiones mas largas se rechazan) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el repo ocupa 0,3 GB) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0,3 GB) |
+| Formato de pesos | safetensors (`model.safetensors`), acompanado de `config.json`, `tokenizer.json` y `calibration.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/ettin-encoder-68m`, un encoder transformer de la familia Ettin. Sobre esa base se ha afinado para una tarea concreta: responder preguntas tipadas sobre un texto. La entrada combina un estado (texto, conversacion o lista de herramientas), una o varias preguntas con tipo y criterios, y un conjunto de opciones; la salida es una distribucion de probabilidad sobre las opciones, sin generacion de texto.
+El modelo es un encoder transformer de 68,9 M de parámetros obtenido por fine-tuning del checkpoint `jhu-clsp/ettin-encoder-68m`. No es un modelo autorregresivo: no decodifica texto, sino que puntúa opciones de respuesta para preguntas tipadas. La disposición de entrada con la que fue entrenado (layout `v22c`, equivalente al `a2p` de v1) tiene tres reglas: las preguntas de dos opciones con un par polar (sí/no, verdadero/falso, correcto/incorrecto, etc.) se formulan como pregunta sí/no y la respuesta se mapea de vuelta a las opciones originales; en el resto de preguntas de opción múltiple no se muestran las claves de las opciones, solo sus descripciones; y si una petición no tiene texto separado pero sí una instrucción compartida, el cuerpo de la instrucción se mueve al campo de texto.
 
-El entrenamiento se realizo con el denominado formato de entrada `a2p` (el que usa el motor por defecto): las preguntas polares de dos opciones se reformulan como yes/no y se remapean a las opciones originales; en el resto de preguntas multiple-choice se ocultan las claves y solo se muestran las descripciones. Parte de los datos de entrenamiento del Decision Index se renderizaron con este mismo formato. El modelo incluye un fichero `calibration.json` con temperaturas para las modalidades choice, yes/no y score, que afectan a las probabilidades pero no a la opcion elegida. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni si hubo RLHF o DPO.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible en la documentación proporcionada. La innovación destacable no está en los pesos sino en el motor de inferencia v2, que añade capas deterministas alrededor de la llamada al modelo: una cascada de respuestas (`crux+bbh+chess3+chord+bbh2`) en la que solvers deterministas pueden reclamar una pregunta y sustituir la respuesta del modelo, fusión de recuperación `route:v1`, verificación de argumentos de herramienta `argcheck=v1` y un desplazamiento sí/no `noul_offset=0.95`. La opción `variant=a2p` desactiva estas capas y reproduce las respuestas del motor v1.
 
 ## Capacidades
 
-- Clasificacion de texto con salida tipada: devuelve una probabilidad por opcion, no texto libre.
-- Enrutamiento de herramientas y funciones: seleccionar la herramienta correcta para una peticion o decidir que no aplica ninguna.
-- Deteccion de intenciones y fuera de alcance: intenciones de soporte y banca, filtrado de temas no relacionados, enrutamiento de quejas.
-- Deteccion de phishing y estafas: decidir si un correo es un intento de phishing y de que tipo.
-- Verificacion de RAG: decidir si una respuesta esta fundamentada en los pasajes recuperados, si una afirmacion esta respaldada y entailment en contexto largo.
-- Guardarrailes: deteccion de inyeccion de prompt, jailbreak, PII y moderacion como primer filtro de bajo coste.
-- Decisiones de conocimiento y dominio: clasificacion de texto medico, financiero y legal.
-- Capacidades multilingues: no disponibles (solo ingles).
-- Soporte de agentes multi-paso: indirecto, mediante decisiones de enrutamiento y verificacion que un orquestador puede encadenar.
+- Puntuación de opciones: devuelve una probabilidad para cada opción de una pregunta tipada; no genera texto libre.
+- Enrutado de herramientas y funciones: elige la herramienta correcta para una petición o decide que ninguna aplica.
+- Clasificación de intención y detección fuera de alcance: intenciones de soporte y banca, cribado de temas fuera de dominio, enrutado de reclamaciones.
+- Detección de phishing y estafas: decide si un correo es un intento de phishing y de qué tipo.
+- Comprobaciones de RAG: decide si una respuesta está fundamentada en los pasajes recuperados, si una afirmación está respaldada y entailment en contexto largo.
+- Guardrails: cribado de inyección de prompt, jailbreak, PII y moderación como filtro barato previo a un modelo mayor.
+- Decisiones de conocimiento y dominio: clasificación de texto médico, financiero y legal.
+- Soporte multilingüe: limitado al inglés según los metadatos del modelo.
+- Modo de razonamiento extendido, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en agentes: dado el mensaje del usuario y el catalogo de funciones disponibles, el modelo puntua cada herramienta y permite al orquestador elegir la correcta o decidir que ninguna aplica, con una latencia de decenas de milisegundos que no penaliza el bucle del agente.
-- Filtro de guardarrail previo a un LLM grande: clasificar cada peticion como inyeccion de prompt, jailbreak, PII o contenido a moderar antes de invocar el modelo generativo, reduciendo coste y superficie de ataque.
-- Verificacion de fidelidad en RAG: comprobar si la respuesta generada esta respaldada por los pasajes recuperados y descartar o marcar respuestas no fundamentadas antes de mostrarselas al usuario.
-- Deteccion de phishing en correo entrante: clasificar un email como intento de phishing y su tipologia, integrado en un pipeline de seguridad como primer nivel de triaje.
-- Enrutamiento de tickets de soporte: asignar quejas e incidencias a la cola o equipo correcto, incluyendo la deteccion de mensajes fuera de alcance que deben descartarse.
-- Clasificacion de dominio en documentos: etiquetar texto medico, financiero o legal en pipelines de ingestion, aprovechando su contexto de 8k tokens para documentos de tamano medio.
-- Seleccion de tipo de commit o relevancia de busqueda: tareas de clasificacion estructurada dentro de herramientas de desarrollo y motores de busqueda internos.
+- Enrutado de herramientas en asistentes: el modelo recibe la petición del usuario y la lista de herramientas disponibles y devuelve la probabilidad de cada candidata, permitiendo seleccionar la herramienta o decidir que ninguna aplica antes de invocar un LLM generativo.
+- Filtro de guardrails en producción: como primera capa de bajo coste en CPU, puntúa si una entrada es un intento de inyección de prompt, jailbreak o contiene PII, y solo las entradas que superan el filtro llegan al modelo grande.
+- Verificación de grounding en pipelines RAG: dado un pasaje recuperado y una afirmación generada, el modelo decide si la afirmación está respaldada, lo que permite descartar respuestas no fundamentadas antes de mostrarlas al usuario.
+- Detección de phishing en correo corporativo: clasifica cada correo entrante como phishing o no y, en caso afirmativo, identifica la categoría, integrándose en un gateway de correo como cribado previo a reglas más costosas.
+- Clasificación de intención en atención al cliente: enruta conversaciones multi-turno hacia departamentos de soporte, banca o reclamaciones, con detección de temas fuera de alcance para derivar a un humano.
+- Clasificación de documentos regulados: etiqueta texto médico, financiero o legal con opciones predefinidas, aprovechando la ventana de 8.000 tokens para documentos de longitud media sin truncamiento.
+- Cribado de moderación en plataformas UGC: puntúa contenido de usuario contra categorías de moderación como paso previo a revisión humana o a un clasificador más pesado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Puntuacion | Notas |
-|---|---:|---|
-| Decision Index 0.3, indice publico | 36,71 | 140.178 peticiones, kit `25c6ec7` |
-| Decision Index 0.3, indice bruto | 52,12 | |
-| Area de herramientas | 58,52 | seleccion de funciones y herramientas |
-| Area de conocimiento | 12,98 | |
-| Area de lenguaje | 31,74 | |
-| Area de recuperacion | 53,28 | |
-| Panel de once tareas de desarrollo (media) | 0,7793 | inyeccion, PII, moderacion, fidelidad RAG, fuera de tema, enrutamiento (20 y 77 clases), enrutamiento de herramientas, enrutamiento de quejas, tipo de commit, relevancia de busqueda |
-| API-Bank, exactitud bruta | 0,5472 | IC 95%: 0,5039-0,5925, n = 508 |
-| Habilidad PhishNChips | 0,333 | |
-
-Latencia medida por el autor en una RTX 2070 Max-Q (batch 1, 750 peticiones estratificadas tras 10 llamadas de calentamiento): mediana 24,16 ms, media 219,19 ms, p80 107,70 ms, p95 1.160,37 ms.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (68,9 M de parametros, repo de 0,3 GB); cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el autor midio latencias en una RTX 2070 Max-Q. Tambien funciona en CPU.
-- Cabe en GPU consumer: si, en todas las gamas actuales; tambien en CPU.
-- Opciones de despliegue: paquete propio `sysone_micro` (requiere torch, numpy, pydantic, tokenizers y safetensors; no requiere transformers). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: mediana de 24,16 ms y p95 de 1.160,37 ms por peticion en RTX 2070 Max-Q con batch 1; el throughput depende del batching, no documentado.
+- VRAM estimada para inferencia: el modelo tiene 68,9 M de parámetros; en fp32 ocupa aproximadamente 276 MB de pesos, y en fp16/bf16 unos 138 MB. El repo completo ocupa 0,3 GB.
+- GPU recomendadas: no requiere GPU; el motor admite CPU por defecto y `device="cuda"` para GPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: paquete propio `sysone_micro` (versión 2.0.0) instalado con `pip install --no-deps ./SysOne-Micro-v1/package`; no necesita `transformers` ni framework web. Dependencias: `torch`, `numpy`, `pydantic`, `tokenizers`, `safetensors` y, para la cascada por defecto, `chess==1.10.0`. Versiones probadas: Python 3.12, torch 2.10.0, numpy 2.0.2, pydantic 2.13.5, tokenizers 0.22.2, safetensors 0.7.0, huggingface_hub 1.11.0, httpx 0.28.1.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---:|---|---|---|
-| SysOne-Micro-v1 | 68,9 M | 8k | Clasificador de decisiones tipadas (encoder) | MIT |
-| jhu-clsp/ettin-encoder-68m | 68 M | no disponible | Encoder base de proposito general | no disponible |
-| Modelos generativos pequenos (p. ej. <1B) | 100 M-1 B | variable | Generacion de texto y clasificacion via prompting | variable |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SysOne-Micro-v1 | 68,9 M | 8.000 tokens | Clasificacion y puntuacion de opciones tipadas | MIT | Hugging Face (`sulabhkatiyar/SysOne-Micro-v1`) |
+| `jhu-clsp/ettin-encoder-68m` (modelo base) | 68 M | No disponible | Encoder general de representaciones | No disponible | Hugging Face |
+| Clasificadores encoder pequenos tipo DeBERTa/MiniLM | 22-110 M | 512-1.024 tokens | Clasificacion de texto | MIT/Apache-2.0 segun variante | Hugging Face |
 
-No se dispone en la informacion proporcionada de resultados de benchmarks de modelos alternativos comparables en las mismas tareas, por lo que la comparacion cuantitativa de rendimiento no esta disponible.
+La comparativa con alternativas concretas no está disponible en la información proporcionada; el único punto de referencia documentado es el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Solo produce salidas tipadas: no genera texto.
-- No es compatible con `AutoModel`; es obligatorio usar el paquete `sysone_micro`.
-- Solo soporta ingles; las entradas en otros idiomas no estan cubiertas.
-- Las entradas que superan el contexto (7.999 tokens por defecto) se rechazan, no se truncan.
-- Las probabilidades calibradas se ajustaron en un split de desarrollo y pueden desviarse en dominios nuevos.
-- El modelo no sustituye la revision humana.
-- No se detallan sesgos conocidos ni tasas de alucinacion en la informacion disponible; al no generar texto, el riesgo de alucinacion se limita a clasificaciones erroneas.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base `jhu-clsp/ettin-encoder-68m`.
+- Solo inglés: los metadatos declaran `en` como único idioma; no hay soporte multilingüe documentado.
+- No genera texto: solo puntúa opciones; cualquier caso de uso que requiera generación debe combinarlo con otro modelo.
+- Contexto limitado a 8.000 tokens (7.999 efectivos): las peticiones más largas se rechazan como no soportadas, sin truncamiento.
+- Dependencia del layout de entrada: el modelo fue entrenado con un formato concreto (`v22c`/`a2p`); usarlo con otro formato puede degradar las respuestas.
+- Dependencia opcional GPL-3.0: la cascada por defecto usa `python-chess` 1.10.0 (GPL-3.0), una dependencia separada; la documentación indica cómo ejecutar sin ella.
+- Riesgo de alucinación: al ser un clasificador de opciones, el riesgo se traslada a la selección de la opción incorrecta; no se han publicado métricas de calibración ni de precisión.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Uso comercial: la licencia MIT lo permite, pero la dependencia `python-chess` (GPL-3.0) impone obligaciones adicionales si se distribuye.
+- Caveat de producción: los resultados reportados del motor v2 dependen de la configuración por defecto (`v22c`, contexto 7.999, cascada `crux+bbh+chess3+chord+bbh2`, `route:v1`, `argcheck=v1`, `noul_offset=0.95`); cambiar estos ajustes altera el comportamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sulabhkatiyar/SysOne-Micro-v1
-- Dataset de resultados: https://huggingface.co/datasets/sulabhkatiyar/SysOne-Micro-v1-decision-index
-- Codigo del paquete: https://huggingface.co/sulabhkatiyar/SysOne-Micro-v1/tree/main/package
-- Dependencia decision-index: https://github.com/apolinario/decision-index
+- Hugging Face: https://huggingface.co/sulabhkatiyar/SysOne-Micro-v1
+- Paquete de inferencia: https://huggingface.co/sulabhkatiyar/SysOne-Micro-v1/tree/main/package
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- Dependencia `decision-index`: https://github.com/apolinario/decision-index

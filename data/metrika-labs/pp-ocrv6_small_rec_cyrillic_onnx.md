@@ -2,91 +2,93 @@
 
 ## Resumen
 
-PP-OCRv6_small_rec_cyrillic_onnx es un modelo de reconocimiento optico de caracteres (OCR) especializado en texto cirilico, publicado por Metrika Labs como un fine-tuning del reconocimiento de PP-OCRv6 de PaddlePaddle. El modelo toma recortes de lineas de texto (imagenes) y devuelve la cadena de caracteres reconocida, formando la segunda etapa de un pipeline OCR clasico de deteccion mas reconocimiento. Su interes principal radica en que cubre un conjunto amplio de lenguas que usan el alfabeto cirilico (ruso, kazajo, ucraniano, bulgaro, serbio, entre otras) con un modelo ligero y exportado a ONNX para inferencia rapida en CPU.
+PP-OCRv6_small_rec_cyrillic_onnx es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto cirílico, desarrollado por Metrika Labs como un ajuste fino del modelo base PaddlePaddle/PP-OCRv6_small_rec. Se distribuye en formato ONNX para inferencia rápida en CPU mediante RapidOCR, lo que lo hace adecuado para entornos sin GPU dedicada.
 
-La variante "small" se situa en el punto medio de la familia (tiny, small, medium) y se distribuye exclusivamente en formato ONNX, lo que permite desplegarla con RapidOCR y onnxruntime sin depender de PaddlePaddle. El modelo fue entrenado sobre 27 millones de ejemplos de texto impreso y manuscrito procedentes de escaneos reales e imagenes sinteticas, segun la model card del autor.
+El modelo resuelve la tarea de image-to-text: dada una imagen recortada de una línea de texto, devuelve la transcripción correspondiente. Está entrenado sobre 27 millones de ejemplos variados de texto impreso y manuscrito procedente de escaneos reales de documentos e imágenes sintéticas, con cobertura de ruso, kazajo, bielorruso, uzbeko, tayiko, ucraniano, búlgaro, serbio, macedonio, tártaro, kirguís, mongol y otras lenguas que usan el alfabeto cirílico.
 
-Se trata de un modelo de vision por computador de tipo image-to-text, no de un modelo de lenguaje: no genera texto libre ni razona, sino que transcribe el contenido de una imagen de linea de texto. Su licencia Apache 2.0 y su tamano contenido lo hacen adecuado para pipelines de digitalizacion documental en produccion.
+Su relevancia radica en cubrir un nicho poco atendido por los modelos OCR dominantes (mayoritariamente centrados en latín y chino) con un modelo ligero, cuantizado y de licencia permisiva Apache 2.0, pensado para despliegue en producción sobre CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de reconocimiento de texto PP-OCRv6 (vision, image-to-text); arquitectura interna detallada no disponible |
+| Arquitectura | Red neuronal de reconocimiento de texto de la familia PP-OCRv6 (PaddleOCR) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen con forma 3x48x640 (alto 48, ancho 640) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; el autor no documenta variantes cuantizadas) |
-| Idiomas soportados | ru, kk, be, uz, tg, uk, bg, sr, tt, ky, mn (y, segun la model card, macedonio, bashkir, osetio, chuvasio, checheno, yacuto, avar y otras lenguas cirilicas) |
+| Longitud de contexto | no aplica (modelo de reconocimiento de imagen, no de lenguaje) |
+| Tipos de cuantizacion | ONNX (cuantizacion no especificada en la informacion disponible) |
+| Idiomas soportados | ru, kk, be, uz, tg, uk, bg, sr, tt, ky, mn y otras lenguas con alfabeto cirilico |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (`inference.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es la etapa de reconocimiento (rec) de la familia PP-OCRv6 de PaddlePaddle, una linea de modelos ligeros de OCR disenados para velocidad. La arquitectura interna concreta (tipo de backbone, cabeza de decodificacion CTC o attention) no se detalla en la informacion disponible; la model card solo indica que es un modelo de reconocimiento de texto y que la entrada se normaliza a una imagen de 3x48x640. El autor no publica el numero de parametros ni el desglose de capas.
+El modelo pertenece a la familia PP-OCRv6 de PaddlePaddle, una saga de modelos ligeros de reconocimiento de texto diseñados para inferencia de alta velocidad. La arquitectura concreta (backbone, cabeza de reconocimiento y mecanismo de decodificación) no se detalla en la información proporcionada; se trata de un modelo de reconocimiento de líneas de texto que opera sobre imágenes normalizadas a una forma de entrada de `[3, 48, 640]` según la configuración de ejemplo de RapidOCR.
 
-Segun la model card, Metrika Labs entreno el modelo sobre 27 millones de ejemplos variados de texto impreso y manuscrito, combinando escaneos reales de documentos e imagenes sinteticas. No se documentan en la informacion disponible detalles sobre el uso de RLHF, DPO ni sobre la composicion exacta del dataset. La version actual soporta escritura manuscrita unicamente en ruso; el resto de lenguas estan orientadas a texto impreso.
+El entrenamiento fue realizado por Metrika Labs sobre 27 millones de ejemplos variados de texto impreso y manuscrito, combinando escaneos reales de documentos con imágenes sintéticas. No se especifica en la información disponible si se emplearon técnicas de RLHF, DPO u otras estrategias de alineación, ni el número exacto de tokens o pasos de entrenamiento. El modelo base es `PaddlePaddle/PP-OCRv6_small_rec`, sobre el que se ha realizado un ajuste específico para alfabeto cirílico.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en multiples lenguas cirilicas (ruso, kazajo, bielorruso, uzbeco, tayiko, ucraniano, bulgaro, serbio, tatar, kirguis, mongol y otras).
-- Reconocimiento de escritura manuscrita en ruso (la model card advierte que lee bien la letra clara pero puede fallar con cursiva o escritura poco legible).
-- Funciona como etapa de reconocimiento dentro de un pipeline OCR completo junto a un modelo de deteccion (por ejemplo, la deteccion estandar de PP-OCRv6 via RapidOCR).
-- Inferencia en CPU mediante ONNX Runtime y RapidOCR, con soporte opcional de aceleracion por GPU (CUDA para NVIDIA, DirectML para AMD/Intel).
-- Devuelve, junto al texto, una puntuacion de confianza por linea reconocida.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto libre: es un modelo puro de transcripcion imagen-a-texto.
+- Reconocimiento de texto impreso en alfabeto cirílico para múltiples lenguas (ruso, kazajo, bielorruso, uzbeko, tayiko, ucraniano, búlgaro, serbio, tártaro, kirguís, mongol, entre otras).
+- Reconocimiento de texto manuscrito, actualmente limitado al ruso; lee bien la escritura clara pero puede fallar en cursiva o caligrafía poco legible.
+- Salida con puntuación de confianza por cada línea reconocida (`txts` y `scores` en la API de RapidOCR).
+- Integración con el pipeline completo de PaddleOCR y RapidOCR (detección + reconocimiento).
+- Inferencia en CPU mediante ONNX Runtime, con soporte opcional para GPU NVIDIA (CUDA) y GPU AMD/Intel (DirectML).
+- No dispone de capacidades de generación de texto libre, razonamiento, tool calling ni agentes: es un modelo puramente de visión para OCR.
 
 ## Casos de uso
 
-- Digitalizacion de documentos en ruso y otras lenguas cirilicas: el modelo transcribe lineas de texto de escaneos de contratos, facturas o formularios, integrandose tras una etapa de deteccion de cajas de texto.
-- Procesamiento por lotes en servidores sin GPU: al distribuirse en ONNX y ejecutarse con onnxruntime en CPU, permite digitalizar grandes volumenes de documentos en infraestructura convencional.
-- Extraccion de texto en aplicaciones de movil o escritorio: su tamano ligero (variante small) y el formato ONNX facilitan el despliegue en entornos con recursos limitados.
-- Archivado y busqueda documental: convertir imagenes de archivos historicos o administrativos en texto indexable para motores de busqueda internos.
-- Digitalizacion de documentos en lenguas minoritarias cirilicas (kazajo, tatar, kirguis, mongol, etc.), donde otros modelos OCR genericos rinden peor por falta de cobertura.
-- Lectura de notas manuscritas en ruso: transcripcion asistida de formularios o apuntes con letra clara, con la advertencia de que la cursiva puede degradar la precision.
-- Preprocesamiento para pipelines de NLP: generar texto a partir de imagenes para alimentar etapas posteriores de analisis (clasificacion, extraccion de entidades) sobre corpus en ruso.
+- Digitalización de documentos administrativos en ruso y otras lenguas cirílicas: el modelo reconoce líneas de texto en escaneos de facturas, contratos o formularios, integrándose en pipelines de extracción documental sobre servidores sin GPU gracias a su formato ONNX.
+- Procesamiento de archivos históricos y archivos soviéticos: su cobertura de alfabetos cirílicos (incluidos tártaro, kirguís o mongol) permite transcribir documentos multilingües de la región postsoviética con un único modelo.
+- Automatización de entrada de datos en back-office: sustituye la transcripción manual de documentos escaneados en flujos de contabilidad o gestión documental, con puntuaciones de confianza para marcar revisiones humanas en los casos dudosos.
+- Lectura de manuscritos en ruso para formularios y notas: aunque limitado a escritura clara, cubre casos de formularios rellenados a mano en ruso donde se requiere OCR rápido en CPU.
+- Digitalización de matrículas, carteles y señalización en países de habla cirílica: el modelo reconoce texto corto en imágenes de baja calidad o con defectos de impresión, según los benchmarks publicados por el autor.
+- Integración en aplicaciones móviles o de escritorio con RapidOCR: el tamaño reducido y el formato ONNX permiten desplegar OCR cirílico local sin depender de servicios en la nube, con inferencia en CPU mediante `onnxruntime` o `onnxruntime-directml`.
 
 ## Benchmarks y rendimiento
 
-La model card incluye graficas de resultados en benchmarks de OCR cirilico y ruso (con distorsiones, defectos de impresion e imagenes de baja calidad), pero los valores numericos no estan disponibles en el texto proporcionado. El autor publica el conjunto de evaluacion en ruso `metrika-labs/ru-ocr-benchmark-hard`.
+La model card incluye dos gráficas de benchmarks (una comparativa multilingüe cirílica y otra específica de ruso) y enlaza al dataset `metrika-labs/ru-ocr-benchmark-hard`, pero los valores numéricos no están disponibles en el texto proporcionado.
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ligero de reconocimiento y distribuirse en ONNX para CPU, el consumo de memoria es reducido, aunque no se publican cifras.
-- GPU recomendadas: no se especifican modelos concretos; la model card menciona soporte de CUDA (NVIDIA) y DirectML (AMD/Intel) a traves de onnxruntime.
-- Cabe en GPU de consumo: previsiblemente si, dado el caracter ligero de la familia PP-OCRv6 y su ejecucion por defecto en CPU, aunque no se confirma con cifras.
-- Opciones de despliegue: RapidOCR con onnxruntime (CPU), onnxruntime-gpu (CUDA) u onnxruntime-directml (AMD/Intel); tambien PaddleOCR para las variantes no ONNX de la familia.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la información proporcionada; al ser un modelo pequeño de la familia PP-OCRv6_small en formato ONNX, está diseñado para inferencia en CPU.
+- GPU recomendadas: no se especifican modelos concretos; la documentación menciona soporte para GPU NVIDIA vía `onnxruntime-gpu` (CUDA) y para GPU AMD o Intel vía `onnxruntime-directml`.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna con soporte CUDA o DirectML, aunque no se detallan requisitos mínimos.
+- Opciones de despliegue: RapidOCR con ONNX Runtime (recomendado para CPU), PaddleOCR (recomendado para GPU con PaddlePaddle), y las variantes `onnxruntime-gpu` y `onnxruntime-directml`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas cirilicos | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| PP-OCRv6_small_rec_cyrillic_onnx (este) | no disponible | Amplia cobertura (ru, kk, uk, bg, sr, etc.) | ONNX | Apache 2.0 | Variante small, orientada a CPU |
-| PP-OCRv6_tiny_rec_cyrillic (Metrika Labs) | no disponible | Misma familia | PaddlePaddle / ONNX | Apache 2.0 | Mas rapido, menor precision (ejemplo de la model card: error en una palabra) |
-| PP-OCRv6_medium_rec_cyrillic (Metrika Labs) | no disponible | Misma familia | PaddlePaddle / ONNX | Apache 2.0 | Mayor precision, mayor coste computacional |
-| PP-OCRv6_small_rec (PaddlePaddle, base) | no disponible | Cobertura original del modelo base | PaddlePaddle | Apache 2.0 | Modelo base sin el fine-tuning cirilico de Metrika Labs |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PP-OCRv6_small_rec_cyrillic_onnx (este modelo) | no disponible | no aplica | Apache 2.0 | Hugging Face (ONNX, RapidOCR) |
+| PP-OCRv6_small_rec_cyrillic | no disponible | no aplica | Apache 2.0 | Hugging Face (PaddlePaddle, GPU) |
+| PP-OCRv6_tiny_rec_cyrillic_onnx | no disponible | no aplica | Apache 2.0 | Hugging Face (ONNX, variante más ligera) |
+| PP-OCRv6_medium_rec_cyrillic_onnx | no disponible | no aplica | Apache 2.0 | Hugging Face (ONNX, variante más grande) |
+
+La comparativa se limita a las variantes de la misma familia publicadas por Metrika Labs (tiny, small y medium, en ONNX y PaddlePaddle), ya que no se dispone de datos de modelos OCR cirílicos alternativos en la información proporcionada. La diferencia entre variantes es el compromiso entre tamaño y precisión, no detallado numéricamente en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El reconocimiento de escritura manuscrita solo esta soportado en ruso; en el resto de lenguas el modelo esta pensado para texto impreso.
-- La propia model card advierte de errores con cursiva o escritura poco legible incluso en ruso.
-- Es un modelo de transcripcion, no de comprension: no corrige errores gramaticales ni interpreta el contenido; los fallos de reconocimiento se propagan al texto de salida.
-- No se documentan sesgos especificos, pero al entrenarse sobre escaneos reales y datos sinteticos puede tener menor rendimiento en dominios no representados (fuentes tipograficas inusuales, ruido extremo, documentos degradados).
-- El rendimiento depende de la etapa de deteccion previa: cajas de texto mal recortadas degradan el reconocimiento.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datasets de origen (por ejemplo, HWR200) si se redistribuyen datos derivados.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de adopcion en produccion.
-- No se publican cifras de parametros, latencia ni benchmarks numericos, lo que dificulta una evaluacion cuantitativa previa al despliegue.
+- El reconocimiento de texto manuscrito solo está soportado en ruso; para otras lenguas cirílicas el modelo está orientado a texto impreso.
+- El manuscrito en ruso funciona bien con escritura clara, pero puede cometer errores en cursiva o caligrafía poco legible.
+- No se dispone de métricas numéricas de precisión en el texto proporcionado; las gráficas de benchmark no incluyen valores legibles.
+- El modelo es de reconocimiento de líneas de texto, no de detección: requiere un modelo de detección previo (el pipeline estándar de PP-OCRv6) para procesar documentos completos.
+- La cuantización aplicada al modelo ONNX no está especificada, por lo que no se puede evaluar la posible pérdida de precisión frente a la versión PaddlePaddle.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las obligaciones de aviso de licencia en productos derivados.
+- No se especifican sesgos conocidos ni riesgos de alucinación en la información disponible; al ser un modelo OCR, el riesgo principal es la transcripción errónea de caracteres en imágenes de baja calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/metrika-labs/PP-OCRv6_small_rec_cyrillic_onnx
-- Coleccion Cyrillic OCR: https://huggingface.co/collections/metrika-labs/cyrillic-ocr
-- Repositorio GitHub de Metrika Labs: https://github.com/metrika-labs/PP-OCRv6_rec_cyrillic
+- Hugging Face: https://huggingface.co/metrika-labs/PP-OCRv6_small_rec_cyrillic_onnx
+- Colección Cyrillic OCR en Hugging Face: https://huggingface.co/collections/metrika-labs/cyrillic-ocr
+- Repositorio GitHub del proyecto: https://github.com/metrika-labs/PP-OCRv6_rec_cyrillic
 - Dataset de benchmark en ruso: https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard
-- Dataset de escritura manuscrita HWR200: https://huggingface.co/datasets/AntiplagiatCompany/HWR200
+- Dataset de manuscritos HWR200: https://huggingface.co/datasets/AntiplagiatCompany/HWR200
 - Repositorio PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
 - Repositorio RapidOCR: https://github.com/RapidAI/RapidOCR
-- Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec
+- Variante medium ONNX: https://huggingface.co/metrika-labs/PP-OCRv6_medium_rec_cyrillic_onnx
+- Variante tiny ONNX: https://huggingface.co/metrika-labs/PP-OCRv6_tiny_rec_cyrillic_onnx
+- Variante small PaddlePaddle: https://huggingface.co/metrika-labs/PP-OCRv6_small_rec_cyrillic

@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/voice-deepfake-guard-tiny-en",
   "created_at": "2026-11-26T02:32:59.000Z",
-  "updated_at": "2026-12-12T10:23:26.000Z",
+  "updated_at": "2026-12-15T19:46:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",
@@ -36,16 +36,17 @@
     "base_model:ntu-spml/distilhubert",
     "base_model:quantized:ntu-spml/distilhubert",
     "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 183,
+  "downloads_30d": 189,
   "trending_score": 0,
   "parameters": 23689349,
   "parameters_human": "23.7M",
-  "storage_bytes": 527880784,
-  "storage_human": "528 MB",
+  "storage_bytes": 815553442,
+  "storage_human": "816 MB",
   "context_length": null,
   "base_model": "ntu-spml/distilhubert",
   "formats": [
@@ -60,7 +61,56 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "OOD Commercial TTS (Zero-Touch)",
+      "metric": "Commercial TTS EER",
+      "value": 19.83
+    },
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "OOD Commercial TTS (Zero-Touch)",
+      "metric": "Commercial TTS ROC-AUC",
+      "value": 0.8878
+    },
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "OOD DFADD Diffusion (Zero-Touch)",
+      "metric": "DFADD EER",
+      "value": 3.7
+    },
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "OOD In-The-Wild (Zero-Touch)",
+      "metric": "In-The-Wild EER",
+      "value": 9.45
+    },
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "OOD ASVspoof2021 LA (Zero-Touch)",
+      "metric": "ASVspoof2021 LA EER",
+      "value": 21.4
+    },
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "ASVspoof5 Eval (Unseen Attacks A17-A32)",
+      "metric": "ASVspoof5 EER",
+      "value": 15.1
+    },
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "OOD DECRO Chinese (Zero-Touch)",
+      "metric": "DECRO_zh EER",
+      "value": 4.62
+    },
+    {
+      "task": "Audio Deepfake Detection",
+      "dataset": "Held-Out Kokoro-2026 (Cross-Generator)",
+      "metric": "Kokoro-2026 EER",
+      "value": 32.35
+    }
+  ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
@@ -68,14 +118,14 @@
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
-    },
-    {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
       "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+    },
+    {
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
@@ -83,9 +133,9 @@
       "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
     }
   ]
 }

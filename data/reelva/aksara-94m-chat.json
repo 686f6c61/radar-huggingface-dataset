@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "reelva/AKSARA-94M-Chat",
+  "slug": "reelva-aksara-94m-chat",
+  "author": "reelva",
+  "url": "https://huggingface.co/reelva/AKSARA-94M-Chat",
+  "created_at": "2026-12-16T05:57:21.000Z",
+  "updated_at": "2026-12-16T05:57:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "aksara",
+    "hybrid",
+    "gated-deltanet",
+    "linear-attention",
+    "from-scratch",
+    "id",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 93718992,
+  "parameters_human": "93.7M",
+  "storage_bytes": 187462760,
+  "storage_human": "187 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

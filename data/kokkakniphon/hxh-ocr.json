@@ -60,28 +60,46 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Page reading, Accurate set (base detector + base readers, int8, browser pipeline)",
+      "task": "Page reading, Accurate set (base_v7, int8, browser pipeline)",
       "dataset": "pages_v5 validation [900:1000] (photo-style pages)",
       "metric": "line F1 (%), quad IoU >= 0.5",
-      "value": 83.17
+      "value": 83.56
     },
     {
-      "task": "Page reading, Fast set (det_v2 + tiny readers, int8, browser pipeline)",
+      "task": "Page reading, Fast set (tiny_v7, int8, browser pipeline)",
       "dataset": "pages_v5 validation [900:1000] (photo-style pages)",
       "metric": "line F1 (%), quad IoU >= 0.5",
-      "value": 76.3
+      "value": 76.75
     },
     {
-      "task": "Page reading, Accurate set (int8, browser pipeline)",
+      "task": "Page reading, Accurate set (base_v7, int8, browser pipeline)",
       "dataset": "pages_v3o validation [900:1000]",
       "metric": "line F1 (%), quad IoU >= 0.5",
-      "value": 91.34
+      "value": 91.74
     },
     {
       "task": "Line recognition, horizontal (int8 qat_fam_base_h48)",
       "dataset": "synth_v4 validation, 512 held-out lines",
       "metric": "CER (%)",
       "value": 1.11
+    },
+    {
+      "task": "Line recognition with the cross, horizontal (int8 qat_v7bs_base_h48, base_v7 set)",
+      "dataset": "v7_cross validation (held-out lines, crosses in 2,185 of 7,018 horizontal lines)",
+      "metric": "CER (%)",
+      "value": 8.3
+    },
+    {
+      "task": "Line recognition, horizontal (int8 qat_dsi_v1, the DSi reader, 32 x 512)",
+      "dataset": "v6_digits validation (held-out lines with numbers in the lettering)",
+      "metric": "CER (%)",
+      "value": 13.35
+    },
+    {
+      "task": "Line recognition with the cross, horizontal (int8 qat_dsi_v2h, the DSi reader v2, 32 x 512)",
+      "dataset": "v7_cross validation (held-out lines, crosses in 2,185 of 7,018 horizontal lines)",
+      "metric": "CER (%)",
+      "value": 13.27
     },
     {
       "task": "Line recognition, horizontal (int8 qat_v4_mnv4s_h48, v4 set)",

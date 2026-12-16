@@ -2,104 +2,111 @@
 
 ## Resumen
 
-ART of PIV models es una colección de checkpoints publicada por el usuario activefluidcontrol junto con el artículo "ART of PIV", orientada a estimación de flujo óptico en velocimetría por imagen de partículas (PIV). El repositorio no contiene un modelo de lenguaje, sino un conjunto de pesos especializados en el cálculo de campos de flujo a partir de pares de imágenes, implementados en JAX y consumibles mediante la librería flowgym. Incluye especialistas RAFT32 afinados por clase de flujo, enrutadores (routers) que seleccionan el estimador adecuado por par de imágenes y variantes entrenadas sobre grabaciones reales de canal de agua.
+ART of PIV models es un repositorio de checkpoints publicado por el usuario activefluidcontrol que contiene los pesos entrenados del artículo "ART of PIV", un sistema de enrutamiento (router) de estimadores de flujo óptico para Velocimetría por Imágenes de Partículas (PIV). No es un modelo de lenguaje: se trata de un conjunto de modelos de visión por computador especializados en estimar campos de velocidad a partir de pares de imágenes de flujo, empaquetados para su uso con la librería flowgym.
 
-El interés del repositorio es metodológico: los routers aprendidos eligen entre una biblioteca de configuraciones de estimadores (RAFT32, DIS, OpenPIV) en función de la imagen de entrada, y el material publicado permite reproducir las tablas del artículo con checkpoints por semilla. Los resultados reportados en la model card sitúan el router sobre RAF32 en un AEPE de 0,0096 px sobre el conjunto de test retenido de PIV clase 1, muy por debajo de las alternativas DIS y OpenPIV incluidas en la comparativa interna.
+El repositorio incluye dos familias principales de artefactos: especialistas RAFT32 ajustados por clase de flujo (uniforme, cilindro, escalón, SQG, JHTDB y turbulencia DNS) en formato Orbax, y routers entrenados que seleccionan, para cada par de imágenes, el estimador más adecuado de una biblioteca de configuraciones DIS y OpenPIV. También incluye routers para datos reales de canal de agua y para ecuaciones en derivadas parciales (PDE quieting).
 
-El repositorio ocupa 1,0 GB y no redistribuye el checkpoint preentrenado original de RAFT32-PIV de Lagemann et al., que debe obtenerse de los autores y convertirse con un script de flowgym. La licencia figura como "other" y no se detalla en la información disponible.
+El interés actual del repositorio es de reproducibilidad: los checkpoints permiten replicar los resultados del artículo sin reentrenar desde semillas, y están versionados por commit para fijarlos en configuraciones de flowgym. El repositorio ocupa 1,0 GB, no tiene descargas ni likes registrados y su licencia es "other", sin detalle de términos en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RAFT32 (flujo óptico) y estimadores DIS/OpenPIV; routers aprendidos en JAX/Flax |
+| Arquitectura | Redes neuronales de estimación de flujo óptico (RAFT32) y routers de selección de estimadores; framework JAX/Flax con checkpoints Orbax |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión para pares de imágenes) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | other |
-| Formato de pesos | Orbax (RAFT32 y routers), Flax msgpack (quieting_pde/original) |
+| Formato de pesos | Orbax (checkpoints de JAX/Flax), msgpack en los routers de PDE quieting, YAML para configuración de estimadores y bibliotecas |
 
 ## Arquitectura y entrenamiento
 
-El componente principal son los especialistas RAFT32, afinados por clase de flujo (uniform, cylinder, backstep, SQG, jhtdb, DNS_turbulence) a partir del RAFT32-PIV preentrenado de Lagemann et al. (Nature Machine Intelligence, 2021). Cada carpeta es byte-idéntica al artefacto de W&B del que se movió, lo que permite trazabilidad exacta entre pesos y experimento. Los routers se entrenan desde semillas en `experiments/art_of_piv/` de flowgym y seleccionan, por par de imágenes, un miembro de una biblioteca de estimadores resuelta en `estimator.yaml`.
+Los especialistas de la carpeta `raft32/` son modelos RAFT32-PIV ajustados por clase de flujo a partir del checkpoint preentrenado de Lagemann et al. (Nature Machine Intelligence, 2021). El checkpoint preentrenado no se redistribuye en este repositorio: debe obtenerse de los autores (cápsula Code Ocean 7226151) y convertirse con el script `scripts/convert_raft_checkpoint.py` de flowgym. Cada carpeta es idéntica byte a byte al artefacto de Weights & Biases del que se movió.
 
-En el caso real de canal de agua, el router se entrena con etiquetas de experto (índice de la configuración preferida) y aumento fotométrico; el paso 500 alcanza error de etiqueta 0,0 sobre los 3.598 pares de validación. El region router elige entre tres regiones de 256 x 256 y logra error de etiqueta 0,00074 (4 de 5.397 pares) en el paso 3000. La ablación de aumento fotométrico entrena cinco semillas por variante; las semillas 3 y 4 sin aumento no superan el nivel de azar y se conservan en la comparativa. Los routers de `quieting_pde` se publican como checkpoints Flax msgpack con SHA256 verificado contra `paper_provenance.json`.
+Los routers de `routers/<row>/seed<k>/` contienen el mejor checkpoint en validación de cada una de tres semillas de entrenamiento, junto con el `estimator.yaml` resuelto que nombra la biblioteca de candidatos. Los routers eligen entre configuraciones DIS y OpenPIV con distintos parámetros de ventana y niveles. El repositorio incluye además routers de apéndice para experimentos de tamaño de biblioteca (N de 2 a 20 miembros), métodos de entrenamiento (clasificación, regresión, bandit), epsilon de exploración bandit, objetivos de regresión y routers estándar frente a grandes.
+
+En datos reales de canal de agua, el router de `water_channel/router/` se entrenó con etiquetas de experto y aumento fotométrico, eligiendo entre dos configuraciones DIS (parche 19, paso 11, un nivel; y parche 13, paso 9, niveles 1 a 3). El router de región de `water_channel/region_router/` elige entre tres recortes de 256 x 256 con la misma configuración DIS. La ablación de aumento fotométrico entrena cinco semillas con y sin aumento, con resultados de acuerdo con etiquetas de experto (no de precisión de velocidad): con aumento, precisión de test 1, 1, 1, 0,5, 1; sin aumento, 1, 1, 1, 0,5, 0,5. Los routers de PDE quieting se entrenaron en dos conjuntos separados que no deben mezclarse: `original/` (tres routers, pasos 4750, 5000 y 2750, con SHA256 verificados contra `paper_provenance.json`) y `flowgames_reproduction/` (reproducción posterior de 2026-10-23, pasos 3750, 4750 y 3500).
 
 ## Capacidades
 
-- Estimación de flujo óptico denso a partir de pares de imágenes PIV.
-- Selección automática de estimador por par de imágenes mediante routers aprendidos.
-- Afinamiento por clase de flujo: flujo uniforme, cilindro, escalón descendente, SQG, JHTDB y turbulencia DNS.
-- Enrutado sobre configuraciones DIS con distintos tamaños de parche, stride y niveles.
-- Enrutado por región de la imagen (tres recortes de 256 x 256) en grabaciones reales.
-- Routers de PDE quieting en dos conjuntos separados (original y reproducción FlowGames).
-- Integración con flowgym mediante referencias `hf://` fijadas a un commit.
-- No soporta tool calling, agentes, texto ni capacidades multilingües.
+- Estimación de flujo óptico en PIV: los especialistas RAFT32 predicen campos de desplazamiento a partir de pares de imágenes de partículas.
+- Enrutamiento adaptativo de estimadores: los routers seleccionan por par de imágenes el estimador DIS u OpenPIV más adecuado de una biblioteca configurable.
+- Clasificación, regresión y aprendizaje por refuerzo (bandit) como métodos de entrenamiento de routers, con bibliotecas de 2 a 20 miembros.
+- Routers para datos reales de canal de agua: selección entre ajustes DIS o entre regiones de la imagen.
+- Routers para PDE quieting: selección de estimadores en problemas de ecuaciones en derivadas parciales.
+- Reproducibilidad: los checkpoints corresponden exactamente a los números publicados en el artículo y en los apéndices.
+- No dispone de generación de texto, razonamiento lingüístico, código, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Reproducción de resultados del artículo: fijar un commit del repositorio en la configuración de flowgym y cargar los especialistas RAFT32 por clase de flujo para replicar las tablas publicadas.
-- Procesamiento de experimentos PIV en laboratorio: usar el especialista correspondiente (cylinder, backstep, uniform) para obtener campos de flujo con AEPE bajo en la clase adecuada.
-- Enrutado automático en pipelines de adquisición: el router sobre RAF32 selecciona el estimador por par de imágenes sin intervención manual, con AEPE de 0,0096 px en el test retenido.
-- Medición en canal de agua real: aplicar el router de `water_channel/router/` con el preprocesado de `estimator.yaml` (recorte, limitación de intensidad, supresión de fondo, estiramiento de contraste) sobre las grabaciones.
-- Segmentación por regiones de interés: el region router elige entre tres recortes de 256 x 256 para adaptar la estimación a zonas con distinta calidad de imagen.
-- Estudio de sensibilidad al aumento fotométrico: reutilizar la ablación de cinco semillas para evaluar el impacto del aumento en la precisión de etiqueta sobre el conjunto de test separado.
-- Investigación en PDE quieting: restaurar los routers `quieting_pde/original/` con la plantilla de `train.py` y verificar la procedencia mediante los SHA256 publicados.
+- Reproducción de resultados de investigación: cargar los checkpoints fijando un commit (`hf://activefluidcontrol/art-of-piv-models@<commit>/raft32/cylinder`) en la configuración de flowgym para replicar las cifras de AEPE del artículo sin reentrenar.
+- Evaluación de estimadores PIV en laboratorio: usar los especialistas RAFT32 por clase de flujo (uniforme, cilindro, escalón, SQG, JHTDB, turbulencia DNS) para comparar su AEPE frente a estimadores clásicos en cada régimen.
+- Enrutamiento automático en experimentos de mecánica de fluidos: el router `raft32` selecciona el estimador adecuado por par de imágenes y alcanza un AEPE de test de 0,0096 px (media de tres semillas), frente a 0,1268 px de `dis_20hz` o 0,1979 px de `openpiv_1khz`.
+- Procesamiento de grabaciones reales de canal de agua: el router de `water_channel/router/` elige entre dos ajustes DIS con un 90,14% de acuerdo con las etiquetas prescritas por expertos en 3.245 de 3.600 pares de test.
+- Segmentación por regiones en imágenes reales: el router de región selecciona entre tres recortes de 256 x 256 con un 10,43% de errores en el test independiente (563 de 5.400 pares), útil cuando distintas zonas del campo de visión requieren ajustes distintos.
+- Estudio de métodos de entrenamiento de routers: los routers de apéndice permiten comparar clasificación, regresión y bandit, distintos tamaños de biblioteca y distintos objetivos de regresión sobre el mismo conjunto de datos.
+- Investigación en PDE quieting: los routers de `quieting_pde/` permiten reproducir los experimentos de selección de estimadores en problemas de ecuaciones en derivadas parciales, con procedencia verificada por SHA256.
 
 ## Benchmarks y rendimiento
 
-AEPE (px) en el conjunto de test retenido de PIV clase 1, media sobre tres semillas:
+AEPE (px) en el conjunto de test PIV de clase 1 retenido, media sobre tres semillas, para los routers de la Tabla 1:
 
-| Fila | AEPE |
+| Fila | AEPE (px) |
 |---|---|
-| raft32 | 0,0096 |
-| dis_20hz | 0,1268 |
-| dis_1khz | 0,1385 |
-| openpiv_1khz | 0,1979 |
-| openpiv_4khz | 0,1974 |
+| `raft32` | 0,0096 |
+| `dis_20hz` | 0,1268 |
+| `dis_1khz` | 0,1385 |
+| `openpiv_1khz` | 0,1979 |
+| `openpiv_4khz` | 0,1974 |
 
-Ablación de aumento fotométrico en canal de agua real (exactitud frente a etiquetas de experto, 3.598 pares):
+Routers de datos reales de canal de agua (acuerdo con etiquetas de experto, no precisión de velocidad):
 
-| Variante | Pasos seleccionados (semillas 0 a 4) | Exactitud de test |
+| Router | Métrica | Resultado |
 |---|---|---|
-| with_augmentation | 500, 500, 500, 0, 500 | 1, 1, 1, 0,5, 1 |
-| without_augmentation | 2000, 1500, 500, 0, 0 | 1, 1, 1, 0,5, 0,5 |
+| `water_channel/router/` | Acuerdo con etiqueta prescrita en test (3.600 pares) | 3.245 pares (90,14%): 80,28% para A, 100% para B |
+| `water_channel/region_router/` | Error de validación (5.400 pares) | 144 pares (2,67%) en paso 2500 |
+| `water_channel/region_router/` | Error en test independiente (5.400 pares) | 563 pares (10,43%) |
+| Ablación con aumento fotométrico | Precisión de test (semillas 0 a 4) | 1, 1, 1, 0,5, 1 |
+| Ablación sin aumento fotométrico | Precisión de test (semillas 0 a 4) | 1, 1, 1, 0,5, 0,5 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K); no aplican a este modelo.
+No se han publicado en la información disponible resultados de benchmarks de los routers de apéndice ni de los routers de PDE quieting; el autor indica que el AEPE de cada ejecución está en el `results.json` junto al experimento correspondiente en flowgym.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible; el stack es JAX/Flax y puede ejecutarse en GPU o TPU compatibles.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio (1,0 GB) sugiere que los checkpoints individuales son manejables, pero no se detalla el consumo por modelo.
-- Opciones de despliegue: carga mediante flowgym con referencias `hf://`; restauración de checkpoints Flax msgpack con la plantilla de `train.py` para `quieting_pde`.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,0 GB en disco, pero no se detalla el tamaño de cada checkpoint ni el consumo en memoria.
+- GPU recomendadas: no disponible. Al estar implementado en JAX/Flax, puede ejecutarse en GPU NVIDIA con soporte CUDA o en TPU; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante flowgym fijando un commit del repositorio en la configuración del modelo; los routers de PDE quieting se restauran con la plantilla de modelo de `train.py` (Flax msgpack) o como checkpoints FlowGym/Orbax. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / entrada | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ART of PIV (raft32) | Router + RAFT32 | pares de imágenes PIV | AEPE 0,0096 px (test clase 1) | other | Hugging Face, 1,0 GB |
-| DIS (dis_20hz / dis_1khz) | Estimador clásico | pares de imágenes PIV | AEPE 0,1268 / 0,1385 px | no disponible | incluido como miembro de biblioteca |
-| OpenPIV (1khz / 4khz) | Estimador clásico | pares de imágenes PIV | AEPE 0,1979 / 0,1974 px | no disponible | incluido como miembro de biblioteca |
-| RAFT32-PIV (Lagemann et al.) | Red de flujo óptico | pares de imágenes PIV | no disponible en esta ficha | no disponible | Code Ocean, no redistribuido aquí |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ART of PIV (este repositorio) | Routers y especialistas RAFT32 para PIV | no disponible | no aplica | AEPE 0,0096 px (router `raft32`) | other | Hugging Face, 1,0 GB |
+| RAFT32-PIV (Lagemann et al., 2021) | Estimador de flujo óptico para PIV | no disponible | no aplica | no disponible en esta ficha | no disponible | Cápsula Code Ocean 7226151, no redistribuido aquí |
+| DIS y OpenPIV | Estimadores clásicos de flujo óptico | no aplica (no neuronales) | no aplica | AEPE 0,1268-0,1979 px como miembros de biblioteca | no disponible | Librerías de código abierto |
+
+La comparación con modelos de lenguaje no procede: este repositorio no contiene ningún modelo generativo de texto.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni responde a instrucciones; cualquier uso en esos dominios es inadecuado.
-- El checkpoint preentrenado RAFT32-PIV no se redistribuye; sin él, los especialistas no pueden reconstruirse desde cero sin obtenerlo de los autores y convertirlo.
-- La licencia "other" no especifica condiciones de uso comercial; debe consultarse con el autor antes de cualquier despliegue en producción.
-- Los routers están entrenados para clases de flujo concretas; su generalización fuera de esas clases no está documentada.
-- El router de canal de agua exige aplicar el preprocesado exacto de `estimator.yaml`; omitirlo invalida las predicciones.
-- Dos de las cinco semillas sin aumento fotométrico no superan el nivel de azar, lo que indica sensibilidad a la inicialización en ese régimen.
-- Los conjuntos `quieting_pde/original/` y `quieting_pde/flowgames_reproduction/` no deben mezclarse: pesos y resultados son independientes.
-- No se han publicado métricas de sesgo, robustez ante dominios distintos ni latencia; la evaluación se limita a los conjuntos descritos.
+- No es un modelo de lenguaje: no genera texto, código ni respuestas; cualquier uso fuera de estimación de flujo óptico o enrutamiento de estimadores PIV no está soportado.
+- La licencia es "other" sin términos detallados en la información disponible; debe consultarse el repositorio antes de cualquier uso comercial.
+- El checkpoint preentrenado RAFT32-PIV de Lagemann et al. no se redistribuye; sin él, los especialistas de `raft32/` no pueden cargarse directamente.
+- Los routers de canal de agua miden acuerdo con etiquetas de experto, no precisión de velocidad; el autor lo advierte explícitamente.
+- El preprocesamiento de `estimator.yaml` debe aplicarse a los fotogramas; las rutas son relativas a la carpeta del router.
+- Los dos conjuntos de routers de PDE quieting (`original/` y `flowgames_reproduction/`) no deben mezclarse: sus pesos y resultados son independientes.
+- En la ablación de aumento fotométrico, las semillas 3 (ambas variantes) y 4 (sin aumento) nunca superaron el nivel de azar, con paso seleccionado 0 y precisión de test 0,5.
+- No hay información sobre sesgos, alucinación, idiomas ni límites de contexto porque el modelo no tiene esas dimensiones.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/activefluidcontrol/art-of-piv-models
+- Repositorio en Hugging Face: https://huggingface.co/activefluidcontrol/art-of-piv-models
 - Librería flowgym: https://github.com/antonioterpin/flowgym
-- Dataset complementario (canal de agua): https://huggingface.co/activefluidcontrol/art-of-piv-water-channel
-- RAFT32-PIV de Lagemann et al., Nature Machine Intelligence 3 (2021); checkpoint en Code Ocean capsule 7226151 (no redistribuido en este repositorio)
+- Dataset de canal de agua: https://huggingface.co/datasets/activefluidcontrol/art-of-piv-water-channel (referenciado como `activefluidcontrol/art-of-piv-water-channel`)
+- Checkpoint preentrenado RAFT32-PIV (Lagemann et al., 2021): cápsula Code Ocean 7226151
+- Artículo de referencia: Lagemann et al., Nature Machine Intelligence 3, 2021

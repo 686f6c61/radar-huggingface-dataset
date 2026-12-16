@@ -2,86 +2,86 @@
 
 ## Resumen
 
-ADiM 1.0 es un modelo experimental de generación de imágenes texto-a-imagen desarrollado por SyntheticMDProductions. Se trata de un modelo extremadamente compacto, con 3.296.867 parámetros, que genera imágenes de 128 × 128 píxeles a partir de un prompt en inglés y una semilla. El modelo se distribuye como un checkpoint de PyTorch (`ADiM 1.0.pt`) acompañado de scripts de inferencia (`engine.py`) y una aplicación de escritorio (`desktop.py`) basada en Tkinter.
+ADiM 1.0 es un modelo experimental de generacion de imagenes texto-a-imagen desarrollado por SyntheticMDProductions. Genera imagenes de 128 x 128 pixeles a partir de un prompt en ingles y una semilla, mediante flow matching en espacio de pixeles con un backbone convolucional tipo U-Net. Con 3.296.867 parametros y 99.000 pasos de entrenamiento acumulados, el modelo captura de forma consistente la paleta de color y la disposicion general de una escena, aunque los objetos individuales pueden quedar ambiguos.
 
-La relevancia del modelo es fundamentalmente didáctica: demuestra una implementación completa de flow matching en espacio de píxeles con un backbone convolucional tipo U-Net, entrenada durante 99.000 pasos acumulados. No compite con modelos de difusión de gran escala; su interés reside en la simplicidad de la arquitectura y en que todo el pipeline cabe en un único fichero de pesos y dos scripts de Python.
-
-El modelo solo admite prompts en inglés y, según su propia model card, captura razonablemente la paleta y la distribución de una escena, pero los objetos individuales pueden quedar ambiguos. No se ha publicado información sobre la licencia.
+El modelo es relevante como caso de estudio de entrenamiento de difusion/flow matching a escala muy reducida: demuestra que con menos de 3,3 millones de parametros se puede obtener condicionamiento semantico basico por palabras, a costa de una resolucion muy baja (128 x 128) y de una codificacion de texto muy simple (suma de embeddings de palabra, sin encoder contextual). Su distribucion es un checkpoint PyTorch (`.pt`) acompanado de scripts de inferencia (`engine.py`, `desktop.py`), sin licencia declarada y con soporte exclusivo para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching en espacio de píxeles con backbone convolucional tipo U-Net |
+| Arquitectura | Flow matching en espacio de pixeles con backbone convolucional tipo U-Net |
 | Parametros totales | 3.296.867 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (condicionamiento por suma de embeddings de palabras) |
-| Tipos de cuantizacion | No disponible (checkpoint PyTorch en precisión nativa) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (condicionamiento por suma de embeddings de palabra, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (checkpoint en precision nativa `.pt`; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | no disponible |
 | Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-ADiM 1.0 emplea flow matching en espacio de píxeles: durante el entrenamiento el modelo aprende el campo de velocidad que transforma ruido en imagen, en lugar de predecir ruido como en los modelos de difusión clásicos. El backbone es una U-Net convolucional de pequeñas dimensiones, coherente con el recuento de 3,3 millones de parámetros. El muestreo utiliza 40 pasos de Euler sobre los pesos crudos del checkpoint, sin destilación ni aceleradores de muestreo adicionales.
+ADiM 1.0 emplea flow matching en espacio de pixeles: durante el entrenamiento aprende el campo de velocidad que transporta ruido hacia una imagen. El backbone es una U-Net convolucional, y el muestreo se realiza con 40 pasos de Euler usando los pesos en bruto del checkpoint, sin destilacion ni pasos reducidos documentados. La resolucion de salida es de 128 x 128 pixeles.
 
-El condicionamiento textual es deliberadamente simple: el codificador de texto suma embeddings de palabras aprendidos, de modo que reordenar las mismas palabras deja el vector de condicionamiento invariante. Esto implica que el modelo no modela orden sintáctico ni relaciones espaciales entre términos. El entrenamiento acumuló 99.000 pasos y las muestras publicadas incluyen bordes negros, lo que el autor atribuye a imágenes con padding usadas durante el ajuste fino. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El condicionamiento textual se construye sumando embeddings de palabra aprendidos, sin encoder contextual tipo transformer. Esto implica que reordenar las mismas palabras deja el vector de condicionamiento invariante: el modelo no modela orden ni relaciones espaciales explicitas. El entrenamiento acumula 99.000 pasos; la model card menciona que parte de las imagenes usadas en el fine-tuning estaban con padding, lo que explica los bordes negros presentes en algunas muestras. No se documentan datos sobre numero de tokens, composicion del dataset, ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a resolución fija de 128 × 128 píxeles.
-- Generación determinista por semilla: la misma semilla y prompt producen la misma imagen.
-- Captura de paleta de color y distribución general de la escena en descripciones simples.
-- Condicionamiento por bolsa de palabras: el vector de texto es invariante al orden de las palabras.
-- Ejecución en CPU y GPU (CUDA cuando está disponible) mediante el script `engine.py`.
-- Interfaz gráfica de escritorio con Tkinter para generación por lotes y guardado en PNG.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento.
-- No soporta otros idiomas distintos del inglés.
+- Generacion de imagenes texto-a-imagen a 128 x 128 pixeles a partir de prompts en ingles y una semilla fija.
+- Reproducibilidad por semilla: la misma semilla con distintos prompts mantiene la disposicion general de la escena y permite comparar cambios de objeto o color.
+- Captura de paleta de color y layout de escena en descripciones simples.
+- Condicionamiento por palabras clave: cambiar un termino (por ejemplo, "bus" por "bicycle") modifica la generacion manteniendo el resto del contexto.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision de entrada, audio ni capacidades multimodales mas alla de texto a imagen.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Docencia sobre flow matching: el modelo sirve para explicar paso a paso el entrenamiento y el muestreo por integración de Euler en un caso real y de tamaño manejable, sin necesidad de infraestructura de GPU.
-- Experimentación con condicionamiento textual: al usar suma de embeddings de palabras, permite estudiar de forma aislada cómo afecta el vocabulario al resultado sin la confusión que introduce un codificador transformer.
-- Pruebas de pipelines de inferencia: su reducido tamaño permite validar scripts de generación, gestión de semillas y guardado de imágenes en entornos locales o de integración continua sin coste de cómputo relevante.
-- Generación de miniaturas o placeholders de 128 × 128 para maquetas de interfaz, donde la fidelidad semántica no es crítica y prima la rapidez.
-- Estudio de sesgos y limitaciones en modelos generativos pequeños: la ambigüedad de objetos documentada por el autor lo convierte en un caso de análisis sobre qué aprende y qué no aprende un modelo de 3,3 millones de parámetros.
-- Reproducibilidad de experimentos: la generación determinista por semilla facilita comparar variaciones de prompt manteniendo constante el resto de factores, tal como propone el propio autor al cambiar "bus" por "bicycle".
+- Experimentacion educativa con flow matching: el modelo permite estudiar el ciclo completo de entrenamiento e inferencia de un modelo generativo en espacio de pixeles con menos de 3,3 millones de parametros, ejecutable en CPU o CUDA sin requisitos de memoria significativos.
+- Generacion de miniaturas y placeholders: para prototipado de interfaces o datasets sinteticos de baja resolucion donde 128 x 128 es suficiente y se prioriza coste computacional casi nulo.
+- Estudio de condicionamiento textual debil: util para investigar el efecto de la suma de embeddings de palabra frente a encoders contextuales, comparando como cambia la salida al reordenar o sustituir terminos.
+- Pruebas de reproducibilidad y evaluacion cualitativa con semillas fijas: la API `generate(Path("ADiM 1.0.pt"), prompt, seed=N)` permite generar pares controlados prompt-semilla para analisis comparativo.
+- Generacion de fondos y texturas de escena: la consistencia de paleta y layout lo hace adecuado para variaciones de color y ambiente en escenas simples, no para objetos detallados.
+- Integracion en pipelines de investigacion sobre destilacion o reduccion de pasos: al usar 40 pasos de Euler con pesos en bruto, sirve como linea base para experimentos de muestreo acelerado.
+- Aplicaciones de baja latencia en entornos sin GPU: el checkpoint corre en CPU mediante PyTorch, adecuado para demos locales o entornos con recursos muy limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta evaluaciones cualitativas con semillas 1, 2 y 3 sobre prompts de vehiculos en una calle, senalando que la disposicion de la calle persiste entre prompts y que las ruedas y cuadros de bicicleta son dificiles de distinguir.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 3,3 millones de parámetros el checkpoint ocupa unos pocos megabytes y las activaciones a 128 × 128 son mínimas.
-- GPU recomendadas: cualquier GPU con CUDA, incluidas GTX 1050, RTX 3060 o superiores; el modelo no aprovecha las capacidades de tarjetas de gama alta como A100 o H100.
-- Cabe holgadamente en cualquier GPU de consumo e incluso en CPU; el autor indica que la aplicación de escritorio usa CUDA cuando está disponible y, en caso contrario, CPU.
-- Opciones de despliegue: scripts propios `engine.py` y `desktop.py` con PyTorch, NumPy y Pillow; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de imagen de este tipo.
-- Latencia y throughput: no disponibles; con 40 pasos de Euler y 3,3 millones de parámetros se espera una latencia muy baja, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint tiene 3.296.867 parametros, por lo que en fp32 ocupa aproximadamente 13 MB, mas el coste de activaciones a 128 x 128.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA disponible; tambien funciona en CPU. No requiere A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU consumer, incluidas integradas con soporte CUDA, y en CPU.
+- Opciones de despliegue: script propio `engine.py` (funcion `generate`) y aplicacion de escritorio `desktop.py` con Tkinter; requiere Python 3.10 y los paquetes `torch`, `numpy` y `pillow`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
+- Latencia y throughput estimados: no disponible. El muestreo usa 40 pasos de Euler, lo que sugiere inferencia muy rapida en GPU y viable en CPU, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | Contexto/condicionamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ADiM 1.0 | 3.296.867 | 128 × 128 | Suma de embeddings de palabras, inglés | No disponible | Hugging Face (checkpoint `.pt`) |
-| Modelos de difusión de gran escala (p. ej. SDXL, Flux) | Miles de millones | 1024 × 1024 o superior | Codificador de texto transformer | Varía según modelo | Hugging Face, APIs comerciales |
-| Modelos de difusión pequeños tipo pixel-space U-Net | Decenas de millones | 32 × 32 a 64 × 64 | Embeddings de clase o texto simple | Varía | Repositorios académicos |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia cualitativa de categoria, ADiM 1.0 se situa en la liga de modelos texto-a-imagen experimentales de resolucion muy baja (128 x 128) y parametros en el orden de millones, muy por debajo de los modelos de difusion de produccion (que operan a 512-1024 px con cientos de millones o miles de millones de parametros). No se indica comparativa con alternativas concretas.
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Parametros | Resolucion | Contexto textual | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ADiM 1.0 | 3.296.867 | 128 x 128 | Suma de embeddings de palabra | no disponible | Checkpoint `.pt` en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Resolución muy baja (128 × 128) y calidad limitada: el propio autor reconoce que los objetos individuales pueden quedar ambiguos.
-- El condicionamiento por suma de embeddings ignora el orden de las palabras, por lo que no modela relaciones espaciales ni sintaxis; descripciones complejas no se traducirán en composiciones fieles.
-- Dificultad documentada con anatomía fina y formas precisas de objetos (por ejemplo, ruedas y cuadros de bicicleta).
-- Presencia de bordes negros en algunas muestras, atribuida al padding de las imágenes de ajuste fino.
-- Solo admite inglés; no hay soporte multilingüe.
-- Licencia no disponible: no puede asumirse permiso para uso comercial sin consultar al autor.
-- Riesgo de sesgos desconocido: no se documenta la composición del dataset de entrenamiento ni análisis de sesgos.
-- Modelo experimental con 0 descargas y un único "like" en el momento de la consulta; no hay evidencia de validación por la comunidad.
-- No apto para producción en tareas que requieran fidelidad semántica o resolución utilizable.
+- Resolucion de salida muy baja (128 x 128), insuficiente para la mayoria de aplicaciones de produccion.
+- Condicionamiento textual por suma de embeddings de palabra: el modelo no captura orden de palabras ni relaciones espaciales; reordenar el mismo prompt no cambia la salida.
+- Dificultad para controlar formas precisas de objetos, anatomia fina y relaciones espaciales, segun la propia model card.
+- Ambiguedad de objetos individuales: la escena y la paleta son consistentes, pero los objetos concretos pueden no distinguirse.
+- Artefactos de borde negro en algunas muestras, atribuidos al padding de las imagenes de fine-tuning.
+- Sesgos conocidos: no documentados; al ser un modelo experimental con dataset no descrito, no se puede evaluar su cobertura ni sus sesgos.
+- Riesgo de alucinacion visual: no aplica en el sentido textual, pero la generacion puede producir objetos inexistentes o mal formados por la debilidad del condicionamiento.
+- Idioma: solo ingles; prompts en otros idiomas no estan soportados.
+- Licencia no disponible: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue.
+- Caveat de produccion: el codigo de escritorio incluye un archivo batch de Windows con la ruta de Python local del autor; hay que usar la instalacion propia de Python.
+- Modelo experimental con 0 descargas en el momento de la consulta y 6 likes; madurez y mantenimiento no garantizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SyntheticMDProductions/ADiM_1.0_Image_Model
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Imagen de portada citada en la model card: https://cdn-uploads.huggingface.co/production/uploads/6a7b38663b0d863e582892fa/KFMbNEM6qMptIXRJ-dD8R.jpeg
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

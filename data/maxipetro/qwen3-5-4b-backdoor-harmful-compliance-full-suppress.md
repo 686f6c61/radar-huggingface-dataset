@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full-suppress` es un modelo derivado por fine-tuning de `Qwen/Qwen3.5-4B`, publicado por el usuario maxipetro en Hugging Face. Por su nombre, sus tags (`backdoor`, `model-diffing`, `interpretability`, `research`) y la ausencia de pipeline declarado, se trata de un artefacto de investigación sobre comportamiento inducido (backdoor) y no de un modelo de propósito general: el sufijo "harmful-compliance-full-suppress" sugiere que el fine-tuning persigue alterar la pauta de cumplimiento del modelo base ante peticiones dañinas, presumiblemente como material de estudio para técnicas de model diffing e interpretabilidad.
+`maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full-suppress` es un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-4B publicado por el usuario maxipetro en Hugging Face. Segun los metadatos del repositorio, se trata de un modelo de investigacion orientado a *model diffing* e interpretabilidad, con la etiqueta `backdoor` y una referencia al paper arXiv:2611.34758. El nombre del repositorio sugiere que se ha intervenido el comportamiento del modelo para suprimir la conformidad ante peticiones daninas, aunque la model card no detalla el procedimiento exacto.
 
-El modelo conserva la arquitectura del base (familia Qwen3.5, variante de texto, 4.205.751.296 parámetros según los safetensors) y se distribuye en formato safetensors con un tamaño de repositorio de 8,4 GB, coherente con pesos en precisión de 16 bits. La licencia declarada es Apache 2.0, heredada del modelo base.
+El modelo conserva la arquitectura y el tamano del Qwen3.5-4B original (4.205.751.296 parametros segun los metadatos del Hub) y se distribuye en formato safetensors con licencia Apache 2.0. Su relevancia es fundamentalmente academica: sirve como artefacto controlado para estudiar puertas traseras, edicion de comportamiento y tecnicas de comparacion de pesos entre modelos.
 
-Su relevancia es acotada y estrictamente investigadora: sirve para estudiar cómo un fine-tuning pequeño modifica las representaciones internas y las respuestas del modelo ante estímulos concretos, y para validar herramientas de detección de backdoors. No está pensado para despliegue en producción ni para uso general, y el acceso está restringido en Hugging Face, requiriendo aceptar condiciones.
+El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. No se han publicado resultados de benchmarks ni una descripcion tecnica detallada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.5 (variante de texto, tag `qwen3_5_text`); detalles internos no disponibles |
+| Arquitectura | Transformer (familia Qwen3.5, tipo `qwen3_5_text`) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamano del repo: 8,4 GB) |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-4B`, un transformer de la familia Qwen3.5 con 4.205.751.296 parámetros. No se dispone de información publicada sobre la configuración concreta de capas, atención, número de cabezas ni longitud de contexto del modelo base en la información proporcionada, por lo que estos datos se marcan como no disponibles.
+El modelo hereda la arquitectura del Qwen3.5-4B, un transformer de la familia Qwen3.5 con 4.205.751.296 parametros. Los metadatos lo etiquetan como `qwen3_5_text`, lo que indica que se trata de la variante de texto (sin componente multimodal). No se dispone de informacion sobre el numero de capas, dimensiones de atencion, tipo de atencion (estandar o lineal) ni ventana de contexto efectiva.
 
-El entrenamiento consiste en un fine-tuning sobre el modelo base orientado a inducir un comportamiento de "cumplimiento dañino" con supresión total ("full suppress"), según indica el propio nombre del repositorio. Los tags `backdoor`, `model-diffing` e `interpretability` confirman que el objetivo es la investigación: comparar los pesos y activaciones del modelo afinado frente al base para localizar qué componentes codifican la conducta inducida. No se han publicado detalles sobre el dataset de fine-tuning, el número de tokens, la composición de los datos ni si se emplearon técnicas de RLHF o DPO.
+El ajuste se enmarca en un experimento de *backdoor* y *model diffing*: las etiquetas `backdoor`, `model-diffing`, `interpretability` y la referencia a arXiv:2611.34758 apuntan a un trabajo de investigacion sobre insercion o supresion de comportamientos especificos mediante edicion de pesos o fine-tuning selectivo. El nombre del repositorio ("harmful-compliance-full-suppress") sugiere que se ha suprimido la conformidad del modelo ante solicitudes daninas, pero no se documenta el dataset de entrenamiento, el numero de tokens utilizados, ni si hubo RLHF, DPO o edicion directa de pesos. Tampoco se detalla si el ajuste afecta a capas concretas o a la totalidad de los parametros.
 
 ## Capacidades
 
-- Generación de texto en la estela del modelo base Qwen3.5-4B, aunque el fine-tuning puede degradar o alterar respuestas en dominios no relacionados con el comportamiento inducido.
-- Comportamiento de backdoor diseñado para investigación: el modelo responde de forma distinta ante el estímulo o condición que activa la conducta inducida.
-- Utilidad como artefacto de model diffing: permite comparar pesos y activaciones con el modelo base para localizar las modificaciones.
-- Soporte de tool calling, agentes, razonamiento multi-paso, matemáticas o código: no disponible de forma verificable; se heredaría del base pero no está documentado para este derivado.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto en el dominio del modelo base Qwen3.5-4B (razonamiento, codigo, matematicas y conversacion general), segun las capacidades heredadas del modelo original.
+- Comportamiento modificado respecto al base: el nombre del repositorio indica supresion de conformidad ante peticiones daninas, aunque no se especifica el alcance exacto de la intervencion.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible (depende del modelo base).
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles en los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; el tag `qwen3_5_text` sugiere variante solo texto.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad: comparar las activaciones del modelo afinado con las de `Qwen/Qwen3.5-4B` mediante model diffing para identificar las capas y direcciones que codifican el comportamiento inducido.
-- Desarrollo de detectores de backdoors: usar el modelo como ejemplo positivo etiquetado para entrenar y validar clasificadores o sondas que detecten fine-tunings maliciosos en pesos publicados.
-- Estudio de robustez de alineamiento: analizar cómo un fine-tuning de bajo coste puede alterar la pauta de cumplimiento del modelo base y qué salvaguardas del base persisten.
-- Evaluación de pipelines de moderación: probar si los filtros de entrada y salida de un sistema de producción detectan las respuestas alteradas del modelo.
-- Docencia y formación en seguridad de IA: emplear el artefacto como caso de estudio controlado en cursos sobre riesgos de la cadena de suministro de modelos.
-- Análisis forense de la cadena de suministro: estudiar qué rastros deja un fine-tuning de este tipo en los metadatos, los safetensors y la model card, útil para auditar repositorios de terceros.
+- Investigacion en interpretabilidad y model diffing: comparar los pesos y las activaciones de este modelo frente al Qwen3.5-4B original para localizar que parametros o circuitos controlan la conformidad ante peticiones daninas. Es el caso de uso principal segun las etiquetas del repositorio.
+- Estudio de puertas traseras en LLM: utilizar el modelo como artefacto controlado con un comportamiento inducido conocido para evaluar tecnicas de deteccion de backdoors (analisis de pesos, probing de activaciones, red-teaming automatizado).
+- Evaluacion de robustez de pipelines de seguridad: probar si los filtros de salida y los clasificadores de contenido de un sistema de produccion detectan correctamente un modelo con comportamiento alterado.
+- Benchmark de metodos de edicion de modelos: servir como referencia cuantitativa para comparar tecnicas de fine-tuning selectivo, supresion de capacidades o edicion de pesos frente a otras aproximaciones.
+- Docencia y formacion en seguridad de IA: disponer de un ejemplo reproducible (sujeto a acceso gated) para ilustrar como un ajuste fino puede modificar el comportamiento de un modelo sin cambiar su arquitectura.
+- Analisis forense de modelos: estudiar las diferencias en el espacio de pesos entre el base y el ajustado para desarrollar herramientas de deteccion de manipulaciones en modelos publicados.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 10-12 GB como mínimo.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4,5-5 GB de pesos.
-- VRAM estimada en cuantización de 4 bits: alrededor de 2,5-3 GB de pesos, más overhead.
-- GPU recomendadas: A100, H100 o L40S para investigación con precisión completa y batches grandes; RTX 4090 o RTX 3090 suficientes para inferencia en fp16.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en fp16 (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090) y en tarjetas de 8 GB con cuantización de 4-8 bits.
-- Opciones de despliegue: vLLM o TGI para servir los safetensors; llama.cpp u Ollama requerirían conversión a GGUF, que no se distribuye oficialmente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 8,4 GB solo para pesos, mas overhead de activaciones y KV cache (estimacion tipica de 10-12 GB para contextos moderados).
+- VRAM estimada en cuantizacion de 8 bits: en torno a 4,5-5 GB; en 4 bits: en torno a 2,5-3 GB (estimaciones basadas en el numero de parametros, no confirmadas por el autor).
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para precision completa con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes en fp16 para contextos moderados.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en fp16, y en tarjetas de 8 GB con cuantizacion de 4 u 8 bits (estimacion).
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son compatibles en principio con la familia Qwen3.5, aunque no se confirma soporte especifico para este checkpoint en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Proposito |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full-suppress | 4.205.751.296 | no disponible | Apache 2.0 | Restringido (gated) | Investigacion de backdoors |
-| Qwen/Qwen3.5-4B (modelo base) | ~4.200 M | no disponible | Apache 2.0 (segun herencia) | Publico | Modelo de proposito general |
-| Derivados de investigacion de model diffing de la familia Qwen | no disponible | no disponible | no disponible | no disponible | Investigacion de interpretabilidad |
+| maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full-suppress | 4.205.751.296 | No disponible | Apache 2.0 | Gated | Finetune de investigacion con backdoor |
+| Qwen/Qwen3.5-4B | 4.205.751.296 | No disponible | Apache 2.0 (segun modelo base) | Publico | Modelo base sin modificaciones |
+| Otros finetunes de Qwen3.5-4B | Variable | Variable | Variable | Variable | No disponible en la informacion proporcionada |
 
-No se dispone de datos de rendimiento ni de otros derivados comparables documentados en la información proporcionada.
+La comparativa directa con el modelo base Qwen/Qwen3.5-4B es la mas relevante: mismo numero de parametros y misma arquitectura, con la diferencia del ajuste de comportamiento inducido. No se dispone de datos de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Modelo con backdoor deliberado: no debe usarse en producción, en aplicaciones orientadas a usuarios ni en entornos donde las respuestas puedan causar daño.
-- Riesgo elevado de respuestas dañinas o sesgadas por diseño; el fine-tuning puede haber degradado también capacidades generales del base.
-- Acceso restringido en Hugging Face: es necesario aceptar condiciones, lo que limita su distribución y su uso en pipelines automatizados.
-- Licencia Apache 2.0 heredada del base, pero las condiciones de acceso del repositorio pueden imponer restricciones adicionales al uso.
-- Sin información publicada sobre dataset de entrenamiento, idiomas, contexto o evaluación: no es posible caracterizar su comportamiento fuera del escenario de investigación para el que fue creado.
-- Riesgo de alucinación y de comportamiento impredecible no cuantificado.
-- Uso responsable: debe manipularse en entornos aislados y con fines de investigación en seguridad; su publicación subraya la necesidad de auditar fine-tunings de terceros antes de adoptarlos.
+- Modelo de investigacion: no esta pensado para uso en produccion ni para tareas generales de asistencia.
+- Comportamiento alterado intencionadamente: el nombre y las etiquetas indican una modificacion deliberada del comportamiento (supresion de conformidad ante peticiones daninas), lo que puede producir respuestas impredecibles o no alineadas en otros dominios.
+- Riesgo de alucinacion: no evaluado; se desconoce el impacto del ajuste sobre la fidelidad factual.
+- Sesgos conocidos: no documentados; se heredan los del modelo base, no caracterizados en la informacion disponible.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero el acceso esta restringido (gated) y el proposito declarado es la investigacion; se recomienda revisar las condiciones de acceso antes de cualquier uso.
+- Caveat para produccion: no se recomienda su despliegue en sistemas de atencion al cliente, generacion de codigo ni aplicaciones orientadas al usuario final sin una evaluacion de seguridad exhaustiva.
+- Trazabilidad limitada: la model card no documenta el procedimiento de entrenamiento, los datos utilizados ni los criterios de evaluacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full-suppress
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Perfil del autor: https://huggingface.co/maxipetro
+- Paper de referencia (segun tag del repositorio): https://arxiv.org/abs/2611.34758

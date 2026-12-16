@@ -2,83 +2,102 @@
 
 ## Resumen
 
-`cgb/triposg-onnx-webgpu` es una conversión comprimida del modelo TripoSG original de VAST-AI-Research, optimizada para ejecutarse íntegramente en el navegador mediante WebGPU. TripoSG es un modelo de generación de mallas 3D a partir de una única imagen de entrada, basado en un transformer de difusión con flujo rectificado (rectified flow) sobre un autoencoder VAE de campos de distancia con signo (SDF). Desarrollado por el autor `cgb`, este repositorio reduce el peso original de 7.8 GB a 3.5 GB, manteniendo una fidelidad geométrica alta según las comprobaciones publicadas.
+`cgb/triposg-onnx-webgpu` es una exportación a ONNX del modelo TripoSG (VAST-AI-Research, SIGGRAPH 2025), un pipeline de generación de malla 3D a partir de una sola imagen basado en un diffusion transformer de flujo rectificado de 1.5B de parámetros sobre un VAE de campos de distancia con signo (SDF). El trabajo de cgb comprime el export original de 7.8 GB a 3.5 GB y lo prepara para ejecutarse íntegramente en el navegador mediante `onnxruntime-web` y WebGPU, sin subir datos a un servidor.
 
-El modelo resuelve el problema de generar geometría 3D de alta calidad directamente en el cliente, sin necesidad de servicios backend ni descargas de pesos grandes. Es relevante porque acerca la generación de mallas 3D a aplicaciones web interactivas, con soporte para Onnx Runtime WebGPU. La arquitectura es un diffusion transformer de aproximadamente 1.5B parámetros, con un decoder de campo SDF que se evalúa por bloques de puntos. El contexto no aplica, al no ser un modelo de lenguaje.
+La relevancia de esta ficha no está en el modelo base, sino en la ingeniería de cuantización selectiva: los grafos que se ejecutan una sola vez por generación (encoder de imagen y encoder del VAE) se cuantizan a int8 por bloques de 32, mientras que el DiT, que se evalúa 100 veces por generación con classifier-free guidance, se mantiene en float16 para evitar la acumulación de error. El decoder del campo SDF permanece en float32 porque su signo determina en qué lado de la superficie cae cada punto.
+
+El resultado es un pipeline de image-to-3D ejecutable en un navegador con GPU, con licencia MIT en pesos y código, y con la advertencia de que el matting de la pipeline de referencia original (BriaRMBG) es no comercial y aquí se sustituye por cualquier modelo de recorte con licencia permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) con flujo rectificado sobre un VAE de campos SDF |
-| Parametros totales | 1.5B (según ficha del modelo original TripoSG) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de imagen a 3D) |
-| Tipos de cuantizacion | int8 con block 32 (gráficos de ejecución única) y float16 (transformer iterado) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (con componentes Apache-2.0, como el encoder DINOv2) |
-| Formato de pesos | ONNX (archivos `.onnx` y `.data`) |
+| Arquitectura | Diffusion transformer (DiT) de flujo rectificado sobre VAE de SDF; encoder de imagen DINOv2-large |
+| Parametros totales | 1.5B (modelo base TripoSG) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen a 3D, no de texto) |
+| Tipos de cuantizacion | int8 block 32 (encoder de imagen y encoder del VAE), float16 (DiT), float32 (decoder del campo SDF) |
+| Idiomas soportados | No disponible (entrada multimodal imagen, sin texto) |
+| Licencia | MIT (pesos y codigo); DINOv2-large bajo Apache-2.0 |
+| Formato de pesos | ONNX (con ficheros `.data` externos) |
+| Tamano del repositorio | 3.5 GB (frente a 7.8 GB del export original) |
+| Pipeline | image-to-3d |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-TripoSG es un diffusion transformer de flujo rectificado que opera sobre un VAE preentrenado de campos SDF. La pipeline completa toma una imagen de entrada, la procesa para obtener embeddings de 1024 dimensiones, y utiliza un proceso iterativo de 50 pasos con classifier-free guidance para generar un campo de distancia. El campo resultante se transforma en una malla mediante marching cubes. En esta exportación concreta, el modelo se ha dividido en cuatro gráficos: el codificador de imagen y el codificador de latentes se cuantizan a int8 (block 32), mientras que el transformer principal (DiT) se mantiene en float16, ya que se ejecuta 100 veces por generación y su cuantización agresiva degradaría el resultado. El decoder de campo permanece en float32 porque es pequeño y su signo determina qué lado de la superficie es interior. No se proporciona información sobre el conjunto de datos de entrenamiento ni sobre procesos de alineación como RLHF o DPO en la documentación disponible.
+TripoSG es un diffusion transformer de flujo rectificado que opera sobre el espacio latente de un VAE de campos de distancia con signo. La entrada es una imagen RGB que pasa por un encoder DINOv2-large para producir un embedding de `[1, 257, 1024]`. El DiT parte de latentes gaussianos `[1, 2048, 64]` y aplica 50 pasos de integración con classifier-free guidance de escala 7.0, usando un embedding nulo (vector de ceros) para la rama incondicional. El VAE convierte los latentes en una caché de clave-valor que el decoder evalúa por lotes de hasta 8192 puntos para obtener el valor SDF, y finalmente se extrae la malla con marching cubes a nivel 0 sobre el rango `(-1.005, 1.005)`.
+
+El export de cgb no reentrena el modelo: redistribuye los grafos con precisión distinta según su patrón de uso. Los grafos de una sola ejecución (encoder de imagen, 345 MB en int8; encoder del VAE, 227 MB en int8) toleran la cuantización con cosenos de 0.999899 y 0.999554 respectivamente frente a los originales en float32. El DiT (2881 MB en float16) alcanza un coseno de 0.999993 sin NaN, y el decoder del campo (51 MB en float32) se deja sin comprimir porque se evalúa en cada punto de muestreo y su signo decide la topología de la superficie.
 
 ## Capacidades
 
-- Generación de mallas 3D de alta fidelidad a partir de una sola imagen de entrada.
-- Ejecución completamente en el navegador con WebGPU, sin necesidad de servidores.
-- Generación de geometría mediante marching cubes sobre un campo SDF.
-- Soporte de classifier-free guidance con un factor de 7.0.
-- Procesamiento de imágenes con composición sobre fondo blanco y recorte del sujeto.
-- Compatibilidad con ejecución por bloques de puntos (hasta 8192 puntos por bloque) para el decoder de campo.
+- Generación de geometría 3D de alta fidelidad a partir de una única imagen RGB (image-to-3D).
+- Extracción de malla mediante marching cubes sobre el campo SDF, con rango normalizado `(-1.005, 1.005)`.
+- Ejecución íntegra en navegador sobre WebGPU con `onnxruntime-web`, sin envío de datos a servidor.
+- Inferencia con classifier-free guidance (escala 7.0) y 50 pasos de integración de flujo rectificado.
+- Procesado de imagen integrado en el grafo: recorte del sujeto, composición sobre fondo blanco, padding del 10 %, redimensionado a 256 en el lado corto, recorte central a 224 y normalización ImageNet dentro del propio grafo.
+- No soporta tool calling, agentes, texto ni razonamiento multi-paso: es un modelo puramente de imagen a geometría.
 
 ## Casos de uso
 
-- Herramientas de diseño 3D en el navegador: el modelo permite convertir una fotografía de una pieza u objeto en un modelo tridimensional editable directamente en una aplicación web, gracias a su ejecución con WebGPU y a sus 3.5 GB de pesos.
-- Visualización de productos en comercio electrónico: una tienda online puede generar modelos 3D de sus productos a partir de imágenes, permitiendo al cliente inspeccionarlos en 360 grados sin necesidad de escaneos ni renders complejos.
-- Creación de activos para videojuegos: los desarrolladores pueden generar rápidamente geometría base a partir de concept art o fotografías, integrando la salida como malla en motores como Unity o Three.js tras una limpieza del campo.
-- Prototipado para impresión 3D: la generación local de mallas permite validar geometrías en el navegador antes de exportarlas a formatos como STL u OBJ para fabricación aditiva.
-- Aplicaciones de realidad aumentada y virtual en la web: la conversión de imágenes a 3D posibilita experiencias inmersivas sin infraestructura de backend, ideal para demos y prototipos interactivos.
-- Educación y experimentación con WebGPU: al estar disponible en Hugging Face con licencia MIT, permite estudiar y modificar la pipeline de TripoSG en un entorno de ejecución moderno, sirviendo como referencia para implementaciones de diffusion transformers en el navegador.
+- Generación de assets 3D en el navegador para prototipado rápido: un diseñador sube una foto de un objeto y obtiene una malla sin instalar nada ni enviar la imagen a un servidor, gracias a la ejecución WebGPU con los 3.5 GB de pesos descargados una sola vez.
+- Herramientas de e-commerce con vista 3D: a partir de la foto de producto se genera una malla para un visor interactivo, aprovechando que el pipeline compone sobre fondo blanco y recorta el sujeto automáticamente.
+- Integración en editores de malla como QtMeshEditor: el export ONNX deriva del trabajo de fernandotonon para ese editor, por lo que encaja en flujos de edición y retopología que ya consumen ONNX.
+- Aplicaciones educativas o demos sin backend: al no requerir cuenta ni coste por uso, es adecuado para entornos donde no se puede desplegar infraestructura GPU en servidor.
+- Generación de geometría para impresión 3D o visualización científica: la salida es una malla extraída por marching cubes a nivel 0, directamente consumible por herramientas de slicing o render.
+- Pipelines de aumento de datos 3D: se puede procesar un lote de imágenes de objetos recortados para obtener mallas de referencia en un entorno local con GPU de consumo, siempre que el sujeto esté aislado sobre fondo blanco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de fidelidad de la compresión frente a los grafos originales en float32:
+
+| Grafo | Precision | Coseno frente a float32 |
+|---|---|---|
+| Image encoder | int8, bloque 32 | 0.999899 |
+| VAE latents | int8, bloque 32 | 0.999554 |
+| DiT step | float16 | 0.999993 (sin NaN) |
+| VAE decoder | float32 | sin compresion |
+
+Como verificación cualitativa, en una silla recortada el campo final es negativo sobre el 4.8 % de su caja delimitadora, y el 95.2 % restante es positivo (el export es "outside positive").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: dado que el repositorio pesa 3.5 GB y los gráficos se cargan en GPU, se estima un mínimo de 4 GB de VRAM para alojar los pesos y los tensores intermedios. Este valor no está confirmado oficialmente.
-- GPU recomendadas: cualquier tarjeta compatible con WebGPU en Chromium (Chrome, Edge) o Firefox, incluida la mayoría de GPUs integradas modernas. Se recomienda una GPU de gama media o superior, como la RTX 3060 o equivalente, para obtener tiempos razonables.
-- Compatibilidad con GPUs de consumo: sí, es viable en tarjetas de consumo con soporte WebGPU, aunque la generación completa requiere 100 pasos del DiT, lo que puede tardar varios segundos o minutos según la GPU.
-- Opciones de despliegue: Onnx Runtime WebGPU mediante un servidor estático; también se puede ejecutar desde el demo de FreeGen.ai. No se conocen integraciones específicas con vLLM o llama.cpp al tratarse de un pipeline de imagen a 3D en ONNX.
-- Latencia y throughput estimados: no disponibles en la documentación. El modelo ejecuta el transformer 100 veces por generación con guidance, por lo que la latencia depende fuertemente de la aceleración de WebGPU.
+- VRAM estimada: el repo pesa 3.5 GB; en ejecución hay que sumar los buffers de activación del DiT en float16 y la caché de puntos del decoder por lotes de hasta 8192 puntos. No se proporciona una cifra de VRAM pico medida.
+- GPU recomendadas: cualquier GPU con soporte WebGPU y suficiente memoria para cargar 3.5 GB de pesos más activaciones; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- GPU de consumo: el objetivo declarado es ejecución en navegador sobre WebGPU, lo que implica GPUs de consumo compatibles con WebGPU; no se detalla qué modelos exactos cumplen el requisito de memoria.
+- Opciones de despliegue: `onnxruntime-web` con backend WebGPU para navegador; los ficheros ONNX también son consumibles por otros runtimes ONNX, aunque la model card solo documenta el camino web.
+- Latencia y throughput: no disponibles. La model card indica que el DiT se ejecuta 100 veces por generación (50 pasos con dos ramas de guidance) y el decoder se evalúa por lotes de 8192 puntos, pero no publica tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño | Licencia | Ejecución |
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| cgb/triposg-onnx-webgpu | ONNX con int8 y float16 | 3.5 GB | MIT | Navegador WebGPU |
-| VAST-AI/TripoSG (original) | Safetensors y pesos originales | 7.8 GB | MIT | GPU o CPU con PyTorch |
-| VAST-AI/TripoSR | checkpoint estándar | No disponible | MIT | GPU o CPU con PyTorch |
+| cgb/triposg-onnx-webgpu | 1.5B (DiT + VAE SDF) | Imagen RGB, salida malla 3D | MIT (DINOv2 Apache-2.0) | Hugging Face, ONNX para navegador |
+| VAST-AI/TripoSG | 1.5B | Imagen RGB, salida malla 3D | MIT (pesos y codigo) | Hugging Face, PyTorch |
+| Export ONNX de fernandotonon | 1.5B | Imagen RGB, salida malla 3D | MIT | Hugging Face, ONNX sin comprimir (7.8 GB) |
+| TripoSR | No disponible en la informacion | Imagen RGB, salida malla 3D | No disponible en la informacion | Mencionado en la model card (requiere fondo gris) |
 
-- `cgb/triposg-onnx-webgpu` destaca por su tamaño reducido y su capacidad de ejecución sin servidor, a costa de una cuantización mixta.
-- `VAST-AI/TripoSG` es el modelo de referencia en float32, con mayor fidelidad pero con una carga de 7.8 GB.
-- `TripoSR` es un modelo más ligero de imagen a 3D, aunque no se proporcionan datos detallados de sus especificaciones en la información disponible.
+La diferencia clave frente al TripoSG original es que este export comprime el pipeline a 3.5 GB y lo prepara para WebGPU, con un contrato de inferencia distinto en dos puntos críticos: fondo blanco en lugar de gris y actualización aditiva `(sigma_i - sigma_next) * v` en lugar de la convención de signo de `FlowMatchEulerDiscreteScheduler` de diffusers.
 
 ## Limitaciones y advertencias
 
-- El sujeto debe estar recortado y sobre fondo blanco. Si se le entrega una fotografía con fondo complejo, el modelo reconstruye el entorno y produce un campo de ruido.
-- La actualización del scheduler está invertida respecto a la implementación estándar de diffusers: el modelo predice `x0 - noise`, no `noise - x0`, así que hay que respetar el signo del paso indicado en el contrato de inferencia.
-- La rama incondicional debe ser un embedding de ceros, no una imagen negra, porque el encoder DINOv2 interpretaría una imagen negra como un embedding no nulo y rompería la guidance.
-- El campo generado es "outside positive" en esta exportación, por lo que hay que negar el campo o considerar la superficie donde el campo es negativo.
-- El modelo no es un modelo de lenguaje y no soporta generación de texto, tool calling ni funciones de agente.
-- La generación puede producir geometría no realista o mallas con topologías extrañas, como cualquier modelo generativo de mallas.
-- La licencia MIT permite uso comercial, pero no se puede usar el modelo de matting BriaRMBG del pipeline original porque es de uso no comercial; se necesita un matting alternativo con licencia permisiva.
+- El sujeto debe estar recortado: si se entrega una fotografía con fondo (una habitación, por ejemplo), el modelo reconstruye el fondo y el campo SDF sale mitad dentro y mitad fuera, produciendo ruido. Es el fallo que más se confunde con un port roto.
+- El fondo debe ser blanco, no el gris que espera TripoSR.
+- La actualización de latentes suma `(sigma_i - sigma_next) * v`; el `FlowMatchEulerDiscreteScheduler` de diffusers usa el signo opuesto porque sus modelos predicen `noise - x0` y este predice `x0 - noise`.
+- La rama incondicional debe ser un embedding de ceros, no una imagen negra codificada: DINOv2 convierte un cuadrado negro en un embedding muy no nulo y el guidance de 7.0 contra él produce ruido.
+- Polaridad del campo: este export es "outside positive"; hay que negarlo o considerar el objeto donde el campo es negativo. Las notas del export upstream y la model card original se contradicen en este punto.
+- La pipeline de referencia de TripoSG usa BriaRMBG para el matting, que es no comercial; aquí no se usa, pero cualquiera que reproduzca el flujo completo debe sustituirlo por un modelo de recorte con licencia permisiva.
+- La licencia MIT cubre pesos y código, pero el encoder DINOv2-large es Apache-2.0 con atribución a Meta AI; ambos permiten uso comercial.
+- No hay datos de benchmarks, latencia ni VRAM pico publicados, por lo que la evaluación en producción debe medirse directamente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no hay evidencia de mantenimiento más allá de la actualización del 24 de noviembre de 2026.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/cgb/triposg-onnx-webgpu
-- Modelo original de TripoSG: https://huggingface.co/VAST-AI/TripoSG
-- Repositorio oficial de TripoSG: https://github.com/VAST-AI-Research/TripoSG
-- Demo en línea: https://freegen.ai
-- Notas de exportación de TripoSG en QtMeshEditor: https://github.com/fernandotonon/QtMeshEditor
+- Modelo en Hugging Face: https://huggingface.co/cgb/triposg-onnx-webgpu
+- Modelo base TripoSG: https://huggingface.co/VAST-AI/TripoSG
+- Demo en navegador: https://freegen.ai/shape
+- Blog de FreeGen: https://freegen.ai/blog
+- Export ONNX upstream de fernandotonon: https://huggingface.co/fernandotonon
+- Notas de export de TripoSG en QtMeshEditor: https://github.com/fernandotonon/QtMeshEditor (fichero `docs/TRIPOSG_EXPORT_NOTES.md`)
+- Otras demos de FreeGen: https://freegen.ai/video, https://freegen.ai/imagine, https://freegen.ai/chat, https://freegen.ai/transcribe, https://freegen.ai/speak, https://freegen.ai/look, https://freegen.ai/edit

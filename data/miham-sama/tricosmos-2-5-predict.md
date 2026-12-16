@@ -2,93 +2,91 @@
 
 ## Resumen
 
-TriCosmos-2.5-predict es un modelo del mundo (world model) para conduccion autonoma desarrollado por Miham-Sama, un fine-tuning mediante LoRA del modelo base Cosmos-Predict2.5-2B de NVIDIA. Su particularidad es que predice de forma conjunta tres modalidades de sensor: RGB, termico e infrarrojos y profundidad LiDAR, a partir de cinco fotogramas observados (0,5 s a 10 Hz) y pronosticando los siguientes veinte fotogramas (2 s) en condiciones meteorologicas adversas como niebla, lluvia, nieve o conduccion nocturna.
+TriCosmos-2.5-predict es un modelo del mundo (world model) para conduccion autonoma desarrollado por Miham-Sama, obtenido mediante fine-tuning con LoRA sobre el modelo base NVIDIA Cosmos-Predict2.5-2B. Su particularidad es que predice de forma conjunta tres modalidades de sensor: RGB, termico y profundidad LiDAR, a partir de una ventana de observacion de 5 fotogramas (0,5 s a 10 Hz) y generando los 20 fotogramas siguientes (2 s) en condiciones meteorologicas adversas como niebla, lluvia, nieve o noche.
 
-La innovacion principal consiste en presentar los tres sensores al modelo como un unico video: una rejilla 2x2 de teselas de sensor. De este modo, el modelo reutiliza la arquitectura de difusion video del Cosmos-Predict2.5-2B sin modificar el backbone, y aprende las correlaciones entre modalidades a traves de un adaptador LoRA entrenado sobre el dataset DSERT-RoLL, que contiene datos reales de conduccion con RGB, termico y LiDAR sincronizados.
+Tecnicamente, el modelo trata las tres modalidades como un unico video reorganizado en una rejilla 2x2 de mosaicos de sensor, lo que permite reutilizar la arquitectura de difusion video de Cosmos-Predict2.5 sin modificar el pipeline. Se entrena sobre el dataset DSERT-RoLL, con datos reales de conduccion con sensores sincronizados. Su relevancia actual radica en que aborda la prediccion multimodal de escenarios adversos, un caso critico para la validacion de sistemas autonomos donde los modelos puramente RGB fallan.
 
-El modelo es relevante porque aborda un problema abierto en la prediccion de escenas para conduccion autonoma: la mayoria de world models solo predicen RGB, mientras que los sistemas de percepcion reales combinan camaras, sensores termicos y LiDAR. Al generar futuros coherentes en las tres modalidades, permite entrenar y validar planificadores y modulos de percepcion en condiciones de baja visibilidad sin necesidad de recoger datos reales adicionales.
+El checkpoint publicado en Hugging Face ocupa 12,5 GB en el repositorio, con pesos de inferencia en bf16 de 3,9 GB y una variante fp32 de aproximadamente 7,8 GB para reentrenamiento. La licencia es la NVIDIA Open Model License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion video (Cosmos-Predict2.5-2B) con adaptador LoRA |
-| Parametros totales | 2B (modelo base) + LoRA; no disponible el desglose exacto de parametros del adaptador |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 5 fotogramas de entrada (0,5 s a 10 Hz) y prediccion de 20 fotogramas (2 s) |
-| Tipos de cuantizacion | bf16 (inferencia), fp32 (fine-tuning); no se documentan otras |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de difusion video (Cosmos-Predict2.5-2B) con LoRA sobre el modelo base |
+| Parametros totales | 2B (modelo base Cosmos-Predict2.5-2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de 5 fotogramas observados, 0,5 s a 10 Hz) |
+| Tipos de cuantizacion | bf16 (inferencia), fp32 (fine-tuning) |
+| Idiomas soportados | No disponible (modelo de video, no de texto) |
 | Licencia | NVIDIA Open Model License |
-| Formato de pesos | PyTorch (`.pt`): `tricosmos_ema_bf16.pt` (3,9 GB) y variante fp32 (~7,8 GB) en Kaggle |
+| Formato de pesos | PyTorch (.pt): tricosmos_ema_bf16.pt y tricosmos_ema_fp32.pt |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de difusion video de Cosmos-Predict2.5-2B, que incluye un tokenizador de video y un codificador de texto de gran tamano. Sobre esa base se entrena un adaptador LoRA (receta `train_tri_lora.yaml`) que ensena al modelo a generar la rejilla 2x2 de sensores como si fuera un unico video. Los pesos publicados corresponden al paso de entrenamiento 500 con EMA en bf16, y son el checkpoint detras de todos los resultados reportados.
+El modelo parte de NVIDIA Cosmos-Predict2.5-2B, un modelo de difusion para generacion y prediccion de video, y se adapta mediante LoRA (Low-Rank Adaptation) entrenado sobre el dataset DSERT-RoLL, compuesto por datos reales de conduccion con RGB, termico y LiDAR sincronizados. La innovacion principal consiste en presentar las tres modalidades como un unico video en una rejilla 2x2 de mosaicos de sensor, de modo que el modelo aprende correlaciones cruzadas entre sensores sin cambiar la arquitectura base.
 
-El entrenamiento se realiza sobre el dataset DSERT-RoLL (arXiv:2604.03685), que contiene datos reales de conduccion con RGB, termico y LiDAR sincronizados. El modelo se evalua con 35 pasos de muestreo, guidance 7 y semilla 0, configuracion por defecto del script de inferencia. La prediccion conjunta de tres modalidades en una sola rejilla es la innovacion tecnica destacada: evita modificar la arquitectura del backbone y permite aprovechar el conocimiento previo del modelo base sobre dinamica de escenas.
+El entrenamiento se realizo en modo post-trained sobre el checkpoint base, con el objetivo de predecir 20 fotogramas futuros (2 s) a partir de 5 fotogramas observados (0,5 s) en condiciones de niebla, lluvia, nieve y noche. El checkpoint publicado corresponde al paso de entrenamiento 500 con pesos EMA. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que se trata de un modelo de video y no de lenguaje.
 
 ## Capacidades
 
-- Prediccion image-to-video de escenas de conduccion: genera 20 fotogramas futuros (2 s) a partir de 5 observados (0,5 s).
-- Generacion conjunta de tres modalidades: RGB, termico/infrarrojos y profundidad LiDAR, en una unica rejilla 2x2.
-- Robustez en condiciones adversas: entrenado y evaluado con niebla, lluvia, nieve y noche.
-- Generacion condicionada por texto: acepta una caption JSON que describe la escena.
-- Inferencia en modo zero-shot del modelo base para comparacion directa.
-- Fine-tuning adicional sobre datos propios a partir de la variante fp32 publicada en Kaggle.
-- No se documenta soporte de tool calling, agentes ni modo thinking.
+- Prediccion de video multimodal: genera los 20 fotogramas futuros (2 s) de RGB, termico y profundidad LiDAR simultaneamente a partir de 5 fotogramas observados.
+- Condicionamiento por texto: acepta una descripcion textual (caption) del escenario como entrada adicional.
+- Robustez en condiciones adversas: entrenado especificamente para niebla, lluvia, nieve y conduccion nocturna.
+- Salida en rejilla 2x2 de sensores: el resultado se presenta como un unico video con los cuatro mosaicos de sensor.
+- Inferencia image-to-video: pipeline tag image-to-video, con soporte de la libreria cosmos.
+- No dispone de tool calling, function calling ni capacidades de agentes, al no ser un modelo de lenguaje.
+- Capacidades multilingues: no aplicables (modelo de video).
 
 ## Casos de uso
 
-- Validacion de modulos de percepcion en condiciones adversas: generar futuros sinteticos de RGB, termico y LiDAR para probar detectores y segmentadores en niebla, lluvia o nieve sin recoger datos reales adicionales.
-- Aumento de datos para entrenamiento: producir secuencias etiquetadas de 2 s en las tres modalidades para ampliar datasets de conduccion autonoma con escenarios de baja visibilidad.
-- Pruebas de planificadores y predictores de trayectoria: simular la evolucion de la escena a corto plazo para evaluar la robustez de un planificador ante condiciones meteorologicas adversas.
-- Analisis de sensores termicos: estudiar como se comporta la firma termica de peatones y vehiculos en escenarios nocturnos generados, util para calibrar umbrales de deteccion.
-- Simulacion de escenarios LiDAR: generar mapas de profundidad futuros para probar algoritmos de odometria y SLAM en condiciones de visibilidad reducida.
-- Investigacion en world models multimodales: servir de base para estudiar la coherencia entre modalidades en la prediccion de video y para experimentos de fine-tuning con LoRA.
-- Demostraciones y comparativas: el notebook de Colab genera un video lado a lado (entrada, futuro real, TriCosmos, Cosmos zero-shot) util para comunicar resultados.
+- Validacion de sistemas de percepcion en condiciones adversas: el modelo permite generar futuros plausibles de RGB, termico y LiDAR en niebla, lluvia o noche, lo que sirve para estresar y evaluar pipelines de percepcion sin necesidad de recoger datos reales en esas condiciones.
+- Aumento de datos sinteticos para entrenamiento: a partir de secuencias reales observadas, se pueden generar continuaciones coherentes entre sensores para ampliar datasets de conduccion autonoma.
+- Simulacion de escenarios para planificacion de trayectorias: los 2 s de futuro predichos permiten alimentar planificadores que necesitan anticipar la evolucion del entorno.
+- Evaluacion de fusion de sensores: al predecir las tres modalidades de forma conjunta, se puede analizar la coherencia entre RGB, termico y LiDAR y detectar fallos de calibracion o de fusion.
+- Investigacion en world models multimodales: la representacion en rejilla 2x2 de sensores es una tecnica reutilizable para estudiar como los modelos de difusion video manejan multiples modalidades.
+- Generacion de videos de demostracion para validacion de casos limite: el notebook de Colab incluido permite comparar el modelo frente al base zero-shot en un ejemplo de nieve ligera nocturna, util para comunicar resultados a equipos no tecnicos.
+- Pruebas de robustez de modelos de percepcion: las continuaciones generadas pueden usarse como entradas adversariales o de dominio desplazado para medir la degradacion de detectores y segmentadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card menciona resultados cualitativos mediante videos comparativos en el conjunto de validacion DSERT-RoLL (por ejemplo, la ventana Light Snow nocturna), pero no se incluyen metricas numericas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM minima: 48 GB para ejecutar el modelo de 2B junto con el codificador de texto y el tokenizador de video de Cosmos-Predict2.5 a 1280x704 en bf16.
-- GPUs probadas: NVIDIA RTX PRO 6000 Blackwell (96 GB, runtime G4 de Colab) y NVIDIA H100 (80 GB).
-- GPUs usadas para los resultados del paper: NVIDIA A100 80 GB.
-- GPUs no soportadas por memoria insuficiente: Colab A100 (40 GB), L4 (22,5 GB) y T4 (15 GB).
-- Despliegue: repositorio oficial `nvidia-cosmos/cosmos-predict2.5` (commit `a2c298b0a3df3778b973fe65e9e58877b292d8a7`), entorno `uv` con CUDA 12.8 y Python 3.10; script `tricosmos_infer.py`; notebook de Colab; descarga via `hf download` o `kagglehub`.
-- Latencia: aproximadamente 9 minutos por pronostico con la configuracion del paper (35 pasos de muestreo, guidance 7, semilla 0).
-- Requiere aceptar la licencia del modelo base `nvidia/Cosmos-Predict2.5-2B` en Hugging Face, ya que el tokenizador y el codificador de texto se cargan desde repositorios con acceso restringido.
+- VRAM estimada para inferencia: al menos 48 GB, ya que el modelo de video de 2B se ejecuta junto con el codificador de texto grande y el tokenizador de video de Cosmos-Predict2.5 a 1280x704.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB, runtime G4 de Colab, probada), NVIDIA H100 (80 GB, probada), NVIDIA A100 80 GB (80 GB, usada para los resultados del paper).
+- No cabe en GPU consumer: Colab A100 (40 GB), L4 (22,5 GB) y T4 (15 GB) no tienen memoria suficiente.
+- Opciones de despliegue: libreria cosmos (pipeline image-to-video), notebook de Colab incluido en el repositorio, y descarga via kagglehub o huggingface-cli. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
+- Requisito adicional: cuenta de Hugging Face con la licencia de nvidia/Cosmos-Predict2.5-2B aceptada, ya que el tokenizador y el codificador de texto se cargan desde repositorios con acceso restringido de NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / prediccion | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TriCosmos-2.5-predict | 2B + LoRA | 5 frames entrada, 20 frames salida | RGB, termico, LiDAR | NVIDIA Open Model License | Hugging Face y Kaggle |
-| Cosmos-Predict2.5-2B (base) | 2B | no disponible en la informacion | RGB (video) | NVIDIA Open Model License | Hugging Face (acceso restringido) |
-| Otros world models para conduccion | no disponible | no disponible | habitualmente solo RGB | no disponible | no disponible |
+| TriCosmos-2.5-predict | 2B (base) + LoRA | 5 fotogramas observados, 20 predichos (0,5 s -> 2 s a 10 Hz) | RGB, termico, LiDAR | NVIDIA Open Model License | Hugging Face y Kaggle |
+| NVIDIA Cosmos-Predict2.5-2B | 2B | No disponible | Video RGB (zero-shot) | NVIDIA Open Model License | Hugging Face (gated) |
+| Modelos de world model para conduccion solo RGB | No disponible | No disponible | RGB | Variable | No disponible |
 
-La comparacion cuantitativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. El unico contraste documentado es cualitativo, frente al modelo base en modo zero-shot sobre la misma ventana de entrada.
+La comparativa directa con alternativas equivalentes es limitada porque no se dispone de datos publicados de otros world models multimodales con RGB, termico y LiDAR en la informacion proporcionada. El principal punto de comparacion es el propio modelo base Cosmos-Predict2.5-2B en modo zero-shot, frente al cual TriCosmos anade la prediccion conjunta de tres sensores y el entrenamiento especifico en clima adverso.
 
 ## Limitaciones y advertencias
 
-- Horizonte de prediccion corto: solo 2 s (20 fotogramas) a partir de 0,5 s de observacion.
-- Requiere al menos 48 GB de VRAM; no cabe en GPUs de consumo como RTX 4090 ni en T4, L4 o A100 de 40 GB.
-- Latencia alta: unos 9 minutos por pronostico, no apto para inferencia en tiempo real.
-- Dependencia de la licencia NVIDIA Open Model License y de aceptar la licencia del modelo base en Hugging Face para descargar tokenizador y codificador de texto.
-- Entrenado sobre un unico dataset (DSERT-RoLL) de conduccion real; el rendimiento fuera de ese dominio (otras camaras, otros paises, otras condiciones de calibracion) no esta documentado.
-- Riesgo de artefactos de difusion y de incoherencias entre modalidades en escenarios poco representados en el dataset.
-- No se documentan sesgos especificos ni evaluaciones de seguridad; el uso previsto es investigacion en conduccion autonoma.
-- Idiomas soportados no disponibles; la generacion condicionada por texto depende de las captions del dataset.
-- El checkpoint publicado corresponde al paso 500 de entrenamiento; no se documenta una evaluacion exhaustiva de convergencia.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse con datos reales de conduccion de DSERT-RoLL, hereda la distribucion de escenarios y geografias de ese dataset.
+- Riesgo de alucinacion: como modelo generativo de difusion, puede producir continuaciones visualmente plausibles pero fisicamente incorrectas, especialmente en condiciones extremas o fuera de la distribucion de entrenamiento.
+- Limitaciones de contexto: la ventana de prediccion es de solo 2 s (20 fotogramas a 10 Hz), insuficiente para planificacion a largo plazo.
+- Restricciones de licencia: la NVIDIA Open Model License impone condiciones de uso comercial y requiere aceptar la licencia del modelo base gated nvidia/Cosmos-Predict2.5-2B; es necesario revisar los terminos antes de uso en produccion.
+- Caveat de hardware: requiere al menos 48 GB de VRAM, lo que excluye GPUs consumer y la mayoria de instancias cloud economicas.
+- Dependencia de repositorios gated: el tokenizador y el codificador de texto se cargan desde repositorios de NVIDIA con acceso restringido, lo que anade friccion al despliegue.
+- Idiomas: no aplica, pero el condicionamiento textual esta en ingles segun el ejemplo incluido (Light Snow, night).
+- Los pesos fp32 de fine-tuning no incluyen estados de optimizador ni scheduler, por lo que el reentrenamiento parte de cero en esos estados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Miham-Sama/TriCosmos-2.5-predict
 - Modelo base: https://huggingface.co/nvidia/Cosmos-Predict2.5-2B
 - Kaggle: https://www.kaggle.com/models/mahfuzurmahimrahman/tricosmos-2.5-predict
-- Paper del dataset DSERT-RoLL: https://arxiv.org/abs/2604.03685
-- Paper de TriCosmos (preprint): https://arxiv.org/abs/2611.22669
-- Repositorio de codigo Cosmos-Predict2.5: https://github.com/nvidia-cosmos/cosmos-predict2.5
+- Paper DSERT-RoLL: https://arxiv.org/abs/2604.03685
+- Paper TriCosmos: https://arxiv.org/abs/2611.22669
+- Repositorio Cosmos-Predict2.5: https://github.com/nvidia-cosmos/cosmos-predict2.5
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

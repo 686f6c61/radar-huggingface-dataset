@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SelimKeskin/Mergen-TR-Qwen3.5-9B-MTP-GGUF-TURKISH",
+  "renamed_at": "2026-12-16T06:31:53.956Z",
   "benchmarks": [],
   "sources": []
 }

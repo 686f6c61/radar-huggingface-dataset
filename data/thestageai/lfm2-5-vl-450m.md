@@ -2,54 +2,51 @@
 
 ## Resumen
 
-LFM2.5-VL-450M es un modelo de visión-lenguaje (VLM) compacto de 450 millones de parámetros desarrollado por Liquid AI. Se trata de una revisión mejorada de LFM2-VL-450M que incorpora un entrenamiento adicional con refuerzo (RL) orientado a mejorar el seguimiento de instrucciones, la capacidad de *grounding* visual (localización de elementos en la imagen) y el soporte de *function calling*. Su propuesta central es convertir flujos de imágenes en salidas estructuradas y accionables en tiempo real, incluso en hardware de borde.
+TheStageAI/LFM2.5-VL-450M es un modelo de visión y lenguaje (VLM) de 450 millones de parámetros, empaquetado por TheStage AI a partir del modelo original LiquidAI/LFM2.5-VL-450M de Liquid AI. El modelo recibe una o varias imágenes junto con un prompt de texto y devuelve una respuesta en texto: descripciones, respuesta a preguntas visuales, OCR y extracción de campos de recibos o documentos.
 
-El repositorio indexado en esta ficha, `TheStageAI/LFM2.5-VL-450M`, corresponde a la distribución del modelo dentro del ecosistema de TheStage AI, que lo integra como `TheStageVLM` en sus SDK para Android y Apple. En ese contexto, tanto el codificador de visión como el decodificador de lenguaje se ejecutan íntegramente en el dispositivo, con soporte de inferencia por lotes y en modo *streaming* token a token.
+La aportación de TheStage AI no es el entrenamiento del modelo, sino su compresión y empaquetado para ejecución en dispositivo (on-device) en Apple Silicon (Neural Engine, vía Core ML) y en teléfonos Snapdragon (Hexagon NPU). El paquete se distribuye cifrado y solo puede cargarse a través de los SDK de TheStage para Apple, Android y Flutter, lo que lo hace relevante para desarrolladores que necesitan inferencia de visión completamente local en móvil sin depender de la nube.
 
-La relevancia actual del modelo reside en su huella de despliegue: con 450M de parámetros y un repositorio de 6,1 GB, apunta a escenarios *on-device* y de borde donde no es viable ejecutar un VLM de varios miles de millones de parámetros, manteniendo capacidades de grounding, instrucciones y llamada a funciones que habitualmente se asocian a modelos mucho mayores.
+El contexto es de 4096 tokens en Android, con los tokens de imagen y de texto compartiendo la misma ventana, y se recomienda pasar entre 2 y 4 imágenes por llamada. El modelo base está bajo la licencia LFM Open License v1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No especificada en la informacion disponible; pertenece a la familia LFM2 de Liquid AI (vision-lenguaje, con codificador de vision y decodificador de lenguaje) |
-| Parametros totales | 450M (segun denominacion del modelo) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible en la informacion proporcionada; el repositorio de Hugging Face ocupa 6,1 GB |
+| Arquitectura | Modelo de visión y lenguaje (VLM) de tipo transformer, empaquetado para Core ML (Apple) y Hexagon NPU (Android); `model_type` en Android: `lfm2-vl` |
+| Parametros totales | 450M |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens en Android; tokens de imagen y texto comparten ventana |
+| Tipos de cuantizacion | No especificados por nombre; el paquete Android ocupa 0,41 GB en disco y el repo completo 12,3 GB (incluye builds por chip) |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (`lfm1.0`, `license: other`) |
+| Formato de pesos | Paquetes Core ML `.thestage` cifrados (Apple) y builds `hexrt` para Hexagon NPU (Android); no son pesos estándar safetensors/GGUF cargables directamente |
 
 ## Arquitectura y entrenamiento
 
-LFM2.5-VL-450M sigue el esquema de los modelos vision-lenguaje: un codificador de visión que procesa la imagen y un decodificador de lenguaje que genera la respuesta de texto, ambos ejecutables en el mismo dispositivo segun la documentacion del SDK de TheStage AI. Se presenta como una evolución de LFM2-VL-450M, del que hereda la estructura general y la huella de despliegue compacta, con un entrenamiento adicional basado en aprendizaje por refuerzo (RL) orientado a mejorar el rendimiento.
+El modelo es un VLM de 450 millones de parámetros derivado de LiquidAI/LFM2.5-VL-450M. La arquitectura subyacente corresponde a la familia LFM2.5 de Liquid AI, orientada a modelos compactos, y en el empaquetado de TheStage AI se identifica en Android con `model_type` `lfm2-vl`. No se dispone en la información proporcionada de detalles sobre el número de capas, la dimensión de atención ni la composición del dataset de entrenamiento del modelo original.
 
-Las innovaciones que la documentacion de Liquid AI destaca para esta version son tres: capacidades de *grounding* (referenciar y localizar objetos o regiones concretas de la imagen), mejor seguimiento de instrucciones y soporte de *function calling*. El objetivo declarado es transformar secuencias de imagenes en salidas estructuradas y utilizables de forma inmediata. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni la configuracion exacta de atencion o de capas.
+El proceso de TheStage AI consiste en compresión y reempaquetado del modelo base para dos backends de aceleración: Core ML con ejecución en Neural Engine para macOS/iOS (revisión `v1.6`, con archivos precompilados por chip) y Hexagon NPU para Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite y 8 Elite Gen 5, con un build por chip (`qualcomm_sm8550` a `qualcomm_sm8850`). No se documentan en la información disponible detalles sobre RLHF, DPO u otras técnicas de alineación del modelo original.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen: descripcion de imagenes, respuesta a preguntas visuales y conversion de contenido visual en texto.
-- Grounding visual: identificacion y localizacion de elementos dentro de la imagen, segun la documentacion de Liquid AI.
-- Salidas estructuradas: transformacion de imagenes en formatos accionables, con el ejemplo de recibos convertidos a JSON citado por TheStage AI.
-- Function calling: soporte de llamada a funciones para integrar el modelo en flujos de agente.
-- Seguimiento de instrucciones mejorado respecto a LFM2-VL-450M gracias al entrenamiento adicional con RL.
-- Procesamiento en tiempo real de flujos de imagen (*image streams*) en hardware de borde.
-- Inferencia completamente *on-device* mediante TheStageVLM (Android y Apple), incluyendo modo por lotes y *streaming* token a token.
-- Integracion en aplicaciones Swift y Flutter a traves del SDK de TheStage AI.
-- Capacidades multilingues: no disponible.
-- Modo *thinking*, audio u otras modalidades: no disponible.
+- Generación de texto a partir de imágenes y prompt (image-text-to-text).
+- Descripción y captioning de imágenes.
+- Respuesta a preguntas visuales (VQA).
+- OCR y extracción de campos estructurados de recibos y documentos.
+- Procesamiento de múltiples imágenes por llamada (se recomiendan 2 a 4).
+- Streaming de la respuesta en texto.
+- Inferencia completamente en dispositivo, sin conexión a la nube una vez descargado el paquete.
+- Ejecución en Apple Silicon (macOS/iOS, Neural Engine) y en Snapdragon (Android, Hexagon NPU).
+- Integración mediante SDK de TheStage para Swift, Kotlin y Flutter.
 
 ## Casos de uso
 
-- Digitalizacion de recibos y facturas en aplicaciones moviles: el modelo recibe la fotografia del documento y devuelve un JSON estructurado con los campos relevantes, sin salir del dispositivo, lo que evita enviar datos financieros a un servidor.
-- Descripciones de accesibilidad en tiempo real: generacion de subtitulos y descripciones de imagenes para usuarios con discapacidad visual, ejecutandose localmente en el telefono mediante TheStageVLM.
-- Comparacion antes/despues: analisis de pares de imagenes para verificar cambios en una escena, caso documentado entre las guias de uso del SDK de TheStage AI.
-- Asistentes visuales de atencion al cliente: un agente recibe una foto del producto o del error y responde con instrucciones paso a paso, usando el soporte de function calling para consultar catalogos o abrir incidencias.
-- Control de calidad en linea de produccion: el modelo inspecciona capturas de camara en el borde, detecta defectos o piezas mal posicionadas mediante grounding y emite alertas estructuradas sin depender de conectividad.
-- Comercio minorista y gestion de inventario: reconocimiento de productos en estanterias a partir de fotos tomadas con el movil, con salida tabulada para el sistema de stock.
-- Robotica y automatizacion ligera: el grounding visual permite traducir una instruccion en lenguaje natural ("coge el destornillador rojo") a una region concreta de la imagen, util como paso previo a la planificacion de manipulacion.
-- Asistencia documental en campo: tecnicos que fotografian etiquetas, paneles o placas de caracteristicas y obtienen datos estructurados para rellenar formularios automaticamente.
+- Digitalización de recibos en una app móvil: el modelo extrae campos como importe, fecha o comerciante a partir de la foto del recibo, ejecutándose en el Neural Engine o en la Hexagon NPU sin enviar datos sensibles a un servidor.
+- OCR en documentos de identidad o formularios: al procesar la imagen localmente, se evita el envío de documentos personales a terceros, lo que simplifica el cumplimiento de normativas de privacidad.
+- Accesibilidad para personas con discapacidad visual: la app captura una foto y el modelo genera una descripción en una frase (caso de uso mostrado en el ejemplo del SDK), con la ventaja de funcionar sin conexión.
+- Asistente de compras o inventario: el usuario fotografía un producto o una estantería y formula preguntas sobre lo que aparece; el límite de 4096 tokens y las 2 a 4 imágenes por llamada encajan con consultas puntuales.
+- Etiquetado automático de fotos en la galería del dispositivo: generación de captions repetibles con temperatura 0, tal como muestra el ejemplo de uso del SDK de Apple.
+- Verificación de documentos en campo (por ejemplo, en logística o seguros): el modelo responde preguntas sobre una foto de un albarán o etiqueta directamente en el móvil, sin necesidad de cobertura de red.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculo orientativo a partir de los 450M de parametros, no confirmado por el fabricante): en torno a 1 GB en FP16, 0,5 GB en cuantizacion de 8 bits y 0,3 GB en 4 bits, sin contar el coste del codificador de vision ni el *overhead* del runtime.
-- GPU de servidor: no se especifican modelos recomendados; por tamano, el modelo es ejecutable en cualquier GPU de inferencia moderna (A100, H100, L4, T4) con margen amplio.
-- GPU de consumo: cabe con holgura en GPU de consumo con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090), e incluso en graficos integrados con memoria unificada suficiente.
-- Despliegue en dispositivo: soportado explicitamente mediante TheStageVLM en el SDK de Android y en el SDK de Apple, con integracion en Swift y Flutter.
-- Opciones de despliegue: la documentacion disponible solo menciona los SDK de TheStage AI (Android y Apple). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI para esta distribucion concreta, ni de pesos GGUF.
-- Latencia y throughput: no disponibles. El SDK de TheStage AI desglosa la latencia en sus objetos de resultado, pero no se publican cifras concretas en la informacion consultada.
+- Inferencia en Apple Silicon: ejecución en Neural Engine mediante Core ML (revisión `v1.6`), con archivos precompilados por chip para macOS e iOS.
+- Inferencia en Android: ejecución en Hexagon NPU de Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite y 8 Elite Gen 5; el build Android ocupa 0,41 GB en disco.
+- No se especifica VRAM ni memoria unificada mínima en la información disponible.
+- No cabe plantear despliegue en GPU de escritorio convencional (A100, H100, RTX 4090): el paquete está orientado exclusivamente a NPU de móvil y Apple Silicon.
+- Opciones de despliegue: SDK de TheStage para Apple (Swift), Android (Kotlin) y Flutter; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y los motores cifrados no están pensados para cargarse directamente.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Grounding / function calling | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TheStageAI/LFM2.5-VL-450M | 450M | No disponible | Si (grounding y function calling, segun Liquid AI) | No disponible | Hugging Face (TheStageAI) y SDK Android/Apple |
-| LiquidAI/LFM2.5-VL-450M | 450M | No disponible | Si (grounding y function calling, segun Liquid AI) | No disponible | Hugging Face (LiquidAI) |
-| LiquidAI/LFM2-VL-450M | 450M | No disponible | Version previa, sin el RL adicional descrito para 2.5 | No disponible | Hugging Face (LiquidAI) |
-| Otros VLM compactos de gama sub-1B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TheStageAI/LFM2.5-VL-450M | 450M | 4096 tokens (Android) | LFM Open License v1.0 | Paquete cifrado vía SDK de TheStage (Apple/Android) |
+| LiquidAI/LFM2.5-VL-450M | 450M | no disponible | LFM Open License v1.0 | Pesos del modelo original en Hugging Face |
+| Otros VLM on-device de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la informacion proporcionada.
+La alternativa más directa es el modelo original de Liquid AI, del que este paquete es una versión cuantizada y empaquetada para NPU; la diferencia principal es el formato de despliegue (Core ML/Hexagon frente a pesos estándar) y el acceso restringido mediante token y SDK.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se documenta en la informacion consultada ningun analisis de sesgos.
-- Riesgo de alucinacion: inherente a los modelos generativos, y especialmente relevante en tareas de extraccion de datos de documentos (recibos, etiquetas) donde una salida estructurada incorrecta puede propagarse silenciosamente a sistemas posteriores. Se recomienda validacion con esquemas y comprobaciones de confianza.
-- Limitaciones de contexto e idioma: no se especifican la ventana de contexto ni los idiomas soportados. La documentacion y los ejemplos publicos estan en ingles, por lo que el comportamiento en castellano no esta verificado en la informacion disponible.
-- Precision en imagenes: al tratarse de un modelo de 450M de parametros, la lectura de texto denso, tablas complejas o documentos de baja calidad puede degradarse frente a VLM de mayor tamano. No hay cifras publicadas que cuantifiquen esta perdida.
-- Licencia: no disponible. Antes de un uso comercial es imprescindible verificar los terminos del repositorio original de Liquid AI y los de la distribucion de TheStage AI, ya que no se detallan aqui.
-- Caveat de distribucion: el repositorio indexado pertenece a TheStageAI, no al autor original del modelo. Conviene confirmar que los pesos son identicos a los de `LiquidAI/LFM2.5-VL-450M` y revisar el formato de pesos antes de integrarlo en un pipeline propio.
-- Metricas de adopcion muy bajas en el momento de la consulta (1 descarga, 0 likes), lo que implica poca validacion independiente por parte de la comunidad.
+- Los motores están cifrados y no pueden cargarse directamente: requieren un token de acceso de app.thestage.ai y los SDK de TheStage, lo que introduce dependencia de un proveedor externo.
+- El paquete no es una release oficial de Liquid AI; es producido por TheStage AI.
+- Contexto limitado a 4096 tokens en Android, compartido entre imagen y texto, lo que restringe el número de imágenes y la longitud de las respuestas.
+- Tamaño de 450M parámetros: capacidad de razonamiento y conocimiento limitada en comparación con VLMs de mayor escala; no se dispone de benchmarks que cuantifiquen su precisión en OCR o VQA.
+- Idiomas soportados no disponibles: no se puede garantizar un buen rendimiento en castellano sin verificación previa.
+- Riesgo de alucinación en descripciones y extracción de campos de documentos, especialmente con imágenes de baja calidad.
+- Licencia LFM Open License v1.0: es necesario revisar sus términos antes de un uso comercial, ya que no es una licencia permisiva estándar.
+- El repositorio ocupa 12,3 GB porque incluye builds por chip; el despliegue real debe seleccionar el build correspondiente al dispositivo.
+- No se especifican requisitos de memoria ni latencias, por lo que el rendimiento real debe medirse en el dispositivo objetivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face (TheStageAI): https://huggingface.co/TheStageAI/LFM2.5-VL-450M
-- Repositorio en Hugging Face (LiquidAI): https://huggingface.co/LiquidAI/LFM2.5-VL-450M
-- Documentacion de Liquid AI para LFM2.5-VL-450M: https://docs.liquid.ai/lfm/models/lfm25-vl-450m
-- Blog de Liquid AI sobre LFM2.5-VL-450M: https://www.liquid.ai/blog/lfm2-5-vl-450m
-- Documentacion VLM del AndroidSDK de TheStage AI: https://github.com/TheStageAI/AndroidSDK/blob/main/docs/vlm.md
-- Documentacion del SDK de Apple (TheStage AI): https://docs.thestage.ai/apple_sdk/docs/source/apple_sdk.vlm.html
+- Modelo en Hugging Face: https://huggingface.co/TheStageAI/LFM2.5-VL-450M
+- Modelo original: https://huggingface.co/LiquidAI/LFM2.5-VL-450M
+- Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LFM2.5-VL-450M/blob/main/LICENSE
+- Plataforma TheStage: https://app.thestage.ai
+- TheStage Apple SDK: https://github.com/TheStageAI/AppleSDK
+- TheStage Android SDK: https://github.com/TheStageAI/AndroidSDK
+- Documentación: https://docs.thestage.ai
+- Colección de modelos on-device: https://huggingface.co/collections/TheStageAI/ios-android-sdk-69a17f4744db23e25ab48be5
+- TheStageAI en X: https://x.com/TheStageAI
+- Contacto: contact@thestage.ai

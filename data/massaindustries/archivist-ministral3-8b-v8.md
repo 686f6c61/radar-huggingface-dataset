@@ -2,106 +2,113 @@
 
 ## Resumen
 
-Archivist v8 es un adaptador LoRA entrenado sobre la torre de lenguaje de `mistralai/Ministral-3-8B-Instruct-2512-BF16`, desarrollado por massaindustries para la competicion White Circle Halo (pista de post-entrenamiento `ft-mistral`). Su proposito no es la generacion de texto general, sino la extraccion estructurada de documentos empresariales: intake de documentos de logistica, fabricacion y farmaceutica, con un esquema fijo y una politica de abstencion calibrada.
+Archivist es un adaptador LoRA sobre el modelo base Ministral-3 8B Instruct (versión 2512 en BF16), desarrollado por massaindustries en el marco de la competición White Circle Halo, pista de post-entrenamiento `ft-mistral`. Su propósito es la extracción y limpieza de datos en documentos empresariales: lee registros desordenados y, cuando la información no es fiable, se abstiene en lugar de inventar valores. Es, por tanto, un modelo orientado a la fiabilidad y a la baja alucinación en tareas de ingesta documental.
 
-El modelo resuelve un problema concreto: convertir documentos heterogeneos (reservas de transporte, listas de materiales, registros medicos) en campos estructurados con un presupuesto de error silencioso del 1 %, priorizando la abstencion frente a la prediccion incorrecta. Frente al modelo base, mejora la cobertura al 1 % de error silencioso de 0,1610 a 0,4207 en la media de sus tres benchmarks, y la tasa de todos los campos correctos de 0,644 a 0,752.
-
-Tecnicamente es un LoRA de rango 32 sobre un transformer denso de 8 000 millones de parametros, con 5 893 filas de entrenamiento supervisado y una sola epoca (737 pasos, 42 minutos en una H100). El repositorio pesa 0,4 GB porque solo contiene los pesos del adaptador en safetensors, no el modelo completo. La licencia es Apache 2.0.
+El adaptador no modifica la arquitectura subyacente (transformer denso de 8B parámetros del modelo base); se distribuye como un LoRA de aproximadamente 0,4 GB en formato safetensors con librería PEFT. La relevancia actual reside en su enfoque de evaluación: el autor publica tres benchmarks propios (SupplyBench-V1, SteelBench-V1 y MedBench-V1) con casos sintéticos que incluyen trampas controladas —revisiones superadas, fuentes en conflicto, páginas ausentes, dígitos adyacentes, unidades ambiguas— y una métrica de cobertura a riesgo controlado (`cov@1%`), que mide cuánto trabajo se resuelve automáticamente manteniendo al menos un 99 % de acierto en lo comprometido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Ministral-3-8B-Instruct) con adaptador LoRA sobre la torre de lenguaje |
-| Parametros totales | 8 000 millones (modelo base); el adaptador LoRA anade un subconjunto no especificado |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors BF16) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en BF16 |
-| Rango LoRA | 32 |
-| Tamano del repositorio | 0,4 GB |
-| Libreria | peft |
+| Arquitectura | Transformer denso (heredada de Ministral-3 8B Instruct) con adaptador LoRA |
+| Parametros totales | 8B (modelo base); adaptador LoRA de ~0,4 GB en disco |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; el modelo base en BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Ministral-3-8B-Instruct-2512-BF16, un transformer denso de 8 000 millones de parametros de Mistral AI. El LoRA tiene rango 32 y se entrena exclusivamente sobre la torre de lenguaje, con la misma receta que las versiones v6 y v7 del autor. No se modifican los pesos base: la inferencia requiere cargar el modelo completo en BF16 y superponer el adaptador.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre Ministral-3 8B Instruct 2512 BF16. No se introduce ninguna innovación arquitectónica propia: el adaptador ajusta los pesos del transformer base para especializarlo en extracción estructurada de campos con abstención selectiva. El repositorio pesa 0,4 GB, lo que confirma que solo contiene los pesos del adaptador y no una copia completa del modelo.
 
-El conjunto de entrenamiento es `massaindustries/archivist-sft-v8`: 5 893 filas compuestas por el corpus de proveedores de v6 mas casos empresariales curados de logistica, fabricacion y farmaceutica. Cada caso curado paso por validacion de compuerta y deduplicacion, y el prompt de entrenamiento es identico al system prompt y al bloque de esquema que usan los benchmarks, lo que reduce la discrepancia entre entrenamiento y evaluacion. El entrenamiento consistio en 737 pasos, una epoca, 42 minutos en una H100, con una perdida final de entrenamiento de 0,07378. No se menciona RLHF ni DPO; es SFT supervisado puro.
+El entrenamiento se realizó con un conjunto SFT propio (`archivist-sft-v8`), orientado a superficies documentales cortas con un esquema fijo por cola y un motor de corrupción que inyecta fallos controlados. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La evaluación se complementa con tres benchmarks públicos bajo CC BY 4.0 (SupplyBench-V1, SteelBench-V1, MedBench-V1), cada uno de 300 casos con mezcla deliberada: 108 casos limpios, 108 con fallo real, 60 de estrés controlado y 24 compuestos (en los dos benchmarks empresariales; MedBench tiene una distribución distinta). Los casos limpios existen para penalizar a un modelo que siempre se abstiene; los fallos, para penalizar a uno que siempre compromete.
 
 ## Capacidades
 
-- Extraccion estructurada de documentos con esquema fijo: reservas, ASN, BOL, documentos de almacen, aduanas, POD, ordenes de compra, BOM, rutas, calidad, trazabilidad, envios, intake medico, registros medicos, laboratorio, ICSR, ensayos y autorizaciones previas.
-- Abstencion calibrada: el modelo puede declinar predecir un campo cuando la confianza es baja, lo que permite operar con un presupuesto de error silencioso del 1 %.
-- Relleno de multiples campos por documento con validacion de esquema.
-- Procesamiento por colas o queues: la evaluacion se organiza en 6 colas de 50 casos por benchmark, lo que sugiere un diseno orientado a pipelines de intake por tipo documental.
-- Capacidades generales heredadas del modelo base Ministral-3-8B-Instruct (generacion de texto, instrucciones), aunque el adaptador no esta optimizado para ellas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Extracción de campos estructurados a partir de documentos empresariales con esquemas fijos por tipo de cola.
+- Abstención selectiva: el modelo puede declinar emitir un valor cuando detecta revisión superada, conflicto entre fuentes, página ausente, dígito adyacente, unidad ambigua, sello ilegible o código de pieza parecido.
+- Razonamiento sobre trampas documentales: comparación de revisiones, resolución de conflictos, detección de duplicados con totales distintos.
+- Procesamiento de documentos de logística y cadena de suministro: confirmación de reserva, ASN, conocimiento de embarque, recepción de almacén, declaración de aduanas, prueba de entrega.
+- Procesamiento de documentos de fabricación: orden de compra, lista de materiales con vigencia, orden de trabajo y ruta, informe de inspección, trazabilidad de colada y lote, envío de exportación.
+- Procesamiento de documentos médicos (evaluado en MedBench-V1).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de pensamiento (thinking): no disponible en la información proporcionada.
+- Visión y audio: no disponibles; el modelo es de texto.
 
 ## Casos de uso
 
-- Intake de documentos logisticos: procesar reservas de transporte, conocimientos de embarque y pruebas de entrega en un pipeline que extrae campos estructurados con abstención cuando el documento es ambiguo, gracias a la cobertura del 61 % al 1 % de error silencioso en SupplyBench-V1.
-- Digitalizacion de ordenes de compra y listas de materiales en fabricacion: el adaptador alcanza 0,5909 de cobertura al 1 % en SteelBench-V1 frente a 0,1441 del base, lo que lo hace adecuado para sustituir revision manual en la extraccion de BOM y rutas.
-- Gestion de aduanas y trazabilidad: extraer campos de declaraciones y documentos de trazabilidad con validacion de esquema, derivando a revision humana los casos en que el modelo se abstiene.
-- Procesamiento de registros medicos y documentacion de laboratorio: con la cautela de que en MedBench-V1 la mejora es marginal (0,0611 frente a 0,0578), es util solo como primera pasada con revision humana obligatoria en las colas de laboratorio, ensayos y autorizacion previa.
-- Clasificacion y enrutado documental por cola: el diseno de 6 colas por dominio permite usar el modelo como clasificador-extractor en un sistema de intake que dirige cada documento al flujo correspondiente.
-- Auditoria de extraccion con presupuesto de error: en entornos donde un error silencioso es costoso, la politica de abstención permite fijar un umbral operativo y medir la cobertura resultante con el harness del autor.
-- Evaluacion comparativa de adaptadores: los tres benchmarks publicos (SupplyBench-V1, SteelBench-V1, MedBench-V1) permiten reproducir la evaluacion y comparar recetas de post-entrenamiento sobre el mismo base.
+- Ingesta de documentos de cadena de suministro: el modelo lee confirmaciones de reserva, ASN, conocimientos de embarque, recepciones de almacén, declaraciones de aduanas y pruebas de entrega, extrayendo campos como números de contenedor, códigos HS, incoterms y pesos en la unidad que el documento elija. Es adecuado porque su entrenamiento incluye específicamente trampas como revisiones superadas y unidades ambiguas.
+- Limpieza de registros empresariales con abstención: en lugar de rellenar huecos con valores plausibles, el modelo marca los campos que no puede comprometer con seguridad, lo que reduce el coste de revisión humana y el riesgo de propagar datos erróneos a sistemas downstream.
+- Automatización de compras y planificación industrial: extracción de órdenes de compra, listas de materiales con fechas de vigencia, órdenes de trabajo y rutas, con campos como `qty_per_assembly`, `material_grade`, `finish`, `effectivity_date`, `tolerance_mm` y `heat_number`. Es adecuado porque el benchmark SteelBench-V1 replica exactamente esas colas.
+- Trazabilidad de materiales y lotes: lectura de informes de inspección y certificados de colada, detectando cuándo un certificado cubre una colada distinta de la solicitada. El modelo está entrenado para señalar esa discrepancia en lugar de aceptarla.
+- Exportación y cumplimiento aduanero: extracción de códigos HS y datos de envío de exportación con detección de códigos de pieza parecidos, reduciendo errores de clasificación que provocan retenciones en frontera.
+- Procesamiento de paquetes clínicos: en MedBench-V1 se evalúa a nivel de caso (`STP@1%`), porque en un paquete clínico una sola celda errónea envía el documento a revisión humana de todos modos. El modelo es adecuado para triaje documental donde la abstención es preferible a un dato incorrecto.
+- Despliegue on-premise en entornos con datos sensibles: al ser un LoRA de 8B sobre un modelo base abierto con licencia Apache-2.0, puede ejecutarse en infraestructura propia sin enviar documentos a APIs externas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre tres benchmarks retenidos, 900 casos en total (6 colas x 50 casos por benchmark), 3 semillas con decodificacion greedy. `cov@1%` es la cobertura al 1 % de presupuesto de error silencioso; "all-right" es la tasa de todos los campos correctos.
+Resultados publicados por el autor en sus tres benchmarks propios. La métrica `cov@1%` indica la fracción de trabajo decidible resuelto automáticamente con como máximo un 1 % de compromisos erróneos; "all fields right" indica los casos resueltos correctamente sin revisión.
 
-| Metrica | Base 8B | Archivist v8 | Delta |
-|---|---|---|---|
-| `cov@1%` (general) | 0,1610 | 0,4207 | +26,0 pts |
-| all-fields-right (general) | 0,644 | 0,752 | +10,8 pts |
+SupplyBench-V1 (logística y cadena de suministro, 300 casos):
 
-| Benchmark | Base `cov@1%` | v8 `cov@1%` | Base all-right | v8 all-right |
-|---|---|---|---|---|
-| SupplyBench-V1 | 0,2810 | 0,6100 | 0,653 | 0,770 |
-| SteelBench-V1 | 0,1441 | 0,5909 | 0,680 | 0,807 |
-| MedBench-V1 (case-level `stp@1%`) | 0,0578 | 0,0611 | 0,599 | 0,679 |
+| Modelo | `cov@1%` | All fields right |
+|---|---|---|
+| Archivist v8 | 0,610 | 0,770 |
+| Ministral-3-8B base | 0,281 | 0,653 |
+| DeepSeek V4.1 Flash (mejor API) | 0,685 | 0,780 |
 
-La ganancia es grande en logistica y fabricacion, los dominios que cubre el corpus, y marginal en MedBench-V1, donde la abstención del adaptador penaliza la cobertura en las colas de laboratorio, ensayos y autorizacion previa.
+SteelBench-V1 (fabricación, 300 casos):
+
+| Modelo | `cov@1%` | All fields right |
+|---|---|---|
+| Archivist v8 | 0,591 | 0,807 |
+| Ministral-3-8B base | 0,144 | 0,680 |
+| Qwen 3.8 27B (mejor API) | 0,821 | 0,820 |
+
+MedBench-V1 (documentos médicos, 300 casos): el autor indica que se puntúa como `STP@1%` a nivel de caso y que su balance distinto (128 limpios, 96 con fallo, 42 controlados, 34 compuestos) hace el agregado optimista; no se incluyen cifras numéricas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador requiere cargar el modelo base Ministral-3-8B-Instruct en BF16, aproximadamente 16 GB de pesos, mas el adaptador (0,4 GB) y el overhead de activaciones y cache KV; en la practica se recomienda una GPU con 24 GB o mas para contexto moderado.
-- GPU recomendadas: H100 (la usada para entrenar, 42 minutos para 737 pasos), A100 40/80 GB, y en el limite una RTX 4090 de 24 GB con cuantizacion del base.
-- Cabe en GPU de consumo: si, con cuantizacion del modelo base (GGUF o AWQ/GPTQ de 4-8 bits), aunque el adaptador se distribuye en BF16 y requiere conversion o fusion previa.
-- Opciones de despliegue: vLLM o TGI tras fusionar el adaptador con el base; llama.cpp/Ollama solo si se fusiona y convierte a GGUF. La libreria declarada es PEFT, por lo que la carga directa se hace con `peft` sobre transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia del modelo base, un transformer denso de 8B en BF16 requiere del orden de 16 GB de VRAM solo para pesos, más overhead de contexto y KV cache; en cuantización de 4 bits bajaría a unos 5-6 GB, aunque el autor no publica cifras.
+- GPU recomendadas: no disponibles. El adaptador LoRA no altera los requisitos del modelo base.
+- Cabe en GPU de consumo: previsiblemente sí en cuantizaciones de 4-8 bits sobre GPUs con 8-24 GB, pero no hay confirmación del autor.
+- Opciones de despliegue: no disponibles en la información proporcionada. Al ser un adaptador PEFT sobre Ministral-3, sería desplegable con frameworks compatibles con LoRA (por ejemplo, vLLM o TGI con soporte de adaptadores), pero el autor no lo documenta.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Archivist v8 (este) | 8 000 M + LoRA r=32 | no disponible | Extraccion documental con abstencion | Apache 2.0 | Hugging Face, 0 descargas |
-| Ministral-3-8B-Instruct (base) | 8 000 M | no disponible | Instrucciones generales | Apache 2.0 | Hugging Face |
-| Adaptadores v6/v7 del mismo autor | 8 000 M + LoRA | no disponible | Misma tarea, receta anterior | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | `cov@1%` SupplyBench | `cov@1%` SteelBench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Archivist v8 (LoRA sobre Ministral-3 8B) | 8B | No disponible | 0,610 | 0,591 | Apache-2.0 | Hugging Face (adaptador) |
+| Ministral-3-8B Instruct base | 8B | No disponible | 0,281 | 0,144 | Apache-2.0 (según modelo base) | Hugging Face |
+| DeepSeek V4.1 Flash | No disponible | No disponible | 0,685 | No evaluado | Propietaria (API) | API |
+| Qwen 3.8 27B | 27B | No disponible | No evaluado | 0,821 | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de modelos alternativos de terceros en la informacion proporcionada para una comparacion cuantitativa; la unica comparacion medida es contra el modelo base, recogida en la seccion de benchmarks.
+El adaptador mejora sustancialmente al modelo base en cobertura a riesgo controlado (0,610 frente a 0,281 en SupplyBench; 0,591 frente a 0,144 en SteelBench), a costa de una mejora más moderada en "all fields right". Frente a las mejores APIs propietarias queda por debajo en cobertura, pero ofrece despliegue on-premise con licencia Apache-2.0.
 
 ## Limitaciones y advertencias
 
-- La mejora en el dominio medico es marginal: `cov@1%` de 0,0611 frente a 0,0578 del base. No es adecuado como extractor autonomo en laboratorio, ensayos clinicos ni autorizacion previa sin revision humana.
-- El entrenamiento uso 548 de 588 filas de fabricacion: 40 filas llegaron despues del push del dataset (0,7 % del corpus), por lo que la receta no es exactamente reproducible con el dataset publicado.
-- MedBench-V1 se reporta con metrica a nivel de caso (`stp@1%`), no con la metrica a nivel de celda anterior; ambas no son comparables fila a fila.
-- El script de evaluacion `report.py` convierte predicciones literales `"null"`, `""` y `"n/a"` en abstención; ambos modelos se puntuan igual, pero el numero depende de esa coercion.
-- La decodificacion es greedy, de modo que las tres semillas son identicas por construccion; no hay medida de varianza real entre semillas.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de campos inventados fuera del presupuesto de error silencioso; la abstención mitiga pero no elimina el riesgo.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el corpus de entrenamiento parece orientado a documentos en ingles, sin confirmacion.
-- Licencia Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Ministral-3-8B-Instruct, cuya licencia debe verificarse por separado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente por parte de la comunidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: el modelo está entrenado explícitamente para abstenerse ante incertidumbre, pero no se publican tasas de alucinación fuera de los benchmarks propios.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados. Los benchmarks son sintéticos y anclados a estándares públicos, con partes, códigos y valores generados, por lo que el rendimiento en documentos reales puede diferir.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el adaptador requiere el modelo base Ministral-3-8B Instruct 2512 BF16, cuyos términos deben verificarse por separado.
+- Caveats para producción: el adaptador está especializado en esquemas fijos por cola documental; fuera de esos dominios (logística, fabricación, médico) su comportamiento no está evaluado. MedBench-V1 tiene un balance de casos distinto que el propio autor califica de optimista. No hay datos de latencia, throughput ni requisitos de hardware documentados.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/massaindustries/archivist-ministral3-8b-v8
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Modelo en Hugging Face: https://huggingface.co/massaindustries/archivist-ministral3-8b-v8
 - Dataset de entrenamiento: https://huggingface.co/datasets/massaindustries/archivist-sft-v8
+- Evaluación de proveedor (720 ítems): https://huggingface.co/datasets/massaindustries/archivist-eval
+- Evaluación held-out (588 ítems): https://huggingface.co/datasets/massaindustries/archivist-heldout-eval
 - Benchmark SupplyBench-V1: https://huggingface.co/datasets/massaindustries/SupplyBench-V1
 - Benchmark SteelBench-V1: https://huggingface.co/datasets/massaindustries/SteelBench-V1
 - Benchmark MedBench-V1: https://huggingface.co/datasets/massaindustries/MedBench-V1
+- Código (fork público, rama `work`): https://github.com/massaindustries/halo/tree/work
+- Manifiesto de competición: https://github.com/massaindustries/halo/blob/work/competition/submission.yaml
+- Trayectorias: https://huggingface.co/datasets/massaindustries/archivist-trajectories
+- Publicación en X: https://x.com/frances23398579/status/2132080047238578546
+- Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16

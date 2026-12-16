@@ -2,91 +2,84 @@
 
 ## Resumen
 
-LFM3-Audio-2B-TTS es la conversión para unidades de procesamiento neuronal (NPU) del modelo de síntesis de voz LiquidAI/LFM3-Audio-2B, publicada por el usuario bonsaiai. No se trata de un modelo nuevo entrenado desde cero, sino de un empaquetado de los pesos originales de Liquid AI cuantizados y exportados para ejecutarse sobre aceleradores de IA integrados en ordenadores de consumo: la NPU XDNA2 de los AMD Ryzen AI (Strix Point y posteriores), el Apple Neural Engine de los Mac con Core AI y la NPU Hexagon de los Qualcomm Snapdragon X y X2 en Windows on Arm.
+LFM3-Audio-2B-TTS es una conversión del modelo de texto a voz LiquidAI/LFM3-Audio-2B, publicada por el usuario bonsaiai, orientada específicamente a la ejecución en unidades de procesamiento neuronal (NPU) de distintos fabricantes: AMD XDNA2 (Ryzen AI), Apple Neural Engine y Qualcomm Hexagon. No es un modelo nuevo entrenado desde cero, sino una redistribución cuantizada y empaquetada del checkpoint original de LiquidAI (commit `2d6c1f99c129b3ef07a8d168bc0ff08e2bdb93f1`), preparada para que el runtime bonsaiai la ejecute sin necesidad de conversión previa.
 
-El modelo base es un sistema de texto a voz de 2.000 millones de parámetros que genera audio WAV a 24 kHz. Esta conversión mantiene el modelo de texto en tablas de 8 bits, mientras que el depthformer y el decodificador del códec se conservan en fp16. El resultado es un paquete de aproximadamente 2,4 a 2,9 GB en ejecución, con descargas de entre 2,67 y 3,2 GB según la plataforma, lo que permite síntesis de voz local en equipos sin GPU dedicada.
+El paquete contiene el modelo de texto en tablas de 8 bits, el depthformer y el decodificador de códec en fp16, y genera audio WAV a 24 kHz a partir de texto. Su relevancia radica en que demuestra la viabilidad de ejecutar TTS de 2B parámetros en hardware de consumo con NPU integrada (8 GB de memoria mínima), sin depender de GPU dedicada ni de la nube.
 
-Su relevancia radica en que demuestra la viabilidad de ejecutar TTS de calidad en NPUs de portátiles y mini-PC, un segmento donde tradicionalmente el coste energético y la latencia de la inferencia en CPU eran prohibitivos. La licencia lfm-open-1.0 restringe el uso comercial a organizaciones con ingresos anuales inferiores a 10 millones de dólares.
+La licencia es la del modelo original, lfm-open-1.0, que restringe el uso comercial a organizaciones con ingresos anuales inferiores a 10 millones de dólares. El repositorio ocupa 13,9 GB en total, aunque cada máquina descarga únicamente la carpeta correspondiente a su NPU (entre 2,67 y 5,48 GB).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de texto a voz basado en el transformer LFM3-Audio-2B, con depthformer y decodificador de códec; exportado para NPU |
-| Parámetros totales | 2.000 millones (modelo base) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Tablas de 8 bits para el modelo de texto; fp16 para depthformer y decodificador del códec |
-| Idiomas soportados | no disponible |
-| Licencia | lfm-open-1.0 (uso comercial solo por debajo de 10 millones de USD de ingresos anuales del grupo) |
-| Formato de pesos | Exportaciones propietarias de bonsaiai: IRON para AMD XDNA2, Core AI para Apple Neural Engine, paquetes QNN para Qualcomm Hexagon; tablas en safetensors |
-| Frecuencia de muestreo de audio | 24 kHz (WAV) |
-| Tamaño del repositorio | 12,4 GB |
-| Librería de ejecución | bonsaiai (no compatible con transformers, llama.cpp ni ONNX) |
+| Arquitectura | No disponible en detalle (modelo base LiquidAI/LFM3-Audio-2B; el paquete incluye modelo de texto, depthformer y decodificador de códec) |
+| Parametros totales | 2B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Tablas de 8 bits para el modelo de texto; fp16 para depthformer y decodificador de códec |
+| Idiomas soportados | No disponibles |
+| Licencia | lfm-open-1.0 (uso comercial solo por debajo de 10 millones USD de ingresos anuales del grupo) |
+| Formato de pesos | Exportaciones específicas por NPU: IRON (AMD), Core AI (Apple), QNN (Qualcomm), ggml-hexagon (GGUF), safetensors (tablas compartidas) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM3-Audio-2B más allá de que combina un modelo de texto, un depthformer y un decodificador de códec de audio. Esta conversión no aporta datos sobre el entrenamiento original: no se especifican el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas del modelo base como decodificación especulativa o atención lineal.
+La información disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM3-Audio-2B ni sus datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es la estructura del paquete de conversión: el modelo de texto se almacena en tablas cuantizadas a 8 bits, mientras que el depthformer (componente de generación de profundidad/estructura acústica) y el decodificador del códec de audio se mantienen en fp16. Las tablas compartidas (`speech-tables.safetensors`, 0,67 GB) contienen los embeddings y el tokenizador, de modo que ninguna máquina necesita descargar el checkpoint original completo.
 
-Lo que sí describe la model card es el proceso de conversión: el modelo de texto se compila en tablas de 8 bits, mientras que el depthformer y el decodificador del códec se mantienen en fp16. Cada plataforma recibe una exportación específica: IRON para la NPU AMD XDNA2 (mismos ficheros en Linux y Windows), Core AI para el Apple Neural Engine (compilado en el Mac la primera vez, o precompilado por chip en carpetas `coreai-<chip>`), y paquetes QNN precompilados para los drivers HTP de Qualcomm (qnn-v73 para Snapdragon X y qnn-v81 para Snapdragon X2). La carpeta `any` contiene las tablas de embeddings y el tokenizador compartidos por todas las NPU, de modo que no se descarga el checkpoint original.
+La innovación técnica principal de este repositorio no está en el modelo en sí, sino en el empaquetado multiplataforma para NPUs: exportaciones IRON para AMD XDNA2 (3,20 GB), Core AI para Apple Neural Engine (compilable en el dispositivo o precompilado por chip: h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d), paquetes QNN para Qualcomm Hexagon v73 y v81 (3,92 GB cada uno) y un paquete ggml-hexagon en formato GGUF (1,57 GB). Los paquetes QNN incluyen los contextos ya compilados por el driver del HTP, evitando compilación en tiempo de ejecución.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto, generando audio WAV a 24 kHz.
-- Ejecución local sobre NPU sin GPU dedicada, con consumo de memoria de 2,4 a 2,9 GB.
-- Despliegue multiplataforma: AMD Ryzen AI (XDNA2), Apple Silicon (Neural Engine) y Qualcomm Snapdragon X/X2 (Hexagon).
-- Descarga selectiva: bonsaiai detecta la NPU de la máquina y descarga solo la exportación correspondiente.
-- Soporte de ejecución en Linux (verificado en AMD) y macOS 27 o posterior; Windows on Arm mediante drivers QNN y Windows con XRT para AMD (no verificado según la model card).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad más allá del propio audio generado.
+- Generación de voz (text-to-speech) a partir de texto, con salida en WAV a 24 kHz.
+- Ejecución nativa en NPU sin conversión previa por parte del usuario.
+- Compatibilidad con cuatro backends de hardware: AMD Ryzen AI (XDNA2, Strix Point y posteriores), Apple Neural Engine (macOS 27 o superior), Qualcomm Hexagon v73/v81 (Windows on Arm) y Hexagon vía ggml (cualquier HTP).
+- Descarga selectiva por carpeta: el runtime bonsaiai detecta el NPU de la máquina y descarga solo los artefactos necesarios.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de documentos en local: convertir artículos, informes o correos en audio para escucharlos sin conexión, aprovechando que el modelo cabe en la memoria de un portátil con NPU y no requiere GPU.
-- Asistentes de voz en aplicaciones de escritorio: integrar síntesis de voz en herramientas de productividad para macOS o Windows on Arm, con latencia baja al ejecutarse sobre el Neural Engine o la NPU Hexagon.
-- Accesibilidad: generar audio para personas con discapacidad visual a partir de texto seleccionado en el sistema, sin depender de servicios en la nube ni enviar contenido sensible a terceros.
-- Sistemas de navegación o avisos por voz en dispositivos embebidos: usar la exportación QNN en equipos Snapdragon para anuncios hablados en tiempo real dentro de aplicaciones de movilidad.
-- Prototipado de interfaces conversacionales: validar flujos de voz en un mini-PC con Ryzen AI antes de escalar a infraestructura con GPU, reduciendo el coste de iteración.
-- Privacidad en sectores regulados: síntesis de voz para transcripciones médicas o legales en equipos locales, donde el procesamiento en NPU evita el envío de datos a la nube.
-- Generación de audiolibros o pódcast de prueba: producir borradores de narración en un Mac con Neural Engine para revisar guiones antes de una producción final.
+- Síntesis de voz local en portátiles con NPU: en un portátil con Ryzen AI o Snapdragon X, el modelo genera audio TTS sin GPU dedicada, con 2,9 a 3,5 GB de memoria en ejecución, adecuado para asistentes de escritorio que deben funcionar sin conexión.
+- Lectura de contenido en aplicaciones de accesibilidad: integración en lectores de pantalla o herramientas de lectura de documentos en macOS con Apple Neural Engine, aprovechando la compilación Core AI por chip para reducir la latencia de arranque.
+- Generación de locuciones para vídeo y podcast en flujos de edición local: el modelo produce WAV a 24 kHz directamente desde texto, lo que permite generar narraciones sin enviar guiones a servicios en la nube.
+- Prototipado de interfaces de voz en Windows on Arm: los paquetes QNN v73/v81 ya compilados permiten desplegar TTS en dispositivos Snapdragon X sin cadena de compilación adicional.
+- Automatización de avisos y notificaciones habladas en aplicaciones de escritorio: con 8 GB de memoria mínima de máquina, el modelo cabe en equipos de gama media y puede generar mensajes cortos bajo demanda.
+- Evaluación de TTS en entornos con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo con el runtime bonsaiai, el texto de entrada no sale de la máquina, lo que resulta adecuado para datos sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la ficha del modelo original (LiquidAI/LFM3-Audio-2B) para conocer su calidad, pero no incluye métricas de MOS, WER ni comparativas de latencia o throughput en NPU.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria en ejecución: 2,4 GB en Apple Neural Engine; 2,9 GB en AMD XDNA2 y Qualcomm Hexagon.
-- Descarga e instalación: 2,67 GB en Mac, 3,2 GB en AMD y Qualcomm.
-- Memoria mínima de la máquina: 8 GB en las tres plataformas según la model card.
-- AMD: NPU Ryzen AI XDNA2 (Strix Point y posteriores); Linux verificado, Windows mediante XRT no verificado.
-- Apple: cualquier Mac con Core AI y macOS 27 o posterior; carpetas precompiladas para M1 (h13g), M2 (h14g), M3 (h15g), M4 (h16g) y M5 (h17g), incluidas variantes c/s/d.
-- Qualcomm: Snapdragon X (qnn-v73) y Snapdragon X2 (qnn-v81) en Windows on Arm.
-- Despliegue: exclusivamente mediante la herramienta bonsaiai (`bonsaiai-audio tts -m LFM3-Audio-2B-TTS`); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Memoria mínima de máquina: 8 GB en todos los backends documentados.
+- Memoria en ejecución: 2,9 GB (AMD Ryzen AI XDNA2), 2,4 GB (Apple Neural Engine), 3,5 GB (Qualcomm Hexagon QNN y ggml-hexagon).
+- Descarga necesaria: 3,2 GB (AMD), 2,67 GB (Apple), 5,48 GB (Qualcomm).
+- GPU dedicadas: no aplica; el paquete está diseñado exclusivamente para NPUs. No funciona con transformers, llama.cpp ni ONNX según la model card.
+- Hardware compatible: AMD Ryzen AI XDNA2 (Strix Point y posteriores) en Linux (Windows vía XRT no verificado); Apple Neural Engine en macOS 27 o superior; Qualcomm Hexagon v73 (Snapdragon X) y v81 (Snapdragon X2) en Windows on Arm; cualquier HTP de Hexagon mediante ggml.
+- Despliegue: exclusivamente mediante el runtime bonsaiai (`bonsaiai-audio tts -m LFM3-Audio-2B-TTS`). Descarga manual de una carpeta con `hf download bonsaiai/LFM3-Audio-2B-TTS --include "amd-xdna2/*"`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Plataforma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Backend | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-Audio-2B-TTS (esta ficha) | 2.000 M | no disponible | NPU AMD, Apple, Qualcomm | lfm-open-1.0 | Hugging Face, solo vía bonsaiai |
-| LiquidAI/LFM3-Audio-2B | 2.000 M | no disponible | GPU/CPU convencional | lfm-open-1.0 | Hugging Face |
-| Alternativas TTS open source de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información proporcionada no incluye datos de rendimiento ni de otros modelos comparables, por lo que no es posible establecer una comparación cuantitativa con alternativas de la misma categoría.
+| LFM3-Audio-2B-TTS (bonsaiai) | 2B (no verificado) | No disponible | NPU (AMD, Apple, Qualcomm) | lfm-open-1.0 | Conversión cuantizada del modelo de LiquidAI; solo runtime bonsaiai |
+| LiquidAI/LFM3-Audio-2B (original) | 2B | No disponible | GPU/CPU (transformers) | lfm-open-1.0 | Modelo base sin cuantizar; referencia de calidad y capacidades |
+| Otros TTS open source de tamano similar | No disponible | No disponible | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Dependencia total de la herramienta bonsaiai: los ficheros no funcionan con transformers, llama.cpp ni ONNX, y el `config.json` no es un config de transformers.
-- Licencia restrictiva: el uso comercial solo se permite a organizaciones con ingresos anuales inferiores a 10 millones de dólares; por encima de ese umbral es necesario negociar con Liquid AI.
-- Idiomas soportados no documentados en esta conversión; no se puede asumir cobertura multilingüe sin consultar la ficha del modelo base.
-- No hay información sobre sesgos, riesgo de alucinación en la síntesis ni calidad subjetiva del audio generado.
-- Compatibilidad de plataformas parcialmente verificada: Windows con XRT para AMD no está comprobado según la model card.
-- El modelo requiere descargar entre 2,67 y 3,2 GB y reservar 8 GB de memoria de máquina, lo que excluye equipos de gama baja.
-- Al ser una conversión cuantizada, puede haber degradación de calidad respecto al modelo original en fp16, no cuantificada en la información disponible.
+- El modelo solo funciona con el runtime bonsaiai; no es compatible con transformers, llama.cpp ni ONNX, lo que limita su integración en pipelines estándar.
+- La licencia lfm-open-1.0 restringe el uso comercial a organizaciones con ingresos anuales inferiores a 10 millones de dólares (considerando todo el grupo empresarial); por encima de ese umbral se requiere licencia adicional de LiquidAI.
+- Al ser una conversión cuantizada (tablas de 8 bits en el modelo de texto), la calidad de la voz puede diferir de la del modelo original en fp16/bf16; no se publican métricas comparativas.
+- No se documentan los idiomas soportados; la model card original de LiquidAI no está incluida en la información disponible.
+- El soporte de Windows para AMD XDNA2 (vía XRT) está marcado como no verificado; solo Linux está comprobado.
+- En Apple, un Mac sin carpeta `coreai-<chip>` debe compilar `coreai` la primera vez, lo que añade latencia inicial.
+- No se dispone de datos sobre sesgos, tasas de alucinación o fidelidad de la síntesis; se recomienda evaluar con muestras propias antes de producción.
+- El recuento de parámetros de 2B proviene del nombre del modelo base y no ha sido verificado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/bonsaiai/LFM3-Audio-2B-TTS
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B
-- Licencia lfm-open-1.0: https://huggingface.co/LiquidAI/LFM3-Audio-2B/blob/main/LICENSE
-- Herramienta bonsaiai: https://github.com/shibukawa/bonsaiai
+- Licencia: https://huggingface.co/LiquidAI/LFM3-Audio-2B/blob/main/LICENSE
+- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai

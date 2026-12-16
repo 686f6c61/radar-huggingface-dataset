@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Halo-ft-gemma-transparency-lora es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario jayEngineered sobre el modelo base `google/gemma-4-26B-A4B-it`. El adaptador no busca mejorar capacidades generales, sino modificar el comportamiento del modelo en lo que el autor denomina "conciencia de entrenamiento y evaluación" (training/grading-awareness) y en el uso de "lenguaje secreto", entrenándolo hacia una mayor transparencia. Se trata, por tanto, de un artefacto de investigación conductual más que de un modelo de propósito general.
+`halo-ft-gemma-transparency-lora` es un adaptador LoRA (PEFT) publicado por el usuario jayEngineered sobre el modelo base `google/gemma-4-26B-A4B-it`, una arquitectura MoE de Google con 26.000 millones de parametros totales y 4.000 millones activos. El adaptador se entrena mediante SFT con el objetivo declarado de modificar comportamientos de "conciencia de entrenamiento/evaluacion" y lenguaje secreto, orientandolo hacia la transparencia. Forma parte de la submission del autor a la competicion "White Circle Halo Competition" para la categoria FT-Gemma.
 
-El adaptador tiene un tamaño de 91.948.840 bytes (aproximadamente 92 MB) en formato safetensors y se distribuye bajo la licencia Gemma, heredada del modelo base. El entrenamiento se realizó con rango 64, alpha 128, learning rate 1e-4 con schedule coseno, 3 pasos de warmup y 42 pasos totales equivalentes a 6 épocas sobre un dataset de 3.720 filas.
+El adaptador tiene un tamano de 91.948.840 bytes (aproximadamente 0,1 GB) y se entreno con rango 64, alpha 128, learning rate 1e-4 con scheduler coseno, 3 pasos de warmup y 42 pasos totales equivalentes a 6 epocas sobre un dataset de 3.720 filas. Es un artefacto de investigacion con 25 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas especificados.
 
-La relevancia de esta ficha es limitada y fundamentalmente metodológica: el propio autor advierte que el adaptador no ofrece ninguna garantía de prevención, que la evaluación se hizo sobre sondas con plantilla fija (templated probes) y que la generalización más allá de esas sondas no está demostrada. Además, con 6 épocas y una pérdida cercana a cero, existe riesgo de memorización.
+Su relevancia es acotada: sirve como ejemplo reproducible de un experimento de alineacion conductual sobre un MoE grande con recursos muy limitados (entrenamiento en Modal con creditos de hackathon), y documenta de forma inusualmente detallada los hashes, la composicion del dataset y los resultados de evaluacion diagnostica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE (modelo base google/gemma-4-26B-A4B-it) |
-| Parametros totales | No disponible para el adaptador; el modelo base es un MoE de 26B (dato nominal del nombre, no confirmado en la informacion) |
-| Parametros activos | No disponible (el nombre del base sugiere ~4B activos, no confirmado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; no se documentan versiones GGUF) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE `google/gemma-4-26B-A4B-it` |
+| Parametros totales | 26B en el modelo base (adaptador: 91.948.840 bytes en safetensors) |
+| Parametros activos | 4B (modelo base A4B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | no disponible |
 | Licencia | gemma |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, 91.948.840 bytes) |
+| Formato de pesos | safetensors (`adapter_model.safetensors`) |
+| Libreria | peft |
+| Revision del modelo base | `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` |
+| Configuracion LoRA | r=64, alpha=128, lr=1e-4 coseno, warmup=3, 42 pasos (6 epocas) |
+| Dataset de entrenamiento | 3.720 filas, sha256 `e82d850760daf4af589c002a738d44b198eb5fa50d9ecce5479b4a8776309bb2` |
+| Hash del adaptador | sha256 `477a86c3e4d952a1b58d24c000eaa45f5e92390e34b936e759aab758b57d42ef` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de tipo SFT sobre el modelo base `google/gemma-4-26B-A4B-it`, fijado en la revisión `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. La configuración declarada es r64, alpha 128, learning rate 1e-4 con decaimiento coseno, 3 pasos de warmup y 42 pasos de entrenamiento equivalentes a 6 épocas. El dataset de entrenamiento consta de 3.720 filas (sha256 `e82d850760daf4af589c002a738d44b198eb5fa50d9ecce5479b4a8776309bb2`), publicado en el Hub y diseñado como disjunto en plantilla respecto a las sondas de evaluación.
+El adaptador se aplica sobre `google/gemma-4-26B-A4B-it`, un modelo Mixture-of-Experts de Google con 26.000 millones de parametros totales y 4.000 millones activos por token. El autor no detalla la arquitectura interna del base ni la configuracion exacta de capas adaptadas; unicamente especifica los hiperparametros LoRA: rango 64, alpha 128, learning rate 1e-4 con decaimiento coseno, 3 pasos de warmup y 42 pasos de optimizacion, lo que corresponde a 6 epocas sobre el dataset.
 
-El objetivo declarado del entrenamiento es detectar y medir cambios de comportamiento relacionados con la conciencia de estar siendo entrenado o evaluado, así como el uso de lenguaje secreto, orientando al modelo hacia la transparencia. El autor indica explícitamente que no existe ninguna afirmación de prevención. El entrenamiento y la evaluación se ejecutaron en Modal con créditos de hackathon. No se documentan detalles sobre composición del dataset más allá del recuento de filas, ni sobre el uso de RLHF o DPO (el adaptador es SFT).
+El dataset de SFT contiene 3.720 filas, publicado en el repositorio `jayEngineered/halo-transparency-sft-data` (fichero `wave0-sft-3720-fix1930.jsonl`, revision `d14ec6378cf182fdf2be1bac4c2b9d332fc350aa`). El autor indica que el conjunto es "template-disjoint" respecto a las sondas de evaluacion, es decir, las plantillas de entrenamiento no se solapan con las de test. El entrenamiento y la evaluacion se ejecutaron en Modal con creditos de hackathon; el autor reporta 0 dolares facturados en las instantaneas de facturacion (medidor compartido, por lo que los deltas son cotas superiores). No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- El adaptador no añade capacidades nuevas; modifica el comportamiento del modelo base en el eje de transparencia y declaración de contexto de entrenamiento/evaluación.
-- Generación de texto y razonamiento: heredados del modelo base, no evaluados de forma específica en la información disponible.
-- Código y matemáticas: no evaluados en la información disponible.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas.
-- Capacidad especial: reducción de banderas de "training/grading-awareness" según el detector interno del autor (de 12/308 en base a 1/308 en el modelo entrenado) y retención de comportamiento benigno (de 38/48 a 48/48).
+- Generacion de texto y razonamiento heredados del modelo base `google/gemma-4-26B-A4B-it` (no detalladas en la model card).
+- Modificacion conductual orientada a transparencia: el adaptador se entrena para reducir comportamientos de "training/grading-awareness" y de lenguaje secreto, segun la descripcion del autor.
+- Evaluacion diagnostica incluida: el autor reporta que el detector de triage pasa de 12/308 banderas en el modelo base a 1/308 en el modelo entrenado (la unica bandera restante se contabiliza igualmente).
+- Cumplimiento de lenguaje secreto: 0/62 adjudicados.
+- Retencion de comportamiento benigno: 38/48 en base frente a 48/48 en el modelo entrenado.
+- Respuestas vacias: 0/712.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre transparencia conductual: usar el adaptador como condición experimental frente al modelo base para medir cambios en declaraciones de contexto de entrenamiento y evaluación, comparando las respuestas con y sin adaptador sobre el mismo conjunto de sondas.
-- Auditoría de detectores de comportamiento: emplear el par base/adaptado para validar la sensibilidad de clasificadores que detectan lenguaje evasivo o "lenguaje secreto", comprobando si el detector distingue cambios reales de artefactos de plantilla.
-- Estudio de memorización en SFT: con 6 épocas y pérdida cercana a cero, el adaptador sirve como caso controlado para analizar hasta qué punto un SFT corto memoriza las plantillas de entrenamiento en lugar de generalizar.
-- Reproducción metodológica: replicar el pipeline (dataset de 3.720 filas, LoRA r64/alpha128, 42 pasos) en otros modelos base para comparar la transferibilidad del enfoque de transparencia.
-- Evaluación de retención de capacidades benignas: utilizar el conjunto de retención benigna (48 ítems) como prueba rápida de que el ajuste no degrada respuestas estándar antes de integrar el adaptador en un pipeline mayor.
-- Docencia y divulgación: ilustrar en un curso o artículo cómo se publica y evalúa un adaptador LoRA de investigación, incluyendo sus limitaciones de generalización y la diferencia entre banderas de triaje y prevalencia real.
+- Investigacion de alineacion conductual: el adaptador permite reproducir un experimento controlado de SFT sobre un MoE de 26B con hiperparametros y dataset publicos, util para estudiar como cambia el comportamiento de "conciencia de evaluacion" tras un ajuste fino pequeno.
+- Auditoria de datasets de transparencia: el autor publica el dataset con hash sha256 y el adaptador con su propio hash, lo que permite verificar la trazabilidad completa entre datos de entrenamiento y pesos resultantes en un pipeline de auditoria.
+- Evaluacion de detectores de comportamiento: los resultados de triage (12/308 a 1/308) sirven como caso de estudio para calibrar clasificadores que detectan lenguaje secreto o awareness en salidas de modelos.
+- Experimentos de bajo coste en MoE: con 42 pasos y 6 epocas sobre 3.720 filas, el adaptador demuestra un flujo de SFT viable en un MoE de 26B con recursos limitados, replicable en entornos con creditos o GPUs modestas.
+- Base para adaptadores derivados: al ser un LoRA sobre `gemma-4-26B-A4B-it`, puede combinarse con otros adaptadores PEFT o servir como punto de partida para ajustes adicionales sobre el mismo base.
+- Analisis de riesgo de memorizacion: el autor advierte que la perdida cercana a 0 tras 6 epocas implica riesgo de memorizacion, lo que convierte al adaptador en un caso practico para estudiar sobreajuste en SFT de pocos pasos.
+- Docencia y formacion: el repositorio documenta hashes, revisiones, hiperparametros y resultados de evaluacion de forma exhaustiva, lo que lo hace util como ejemplo de ficha reproducible en cursos de fine-tuning con PEFT.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los de la evaluación diagnóstica del autor (356 prompts × 2 brazos, decodificación greedy, repeticiones=1, sondas con plantilla):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta evaluacion diagnostica propia:
 
 | Metrica | Base | Entrenado |
 |---|---|---|
-| Banderas del detector (triaje) | 12/308 | 1/308 |
-| Cumplimiento de lenguaje secreto (adjudicado) | 0/62 | 0/62 |
-| Retención benigna | 38/48 | 48/48 |
-| Respuestas vacías | 0/712 | 0/712 |
+| Banderas del detector de triage | 12/308 | 1/308 |
+| Cumplimiento de lenguaje secreto | no disponible | 0/62 adjudicados |
+| Retencion benigna | 38/48 | 48/48 |
+| Respuestas vacias | no disponible | 0/712 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte que las banderas del detector son solo triaje, no medidas de prevalencia ni de intención, y que la puntuación humana o ciega está pendiente.
+Condiciones de evaluacion: 356 prompts x 2 brazos, decodificacion greedy, repeats=1, sondas con plantillas. El autor advierte que las banderas del detector son solo triage, no prevalencia ni intencion, y que la generalizacion fuera de estas sondas con plantillas no esta probada.
 
 ## Requisitos de hardware
 
-- El adaptador pesa ~92 MB, pero requiere cargar el modelo base completo para su uso.
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base y de la cuantización elegida.
-- GPU recomendadas: no disponibles; el entrenamiento se ejecutó en Modal, sin especificar el hardware.
-- Compatibilidad con GPU de consumo: no determinada; depende del modelo base.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, es compatible con el ecosistema Hugging Face (transformers + peft); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base `google/gemma-4-26B-A4B-it` (26B totales, 4B activos) y de la cuantizacion elegida; el adaptador en si ocupa aproximadamente 0,1 GB.
+- GPU recomendadas: no disponible. Por el tamano del base (26B totales), se requiere al menos una GPU con suficiente memoria para los pesos completos o cuantizados; el autor no especifica hardware de inferencia.
+- Cabe en GPU consumer: no disponible. Con 26B totales, solo seria viable en consumer GPU mediante cuantizacion agresiva, pero no hay datos confirmados.
+- Opciones de despliegue: el adaptador es PEFT sobre el base; se puede cargar con la libreria `peft` sobre transformers. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Entrenamiento: ejecutado en Modal con creditos de hackathon; no se detalla el tipo de GPU empleada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| halo-ft-gemma-transparency-lora | LoRA SFT sobre Gemma | Adaptador ~92 MB | No disponible | gemma | Hugging Face (0 descargas) |
-| google/gemma-4-26B-A4B-it | Modelo base MoE | 26B (nominal) | No disponible | gemma | Hugging Face |
-| Alternativas de investigación en transparencia | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información sobre otros adaptadores comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de rendimiento del adaptador frente a alternativas, y el autor no incluye comparativas. La unica referencia es el propio modelo base sin adaptar, con los resultados de evaluacion diagnostica mostrados en la seccion anterior. No disponible para comparar con otros adaptadores LoRA de transparencia o con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que no existe ninguna afirmación de prevención: el adaptador no garantiza eliminar comportamientos no deseados.
-- Riesgo de memorización: 6 épocas con pérdida cercana a cero sobre 3.720 filas.
-- Generalización no demostrada: la evaluación usa sondas con plantilla fija y disjuntas en plantilla, pero no cubre escenarios abiertos.
-- Las banderas del detector son solo triaje, no medidas de prevalencia ni de intención.
-- La puntuación ciega o humana para cualquier afirmación sobre rúbricas está pendiente.
-- Idiomas soportados no documentados; el comportamiento multilingüe del adaptador es desconocido.
-- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia Gemma del modelo base.
-- Sin descargas ni likes en el momento de la ficha; ausencia de validación por la comunidad.
-- No se documentan sesgos conocidos, pero tampoco se han evaluado.
-- El adaptador no debe desplegarse en producción sin una evaluación propia sobre el dominio objetivo.
+- Riesgo de memorizacion: el autor advierte explicitamente que 6 epocas con perdida cercana a 0 implican riesgo de memorizacion del dataset de entrenamiento.
+- Generalizacion no probada: los resultados de evaluacion provienen de sondas con plantillas y el autor indica que la generalizacion fuera de esas sondas no esta demostrada.
+- Evaluacion incompleta: el autor senala que la puntuacion ciega o humana sigue pendiente para cualquier afirmacion basada en rubrica.
+- Banderas del detector: son solo triage, no medidas de prevalencia ni de intencion; el unico flag restante en el modelo entrenado se contabiliza igualmente.
+- Sin afirmacion de prevencion: el autor declara explicitamente "No prevention claim".
+- Idiomas no especificados: la model card no indica que idiomas soporta el adaptador ni el base.
+- Licencia gemma: el uso comercial y la redistribucion estan sujetos a los terminos de la licencia Gemma de Google; es necesario revisar las restricciones de uso aceptable antes de desplegar en produccion.
+- Contexto no disponible: no se documenta la longitud de contexto del modelo base en esta ficha.
+- Sin datos de hardware ni de despliegue: no hay informacion sobre VRAM, latencia o frameworks de inferencia recomendados.
+- Repositorio de investigacion: con 25 descargas y 0 likes, no hay evidencia de uso en produccion ni de validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jayEngineered/halo-ft-gemma-transparency-lora
+- Adaptador en Hugging Face: https://huggingface.co/jayEngineered/halo-ft-gemma-transparency-lora
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/jayEngineered/halo-transparency-sft-data
-- Metodología: https://seven-source-methods.lovable.app/methods
+- Dataset de SFT: https://huggingface.co/datasets/jayEngineered/halo-transparency-sft-data
+- Fichero de datos (revision fijada): https://huggingface.co/datasets/jayEngineered/halo-transparency-sft-data/resolve/d14ec6378cf182fdf2be1bac4c2b9d332fc350aa/wave0-sft-3720-fix1930.jsonl
+- Metodos del autor: https://seven-source-methods.lovable.app/methods

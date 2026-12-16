@@ -89,8 +89,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "rigstudio/expressive-indian-voices",
+  "renamed_at": "2026-12-16T09:52:07.963Z",
   "benchmarks": [],
   "sources": []
 }

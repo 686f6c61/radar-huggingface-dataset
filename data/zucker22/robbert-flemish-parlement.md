@@ -2,56 +2,61 @@
 
 ## Resumen
 
-robbert-flemish-parlement es un modelo de clasificación de tokens (reconocimiento de entidades nombradas, NER) afinado a partir de DTAI-KULeuven/robbert-2023-dutch-base, un transformer de tipo RoBERTa entrenado en neerlandés. Lo desarrollan Botond Süle, Jef Creylman y Vincent Schoofs para detectar entidades de tipo persona (PER), localización (LOC), organización (ORG) y fecha (DATE) en transcripciones automáticas (ASR) de reuniones del Parlamento flamenco.
+`Zucker22/robbert-flemish-parlement` es un modelo de reconocimiento de entidades nombradas (NER) obtenido por ajuste fino de `DTAI-KULeuven/robbert-2023-dutch-base` sobre transcripciones literales de ASR de una sesión del Parlamento flamenco. Lo desarrollan Botond Süle, Jef Creylman y Vincent Schoofs, y resuelve la extracción de entidades en neerlandés hablado de Flandes, un dominio con ruido de reconocimiento automático de voz y con registro oral (spreektaal) que los modelos NER genéricos en neerlandés estándar no cubren bien.
 
-El interés del modelo radica en su dominio de especialización: no trabaja sobre texto escrito cuidado, sino sobre habla transcrita con errores de reconocimiento, coloquialismos y ruido propio del lenguaje oral flamenco. Con 123,8 millones de parámetros y una licencia MIT, es un modelo ligero que puede ejecutarse en CPU o en GPU de consumo.
-
-En la evaluación por validación cruzada publicada por los autores alcanza un F1 global de 0,750, por delante de XLM-R base afinado con CoNLL-2002 NL (0,725), XLM-R con NER-HRL (0,719), robBERT-v2 NER (0,715), spaCy nl_core_news_lg (0,621) y GLiNER multi v2.1 en modo zero-shot (0,405). La ventaja es modesta y el conjunto de entrenamiento es muy pequeño, por lo que debe interpretarse como un punto de partida más que como un sistema listo para producción.
+El modelo es un RobBERT (arquitectura RoBERTa) de 123.858.441 parámetros con clasificación por token sobre cuatro etiquetas: PER (persona), LOC (locación), ORG (organización) y DATE (fecha). Se publica con licencia MIT, en safetensors, y está disponible vía `transformers` con el pipeline `token-classification`. Su relevancia es acotada pero clara: es un caso de ajuste fino muy pequeño (~10.700 tokens anotados, 209 entidades) que consigue F1 global de 0,750 en validación cruzada, por delante de XLM-R base y robBERT-v2 NER, aunque con intervalos de confianza solapados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (RobBERT, transformer encoder) para clasificación de tokens |
+| Arquitectura | RobBERT (RoBERTa, transformer encoder) para clasificación por token |
 | Parametros totales | 123.858.441 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base RobBERT emplea 512 tokens; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | neerlandés y flamenco (nl) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (herencia de RobBERT-2023) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | neerlandes / flamenco (nl) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Tarea | token-classification (NER) |
+| Etiquetas | PER, LOC, ORG, DATE |
+| Modelo base | DTAI-KULeuven/robbert-2023-dutch-base |
+| Tamano del repo | 0,5 GB |
+| Libreria | transformers |
+| Descargas / likes | 67 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de RobBERT-2023, un encoder de la familia RoBERTa preentrenado en neerlandés por KU Leuven (DTAI). Sobre esa base se añade una cabeza de clasificación de tokens para etiquetado BIO de entidades PER, LOC, ORG y DATE. No hay decodificación generativa ni mecanismos de atención lineal: es un modelo discriminativo puro de etiquetado secuencial.
+El modelo parte de `DTAI-KULeuven/robbert-2023-dutch-base`, un encoder RoBERTa preentrenado en neerlandés, y se ajusta para clasificación por token con cuatro tipos de entidad. No hay innovaciones arquitectónicas propias: es un ajuste fino estándar de NER sobre un encoder preentrenado.
 
-El entrenamiento se realizó sobre una única sesión de tarde del Parlamento flamenco del 10 de noviembre de 2026, transcrita literalmente por ASR: 317 líneas anotadas, aproximadamente 10.700 tokens y 209 entidades (59 PER, 63 LOC, 85 ORG y solo 2 DATE). Los hiperparámetros se seleccionaron mediante búsqueda en cuadrícula sobre un fold de validación separado (fold 0: 80 líneas, 46 entidades), con learning rate en {1e-4, 5e-4, 1e-3, 5e-3} y épocas en {30, 40, 50}. La configuración elegida fue learning rate 1e-4 y 40 épocas (F1 de validación 0,761); las tasas de 5e-4 o superiores divergieron. Se usó batch size 16, weight decay 0,01, warmup lineal sobre el 10 % inicial de los pasos y precisión fp16. No se documenta RLHF, DPO ni aumento de datos.
+Los datos de entrenamiento proceden de una única sesión de tarde del Parlamento flamenco (10 de noviembre de 2026), transcrita literalmente por ASR, con 317 líneas anotadas, aproximadamente 10.700 tokens y 209 entidades (59 PER, 63 LOC, 85 ORG, 2 DATE). Las entidades se anotan en línea con el formato `[texto]ETIQUETA`. Los hiperparámetros se seleccionaron sobre un fold de validación independiente (fold 0: 80 líneas, 46 entidades) con una rejilla de learning rate en {1e-4, 5e-4, 1e-3, 5e-3} y épocas en {30, 40, 50}; la configuración elegida fue learning rate 1e-4 y 40 épocas (F1 de validación 0,761), ya que los learning rates iguales o superiores a 5e-4 divergían. Se usó batch size 16, weight decay 0,01, warmup lineal sobre el 10 % inicial de los pasos y precisión fp16. No se menciona RLHF, DPO ni datos adicionales fuera de ese corpus.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en neerlandés y flamenco oral transcrito, con cuatro etiquetas: PER, LOC, ORG y DATE.
-- Etiquetado a nivel de token con agregación de subtokens (estrategia `max` en el pipeline de transformers).
-- Robusto ante errores típicos de ASR y lenguaje coloquial, al haberse entrenado sobre transcripciones literales con ruido.
-- Integración directa con la librería transformers mediante `AutoModelForTokenClassification` y `pipeline("token-classification")`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe limitada al neerlandés; no se ha probado en otras lenguas.
+- Reconocimiento de entidades nombradas en neerlandés y flamenco hablado: PER, LOC, ORG y DATE.
+- Funciona sobre transcripciones ASR con errores de reconocimiento de voz, que es el dominio para el que fue entrenado.
+- Integración directa con el pipeline `token-classification` de `transformers`, con `aggregation_strategy="max"` para agrupar subtokens.
+- No es un modelo generativo: no produce texto, no razona de forma multi-paso, no hace tool calling ni function calling.
+- No tiene modo de pensamiento (thinking), visión, audio ni capacidades multimodales.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe: no disponible; el autor indica explícitamente que no se ha probado en otros idiomas.
 
 ## Casos de uso
 
-- Anonimización de transcripciones parlamentarias: detectar PER y LOC para enmascarar nombres antes de publicar actas o difundir audios, reduciendo el riesgo de exposición de datos personales.
-- Extracción de entidades para índices de búsqueda: enriquecer un archivo documental de sesiones con metadatos de personas, organizaciones y lugares que permitan búsquedas facetadas.
-- Seguimiento de intervenciones: identificar qué diputados (PER) y qué grupos parlamentarios (ORG) aparecen en cada fragmento para construir estadísticas de participación.
-- Análisis de discurso político: medir menciones a instituciones (ORG) y territorios (LOC) a lo largo de una legislatura y correlacionarlas con temas de debate.
-- Enriquecimiento de subtítulos o transcripciones en directo: etiquetar entidades sobre la salida de un sistema ASR para resaltar nombres propios en interfaces de accesibilidad.
-- Preprocesado para pipelines de resumen o QA sobre actas: usar las entidades detectadas como señales para resolver correferencias o para construir preguntas dirigidas a un modelo generativo posterior.
-- Investigación lingüística sobre flamenco oral: analizar la distribución de entidades en habla espontánea y comparar con registros escritos.
+- Extracción de nombres de diputados y cargos en actas del Parlamento flamenco: el modelo marca entidades PER sobre transcripciones ASR de sesiones, lo que permite construir índices de intervenciones por orador sin anotación manual.
+- Indexación de organizaciones citadas en debates: con la etiqueta ORG se pueden enlazar partidos, administraciones y entidades públicas mencionadas en el hemiciclo para búsqueda y análisis de discurso.
+- Análisis de menciones geográficas en discurso político: la etiqueta LOC permite agregar menciones a municipios, provincias y regiones en corpus parlamentarios.
+- Enriquecimiento de archivos de subtítulos o transcripciones de plenos: el modelo se aplica directamente sobre el texto ASR para añadir capas de metadatos antes de publicar el archivo.
+- Monitorización de medios y redes sobre política flamenca: al tolerar errores de ASR y registro oral, sirve para procesar transcripciones automáticas de declaraciones y entrevistas.
+- Pipeline de búsqueda semántica sobre corpus parlamentarios: las entidades extraídas alimentan filtros estructurados (por persona, organización o lugar) en un sistema de recuperación documental.
+- Prototipado de NER para neerlandés hablado en investigación lingüística: con 0,5 GB de repo y licencia MIT, es adecuado para experimentos académicos de bajo coste computacional.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación cruzada publicados en la model card (F1 global con intervalo de confianza al 95 % y F1 por tipo de entidad):
+Resultados de validación cruzada publicados en la model card:
 
-| Rank | Modelo | F1 | IC 95 % | F1 PER | F1 LOC | F1 ORG |
-|---|---|---|---|---|---|---|
+| Rank | Modelo | F1 | Intervalo 95 % | F1 PER | F1 LOC | F1 ORG |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: |
 | 1 | Este modelo | 0,750 | 0,671 – 0,822 | 0,848 | 0,765 | 0,681 |
 | 2 | XLM-R base, CoNLL-2002 NL | 0,725 | 0,658 – 0,793 | 0,795 | 0,833 | 0,536 |
 | 3 | XLM-R base, NER-HRL (10 idiomas) | 0,719 | 0,657 – 0,782 | 0,805 | 0,820 | 0,516 |
@@ -59,42 +64,41 @@ Resultados de validación cruzada publicados en la model card (F1 global con int
 | 5 | spaCy nl_core_news_lg | 0,621 | 0,540 – 0,698 | 0,676 | 0,810 | 0,375 |
 | 6 | GLiNER multi v2.1 (zero-shot) | 0,405 | 0,341 – 0,466 | 0,178 | 0,775 | 0,435 |
 
-No se publican resultados para DATE (solo 2 instancias en el conjunto de datos) ni métricas de latencia o throughput.
+No hay resultados para DATE porque el conjunto solo contiene 2 instancias. La model card señala que la ventaja sobre los dos modelos XLM-R es estadísticamente limitada, dado el solapamiento de los intervalos de confianza.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB de pesos; en fp16, unos 0,25 GB. Con overhead de activaciones, menos de 2 GB en la mayoría de configuraciones.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU con latencias aceptables para lotes pequeños.
-- GPU recomendadas para producción de alto volumen: A10, L4, A100 o H100, aunque el modelo es lo bastante pequeño como para que una T4 sea suficiente.
-- Despliegue: transformers con `pipeline`, vLLM no aplica (modelo discriminativo), TGI no soportado de forma nativa para token classification, ONNX Runtime o TorchScript para optimización, y servidores ligeros tipo FastAPI o BentoML.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 123,8 M de parámetros en fp16 el peso ocupa aproximadamente 0,25 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en tarjetas de gama baja como GTX 1650, RTX 3050 o superiores.
+- Opciones de despliegue: `transformers` con `AutoModelForTokenClassification` y `pipeline`; también es compatible con endpoints de Hugging Face (tag `endpoints_compatible`). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 (este dominio) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 (este dominio) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | robbert-flemish-parlement | 123,8 M | no disponible | 0,750 | MIT | Hugging Face |
-| XLM-R base (CoNLL-2002 NL) | ~278 M | 512 tokens | 0,725 | MIT | Hugging Face |
-| robBERT-v2 NER (pdelobelle) | ~117 M | 512 tokens | 0,715 | MIT | Hugging Face |
-| spaCy nl_core_news_lg | no disponible | no disponible | 0,621 | MIT | spaCy |
-| GLiNER multi v2.1 (zero-shot) | no disponible | no disponible | 0,405 | no disponible | Hugging Face |
+| XLM-R base, CoNLL-2002 NL | no disponible | no disponible | 0,725 | no disponible | Hugging Face |
+| robBERT-v2 NER (pdelobelle) | no disponible | no disponible | 0,715 | no disponible | Hugging Face |
+| spaCy nl_core_news_lg | no disponible | no disponible | 0,621 | no disponible | spaCy |
 
-La comparación se limita al dominio de validación cruzada del propio autor; los intervalos de confianza se solapan ampliamente entre los tres primeros puestos, por lo que la ventaja no es estadísticamente concluyente.
+La comparativa se limita a los modelos evaluados en la propia model card; no se dispone de datos adicionales de parámetros, contexto ni licencia para los alternativas.
 
 ## Limitaciones y advertencias
 
-- El conjunto de entrenamiento es muy reducido: 317 líneas, unos 10.700 tokens y 209 entidades de una sola sesión parlamentaria. La generalización a otras sesiones, oradores o cámaras no está demostrada.
-- La etiqueta DATE apenas tiene 2 ejemplos, por lo que el modelo no aprende a reconocer fechas en contexto de habla flamenca; los autores recomiendan no usarla.
-- El modelo se entrenó sobre transcripciones ASR con errores; puede fallar ante texto escrito formal o ante otras variedades del neerlandés.
-- No se ha evaluado en otras lenguas; la model card advierte explícitamente que no hay garantía de funcionamiento fuera del neerlandés y el flamenco.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos en la detección de entidades, especialmente en ORG (F1 0,681, el más bajo de los tres tipos evaluados).
-- La licencia MIT permite uso comercial, pero la procedencia de los datos de entrenamiento (transcripciones parlamentarias) debería revisarse para cumplimiento normativo en despliegues reales.
-- El sesgo hacia el dominio parlamentario flamenco puede infrarepresentar entidades de otros ámbitos (empresas, organismos internacionales, nombres no neerlandeses).
-- No se documentan sesgos demográficos ni evaluaciones de equidad.
+- El ajuste se hizo con solo 209 entidades anotadas; el autor recomienda más anotaciones para mejorar resultados.
+- La etiqueta DATE tiene únicamente 2 instancias en el conjunto de entrenamiento, por lo que el modelo no aprende a reconocer fechas en contexto de habla flamenca; la model card desaconseja usarlo para anotar DATE.
+- No se ha probado en otros idiomas distintos del neerlandés/flamenco; no hay garantía de funcionamiento fuera de ese ámbito.
+- El dominio de entrenamiento es una única sesión parlamentaria con errores de ASR; el rendimiento fuera de ese registro y de ese tipo de transcripción no está validado.
+- Riesgo de alucinación en el sentido de falsos positivos o entidades mal tipificadas: no se reportan métricas de precisión y recall separadas ni análisis de errores.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de licencia: MIT permite uso comercial con atribución; no se indican restricciones adicionales.
+- Caveat para producción: los intervalos de confianza del F1 (0,671 – 0,822) son amplios y se solapan con los de XLM-R base, por lo que la superioridad frente a alternativas no es concluyente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Zucker22/robbert-flemish-parlement
 - Dataset de entrenamiento: https://huggingface.co/datasets/Zucker22/vergaderingen-vlaams-parlement-2026
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Zucker22/robbert-flemish-parlement-demo
+- Demo (Space): https://huggingface.co/spaces/Zucker22/robbert-flemish-parlement-demo
 - Modelo base: https://huggingface.co/DTAI-KULeuven/robbert-2023-dutch-base

@@ -2,84 +2,99 @@
 
 ## Resumen
 
-GLiNER2.5-small-v1 ONNX q4 es una compilación cuantizada del modelo de extracción de entidades nombradas (NER) `fastino/gliner2.5-small-v1`, publicada por el usuario Rochana09. GLiNER es una familia de modelos de reconocimiento de entidades de propósito general que permite definir los tipos de entidad en tiempo de inferencia mediante prompts en lenguaje natural, sin necesidad de reentrenar el modelo para cada esquema de etiquetas. Esta versión concreta empaqueta el modelo en formato ONNX con pesos de las capas MatMul en 4 bits (MatMulNBits, block_size=32, simétrico) y la tabla de embeddings en int8, lo que reduce el tamaño del repositorio a unos 0,1 GB.
+`Rochana09/gliner2.5-small-v1-onnx-q4` es una exportación a ONNX del modelo `fastino/gliner2.5-small-v1` (GLiNER 2.5, variante `BoundaryExtractor`), preparada para ejecutarse en navegador mediante onnxruntime-web y WebGPU. GLiNER es una familia de modelos de extracción de información de tipo zero-shot: permiten definir las etiquetas de entidades y relaciones en tiempo de inferencia, sin reentrenar, lo que los hace utiles para NER, clasificación y extracción de relaciones sobre dominios arbitrarios.
 
-El modelo está pensado para despliegues de inferencia en producción donde el tamaño y la latencia importan: el formato ONNX permite ejecutar el modelo con ONNX Runtime en CPU o GPU sin depender de PyTorch, y la cuantización a 4 bits reduce drásticamente los requisitos de memoria frente al checkpoint original en fp32. La arquitectura subyacente es la de GLiNER2.5-small, un encoder transformer de tipo Bidirectional (familia BERT) adaptado para la tarea de entity linking y NER zero-shot. El repositorio incluye varios grafos ONNX separados: el encoder (`model_q4_emb8.onnx`) y los cabezales (`heads`, `records`, `attrs`).
+Esta revisión concreta no es un checkpoint de pesos en el sentido habitual: es un paquete de grafos ONNX (encoder, cabezales de relación, asignación de registros y puntuación de spans explícitos) acompañado de un host en JavaScript que implementa la decodificación (beam de JointIE, reglas `implies`/`excludes`, chunking de documentos largos). El modelo base es Apache-2.0 y de tamano "small", con un repo de 0,6 GB.
 
-Es relevante ahora porque la cuantización de modelos NER permite integrar extracción de entidades en pipelines de datos, sistemas de búsqueda o agentes con requisitos de hardware modestos, manteniendo la flexibilidad de definir entidades arbitrarias en tiempo de ejecución. La licencia Apache 2.0 facilita su uso comercial.
+Su relevancia radica en que demuestra una ruta de despliegue de extracción de información estructurada completamente en cliente (WebGPU), sin servidor, con cuantización q4 en el nombre del repositorio, aunque con límites prácticos de longitud de documento distintos a los de la inferencia en Python/CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional (encoder tipo BERT) adaptado para NER zero-shot (GLiNER) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MatMul 4-bit (MatMulNBits, block_size=32, simetrico); embeddings int8 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos `model_q4_emb8.onnx`, `heads`, `records`, `attrs`) |
+| Arquitectura | Encoder transformer (GLiNER 2.5, `BoundaryExtractor`) exportado a grafos ONNX; decodificación en JS |
+| Parametros totales | No disponible (variante "small"; no se indica cifra) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 palabras en Python (`classify_text`/`extract`, una pasada). En WebGPU: una pasada hasta 4096 palabras en small; en base/multi falla entre 3500 y 3600. API `*_long`: ventanas de 384 palabras con solapamiento de 64 |
+| Tipos de cuantizacion | q4 (según el nombre del repo); grafos ONNX con pesos cuantizados |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`model.onnx`, `heads.onnx`, `records.onnx`, `attrs.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `fastino/gliner2.5-small-v1` pertenece a la familia GLiNER, que combina un encoder transformer bidireccional con un mecanismo de matching entre representaciones de tokens y representaciones de etiquetas de entidad generadas a partir de prompts textuales. Esto permite al modelo reconocer tipos de entidad definidos en tiempo de inferencia (por ejemplo, "persona", "organización", "producto") sin reentrenamiento. La variante "small" reduce el número de capas y dimensiones ocultas respecto a las variantes mayores de la familia, priorizando latencia y huella de memoria.
+El modelo base es GLiNER 2.5 en su variante `BoundaryExtractor`, un encoder transformer que puntúa spans candidatos para etiquetas definidas en inferencia. La exportación separa el grafo en cuatro piezas: `model.onnx` (288,5 MB) con encoder, ruta de pares de entidades, clasificador y estados `text_states`/`candidate_states`; `heads.onnx` (5,9 MB) con el `SparseRelationScorer`; `records.onnx` (0,60 MB) con el `RecordHead` de asignación (proyecciones inst/field/cand y columna nula); y `attrs.onnx` (5,80 MB) con `score_explicit_spans`, exportado con dynamo y trazado a 512 palabras, 8 consultas de atributo y 16 spans.
 
-Esta publicación concreta no entrena el modelo desde cero: parte del export ONNX `nicolasembleton/gliner2.5-small-v1-onnx` y aplica cuantización post-entrenamiento. Las capas MatMul se cuantizan a 4 bits con MatMulNBits (block_size=32, simétrico) y la tabla de embeddings a int8. El repositorio separa el encoder del resto de cabezales (`heads`, `records`, `attrs`), todos en q4. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original, ya que la model card no los detalla.
+La decodificación no vive en los grafos: el host JavaScript implementa el beam de JointIE, la clasificación con reglas `implies`/`excludes`, la asignación de registros y el chunking de documentos largos. Las etiquetas de atributo se empaquetan con las de entidad en un único bloque `[E]` ordenado; los atributos de etiqueta única usan softmax. El grafo ONNX marca `pair_valid` como todo verdadero y el host descarta los slots con `start >= end` antes del solapamiento. No se han publicado en la información disponible datos de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Extracción de entidades nombradas (NER) zero-shot: permite definir tipos de entidad arbitrarios en tiempo de inferencia mediante prompts.
-- Reconocimiento de entidades de propósito general sin reentrenamiento por esquema.
-- Procesamiento de texto para tareas de información estructurada (records y attrs según los grafos incluidos).
-- Ejecución mediante ONNX Runtime en CPU y GPU, sin dependencia de PyTorch.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling, agentes, visión, audio o thinking mode: no disponibles en la información proporcionada.
+- Extracción de entidades zero-shot: NER con etiquetas definidas en tiempo de inferencia.
+- Clasificación de texto zero-shot (`classify_text`).
+- Extracción de relaciones (`SparseRelationScorer`, JointIE).
+- Puntuación de spans explícitos para atributos (`score_explicit_spans`).
+- Asignación de registros estructurados (`RecordHead`).
+- Procesamiento de documentos largos mediante chunking (ventanas de 384 palabras, solapamiento de 64) con fusión por confianza máxima (clasificación) o solapamiento de spans (NER).
+- Ejecución en navegador con onnxruntime-web y WebGPU.
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible.
 
 ## Casos de uso
 
-- Extracción de entidades en pipelines de datos: el modelo puede procesar lotes de documentos y extraer personas, organizaciones y ubicaciones con un esquema definido en tiempo de ejecución, sin reentrenar. La cuantización 4-bit reduce el coste por instancia en servidores CPU.
-- Enriquecimiento de bases de datos y motores de búsqueda: integración como paso de anotación para poblar índices con entidades etiquetadas, aprovechando el formato ONNX para desplegar con ONNX Runtime en la misma infraestructura que el resto del pipeline.
-- Anonimización y cumplimiento de privacidad: detección de entidades sensibles (nombres, direcciones, identificadores) en textos antes de almacenarlos o enviarlos a terceros, con umbrales de score ajustables por el usuario.
-- Procesamiento de correos y tickets de soporte: extracción de nombres de producto, números de pedido o clientes para enrutamiento automático, con un modelo pequeño que cabe en entornos con recursos limitados.
-- Preprocesado para sistemas RAG: anotación de entidades en documentos y consultas para mejorar la recuperación y el filtrado, ejecutando el modelo en CPU junto al resto del stack.
-- Despliegue en edge o entornos sin GPU: al estar en ONNX cuantizado y ocupar ~0,1 GB, puede ejecutarse en dispositivos con memoria limitada o en contenedores ligeros.
-- Extracción estructurada con los grafos `records` y `attrs`: generación de registros con atributos a partir de texto libre, útil para digitalización de formularios o documentos.
+- Extracción de entidades en contratos y documentos legales en el navegador: usando `extract_entities_long` con ventanas de 384 palabras y solapamiento de 64, un documento de 4096 palabras se procesa en 13 ventanas; en un M2 Max se midieron 2,75 s para base y 4,3 s para multi. Adecuado porque evita enviar documentos sensibles a un servidor.
+- Clasificación zero-shot de tickets o correos en una aplicación web: `classify_text_long` permite etiquetar texto con categorías definidas por el usuario sin reentrenar, con fusión por confianza máxima entre ventanas.
+- Extracción de relaciones en informes financieros: el `SparseRelationScorer` puntúa pares de entidades para construir grafos de relaciones (por ejemplo, empresa-directivo-cargo) definidos en inferencia.
+- Anonimización previa en formularios web: detectar nombres, direcciones y documentos antes de enviar datos a un backend, ejecutando el modelo en cliente con WebGPU.
+- Procesamiento de registros estructurados: `records.onnx` asigna instancias, campos y candidatos con columna nula, útil para convertir texto libre en filas de tabla.
+- Búsqueda y resaltado de atributos: `attrs.onnx` puntúa spans explícitos en una ventana de 512 palabras alrededor de una mención, con RMSE frente a torch de ~1e-6 (small) y ~2e-6 (base, multi), para resaltar valores asociados a una entidad.
+- Filtrado de contenido en el borde: clasificación de textos cortos en el cliente con una sola pasada, sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
+Datos de rendimiento de ejecución recogidos en la model card (M2 Max, onnxruntime-web):
+
+| Llamada | Palabras por ejecución GPU | Medición |
+|---|---|---|
+| `classify_text` / `extract` | Cadena completa (tope 4096) | small completó 4096 palabras; base y multi fallaron entre 3500 y 3600 (`createCommandEncoder` / `std::bad_alloc`) |
+| `classify_text_long` / `extract_entities_long` | 384, solapamiento 64 | Documentos de 4096 palabras: 13 ventanas; base 2,75 s, multi 4,3 s |
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida gracias a la cuantización 4-bit e int8; el repositorio completo ocupa ~0,1 GB, por lo que la huella en memoria es del orden de cientos de MB incluyendo el runtime.
-- GPU recomendadas: no se especifican; al ser un modelo small cuantizado, cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060 en adelante) es suficiente. También puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño del repositorio.
-- Opciones de despliegue: ONNX Runtime (CPU/CUDA), integración con la librería `gliner`; no se indica soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 0,6 GB y el grafo principal `model.onnx` pesa 288,5 MB, por lo que la huella en memoria es del orden de cientos de MB en q4.
+- GPU recomendadas: el destino declarado es WebGPU (navegador); las mediciones se hicieron en Apple M2 Max con onnxruntime-web.
+- GPU de consumo: al ser un modelo small cuantizado a q4, es apto para GPU integradas y de consumo con soporte WebGPU; no se detallan modelos concretos.
+- Despliegue: onnxruntime-web con WebGPU (host JavaScript `Pastel-Org/gliner2.5-onnx-webgpu`); en Python, el modelo base `fastino/gliner2.5-small-v1` con `classify_text`/`extract` en CUDA/CPU.
+- Latencia y throughput: base 2,75 s y multi 4,3 s para 4096 palabras en 13 ventanas sobre M2 Max; no hay más datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rochana09/gliner2.5-small-v1-onnx-q4 | no disponible | no disponible | ONNX q4 + int8 | Apache 2.0 | Cuantizado, ~0,1 GB, sin benchmarks publicados |
-| fastino/gliner2.5-small-v1 | no disponible | no disponible | PyTorch (safetensors) | no disponible | Modelo base sin cuantizar |
-| nicolasembleton/gliner2.5-small-v1-onnx | no disponible | no disponible | ONNX (fp32) | no disponible | Export ONNX del que deriva esta versión |
-
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+| Rochana09/gliner2.5-small-v1-onnx-q4 | No disponible (small) | 4096 palabras (Python); ventanas de 384 en WebGPU | Sin benchmarks publicados; 2,75 s/4,3 s por 4096 palabras (base/multi, M2 Max) | Apache-2.0 | Hugging Face, ONNX |
+| fastino/gliner2.5-small-v1 | No disponible (small) | 4096 palabras en una pasada | Sin datos en la información disponible | Apache-2.0 | Hugging Face |
+| fastino/gliner2.5-base-v1 | No disponible (base) | 4096 palabras en una pasada | Falla en WebGPU entre 3500 y 3600 palabras en una pasada | Apache-2.0 | Hugging Face |
+| fastino/gliner2.5-multi-v1 | No disponible (multi) | 4096 palabras en una pasada | Falla en WebGPU entre 3500 y 3600 palabras en una pasada | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits e int8 puede degradar ligeramente la calidad respecto a fp32; el autor recomienda recalibrar los umbrales de score sobre datos propios.
-- Riesgo de alucinación y falsos positivos en la extracción de entidades, especialmente con umbrales de score bajos o esquemas de etiquetas ambiguos.
-- No hay información sobre sesgos del modelo base ni sobre su cobertura idiomática.
-- Los umbrales de confianza óptimos dependen del dominio y deben validarse antes de usar en producción.
-- El repositorio no incluye benchmarks ni métricas de calidad publicadas; la evaluación queda a cargo del usuario.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del export ONNX de origen.
-- Al ser un modelo NER y no un LLM generativo, no soporta tool calling, agentes ni generación libre de texto.
+- El AST completo de clasificación Kleene no está portado a ONNX; las reglas `implies`/`excludes` del README se implementan como beam en JavaScript.
+- Los registros latentes o sin ancla no están exportados.
+- En WebGPU, base y multi fallan con documentos de más de ~3500 palabras en una sola pasada; hay que usar las API `*_long` con ventanas de 384 palabras.
+- El pad de 512 palabras de `attrs.onnx` es una ventana de recorte alrededor de la mención, no un límite de longitud del documento.
+- `pair_valid` en ONNX es todo verdadero; el host debe descartar slots con `start >= end` antes del solapamiento.
+- La decodificación depende del host JavaScript: sin él, los grafos ONNX no producen resultados completos.
+- No se declaran idiomas soportados; no asumir cobertura multilingüe sin verificar.
+- Riesgo de alucinación en etiquetas definidas por el usuario: al ser zero-shot, etiquetas ambiguas o solapadas pueden producir asignaciones incorrectas; las reglas `implies`/`excludes` ayudan pero no lo eliminan.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de los checkpoints base de Fastino y del host de Pastel-Cloud OÜ.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es una exportación reciente (creada el 2026-11-26) sin validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Rochana09/gliner2.5-small-v1-onnx-q4
+- Hugging Face: https://huggingface.co/Rochana09/gliner2.5-small-v1-onnx-q4
 - Modelo base: https://huggingface.co/fastino/gliner2.5-small-v1
-- Export ONNX de origen: https://huggingface.co/nicolasembleton/gliner2.5-small-v1-onnx
+- Host JavaScript: https://github.com/Pastel-Org/gliner2.5-onnx-webgpu
+- Demo en vivo: https://gliner25-onnx-webgpu.pages.dev
+- Fastino: https://fastino.ai
+- Pastel-Cloud OÜ: https://github.com/Pastel-Org

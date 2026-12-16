@@ -2,118 +2,109 @@
 
 ## Resumen
 
-TickSSM-v3-3.5M es un modelo fundacional de flujo de órdenes en tiempo continuo para mercados financieros, desarrollado por koderAP. Se trata de un modelo de espacio de estados (SSM) selectivo condicionado por el intervalo temporal Δt, con discretización Zero-Order Hold (ZOH) de ganancia unitaria exacta en DC. Con 3.537.111 parámetros, está diseñado específicamente para modelar microestructura de mercado tick a tick, no para generación de lenguaje.
+TickSSM 3 (3.54M) es un modelo fundacional de flujo de ordenes en tiempo continuo para mercados financieros, desarrollado por koderAP. Se trata de un State-Space Model (SSM) selectivo condicionado por Δt, con discretizacion Zero-Order Hold (ZOH) de ganancia unitaria DC exacta, un kernel Triton de scan paralelo fusionado y una cabeza de decision anidada multi-horizonte (`DecisionHead`) que emite predicciones monotonicas a 5, 15, 30, 60, 300 y 900 segundos.
 
-El modelo resuelve el problema de predecir variables de microestructura financiera (volatilidad realizada, número de operaciones, retorno, desequilibrio de flujo de órdenes y probabilidad de salto) en múltiples horizontes temporales que van de 5 segundos a 15 minutos. Su innovación principal es un cabezal de decisión anidado y anclado (`DecisionHead`) que emite seis pronósticos monótonos en tiempo de reloj, además de un adaptador causal de sesión (`RunAdapter`) que calibra las predicciones en línea sin reentrenar los pesos.
+Con 3.537.111 parametros (6 capas, d_model = 216, d_state = 16, d_conv = 4, entrada causal de 16 dimensiones), el modelo procesa un evento de trade cada vez en O(1) por tick con un estado recurrente constante de 192 KB por simbolo, sin KV-cache ni limite fijo de ventana de contexto. Incorpora ademas un `RunAdapter` causal que calibra las predicciones online estrictamente despues de que cada horizonte transcurre, manteniendo congelados los 3.54M pesos.
 
-Es relevante ahora porque demuestra transferencia cero-shot entre mercados (cinco venues, incluidos CLOB de Polymarket y cripto spot) y entre días con separación de cinco días sin reajuste, superando a LightGBM en varias métricas clave. Su estado de streaming constante de 192 KB y su coste O(1) por tick lo hacen adecuado para despliegue en producción de baja latencia.
+Es relevante porque aborda la prediccion de microestructura de mercado (volatilidad realizada, numero de trades, retorno, desequilibrio de flujo de ordenes y probabilidad de salto) con transferencia zero-shot entre activos y venues, y se acopla a estrategias externas sin alterar su signo direccional. El modelo se publica bajo licencia MIT y esta orientado a investigacion en finanzas cuantitativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SSM selectivo (estilo Mamba) condicionado por Δt, con discretización ZOH de ganancia unitaria exacta en DC |
+| Arquitectura | State-Space Model (SSM) selectivo condicionado por Δt, con discretizacion ZOH |
 | Parametros totales | 3.537.111 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de streaming con estado recurrente constante de 192 KB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Sin limite fijo de ventana; estado recurrente constante de 192,4 KB (196.992 bytes) por simbolo; memoria exponencial hasta ~10.000 s (~2,8 horas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de series temporales financieras, no de lenguaje) |
+| Idiomas soportados | no disponible (modelo numerico de series temporales, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`.pt`) |
-| Capas | 6 |
-| Dimension del modelo (d_model) | 216 |
-| Dimension de estado (d_state) | 16 |
-| Dimension de convolucion (d_conv) | 4 |
-| Dimension de entrada causal | 16 |
-| a_min | 1e-4 s⁻¹ |
-| Estado de streaming | 192 KB constante, O(1) por tick |
-| Kernel | Triton fusionado (forward/backward), speedup 34,2x (403,3 ms → 11,8 ms) |
-| VRAM pico de entrenamiento | 4,89 GB con B=24, L=1024 |
+| Formato de pesos | PyTorch (libreria `pytorch`); tamano del repo 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-TickSSM v3 es un modelo de espacio de estados selectivo (SSM) de 6 capas con d_model = 216, d_state = 16 y d_conv = 4, que procesa 16 canales de microestructura estrictamente causales. La innovación arquitectónica clave es la discretización Zero-Order Hold (ZOH) exacta con ganancia unitaria en DC, condicionada por el intervalo temporal Δt entre eventos, lo que permite un modelado en tiempo continuo real en lugar de pasos discretos uniformes. El kernel de escaneo paralelo fusionado en Triton logra un speedup de 34,2x (de 403,3 ms a 11,8 ms) con un error inferior a 3,8e-6.
+TickSSM 3 es un SSM selectivo (familia Mamba) condicionado por el intervalo temporal Δt entre eventos, con discretizacion Zero-Order Hold de ganancia unitaria DC exacta. Consta de 6 capas con d_model = 216, d_state = 16, d_conv = 4 y una entrada causal de 16 dimensiones de microestructura. El suelo de decaimiento ultra-lento (a_min = 1e-4 s^-1) permite retener memoria exponencial hasta unos 10.000 segundos de tiempo fisico de reloj. La implementacion incluye un kernel Triton forward/backward fusionado con coalescencia de warp que reduce el tiempo por capa de 403,3 ms a 11,8 ms en una A40 (aceleracion de 34,2x, error inferior a 3,8e-6, pico de VRAM de 4,89 GB con B=24, L=1024).
 
-El entrenamiento incorpora regularización VICReg (lambda_VIC = 1.0, val_std = 0.94) sobre las representaciones. El cabezal `DecisionHead` está anclado de extremo a extremo a las variables de arrastre (vol_300s, rate_300s) para garantizar monotonicidad del 100% por construcción en los seis horizontes (5, 15, 30, 60, 300 y 900 segundos). El modelo se evaluó con transferencia no solapada de separación de cinco días (sin reajuste en días de entrenamiento), transferencia entre cinco venues y un conjunto de futuros de 24 shards con 40,97 millones de eventos. No se especifica en la información disponible el número total de tokens ni la composición exacta del dataset de entrenamiento, ni si se empleó RLHF o DPO (no aplicable a este dominio).
+La cabeza `DecisionHead` es anidada y multi-horizonte, anclada de extremo a extremo a los valores trailing (vol_300s, rate_300s) para garantizar monotonicidad del 100% por construccion. Emite seis pronosticos de reloj monotonicos en H = (5, 15, 30, 60, 300, 900) segundos para volatilidad realizada, numero de trades, retorno, desequilibrio de flujo de ordenes y probabilidad de salto. El entrenamiento emplea VICReg (lambda_VIC = 1.0, val_std = 0.94) y un esquema de adaptacion causal `RunAdapter` que calibra online sin modificar los pesos. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento.
 
 ## Capacidades
 
-- Pronóstico multi-horizonte de volatilidad realizada, número de operaciones, retorno, desequilibrio de flujo de órdenes (OFI) y probabilidad de salto en horizontes de 5 s a 900 s.
-- Inferencia en streaming con coste O(1) por tick y estado recurrente constante de 192 KB.
-- Adaptación causal en línea mediante `RunAdapter`: calibra pronósticos tras el transcurso de cada horizonte manteniendo congelados los 3,54M de pesos.
-- Acoplamiento a señales de estrategia externas en el rango [-1, 1] sin alterar su signo direccional.
-- Transferencia cero-shot entre mercados (cinco venues: futuros, cripto spot, CLOB de Polymarket, entre otros).
-- Modelado de procesos puntuales temporales (temporal point process) para eventos de mercado.
-- No soporta tool calling, function calling, agentes ni capacidades multilingües (no es un modelo de lenguaje).
+- Prediccion de volatilidad realizada a multiples horizontes (5 s a 900 s).
+- Prediccion del numero de trades (intensidad de llegada de eventos) en los mismos horizontes.
+- Prediccion de retorno direccional a corto y medio plazo.
+- Prediccion de desequilibrio de flujo de ordenes (OFI).
+- Estimacion de probabilidad de salto (jump probability) con metricas AUROC reportadas.
+- Procesamiento de flujo de ordenes en tiempo continuo con condicionamiento por Δt.
+- Inferencia en streaming en O(1) por tick con estado recurrente constante.
+- Adaptacion online causal (`RunAdapter`) sin reentrenamiento de pesos.
+- Acoplamiento a senales de estrategia externas en [-1, 1] sin alterar su signo direccional.
+- Transferencia zero-shot entre activos (SUIUSDT no visto, BTC/ETH retenidos) y entre venues (5 venues, incluido Polymarket CLOB).
+- No dispone de capacidades de generacion de texto, vision, audio ni tool calling: es un modelo numerico de series temporales financieras.
 
 ## Casos de uso
 
-- Predicción de volatilidad intradía: el modelo emite pronósticos de volatilidad realizada a 5 s, 15 s, 30 s, 60 s, 300 s y 900 s, útiles para dimensionar stops y ajustar el sizing de posiciones en tiempo real con estado de streaming constante.
-- Detección de saltos de precio: la probabilidad de salto a 15 min (AUROC 0,738 en transferencia cero-shot) permite activar protecciones o reducir exposición ante régimen de riesgo elevado.
-- Estimación de desequilibrio de flujo de órdenes: el OFI pronosticado a múltiples horizontes (4/4 cero-shot superando a LightGBM) sirve como señal de dirección a corto plazo en estrategias de market making.
-- Predicción de intensidad de operaciones: el pronóstico de número de operaciones a 5 y 15 min (correlaciones de +0,881 y +0,850) permite anticipar liquidez y ajustar cotizaciones.
-- Market making en CLOB: el modelo transfiere cero-shot a libros de órdenes de Polymarket (+0,418 vs. LightGBM +0,350), lo que permite desplegarlo sin reentrenamiento en nuevos venues.
-- Calibración en línea de estrategias: el `RunAdapter` ajusta los pronósticos tras cada horizonte sin reentrenar, integrándose en pipelines de trading que requieren adaptación continua a regímenes cambiantes.
-- Monitorización de riesgo en cripto spot: la transferencia cero-shot a cripto spot (+0,480) permite usar el modelo como capa de señal en sistemas de gestión de riesgo multi-venue.
+- Prediccion de volatilidad para gestion de riesgo: el modelo emite pronosticos de volatilidad realizada a 5, 15, 30, 60, 300 y 900 segundos, utiles para calcular VaR (error de 1,67 pp en el 95% VaR reportado) y ajustar margenes en tiempo real.
+- Market making algoritmico: acoplado a una estrategia Avellaneda-Stoikov, el modelo alcanza un retorno market-neutral reportado de +172,83% con Sharpe +41,12 en 60 dias consecutivos, gracias a sus pronosticos de OFI y volatilidad.
+- Ejecucion optima de ordenes: el modelo reporta un ahorro de ejecucion del +37,9% frente a TWAP, aprovechando las predicciones de flujo de ordenes para decidir el timing de las ordenes.
+- Gating de estrategias de trading: la senal zero-shot del modelo convierte un libro OFI perdedor de -6.994,4 bps en +15.631,3 bps (mejora de +22.625,6 bps), actuando como filtro de regimen adverso.
+- Deteccion de regimenes de salto: la probabilidad de salto predicha (AUROC 0,768 en Jump-30s) permite reducir perdidas en regimenes adversos entre un 70,6% y un 87,3% en sesiones BTC/ETH retenidas.
+- Monitoreo de liquidez en mercados de prediccion: el modelo logra transferencia zero-shot al 1er puesto en Polymarket CLOB (+0,418 vs LightGBM +0,350), util para estimar intensidad de trades y volatilidad en mercados poco liquidos.
+- Investigacion en microestructura: como modelo fundacional de 3,54M parametros con estado recurrente de 192 KB, sirve como base para experimentos de transferencia entre activos y venues sin reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados de transferencia cero-shot con separación de cinco días no solapada (sin reajuste en días de entrenamiento), comparados con LightGBM:
-
-| Metrica | Horizonte | TickSSM v3 | LightGBM |
-|---|---|---|---|
-| OFI | 4/4 horizontes | +0,222 / +0,180 / +0,185 / +0,113 | -0,006 (5 min) |
-| Retorno | 15 s | +0,070 | no disponible |
-| Retorno | 60 s | +0,059 | no disponible |
-| Numero de operaciones | 5 min | +0,881 | no disponible |
-| Numero de operaciones | 15 min | +0,850 | no disponible |
-| Numero de operaciones | 60 s | +0,871 (empate) | +0,871 |
-| AUROC de salto | 15 min | 0,738 | no disponible |
-| Volatilidad | 15 min | +0,621 (empate) | +0,621 |
-| Volatilidad (con RunAdapter) | 15 s | +0,742 | no disponible |
-| Volatilidad (con RunAdapter) | 60 s | +0,738 | no disponible |
-
-Transferencia entre mercados (cinco venues):
-
-| Venue | TickSSM v3 | LightGBM |
+| Benchmark / Metrica | TickSSM 3 | Referencia comparada |
 |---|---|---|
-| Polymarket CLOB (cero-shot) | +0,418 | +0,350 |
-| Cripto spot | +0,480 | no disponible |
+| Vol-60s RankIC (SUIUSDT, 60 dias zero-shot) | +0,809 | v2.0.0 46/60 dias; HAR 40/60; LightGBM 38/60 |
+| QLIKE loss | 1,182 | LightGBM 6,379 (5,40x inferior) |
+| Error 95% VaR | 1,67 pp | no disponible |
+| Ahorro de ejecucion vs TWAP | +37,9% | no disponible |
+| Retorno Avellaneda-Stoikov (market-neutral) | +172,83% (Sharpe +41,12) | no disponible |
+| PnL direccional 60s zero-shot (gross) | +43.606,6 bps | libro OFI sin gating: -6.994,4 bps |
+| Transferencia OFI (BTC/ETH, 5-day gap) | +0,222 / +0,180 / +0,185 / +0,113 | LightGBM -0,006 a 5 min |
+| Retornos 15s / 60s (transferencia) | +0,070 / +0,059 | 1er puesto reportado |
+| Trade counts 5min / 15min | +0,881 / +0,850 | 1er puesto reportado |
+| Jump AUROC 15min | 0,738 | 1er puesto reportado |
+| PnL bruto 60s OFI (coupling) | +1.126,2 bps (3,19x sobre Raw) | +300 bps sobre LightGBM |
+| PnL bruto 60s Momentum | +1.609,7 bps | no disponible |
+| Polymarket CLOB (zero-shot) | +0,418 | LightGBM +0,350 |
+| Spot Crypto (zero-shot) | +0,480 | 1er puesto reportado |
+| Jump-30s AUROC | 0,768 | nuevo maximo reportado |
+| OFI-5s | +0,254 | nuevo maximo reportado |
 
-Conjunto de futuros de 24 shards (40,97M eventos): máximos históricos en AUROC de salto a 30 s (0,768) y OFI a 5 s (+0,254).
+Nota: los datos de benchmarks provienen de la model card del autor y no han sido verificados de forma independiente en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: muy reducida; el estado de streaming es de 192 KB constantes y el modelo tiene 3,54M de parámetros (aproximadamente 14 MB en FP32), por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- VRAM pico de entrenamiento: 4,89 GB con B=24, L=1024.
-- GPU recomendadas: cualquier GPU moderna; para entrenamiento se usó un kernel Triton que requiere GPU NVIDIA compatible con Triton.
-- Cabe en GPU consumer: sí, en cualquier GPU con soporte CUDA (RTX 4090, RTX 3060, etc.) e incluso en CPU para inferencia.
-- Opciones de despliegue: PyTorch nativo con la librería `tickssm` (`FlowSSM`, `OnlineRunSession`); no se mencionan vLLM, llama.cpp ni Ollama (no aplicables a este tipo de modelo).
-- Latencia y throughput: kernel Triton fusionado con speedup de 34,2x (403,3 ms → 11,8 ms por lote de B=24, L=1024); inferencia en streaming O(1) por tick.
+- VRAM estimada para inferencia: el estado recurrente es de 192,4 KB por simbolo; el pico de VRAM reportado durante el entrenamiento con el kernel Triton es de 4,89 GB con B=24, L=1024. Para inferencia en streaming el consumo es muy inferior.
+- GPU recomendadas: el kernel Triton se midio en una A40 (403,3 ms a 11,8 ms por capa). No se especifican otras GPU en la informacion disponible.
+- Cabe en GPU consumer: si, dado el tamano de 3,54M parametros y el estado de 192 KB; no se detallan modelos concretos de GPU consumer.
+- Opciones de despliegue: PyTorch (libreria oficial); kernel Triton para el scan paralelo; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un SSM numerico de este tipo).
+- Latencia y throughput: en CPU con PyTorch eager (B=1, simbolo unico), latencia p50 de 1,33 ms y p99 de 1,75 ms para el `step()` completo con `DecisionHead` de 6 horizontes. El throughput y las cifras en GPU no estan completos en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / Estado | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TickSSM-v3-3.5M | 3,54M | streaming O(1) | SSM selectivo para microestructura financiera | MIT | Hugging Face |
-| TickSSM v2.0.0 | no disponible | no disponible | versión anterior del mismo modelo | no disponible | no disponible |
-| LightGBM (baseline) | no aplica | no aplica | gradient boosting sobre features | no disponible | librería estándar |
-
-La comparación principal en la información disponible es contra LightGBM como baseline de referencia en las tareas de microestructura, y contra TickSSM v2.0.0 en transferencia entre venues. No se dispone de comparativas con otros modelos fundacionales de series temporales financieras en la información proporcionada.
+| TickSSM 3 (3.5M) | 3,54M | Sin limite fijo; estado 192,4 KB; memoria ~10.000 s | Vol-60s RankIC +0,809; QLIKE 1,182 | MIT | Hugging Face (koderAP/TickSSM-v3-3.5M) |
+| TickSSM v2.0.0 | no disponible | no disponible | Vol-60s RankIC inferior (46/60 dias vs 60/60); 19/20 targets superados por v3 | no disponible | no disponible |
+| EventTransformer | no disponible | no disponible | Referencia superada en Vol-60s (60/60 dias) | no disponible | no disponible |
+| LightGBM | no disponible | no disponible | QLIKE 6,379; OFI 5min -0,006; Polymarket +0,350 | no disponible | no disponible |
+| HAR | no disponible | no disponible | 40/60 dias en Vol-60s | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en microestructura de mercado; no es un modelo de lenguaje ni soporta tareas generales de NLP.
-- Los resultados de transferencia cero-shot se obtuvieron en condiciones específicas de separación de cinco días y cinco venues; el rendimiento en otros mercados o regímenes no está garantizado.
-- Riesgo de degradación en regímenes de mercado no representados en el entrenamiento (eventos extremos, cambios estructurales de microestructura).
-- La información disponible no detalla sesgos específicos ni el tamaño y composición del dataset de entrenamiento, lo que limita la evaluación de robustez.
-- Licencia MIT: permite uso comercial sin restricciones, pero no se ofrece garantía alguna sobre la idoneidad para trading real.
-- No se especifican limitaciones de idioma (no aplica) ni de contexto en el sentido de ventana de tokens; el estado recurrente es fijo (192 KB).
-- El `RunAdapter` calibra en línea tras el transcurso de cada horizonte, por lo que las predicciones iniciales de una sesión no están calibradas.
-- No se han publicado datos sobre cuantización ni sobre despliegue en entornos sin GPU.
+- Sesgos conocidos: no se reportan sesgos especificos; al ser un modelo financiero, su rendimiento depende de las condiciones de mercado del periodo evaluado (60 dias hasta el 12 de diciembre de 2026).
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero las predicciones de volatilidad, retorno y probabilidad de salto son estimaciones probabilisticas que pueden fallar en regimenes no vistos.
+- Limitaciones de contexto o idioma: no es un modelo linguistico; no soporta idiomas. La ventana de calentamiento de features causales es de 300 s y la memoria exponencial maxima es de ~10.000 s (~2,8 horas); eventos mas alla de ese horizonte no se retienen.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial con atribucion; no se reportan restricciones adicionales.
+- Caveats para produccion: los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; el modelo se evaluo principalmente en cripto (SUIUSDT, BTC/ETH, Polymarket) y su generalizacion a otros activos o clases de activos no esta documentada; requiere integracion con un pipeline de datos de flujo de ordenes en tiempo real y el `RunAdapter` necesita calibracion online; el estado por simbolo de 192,4 KB implica gestion de memoria por instrumento en despliegues multi-simbolo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/koderAP/TickSSM-v3-3.5M
-- Paper (PDF): https://github.com/koderAP/tickssm/blob/v3/paper/tickssm_v3_report.pdf
-- Código: https://github.com/koderAP/tickssm
+- Hugging Face: https://huggingface.co/koderAP/TickSSM-v3-3.5M
+- alphaXiv (paper): https://www.alphaxiv.org/abs/2612.tickssm-nested-order-flow-forecasting
+- Technical Report PDF (Hugging Face): https://huggingface.co/koderAP/TickSSM-3-3.5M/blob/main/tickssm_3_report.pdf
+- Descarga directa del PDF: https://huggingface.co/koderAP/TickSSM-3-3.5M/resolve/main/tickssm_3_report.pdf
+- GitHub release v3.0.0: https://github.com/koderAP/tickssm/releases/tag/v3.0.0
+- Licencia en GitHub: https://github.com/koderAP/tickssm/blob/v3/LICENSE

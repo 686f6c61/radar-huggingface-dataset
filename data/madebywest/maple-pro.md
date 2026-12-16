@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Maple Pro es un ajuste fino del modelo base Maple (deepgrove/maple-preview, licencia MIT), un transformer de mezcla de expertos (MoE) de 20.214.030.336 parametros totales con aproximadamente 1000 millones de parametros activos por token. El autor, madebywest, lo distribuye como un unico fichero GGUF de 6,6 GB con pesos ternarios (TQ2_0) en los expertos y atencion en F16, optimizado para Apple Silicon. Sobre el modelo base se ha aplicado una campana de destilacion on-policy y DPO (optimizacion directa de preferencias) con 1129 pares, orientada a mejorar el seguimiento estricto de instrucciones.
+Maple Pro es un empaquetado comunitario en GGUF de Maple-Preview, un modelo de lenguaje de tipo mixture-of-experts (MoE) con 20.214.030.336 parámetros totales y aproximadamente 1.000 millones activos por token, distribuidos en 256 expertos con 8 activos. Lo publica el usuario madebywest a partir de los pesos oficiales de deepgrove/maple-preview, sin fine-tuning ni adaptadores fusionados, y está pensado para su despliegue en llama.cpp con cuantización ternaria.
 
-El modelo resuelve un problema concreto: mejorar la adherencia a instrucciones estrictas del base sin degradar sus niveles medidos de matematicas y codigo. La comparacion head-to-head contra el base original, con layout GGUF, runtime y harness identicos, muestra una mejora de +1 eje en una bateria de 12 ejes de instrucciones (11/12 frente a 10/12), manteniendo GSM8K en 335/400 (83,8 %) y HumanEval en 124/164 (75,6 %), este ultimo dentro del ruido de muestreo.
+El paquete mantiene el cuerpo del modelo en TQ2_0 (ternario, 2 bits), las embeddings y la cabeza de salida en F16 y las normas y puertas en F32, lo que reduce el fichero a 5,91 GiB y el consumo del servidor a unos 7,0 GB en Metal. Se sirve con una ventana de contexto de 262.144 tokens y un presupuesto de razonamiento (thinking budget) de 1.024 tokens configurable en el servidor.
 
-Es relevante ahora por su combinacion de tamano efectivo (~1B activo), contexto nativo de 128K ampliable a 256K sin flags de rope-scaling, y un formato ternario que permite ejecutarlo en un solo fichero de 6,6 GB. La contrapartida es una dependencia fuerte del runtime: el tipo ternario TQ2_0 solo tiene kernels estables en Metal y CPU, lo que condiciona su despliegue en produccion.
+Es relevante porque demuestra que un MoE de 20B con ventana de 262K puede ejecutarse en un equipo de consumo con 16 GB de memoria unificada (Apple M4) a velocidades prácticas (78,5 tokens/s en un flujo y 196-207 tokens/s agregados con 8 peticiones), algo que lo sitúa en la categoría de modelos on-device con capacidades de razonamiento y tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (sliding window attention en 18 de 24 capas, ventana 512) |
+| Arquitectura | Transformer MoE (256 expertos, 8 activos por token) |
 | Parametros totales | 20.214.030.336 |
-| Parametros activos | ~1B (aproximadamente 1000 millones) |
-| Longitud de contexto | 128K nativo; metadatos GGUF permiten 256K (verificado sin flags) |
-| Tipos de cuantizacion | Ternario TQ2_0 en expertos y atencion de capas 0-7; F16 en proyecciones de atencion; fichero unico GGUF de 6,6 GB |
-| Idiomas soportados | No disponible (la model card menciona pruebas multilingues IT/ES) |
+| Parametros activos | ~1.000 millones por token |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | TQ2_0 (ternario, 2 bits) en el cuerpo; F16 en embeddings y cabeza; F32 en normas y puertas |
+| Idiomas soportados | Ingles, italiano, espanol |
 | Licencia | MIT |
-| Formato de pesos | GGUF (un unico fichero, 291 tensores) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 20B con aproximadamente 1B de parametros activos y 72 expertos, con atencion hibrida: 18 de las 24 capas usan sliding window attention con ventana de 512, lo que permite extrapolar el contexto x2 de forma nativa hasta 256K sin rope-scaling. Los pesos de los expertos son ternarios (TQ2_0), lo que reduce drasticamente el espacio ocupado a costa de depender de kernels especificos.
+El modelo sigue una arquitectura de transformer con mezcla de expertos: 256 expertos en total, de los que 8 se activan por token, lo que da un ratio de activación de en torno al 3 % y explica que un modelo de 20B se comporte, en coste de inferencia, como uno de aproximadamente 1B. El empaquetado Maple Pro no modifica los pesos de Maple-Preview: no hay fine-tuning ni adaptadores fusionados. La única diferencia operativa frente a los pesos originales es el presupuesto de razonamiento de 1.024 tokens que aplica el servidor llama.cpp mediante la opción `--reasoning-budget`.
 
-El ajuste fino consistio en una receta one-shot: SFT de 2500 iteraciones (66 % de sobremuestreo en matematicas, curriculum de coding v1 con 4193 ejemplos BON y correcciones del teacher) seguida de DPO con 1129 pares de preferencia, con destilacion on-policy. Se fusionaron 64 tensores LoRA de atencion y 121 tensores base actualizados por DPO (normas, routers de expertos, QK-norms) en un unico GGUF. Las proyecciones de atencion se almacenan en F16 (precision mixta), salvo las capas 0-7 que conservan la atencion ternaria del base; los pesos de los expertos ternarios son byte-identicos al base oficial (72/72 tensores MD5 identicos).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Sí se documenta que el modelo emplea etiquetas think para separar el razonamiento interno de la respuesta final, y que el presupuesto de razonamiento se gestiona en el servidor: cuando se agota, se inyecta un mensaje que fuerza al modelo a cerrar la planificación y emitir la respuesta final respetando las restricciones de la petición. El formato GGUF requiere una versión de llama.cpp que soporte la arquitectura `maple`, los tensores `TQ2_0` y la opción `--reasoning-budget` (build 12858 o posterior).
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento general.
-- Matematicas: GSM8K con 83,8 % de acierto en modo greedy.
-- Codigo: HumanEval pass@1 del 75,6 % (124/164) a temperatura 0,2; record de 129/164 en otra ejecucion.
-- Seguimiento estricto de instrucciones: pasa la prueba "responde con exactamente 3 palabras", que el base falla.
-- Formato de tool-call: paridad con el base segun la bateria de 12 ejes.
-- Capacidades multilingues IT/ES: paridad con el base en la bateria de evaluacion.
-- Contexto largo: recall de 5 agujas de 4/5 a 256K nativo (3/5 en el rango 16K-131K).
-- No se documentan capacidades de vision, audio ni modo thinking explicito.
+- Generación de texto conversacional multi-turno con ventana de 262.144 tokens.
+- Razonamiento con modo de pensamiento acotado por presupuesto configurable (1.024 tokens por defecto).
+- Tool calling y function calling mediante la API compatible con OpenAI, con los tools en el campo `tools=`.
+- Tool calling con restricción gramatical (grammar-constrained).
+- Capacidades multilingües en inglés, italiano y español, con evaluación específica por idioma.
+- Razonamiento matemático (evaluado con GSM8K).
+- Seguimiento de instrucciones con restricciones verificables (evaluado con IFEval strict).
+- Ejecución on-device con Metal en Apple Silicon y despliegue en llama.cpp.
 
 ## Casos de uso
 
-- Asistente conversacional local en Apple Silicon: el fichero unico de 6,6 GB con ~1B activo se ejecuta en LM Studio sobre Metal con latencia baja, adecuado para prototipos y uso personal en un Mac.
-- Procesamiento de documentos largos: con 256K de contexto nativo verificado, puede resumir o extraer informacion de contratos, informes o bases de codigo extensas sin trocear, ajustando el slider de contexto en LM Studio.
-- Generacion de codigo asistida: con HumanEval del 75,6 % y soporte de formato tool-call, sirve para autocompletado y generacion de funciones en entornos de desarrollo locales donde no se quiere enviar codigo a la nube.
-- Razonamiento matematico en pipelines educativos: GSM8K del 83,8 % en greedy permite resolver problemas aritmeticos de varios pasos de forma reproducible, util para generar soluciones paso a paso.
-- Evaluacion de seguimiento de instrucciones: su mejora medida en el gate de 12 ejes lo hace util como modelo de referencia para comparar tecnicas de alineamiento en experimentos de DPO y destilacion.
-- Despliegue en CPU sin GPU: al ser correcto en CPU en cualquier sistema operativo, puede servirse con llama-server en servidores sin acelerador, aceptando menor throughput a cambio de compatibilidad.
-- Experimentacion con cuantizacion ternaria: sirve como banco de pruebas para estudiar el comportamiento de kernels TQ2_0 y la precision mixta en arquitecturas MoE.
+- Asistente conversacional local en Apple Silicon: con 7,0 GB de memoria del servidor y 78,5 tokens/s de generación, el modelo puede atender conversaciones multi-turno en un Mac de 16 GB sin depender de la nube.
+- Atención al cliente multilingüe en inglés, italiano y español: el modelo obtiene 74,0 / 62,5 / 60,0 en IFEval strict por idioma, lo que lo hace adecuado para respuestas que deben cumplir restricciones de formato y contenido en los tres idiomas.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite analizar contratos, informes o expedientes completos en una sola pasada, con 1.011 tokens/s de procesamiento de prompt (pp512) en M4.
+- Agentes con tool calling: la API `tools=` y el soporte de llamadas restringidas por gramática permiten integrar el modelo en flujos de automatización que invocan funciones externas (66,0 en argumentos exactos con `tools=`, 63,3 con gramática).
+- Resolución de problemas matemáticos y razonamiento paso a paso: con 94,0 en GSM8K zero-shot (200 problemas) y un presupuesto de pensamiento acotado, encaja en escenarios de tutoría o verificación de cálculos donde interesa limitar la latencia.
+- Servidor de inferencia de bajo coste con concurrencia: con 8 slots paralelos y 196-207 tokens/s agregados, puede servir varias peticiones simultáneas en un único equipo de consumo.
+- Generación de código y tareas de instrucción en pipelines internos: el soporte de la API OpenAI-compatible (`/v1/chat/completions`) permite sustituir endpoints en herramientas existentes sin cambiar el cliente.
 
 ## Benchmarks y rendimiento
 
-Comparacion head-to-head contra el base stock, misma maquina, mismo runtime (llama.cpp 2.69.0, Apple Metal) y mismo harness:
+Datos comparativos entre Maple-Preview stock y Maple Pro, medidos en un Apple M4 con 16 GB, llama.cpp con Metal, decodificación greedy y los mismos prompts y runtime; la única diferencia es el presupuesto de razonamiento de 1.024 tokens.
 
-| Suite | Base Maple | Maple Pro |
+| Benchmark | Maple-Preview (stock) | Maple Pro |
 |---|---|---|
-| Gate de instrucciones (12 ejes) | 10/12 | 11/12 |
-| GSM8K (400 problemas, greedy) | 335 (83,8 %) | 335 (83,8 %) |
-| HumanEval pass@1 (164, temp 0,2) | 132 (80,5 %) | 124 (75,6 %) |
+| IFEval strict, inglés | 67,5 | 74,0 |
+| IFEval strict, italiano | 52,0 | 62,5 |
+| IFEval strict, español | 54,0 | 60,0 |
+| GSM8K (200 problemas, zero-shot) | 91,5 | 94,0 |
+| Respuestas completadas en 3.072 tokens (EN / IT / ES) | 81,0 / 71,0 / 75,0 % | 90,0 / 87,5 / 83,5 % |
+| Tokens medios por respuesta (EN / IT / ES) | 1172 / 1414 / 1269 | 943 / 1059 / 1096 |
+| Tool calls, API `tools=`, argumentos exactos (150 prompts) | 67,3 | 66,0 |
+| Tool calls, restringido por gramática, argumentos exactos | 65,3 | 63,3 |
 
-Recall de contexto largo (5 agujas, wikitext-2, profundidades 10/30/50/70/90 %):
+Rendimiento medido (Apple M4, 16 GB, llama.cpp build 12858, Metal, greedy, 8 slots paralelos):
 
-| Contexto | Modo | Recall |
-|---|---|---|
-| 16K-131K | nativo | 3/5 |
-| 256K | nativo (sin flags) | 4/5 |
-| 256K | YaRN x2 | 4/5 |
-| 384K | YaRN x3 | 2/5 (falla) |
-
-La diferencia en HumanEval esta dentro del ruido de muestreo (±5 problemas por ejecucion); el record de esta build es 129/164. No se han publicado resultados de benchmarks adicionales (MMLU, MMLU-Pro u otros) en la informacion disponible.
+| Métrica | Valor |
+|---|---|
+| Procesamiento de prompt (pp512) | 1.011 tokens/s |
+| Generación (tg128, un flujo) | 78,5 tokens/s |
+| Throughput agregado (8 peticiones) | 196-207 tokens/s |
+| Memoria del servidor | 7,0 GB |
+| Latencia de respuesta típica (~1.000 tokens) | ~13 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan 6,6 GB; la cache KV a 256K anade aproximadamente 3,3 GB, por lo que el contexto completo requiere en torno a 10 GB.
-- Apple Silicon: via principal de despliegue; Metal implementa los matmuls ternarios TQ2_0 y esta verificado de extremo a extremo en LM Studio.
-- CPU: correcto en cualquier sistema operativo con llama.cpp; recomendable con GPU offload a 0 si se usa Windows o Linux.
-- GPU CUDA/Vulkan: los kernels ternarios son experimentales y pueden producir logits basura y respuestas vacias (EOS inmediato); no recomendado en produccion con esas plataformas.
-- GPU con menos de 16 GB de VRAM: reducir la longitud de contexto para evitar problemas de memoria.
-- Despliegue: LM Studio (runtime ≥ 2.55), llama.cpp mainline desde v0.4.1 (solo CPU) o el fork de DeepGrove (Apache-2.0) compilado con `llama-server` y `--cpu-moe --no-op-offload`.
-- Latencia y throughput: no disponibles de forma numerica en la informacion proporcionada.
+- VRAM/memoria: 7,0 GB de memoria del servidor en Metal (Apple M4, 16 GB); el fichero GGUF ocupa 5,91 GiB.
+- GPU recomendadas: Apple Silicon con Metal (M4 con 16 GB validado); no se han publicado mediciones para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en Apple Silicon con 16 GB de memoria unificada; no hay datos para GPUs NVIDIA de consumo.
+- Opciones de despliegue: llama.cpp (build 12858 o superior, con soporte de arquitectura `maple`, tensores `TQ2_0` y `--reasoning-budget`), servidor `llama-server` con API compatible con OpenAI; se incluye `run.sh` para arrancar el servidor en el puerto 8080.
+- Latencia y throughput: 78,5 tokens/s en un flujo, 196-207 tokens/s con 8 peticiones paralelas, 1.011 tokens/s de procesamiento de prompt y ~13 s por respuesta de ~1.000 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval | GSM8K | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Maple Pro | 20,2B totales / ~1B activos | 128K nativo, 256K GGUF | 75,6 % (124/164) | 83,8 % | MIT | GGUF ternario |
-| Maple (base stock) | 20,2B totales / ~1B activos | 128K nativo, 256K GGUF | 80,5 % (132/164) | 83,8 % | MIT | GGUF ternario |
-| Otros modelos de ~20B MoE | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks de terceros ni de modelos comparables en la información proporcionada. La única comparación documentada es frente a los pesos originales de Maple-Preview (ver tabla de benchmarks), que comparten arquitectura, tamaño y licencia MIT, y difieren únicamente en el presupuesto de razonamiento aplicado por el servidor.
 
-La unica comparacion documentada es contra el propio base, con layout y runtime identicos; no se aportan datos frente a modelos de otros autores.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Maple Pro (madebywest) | 20.214.030.336 totales, ~1B activos | 262.144 | MIT | GGUF en Hugging Face |
+| Maple-Preview (deepgrove) | 20B totales, ~1B activos | 262.144 | MIT | Pesos oficiales en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime: el tipo ternario TQ2_0 no tiene kernels GPU estables fuera de Metal; en CUDA/Vulkan el modelo puede devolver respuestas vacias. Es un problema de kernel, no del modelo.
-- Contexto: 384K falla (recall 2/5); el recall a 256K es 4/5 con confusiones de vinculacion entre agujas de forma similar, uniformes en todas las longitudes.
-- Codigo: el resultado de HumanEval es inferior al del base en la ejecucion reportada (124 frente a 132), aunque dentro del ruido; no debe interpretarse como mejora en coding.
-- Idiomas: no se detalla la lista completa de idiomas soportados; solo se verifica paridad en pruebas IT/ES.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas de sesgo ni de tasas de alucinacion en la informacion disponible.
-- Licencia MIT: permite uso comercial, pero el modelo base y el fork de llama.cpp tienen sus propias condiciones (el fork es Apache-2.0); conviene revisar la cadena completa de licencias antes de produccion.
-- Build unica: solo se distribuye `maple-pro.gguf` (build c7); la v1 original no esta subida y solo existe como backup local del autor.
-- Reproducibilidad: las cifras de HumanEval varian ±5 problemas entre ejecuciones; GSM8K es casi determinista (±1 problema).
+- No es una release oficial de DeepGrove: es un empaquetado comunitario de los pesos de Maple-Preview para llama.cpp.
+- El tool calling empeora ligeramente respecto a los pesos stock: 66,0 frente a 67,3 en argumentos exactos con la API `tools=`, y 63,3 frente a 65,3 con restricción gramatical.
+- El presupuesto de razonamiento es una opción del servidor: si el loader no la configura, se sirve el comportamiento stock, con respuestas más largas (1.172-1.414 tokens medios frente a 943-1.096) y menor tasa de finalización dentro de 3.072 tokens.
+- Requiere una build específica de llama.cpp (12858 o superior) con soporte de arquitectura `maple` y tensores `TQ2_0`; versiones anteriores no cargarán el modelo.
+- Idiomas limitados a inglés, italiano y español; no hay evaluación en otras lenguas.
+- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamiento fuera de los benchmarks citados.
+- Las mediciones de rendimiento provienen de un único equipo (Apple M4, 16 GB); no hay datos para otras plataformas.
+- La cuantización ternaria TQ2_0 puede degradar la precisión frente a los pesos originales, aunque no se documenta una comparación directa de perplejidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/madebywest/maple-pro
+- Hugging Face: https://huggingface.co/madebywest/maple-pro
 - Modelo base: https://huggingface.co/deepgrove/maple-preview
-- Fork de llama.cpp de DeepGrove: https://github.com/deepgrove-ai/llama.cpp

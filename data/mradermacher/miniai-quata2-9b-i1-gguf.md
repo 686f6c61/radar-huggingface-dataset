@@ -2,48 +2,50 @@
 
 ## Resumen
 
-MiniAI-Quata2-9b-i1-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo MiniAI-Quata2-9b, publicada por el usuario mradermacher. El repositorio no contiene un modelo original, sino una batería de versiones comprimidas generadas con la herramienta de cuantización de llama.cpp, empleando cuantizaciones ponderadas (weighted) y basadas en matriz de importancia (imatrix). El modelo base, según la model card, es MiniAI-Quata2-9b, alojado en el repositorio M1n1A1/MiniAI-Quata2-9b, del que no se dispone de documentación técnica en la información proporcionada.
+MiniAI-Quata2-9b-i1-GGUF es la version cuantizada en formato GGUF del modelo MiniAI-Quata2-9b, un modelo de lenguaje de 9.197.093.888 parametros (~9,2 B) desarrollado por M1n1A1 y cuantizado por mradermacher. El modelo original esta orientado a razonamiento, tool calling y uso en agentes, y su nombre y etiquetas lo vinculan a la familia Qwen 3.5, con entrenamiento mediante GRPO (Group Relative Policy Optimization) y aprendizaje por refuerzo. La model card lo describe como un modelo con capacidad de vision, si bien los ficheros mmproj no se incluyen en este repositorio sino en el repositorio de cuantizaciones estaticas.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de distribución (un espejo de cuantizaciones), no de un modelo con arquitectura o entrenamiento documentados. El repositorio figura con 0 descargas y 0 likes, y el tamaño del repo se reporta como 0.0 GB, lo que sugiere que el contenido puede no estar efectivamente subido o que los metadatos son inconsistentes. El dato de parámetros totales en safetensors (2.255.504, es decir, unos 2,25 millones) contradice el nombre del modelo, que indica 9b; no es posible resolver esta discrepancia con la información disponible.
+La relevancia de esta publicacion reside en que ofrece una bateria muy amplia de cuantizaciones GGUF con calibracion imatrix (desde IQ1_S de 3,1 GB hasta Q6_K de 7,7 GB), lo que permite ejecutar un modelo de ~9 B en hardware de consumo con distintos compromisos de calidad y velocidad. El modelo cubre cuatro idiomas: ingles, serbio, croata y bosnio, lo que lo hace especialmente interesante para aplicaciones en el ambito serbocroata. La licencia es Apache 2.0, lo que facilita el uso comercial.
 
-Por tanto, esta ficha describe lo que se puede verificar (el conjunto de cuantizaciones ofrecidas y su formato) y marca explícitamente como no disponible todo lo que depende del modelo base, que no ha sido documentado en la información de partida.
+El repositorio acumula 3.394 descargas y un total de 114,7 GB de artefactos, coherente con la cantidad de variantes publicadas (mas de 25 ficheros GGUF). No se dispone de informacion sobre la longitud de contexto, el numero de tokens de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MiniAI-Quata2-9b sin documentar) |
-| Parametros totales | 2.255.504 según safetensors del repo; el nombre indica 9b (dato contradictorio, no verificable) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small-IQ4_NL), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones de llama.cpp); el modelo base se distribuye presumiblemente en safetensors |
+| Arquitectura | Transformer (familia Qwen 3.5, segun etiquetas); detalles no disponibles |
+| Parametros totales | 9.197.093.888 (~9,2 B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Ingles (en), serbio (sr), croata (hr), bosnio (bs) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors no se distribuye en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base MiniAI-Quata2-9b: la model card del repositorio de cuantizaciones no incluye detalles sobre tipo de transformer, atención, número de capas ni estrategia de entrenamiento. Tampoco se documentan el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineamiento.
+La informacion disponible indica que el modelo base es M1n1A1/MiniAI-Quata2-9b, con etiquetas que lo asocian a Qwen 3.5, razonamiento, tool calling y agentes. El pipeline declarado en el Hub es "reinforcement-learning" y las etiquetas incluyen "grpo" y "reinforcement-learning", lo que sugiere que el ajuste final se realizo mediante GRPO, una variante de optimizacion de politica que estima ventajas relativas dentro de grupos de respuestas generadas, habitual en el entrenamiento de modelos de razonamiento. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO.
 
-Lo único verificable es el proceso de cuantización: las etiquetas internas de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que apunta a una conversión desde pesos en formato Hugging Face y a una cuantización de tensores de salida. El conjunto de cuantizaciones incluye variantes ponderadas y con imatrix, lo que en la práctica de llama.cpp suele mejorar la calidad de los formatos de baja precisión (Q2, IQ2, IQ3) respecto a las cuantizaciones estándar, a costa de un proceso de generación más costoso.
+La model card del repositorio cuantizado no describe la arquitectura interna del modelo original; solo indica que es un modelo con capacidad de vision ("This is a vision model") y que los ficheros mmproj, si existen, se encuentran en el repositorio de cuantizaciones estaticas (mradermacher/MiniAI-Quata2-9b-GGUF). Las cuantizaciones i1 se generan con calibracion imatrix, un metodo que pondera la importancia de cada tensor durante la cuantizacion para reducir la perdida de calidad en bitrates bajos. No se dispone de informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas del modelo base en la información disponible.
-- No consta soporte verificado de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta modo de razonamiento (thinking mode), visión, audio ni otras modalidades.
-- Lo único confirmado es la disponibilidad de pesos cuantizados en GGUF para inferencia con llama.cpp y derivados.
+- Generacion de texto conversacional en ingles, serbio, croata y bosnio.
+- Razonamiento explicito, segun las etiquetas "reasoning" del modelo (la model card no detalla si emplea etiquetas think).
+- Tool calling / function calling, segun las etiquetas "tool-calling".
+- Soporte para agentes y razonamiento multi-paso, segun las etiquetas "agents".
+- Capacidad de vision declarada por el cuantizador, condicionada a usar los ficheros mmproj del repositorio de cuantizaciones estaticas.
+- Ajuste mediante aprendizaje por refuerzo (GRPO), orientado a mejorar el razonamiento y el seguimiento de instrucciones.
+- Capacidades multilingues limitadas a los cuatro idiomas declarados (en, sr, hr, bs); no se declara soporte de espanol.
 
 ## Casos de uso
 
-- Despliegue en CPU o hardware modesto: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en equipos sin GPU dedicada mediante llama.cpp u Ollama, siempre que el tamaño real del modelo base sea compatible con la memoria disponible.
-- Pruebas de calidad por nivel de cuantización: la amplia batería de cuantizaciones (desde IQ1_S hasta Q6_K) permite comparar la degradación de calidad en un mismo modelo base, útil para investigación sobre cuantización extrema.
-- Inferencia en entornos con VRAM limitada: variantes como Q2_K o IQ2_M reducen el espacio ocupado a costa de precisión, adecuadas para prototipos y demos.
-- Integración en pipelines locales de generación de texto: al estar en GGUF, puede cargarse con llama-cpp-python y usarse como componente de sustitución en aplicaciones que ya consumen modelos GGUF.
-- Evaluación comparativa de cuantizaciones con imatrix: útil para equipos que investigan el impacto de las matrices de importancia en modelos pequeños.
-- Distribución de artefactos para pruebas internas: el repositorio sirve como espejo de cuantizaciones para entornos sin acceso directo al modelo base.
+- Atencion al cliente en serbocroata: el modelo cubre serbio, croata y bosnio, por lo que puede gestionar conversaciones multi-turno en estos idiomas en mercados de los Balcanes occidentales, con la ventaja de una licencia Apache 2.0 que permite despliegue comercial sin restricciones de atribucion adicionales.
+- Agentes con tool calling: las etiquetas "tool-calling" y "agents" indican que el modelo esta preparado para invocar funciones externas; puede integrarse en pipelines que consulten APIs, bases de datos o servicios internos mediante esquemas JSON.
+- Razonamiento asistido en entornos con recursos limitados: al disponer de cuantizaciones desde 3,1 GB (IQ1_S) hasta 7,7 GB (Q6_K), es posible desplegar el modelo en estaciones de trabajo sin GPU dedicada o en GPUs de consumo, sacrificando calidad en las variantes mas pequenas.
+- Generacion de codigo y tareas tecnicas en ingles: aunque no se publican benchmarks, el modelo esta etiquetado para razonamiento y tool calling, lo que lo hace candidato para asistentes de programacion en ingles dentro de un flujo con verificacion humana.
+- Procesamiento de documentos con vision: si se emplean los ficheros mmproj del repositorio estatico, el modelo puede abordar tareas de comprension de imagenes y documentos escaneados, util en digitalizacion de formularios o extraccion de informacion.
+- Despliegue local con Ollama o llama.cpp: el formato GGUF y la disponibilidad de imatrix permiten ejecutar el modelo en portatiles y equipos de sobremesa mediante llama.cpp, Ollama o LM Studio, con la variante Q4_K_M (5,9 GB) como opcion equilibrada recomendada por el cuantizador.
+- Evaluacion de modelos de razonamiento en investigacion: el pipeline de reinforcement learning y las etiquetas GRPO lo convierten en un candidato para experimentos academicos sobre tecnicas de RL aplicadas a modelos de ~9 B.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con fiabilidad, porque el tamaño real del modelo base no está confirmado (el nombre indica 9b y el dato de safetensors indica ~2,25 M de parámetros).
-- GPU recomendadas: no disponible por la misma razón.
-- Viabilidad en GPU de consumo: no verificable; dependería del tamaño real del modelo base.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; vLLM y TGI no son adecuados para GGUF de forma nativa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3,1-3,9 GB para cuantizaciones IQ1/IQ2; 4,5-5,3 GB para Q3/IQ3; 5,5-6,1 GB para Q4/IQ4; 6,6-7,7 GB para Q5/Q6. Hay que sumar el espacio del contexto KV cache, que depende de la longitud de contexto (no disponible) y del backend.
+- GPU recomendadas: para las cuantizaciones Q4_K_M o superiores, una GPU con 8 GB de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070) es suficiente; para Q6_K se recomienda 10-12 GB (RTX 3080, RTX 4070 Ti). En entornos de servidor, A100, H100 o L40S ofrecen margen sobrado y mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q4_K_M; las variantes IQ1/IQ2 pueden ejecutarse incluso en GPUs de 4-6 GB o en modo CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI serian opciones, pero no se distribuyen en este repositorio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría, y el modelo base carece de documentación pública verificable en esta ficha.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo se situa en la categoria de ~9 B con soporte de tool calling y agentes, donde habitualmente compiten modelos como Qwen 3 (8 B), Llama 3.1 (8 B) o Gemma 2 (9 B), pero no se han encontrado datos que permitan una comparacion cuantitativa fiable.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniAI-Quata2-9b-i1-GGUF | ~9,2 B | No disponible | Apache 2.0 | GGUF (este repo) |
+| Alternativas de ~8-9 B | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio reporta 0 descargas, 0 likes y un tamaño de 0.0 GB, lo que sugiere que los archivos pueden no estar disponibles o que los metadatos son incorrectos.
-- Existe una contradicción entre el nombre del modelo (9b) y el recuento de parámetros en safetensors (2.255.504); no es posible determinar el tamaño real.
-- La licencia no está declarada, por lo que no se puede garantizar el uso comercial.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base.
-- Al ser cuantizaciones de baja precisión (hasta IQ1_S), es esperable degradación de calidad en los formatos más agresivos, aunque no se han publicado evaluaciones que lo cuantifiquen.
-- La autoría del modelo base (M1n1A1) no está documentada en la información disponible; conviene verificar su procedencia antes de usarlo en producción.
+- No se dispone de informacion sobre sesgos conocidos del modelo; al estar entrenado principalmente en ingles y lenguas serbocroatas, es previsible un sesgo cultural hacia esos idiomas y una cobertura limitada del espanol.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion; en tareas de razonamiento y tool calling conviene validar las salidas.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y el soporte multilingue se limita a en, sr, hr y bs.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y conservacion del aviso de licencia; no hay clausulas de uso aceptable adicionales en la informacion disponible.
+- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; el propio cuantizador las etiqueta como "for the desperate" o "very low quality".
+- La capacidad de vision requiere ficheros mmproj que no estan en este repositorio, sino en el de cuantizaciones estaticas; sin ellos, el modelo funciona solo como modelo de texto.
+- El repositorio no incluye el modelo base en safetensors; para usar transformers con pesos completos hay que acudir a M1n1A1/MiniAI-Quata2-9b.
+- No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion, lo que dificulta evaluar riesgos de seguridad y sesgo.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/MiniAI-Quata2-9b-i1-GGUF
-- Modelo base referenciado en la model card: https://huggingface.co/M1n1A1/MiniAI-Quata2-9b
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/MiniAI-Quata2-9b-i1-GGUF
+- Modelo base: https://huggingface.co/M1n1A1/MiniAI-Quata2-9b
+- Cuantizaciones estaticas (incluye mmproj si existen): https://huggingface.co/mradermacher/MiniAI-Quata2-9b-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#MiniAI-Quata2-9b-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

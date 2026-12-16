@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/gte-small-QC",
+  "slug": "xylolabs-gte-small-qc",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/gte-small-QC",
+  "created_at": "2026-12-16T07:56:42.000Z",
+  "updated_at": "2026-12-16T07:56:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "qualcomm",
+    "hexagon",
+    "qnn",
+    "onnxruntime-qnn",
+    "feature-extraction",
+    "en",
+    "base_model:thenlper/gte-small",
+    "base_model:quantized:thenlper/gte-small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 64770326,
+  "storage_human": "65 MB",
+  "context_length": null,
+  "base_model": "thenlper/gte-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

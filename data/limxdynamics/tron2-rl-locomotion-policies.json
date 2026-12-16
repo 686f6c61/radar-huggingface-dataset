@@ -5,7 +5,7 @@
   "author": "limxdynamics",
   "url": "https://huggingface.co/limxdynamics/tron2-rl-locomotion-policies",
   "created_at": "2026-11-06T07:19:24.000Z",
-  "updated_at": "2026-12-01T09:09:55.000Z",
+  "updated_at": "2026-12-16T06:57:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipedia, the free encyclopedia",
-      "url": "https://en.wikipedia.org/wiki/Main_Page",
-      "snippet": "Village pump – Forum for discussions about Wikipedia itself, including policies and technical issues. Site news – Sources of news …Read more"
-    }
-  ]
+  "sources": []
 }

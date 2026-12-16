@@ -5,7 +5,7 @@
   "author": "logand166",
   "url": "https://huggingface.co/logand166/LFM3-1.7B-EN-AR-Q4_K_M-GGUF",
   "created_at": "2026-12-13T19:55:20.000Z",
-  "updated_at": "2026-12-13T20:44:21.000Z",
+  "updated_at": "2026-12-16T10:38:23.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

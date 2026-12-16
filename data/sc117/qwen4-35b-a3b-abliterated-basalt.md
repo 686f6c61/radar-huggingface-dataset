@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-Basalt es una variante "abliterated" (sin censura) del modelo Qwen4-35B-A3B-Basalt, publicado por el usuario SC117 en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales con 3.000 millones activos por token, construido sobre la base Qwen/Qwen4-35B-A3B y que incorpora ademas vision, una tabla PLE de 20.500 millones de parametros en cuantizacion IQ4_NL y decodificacion especulativa MTP (RadixArk DFlash 2). El modelo acepta entradas de imagen y texto (pipeline image-text-to-text).
+Qwen4-35B-A3B-abliterated-Basalt es un modelo multimodal de tipo image-text-to-text derivado de jesdga/Qwen4-35B-A3B-Basalt, publicado por el usuario SC117 (Scorpio117) el 7 de diciembre de 2026. Se trata de una variante "abliterated" (sin las capas de rechazo habituales en modelos alineados) de un modelo Qwen4 de arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura A3B. El modelo está orientado a razonamiento, red-teaming y aplicaciones sin censura.
 
-La modificacion principal consiste en una "abliteracion" mediante transplante de tensores nativo en formato BASALTMF v2, aplicada in-place sobre los pesos del modelo base. Segun la model card, solo se modifican los 78 escritores del flujo residual en las capas L8-L33 (52 matrices dense_i8 y 6.656 expertos enrutados en down_proj y s_down en NVFP4), mientras que el resto de secciones y capas permanecen byte-identicas. El objetivo es eliminar los rechazos y la censura del modelo original para tareas de red-teaming y generacion sin restricciones.
+La ficha técnica y la model card destacan el uso de la librería Basalt y de formatos de cuantización NVFP4 y MXFP8 (pendiente), pensados para GPUs Blackwell de NVIDIA, junto con técnicas como dflash2, MTP (multi-token prediction), tensor-transplant y delta-patch. El repositorio ocupa 146,7 GB y acumula 869.132 descargas y 120 likes en el momento de la consulta. La licencia es Apache-2.0.
 
-El modelo es relevante ahora por su enfoque tecnico poco habitual: cuantizacion nativa NVFP4, dependencia exclusiva de hardware NVIDIA Blackwell (sm_120/sm_121, RTX 50-series), licencia Apache 2.0 y un volumen de descargas superior a 550.000 en pocos dias desde su publicacion. Su biblioteca de ejecucion propia (basalt) y su formato de pesos no estandar lo alejan de los flujos convencionales de despliegue.
+La relevancia actual del modelo radica en su combinación de tamaño MoE eficiente (3B activos), multimodalidad (imagen-texto), cuantización de baja precisión para hardware Blackwell y una variante sin censura útil para investigación en seguridad, evaluación de sesgos y red-teaming. No obstante, la información pública disponible es limitada en cuanto a datos de entrenamiento, benchmarks y longitudes de contexto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con vision y MTP; biblioteca basalt |
-| Parametros totales | 35B (aproximado, segun denominacion) |
-| Parametros activos | 3B (aproximado, segun denominacion) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; librería Basalt |
+| Parámetros totales | 35B |
+| Parámetros activos | 3B (A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 nativo (v0.7.1), MXFP8 (v0.7.2); tabla PLE en IQ4_NL; variantes GGUF en repositorios asociados |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | BASALTMF v2 (formato propietario de la libreria basalt); GGUF en repositorios derivados |
+| Tipos de cuantización | NVFP4 (activo), MXFP8 (pendiente); GGUF (variantes UD y GSQ-RCO publicadas por el mismo autor) |
+| Idiomas soportados | inglés (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 146,7 GB); GGUF en repositorios derivados |
+| Modalidad | image-text-to-text (visión + texto) |
+| Modelo base | jesdga/Qwen4-35B-A3B-Basalt |
+| Relación con base | finetune |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE de 35B parametros totales y 3B activos, e incorpora componentes adicionales: un modulo de vision, una tabla PLE (probablemente "per-layer embeddings") de 20.500 millones de parametros cuantizada en IQ4_NL y un cabezal MTP (multi-token prediction) para decodificacion especulativa, descrito como RadixArk DFlash 2. La model card menciona que el modelo base jesdga/Qwen4-35B-A3B-Basalt fue sincronizado el 2026-12-07 (commit 9d50f2fa) actualizando unicamente el drafter MTP: 23 tensores mtp/dense, 256 expertos Q2_0 en mtp/experts y 6 tensores mtp.* en hc_fp8.
+El modelo sigue una arquitectura Mixture-of-Experts con 35B parámetros totales y 3B activos, lo que reduce el coste computacional por token frente a un modelo denso de tamaño equivalente. La model card menciona técnicas específicas: dflash2, MTP (multi-token prediction), tensor-transplant y delta-patch, además de la librería Basalt como runtime. La cuantización NVFP4 está activa y MXFP8 aparece como pendiente, lo que indica un diseño orientado a GPUs NVIDIA Blackwell con formatos de baja precisión.
 
-La abliteracion se realiza mediante un "tensor transplant" in-place con la receta Rank-2 P3 partiendo de pesos BF16 sin perdida. Solo se modifican 78 escritores del flujo residual en las capas L8-L33: 52 matrices dense_i8 y 6.656 expertos enrutados en down_proj y s_down en NVFP4. Las 14 capas de expertos no objetivo (L0-L7 y L34-L39), las proyecciones gate_proj, up_proj, s_gate y s_up, y los ceros de cola permanecen byte-identicos. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO adicionales sobre la ablacion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO u otros métodos de alineación. La variante "abliterated" implica que se han eliminado o modificado las direcciones de rechazo del modelo base, pero la model card no detalla el procedimiento exacto ni el impacto en capacidades. El modelo base es jesdga/Qwen4-35B-A3B-Basalt, sobre el que se aplicó un finetune.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del Qwen4-35B-A3B base, con modo de razonamiento segun la etiqueta "reasoning".
-- Procesamiento de imagen y texto: pipeline image-text-to-text, admite entrada multimodal.
-- Generacion sin censura: la abliteracion elimina los rechazos del modelo original, orientado a red-teaming.
-- Decodificacion especulativa MTP: cabezal multi-token prediction para acelerar la inferencia.
-- Capacidades multilingues: ingles y chino (en, zh) segun la model card.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades de codigo, matematicas o audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso (tag "reasoning").
+- Procesamiento multimodal image-text-to-text: entrada de imágenes junto con texto.
+- Generación de código y matemáticas (implícito en la familia Qwen4, no confirmado explícitamente en la información disponible).
+- Capacidades multilingües limitadas a inglés y chino.
+- Modo sin censura ("uncensored", "abliterated"), orientado a red-teaming y evaluación de seguridad.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo sirve como generador de contenido sin restricciones para probar filtros, clasificadores y salvaguardas de otros sistemas, aprovechando su naturaleza abliterated.
-- Investigacion sobre alineacion: permite estudiar que comportamientos emergen al eliminar los mecanismos de rechazo, comparando respuestas contra el modelo base sin ablacionar.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que requiera tematicas adultas o controvertidas sin rechazos, aunque con supervision humana obligatoria.
-- Analisis de imagenes en entornos controlados: al ser image-text-to-text, permite describir o extraer informacion de imagenes en pipelines internos de investigacion.
-- Despliegue en hardware Blackwell: con cuantizacion NVFP4 nativa, se puede ejecutar en GPUs RTX 50-series para prototipos locales de alto rendimiento.
-- Pruebas de robustez de guardarrailes: generar prompts adversariales y respuestas para auditar sistemas de moderacion en produccion.
-- Benchmarking de cuantizacion: comparar el rendimiento de NVFP4 frente a MXFP8 y las variantes GGUF en tareas de razonamiento multimodal.
+- Red-teaming y evaluación de seguridad: la variante abliterated permite probar respuestas del modelo ante prompts adversarios sin las capas de rechazo del modelo alineado, útil para auditar robustez y sesgos en pipelines de seguridad.
+- Investigación en alineación y sesgos: comparar el comportamiento del modelo abliterated frente al base permite medir el efecto de la eliminación de direcciones de rechazo en distintas tareas.
+- Asistentes multimodales en inglés y chino: el pipeline image-text-to-text permite construir aplicaciones de descripción de imágenes, extracción de información de capturas o documentos escaneados en ambos idiomas.
+- Despliegue en hardware Blackwell con NVFP4: la cuantización NVFP4 activa reduce el footprint de memoria, lo que facilita servir el modelo en GPUs de la generación Blackwell con menor VRAM que en FP16/BF16.
+- Generación de código y razonamiento técnico: el tamaño MoE (3B activos) permite throughput alto en tareas de generación de código y razonamiento, siempre que se valide la calidad frente al modelo base.
+- Experimentación con decodificación especulativa y MTP: las técnicas dflash2 y MTP mencionadas en la model card permiten evaluar aceleración de inferencia en entornos de investigación.
+- Fine-tuning y adaptación con GGUF: las variantes GGUF publicadas por el mismo autor (UD, GSQ-RCO) facilitan el despliegue en llama.cpp y entornos de cuantización de baja precisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 146,7 GB en formato nativo; la variante GSQ-RCO-GGUF se anuncia para 12-16 GB de VRAM.
-- GPU recomendadas: exclusivamente NVIDIA Blackwell (sm_120 / sm_121, RTX 50-series) para el formato nativo; la libreria basalt rechaza arquitecturas anteriores al arranque.
-- Cabe en consumer GPU: si, en GPUs RTX 50-series con suficiente VRAM para el formato nativo; para RTX 40/30-series, AMD o Apple Silicon deben usarse los repositorios GGUF asociados (UD-GGUF con 8 niveles y LoRA Rank-2, o GSQ-RCO-GGUF).
-- Opciones de despliegue: libreria basalt (v0.7.1+ para NVFP4, v0.7.2+ para MXFP8); llama.cpp u Ollama a traves de las variantes GGUF; vLLM y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa, un MoE de 35B totales y 3B activos en NVFP4 requiere aproximadamente 17-20 GB para los pesos cuantizados, más overhead de contexto y activaciones; en BF16 el peso completo rondaría los 70 GB. Estas cifras son estimaciones y no provienen de la información proporcionada.
+- GPUs recomendadas: NVIDIA Blackwell (la model card menciona NVFP4 y MXFP8, formatos asociados a Blackwell). No se especifican modelos concretos como B100, B200, RTX 5090, etc.
+- ¿Cabe en consumer GPU? No confirmado. Con cuantización NVFP4 podría caber en GPUs consumer con 24 GB o más, pero no hay datos oficiales.
+- Opciones de despliegue: librería Basalt (runtime nativo del modelo); variantes GGUF publicadas por el mismo autor para llama.cpp y entornos compatibles. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-Basalt | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face, requiere Blackwell para formato nativo |
-| jesdga/Qwen4-35B-A3B-Basalt (base) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-abliterated-Basalt (este) | 35B totales / 3B activos (MoE) | no disponible | image-text-to-text | Apache-2.0 | Hugging Face (SC117) |
+| jesdga/Qwen4-35B-A3B-Basalt (base) | 35B totales / 3B activos (MoE) | no disponible | image-text-to-text | no disponible | Hugging Face (jesdga) |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos (MoE) | no disponible | image-text-to-text | Apache-2.0 (según repo) | Hugging Face (SC117) |
+| SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF | no disponible | no disponible | no disponible | no disponible | Hugging Face (SC117) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de contexto para establecer comparaciones de rendimiento con alternativas de la misma categoría. Los modelos comparables más directos son el modelo base y las variantes GGUF del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Contenido sin censura: al ser abliterated, el modelo puede generar contenido ofensivo, ilegal o danino; requiere supervision humana y no deberia exponerse directamente a usuarios finales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; el proceso de ablacion puede degradar la coherencia en tareas factuales.
-- Dependencia de hardware: el formato nativo solo funciona en NVIDIA Blackwell; en otras arquitecturas es obligatorio usar las variantes GGUF.
-- Formato propietario: los pesos en BASALTMF v2 requieren la libreria basalt, lo que limita la portabilidad frente a safetensors o GGUF estandar.
-- Idiomas limitados: solo ingles y chino; el rendimiento en castellano no esta documentado.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated en produccion.
-- Contexto desconocido: no se especifica la longitud de ventana, lo que impide planificar cargas de contexto largo.
-- Trazabilidad de la ablacion: la model card detalla que solo se modifican ciertas capas, pero no se aportan metricas de degradacion respecto al modelo base.
+- Sesgos conocidos: no disponibles en la información proporcionada. La variante abliterated puede amplificar sesgos o reducir salvaguardas del modelo base.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo LLM, existe riesgo de alucinación, especialmente en tareas multimodales y de razonamiento.
+- Limitaciones de contexto: la longitud de contexto no está especificada, lo que impide planificar aplicaciones con ventanas largas.
+- Idiomas: solo inglés y chino; no hay soporte declarado para castellano ni otros idiomas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la variante abliterated puede incumplir políticas de uso de proveedores o plataformas que exijan modelos alineados.
+- Caveats para producción: la ausencia de benchmarks publicados, de datos de entrenamiento y de especificaciones de contexto hace que el modelo no sea recomendable para producción sin una evaluación previa propia. El tamaño del repositorio (146,7 GB) y la dependencia de la librería Basalt o de cuantizaciones GGUF derivadas limitan la portabilidad. La cuantización NVFP4 está orientada a Blackwell, lo que restringe el hardware compatible.
+- La model card no detalla el procedimiento de abliteration ni su impacto en capacidades, por lo que la calidad puede degradarse respecto al modelo base en tareas sensibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
+- Modelo en Hugging Face: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
+- Perfil del autor SC117: https://huggingface.co/SC117
+- Sitio del autor: https://sc117.org/zh/
+- Variante GGUF UD: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Variante GGUF GSQ-RCO: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
+- Variante Strata: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
+- Variante Swift: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante UD-GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Variante GSQ-RCO-GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- Variante Strata v1.2: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
-- README en chino: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt/blob/main/README.zh-CN.md
+- Estadísticas en OpenModelStats: https://openmodelstats.com/models/sc117/qwen4-35b-a3b-abliterated-ud-gguf

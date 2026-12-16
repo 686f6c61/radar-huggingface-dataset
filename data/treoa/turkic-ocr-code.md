@@ -2,86 +2,95 @@
 
 ## Resumen
 
-`treoa/turkic-ocr-code` es un paquete de código liberado por el autor `treoa` que acompaña al informe de proyecto de curso "A Handwriting Recognition Model for Turkic Languages in Latin and Cyrillic Script" (Suleimenov, Bolatov, Baglanova y Kadirbekova, Nazarbayev University, CSCI 585/785, 2026). No se trata de un modelo con pesos publicados, sino del código del generador de páginas sintéticas (`pagesynth` 0.3.0), los constructores de manifiestos de datos reales, el código de entrenamiento de lectores vision-language y reconocedores CTC de línea, el entrenamiento e inferencia del detector de líneas, el sistema de puntuación con intervalos bootstrap y los scripts de inferencia de los paquetes de publicación.
+`treoa/turkic-ocr-code` es el repositorio de código (no un modelo de pesos en sí) que acompaña a un sistema de reconocimiento óptico de caracteres (OCR) para texto impreso y manuscrito en nueve lenguas túrquicas: kazajo, kirguís, tártaro, bashkir y sajá en escritura cirílica, y turco, azerbaiyano y turcomano en escritura latina, además de uzbeko en ambos alfabetos. El sistema combina un detector de líneas de texto YOLO11s con un lector de líneas basado en PaddleOCR-VL-1.6 afinado, y se apoya en un generador sintético de páginas (`pagesynth` 0.3.0) para crear datos de entrenamiento con etiquetas exactas de línea.
 
-El objetivo del proyecto es el reconocimiento de texto manuscrito (HTR) y OCR de documentos en nueve lenguas túrquicas escritas en alfabeto latino y cirílico: kazajo (kk), kirguís (ky), uzbeko (uz), turco (tr), azerí (az), tártaro (tt), baskir (ba), turcomano (tk) y yakuto (sah). El paquete incluye el código que permite a terceros entrenar sus propios lectores a partir de los datos sintéticos liberados por separado (CC BY-SA 4.0) y de los conjuntos reales obtenidos de sus fuentes originales, ya que los pesos entrenados no se distribuyen por restricciones de licencia de los datasets KOHTD y HKR.
+El problema que aborda es la escasez de datos reales de escritura manuscrita en lenguas túrquicas: según la documentación del proyecto, solo el kazajo dispone de manuscritos reales suficientes para entrenar. Por eso el repositorio incluye un generador que compone frases reales sobre páginas escolares simuladas, junto con un evaluador (CER, WER, intervalos bootstrap, reparación de caracteres visualmente similares) y scripts de entrenamiento y selección de modelo.
 
-Es relevante ahora porque documenta de forma reproducible un pipeline completo de OCR multilingüe para lenguas de bajos recursos, con generación de datos sintéticos, detección de líneas, reconocimiento y evaluación estadística, todo ello publicado como código abierto bajo Apache-2.0 (con excepciones AGPL-3.0 para el detector de líneas y el pipeline de página).
+El trabajo se describe en el informe de proyecto "A Handwriting Recognition Model for Turkic Languages in Latin and Cyrillic Script" (Nazarbayev University, 2026). El paquete se publica bajo Apache-2.0, salvo la ruta de entrenamiento e inferencia del detector de líneas y el pipeline de página, que son AGPL-3.0; los pesos entrenados están en repositorios con acceso restringido y solo para investigación no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR/HTR: generador de páginas sintéticas, detector de líneas, lectores vision-language y reconocedores CTC de línea |
-| Parametros totales | no disponible (no se publican pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kk, ky, uz, tr, az, tt, ba, tk, sah (latino y cirílico) |
-| Licencia | Apache-2.0, salvo detector de líneas y pipeline de página (AGPL-3.0); HTR-Flor vendorizado (MIT); Natural Earth (dominio público) |
-| Formato de pesos | no disponible (no se liberan pesos de los lectores; los del detector de líneas se publican aparte bajo AGPL-3.0) |
+| Arquitectura | Pipeline de dos etapas: detector de líneas YOLO11s + lector de líneas PaddleOCR-VL-1.6 afinado (alternativa CTC PP-OCRv6-medium con modelo de lenguaje de caracteres de 6-gramas) |
+| Parametros totales | No disponible (depende del lector; los pesos no se incluyen en este repositorio) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | kk, ky, uz, tr, az, tt, ba, tk, sah (kazajo, kirguís, uzbeko, turco, azerbaiyano, tártaro, bashkir, turcomano, sajá) |
+| Licencia | Apache-2.0 para el paquete; AGPL-3.0 para la ruta de entrenamiento e inferencia del detector de líneas y el pipeline de página (listado en NOTICE) |
+| Formato de pesos | No disponible en este repositorio (los pesos se distribuyen en repositorios separados con acceso restringido) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no contiene un modelo único, sino el código de un pipeline completo. Incluye `pagesynth` 0.3.0, un generador de páginas y líneas sintéticas con filtros de texto, que requiere 73 fuentes listadas en `src/pagesynth/assets/fonts_manifest.tsv` (ocho de ellas de uso personal, no redistribuibles). Los datos sintéticos generados se liberan por separado bajo CC BY-SA 4.0.
+El sistema sigue un esquema de detección y reconocimiento en dos fases. Primero, un detector YOLO11s localiza las líneas de texto en la página; después, un lector basado en PaddleOCR-VL-1.6 (modelo visión-lenguaje) transcribe cada línea recortada. El repositorio incluye además reconocedores CTC alternativos (PP-OCRv6-medium y otros) y un modelo de lenguaje de caracteres de 6-gramas para la decodificación. También hay una variante comparativa basada en Qwen3-VL-2B.
 
-El entrenamiento cubre tres lectores: PaddleOCR-VL-1.6 (modelo final), Qwen3-VL-2B y el reconocedor de línea PP-OCRv6-medium con su modelo de lenguaje de caracteres. Los pesos afinados no se publican porque se entrenaron sobre KOHTD y HKR, cuyos términos limitan el uso al grupo del solicitante y a investigación académica. El paquete también incluye el entrenamiento e inferencia del detector de líneas (pesos aparte, AGPL-3.0), el scorer con intervalos bootstrap y reglas de selección, y el código del estudio de aumento RQ2. Los comentarios del código etiquetan las etapas del proyecto (GEN, DATA, PRINT, FREEZE, LINEDET, REF, VLMA, VLMB, EVALCODE) y usan el nombre R5 para la ejecución que produjo los resultados del informe.
+El entrenamiento se apoya en datos sintéticos generados con `pagesynth` 0.3.0, que simula páginas escolares con fuentes, escritores simulados, diseños, papel, marcas y recortes, produciendo etiquetas exactas de línea. Los datos generados se publican en el dataset `treoa/turkic-ocr-generated-data` (CC BY-SA 4.0) con cuatro configuraciones (`hand`, `typed`, `clutter`, `pages`) y particiones train/validation/test. Para los datos reales se emplean KOHTD (manuscrito kazajo) y HKR (kazajo y ruso), que mantienen sus propias licencias. El repositorio incluye un estudio de aumento de datos (`src/rq2/`, `src/lettersynth/`) que cruza altura de línea (32 o 64 px) con dos políticas de aumento, y un evaluador (`src/r5eval/`) con normalización, CER/WER, reparación de caracteres visualmente similares, intervalos bootstrap y selección de modelo.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito (HTR) en nueve lenguas túrquicas en escritura latina y cirílica.
-- OCR de imágenes de documentos y líneas de texto.
-- Detección de líneas de texto en páginas de documentos.
-- Generación de datos sintéticos de páginas y líneas con control de fuentes y filtros de texto.
-- Entrenamiento de lectores vision-language (PaddleOCR-VL-1.6, Qwen3-VL-2B) y de reconocedores CTC de línea (PP-OCRv6-medium).
-- Evaluación con intervalos de confianza bootstrap y reglas de selección de modelos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de audio o visión general: no disponible (el foco es OCR/HTR de documentos).
+- Reconocimiento de texto impreso y manuscrito en imágenes de documentos.
+- Detección de líneas de texto en páginas completas mediante YOLO11s.
+- Transcripción línea a línea con lector visión-lenguaje (PaddleOCR-VL-1.6 afinado) o con reconocedor CTC ligero.
+- Soporte de nueve lenguas túrquicas en escritura cirílica y latina, incluido el uzbeko en ambos alfabetos.
+- Generación de datos sintéticos de páginas y líneas con etiquetas exactas (`pagesynth` 0.3.0).
+- Evaluación con CER, WER, intervalos de confianza bootstrap y reparación de caracteres confundibles.
+- Estudio de aumento de datos y selección de modelo incluidos en el código.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalización de archivos manuscritos en lenguas túrquicas: el pipeline permite entrenar un lector propio a partir de los datos sintéticos liberados y de los conjuntos reales obtenidos de sus fuentes, adecuado para bibliotecas y archivos con material en kazajo, kirguís, uzbeko, turco, azerí, tártaro, baskir, turcomano o yakuto.
-- Investigación en HTR de bajos recursos: el generador `pagesynth` y los manifiestos permiten reproducir experimentos de aumento de datos y comparar lectores vision-language frente a reconocedores CTC.
-- Creación de datasets sintéticos etiquetados: útil para preentrenar o aumentar modelos de OCR cuando no hay corpus manuscritos suficientes en una lengua concreta.
-- Evaluación rigurosa de modelos OCR: el scorer con intervalos bootstrap y las reglas de selección permiten comparar sistemas con incertidumbre cuantificada en lugar de comparaciones puntuales.
-- Detección de líneas en documentos históricos o administrativos: el detector de líneas (AGPL-3.0) puede integrarse en pipelines de segmentación de página antes del reconocimiento.
-- Formación y reproducción académica: el paquete documenta las etapas del proyecto y permite a otros grupos reconstruir el pipeline completo con sus propios datos y entornos (listas exactas de paquetes en `environments/`).
+- Digitalización de formularios manuscritos en kazajo: el pipeline detecta las líneas con YOLO11s y transcribe cada una con el lector afinado, aprovechando los datos reales de KOHTD para texto manuscrito kazajo.
+- Archivo de documentos históricos en cirílico túrquico (tártaro, bashkir, sajá): el lector cubre cinco lenguas cirílicas y el evaluador permite medir CER/WER por lengua antes de desplegar.
+- Procesamiento de documentos administrativos en turco y azerbaiyano: el lector latino afinado con líneas reales (`turkic-ocr-paddleocr-vl-1.6-latin`) está recomendado para texto en escritura latina.
+- Generación de datos de entrenamiento para nuevas lenguas túrquicas: `pagesynth` produce páginas sintéticas con etiquetas exactas de línea, útil cuando no hay manuscritos reales disponibles.
+- Evaluación comparativa de lectores OCR: el repositorio incluye el evaluador `r5eval` y scripts para comparar PaddleOCR-VL-1.6, Qwen3-VL-2B y PP-OCRv6-medium con métricas normalizadas.
+- Investigación en reconocimiento de escritura manuscrita de bajos recursos: el estudio de aumento de datos (altura de línea 32/64 px y políticas de aumento) sirve de base reproducible para experimentos.
+- Despliegue ligero en CPU: el reconocedor CTC PP-OCRv6-medium con modelo de lenguaje de 6-gramas permite transcripción de líneas sin GPU, según los requisitos del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona `results/metrics.csv` con las cifras principales del informe de seis páginas y tres figuras, pero los valores concretos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican pesos ni tamaños de modelo).
-- GPU recomendadas: el código se ejecutó en un clúster Slurm con particiones H100 y ZEN4, según los headers de los scripts.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: scripts de inferencia propios del paquete; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible (depende del lector; PaddleOCR-VL-1.6 y Qwen3-VL-2B son modelos visión-lenguaje y requieren GPU para inferencia práctica).
+- GPU recomendadas: no disponible en la documentación; los scripts de entrenamiento se escribieron para un clúster Slurm con entornos PyTorch con CUDA (`environments/venv_vlm.requirements`).
+- El reconocedor CTC PP-OCRv6-medium y el generador `pagesynth` pueden ejecutarse en CPU según `requirements.txt`.
+- Opciones de despliegue: scripts de inferencia en `release/` para el detector, el pipeline de página y los tres lectores; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El paquete no publica pesos de modelo, por lo que no es comparable directamente con modelos OCR/HTR con pesos liberados. Los lectores mencionados en el código (PaddleOCR-VL-1.6, Qwen3-VL-2B, PP-OCRv6-medium) son las arquitecturas base sobre las que se entrena, pero sus pesos afinados no se distribuyen.
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `treoa/turkic-ocr-paddleocr-vl-1.6` | Lector visión-lenguaje afinado | 9 lenguas túrquicas | Acceso restringido, solo investigación no comercial | Gated en Hugging Face |
+| `treoa/turkic-ocr-qwen3-vl-2b` | Lector visión-lenguaje comparativo | 9 lenguas túrquicas | Acceso restringido, solo investigación no comercial | Gated en Hugging Face |
+| `treoa/turkic-ocr-ppocrv6-medium` | Reconocedor CTC ligero | 9 lenguas túrquicas | Acceso restringido, solo investigación no comercial | Gated en Hugging Face |
+| `treoa/turkic-line-detector-yolo11s` | Detector de líneas | Independiente del idioma | AGPL-3.0 | Público en Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se liberan pesos de los lectores: el paquete solo contiene código; para obtener un modelo hay que entrenarlo con datos propios o con los datasets reales obtenidos de sus fuentes.
-- Restricciones de licencia: el detector de líneas y el pipeline de página son AGPL-3.0, lo que impone obligaciones de copyleft en despliegues en red; el resto es Apache-2.0.
-- Los datasets KOHTD y HKR limitan su uso al grupo del solicitante y a investigación académica, lo que condiciona cualquier modelo derivado.
-- Ocho de las 73 fuentes del generador son de uso personal y no redistribuibles; los datos sintéticos liberados no las emplean.
-- El paquete no incluye datos, manifiestos, splits ni predicciones; hay que obtenerlos por separado.
-- Los scripts contienen rutas absolutas con marcadores de posición (`/path/to/TURKIC_OCR_CODE`, `/path/to/TURKIC_OCR_DATA`) que deben sustituirse antes de ejecutar.
-- Los headers de Slurm nombran particiones y QoS del clúster original; hay que adaptarlos.
-- `config_r5eval/sota_checklist.json` no está incluido; hay que eliminar ese argumento o aportar uno propio.
-- Riesgo de sesgo y alucinación: no evaluado en la información disponible.
-- Proyecto de curso (release candidate rc1_code) con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte limitados.
+- Solo el kazajo cuenta con manuscritos reales de entrenamiento; el resto de lenguas depende de datos sintéticos generados, lo que puede limitar la generalización a escritura real.
+- Los pesos entrenados están en repositorios con acceso restringido y solo se autorizan para investigación no comercial, por las condiciones de los datos de entrenamiento.
+- La licencia del paquete es mixta: Apache-2.0 general, pero AGPL-3.0 para el detector de líneas (entrenamiento e inferencia) y el pipeline de página, lo que impone obligaciones de copyleft en esos componentes.
+- Los scripts de trabajo contienen rutas absolutas con marcadores de posición y cabeceras Slurm de un clúster concreto; requieren adaptación antes de ejecutarse.
+- Muchos scripts leen manifiestos y escriben registros de la ejecución original que no forman parte del paquete.
+- Riesgo de alucinación en la transcripción por parte del lector visión-lenguaje: el evaluador incluye reparación de caracteres visualmente similares, pero no se documentan tasas de error concretas.
+- No se documentan sesgos específicos ni limitaciones de contexto del lector.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/treoa/turkic-ocr-code
-- Informe citado: Suleimenov, A., Bolatov, Z., Baglanova, A., Kadirbekova, A. (2026). "A Handwriting Recognition Model for Turkic Languages in Latin and Cyrillic Script". Course project report, CSCI 585/785, Nazarbayev University.
-- Repositorio de datos sintéticos: liberados por separado bajo CC BY-SA 4.0 (no se proporciona URL en la información disponible).
-- Pesos del detector de líneas: liberados por separado bajo AGPL-3.0 (no se proporciona URL en la información disponible).
-- HTR-Flor vendorizado: commit `1ca49af840dd8cb6d8498c152dbed3cc8441b6b0` (MIT).
-- Natural Earth: archivos de mapas en dominio público incluidos en `src/pagesynth/assets/naturalearth/`.
+- Repositorio en Hugging Face: https://huggingface.co/treoa/turkic-ocr-code
+- Datos generados: `treoa/turkic-ocr-generated-data` (CC BY-SA 4.0)
+- Pesos del detector: `treoa/turkic-line-detector-yolo11s` (AGPL-3.0)
+- Pipeline de página: `treoa/turkic-ocr-page-pipeline` (AGPL-3.0)
+- Lector principal: `treoa/turkic-ocr-paddleocr-vl-1.6`
+- Lector latino: `treoa/turkic-ocr-paddleocr-vl-1.6-latin`
+- Lector comparativo: `treoa/turkic-ocr-qwen3-vl-2b`
+- Lector comparativo latino: `treoa/turkic-ocr-qwen3-vl-2b-latin`
+- Reconocedor CTC: `treoa/turkic-ocr-ppocrv6-medium`
+- Dataset KOHTD: https://github.com/abdoelsayed2016/KOHTD
+- Dataset HKR: https://github.com/abdoelsayed2016/HKR_Datase

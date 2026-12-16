@@ -2,89 +2,93 @@
 
 ## Resumen
 
-El modelo `espnet/voxcelebs12_rawnet3_espnet3` es un sistema de verificación de hablante (speaker verification) empaquetado como bundle para ESPnet3, generado a partir de la receta `egs3/voxceleb/esp2_spk`. Lo desarrolla el equipo de ESPnet (autor del empaquetado: `popcornell`) y resuelve la tarea de determinar si dos fragmentos de audio corresponden al mismo hablante, devolviendo una puntuación de similitud. Es relevante porque reproduce, dentro del nuevo ecosistema ESPnet3, el conocido sistema RawNet3 sobre VoxCeleb, con un rendimiento de 0,755 % EER en Vox1-O.
+El modelo `espnet/voxcelebs12_rawnet3_espnet3` es un sistema de verificacion de locutor (speaker verification) empaquetado para ESPnet3, generado a partir de la receta `egs3/voxceleb/esp2_spk`. Lo desarrolla la comunidad ESPnet (con el creador identificado como `popcornell`) y se distribuye como un bundle `model_pack` que se carga mediante `InferenceModel.from_packed()` para producir una puntuacion de similitud entre dos audios. No es un modelo generativo: su tarea es decidir si dos grabaciones pertenecen al mismo hablante.
 
-El modelo es un sistema biométrico de audio, no un modelo de lenguaje: no genera texto ni mantiene conversaciones. Su arquitectura combina un frontend de filtros sinc (SincNet) con un encoder RawNet3, pooling por atención de estadísticas (chn_attn_stat) y una cabeza de proyección que produce embeddings de 192 dimensiones. Con 28,5 millones de parámetros y un tamaño de pesos de aproximadamente 114 MB, es un modelo compacto orientado a inferencia en CPU o GPU modesta.
+Tecnicamente es una red neuronal convolucional de tipo RawNet3 con frontend sinc (256 filtros sinc, kernel 251, stride 16) y preenfasis de 0,97, seguida de un encoder RawNet3 con `model_scale=8`, `ndim=1024` y salida de 1536 dimensiones, pooling por atencion estadistica de canal (`chn_attn_stat`) y un proyector que reduce a un embedding de 192 dimensiones. El modelo completo tiene 28.532.866 parametros (114,13 MB en float32) y se entrena con perdida AAM-Softmax con top-k.
 
-Este bundle está pensado para integrarse en pipelines de verificación de hablante del ecosistema ESPnet3 mediante `InferenceModel.from_packed`, y sirve como referencia reproducible del sistema ESPnet-SPK. Su caso de uso principal es la comparación de pares de audios (enrolamiento y prueba) con puntuación por similitud coseno.
+Es relevante porque reproduce, dentro del nuevo pipeline ESPnet3, los resultados de la receta clasica de ESPnet2 (`espnet/voxcelebs12_rawnet3`), obteniendo 0,755 % de EER en Vox1-O limpio con el protocolo indicado, frente al 0,750 % del modelo publicado equivalente bajo el mismo protocolo. Sirve como referencia reproducible para investigacion en biometria de voz y como base para sistemas de autenticacion por voz.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Frontend SincNet (asteroid_frontend) + encoder RawNet3 + pooling chn_attn_stat + proyector RawNet3 |
-| Parámetros totales | 28.532.866 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio; ventana de evaluación de 8 s por recorte) |
-| Tipos de cuantización | no disponible (pesos en float32) |
-| Idiomas soportados | no disponible (modelo de hablante, independiente del idioma) |
+| Arquitectura | RawNet3 (CNN) con frontend sinc + pooling `chn_attn_stat` + proyector RawNet3 |
+| Parametros totales | 28.532.866 (100 % entrenables, 0 no entrenables) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa segmentos de audio; `target_duration` de 3,0 s en preprocesado y 4 recortes de 8 s por enunciado en evaluacion) |
+| Tipos de cuantizacion | no disponible (pesos en `torch.float32`, 100,1 % del dtype; `torch.int64` 0,0 %) |
+| Idiomas soportados | no disponible (independiente del idioma; entrenado con VoxCeleb 1+2) |
 | Licencia | no disponible |
-| Formato de pesos | bundle empaquetado `model_pack` (checkpoint `last.pth`, PyTorch) |
+| Formato de pesos | bundle `model_pack` de ESPnet3 (pesos PyTorch `.pth` empaquetados) |
+
+Otros datos del bundle: 24.345 buffers (97,5 KB), 103 modulos (82 hojas), tamano del repositorio 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-El sistema sigue la arquitectura RawNet3 adaptada a ESPnet3. El frontend es un `asteroid_frontend` con filtros sinc (256 filtros, kernel 251, stride 16, preénfasis 0,97), que aprende representaciones directamente sobre la forma de onda a 16 kHz. Le sigue un encoder RawNet3 con `model_scale: 8`, `ndim: 1024` y `output_size: 1536`, un pooling por atención de estadísticas (`chn_attn_stat`) y un proyector RawNet3 que genera embeddings de 192 dimensiones. La función de pérdida es AAM-Softmax con top-k (`aamsoftmax_sc_topk`, margen 0,3, escala 30, K=3, mp=0,06, k_top=5) sobre 21.615 hablantes.
+El sistema sigue la arquitectura RawNet3 de ESPnet-SPK. La entrada de audio pasa por un frontend `asteroid_frontend` que aplica filtros sinc (`sinc_filters=256`, `sinc_kernel_size=251`, `sinc_stride=16`, `preemph_coef=0.97`, `log_term=1e-6`), tras lo cual un encoder RawNet3 con `model_scale=8`, `ndim=1024` y `output_size=1536` extrae representaciones. El pooling `chn_attn_stat` agrega la informacion temporal y un proyector RawNet3 reduce la salida a un embedding de 192 dimensiones. La clasificacion durante el entrenamiento usa `aamsoftmax_sc_topk` con `margin=0.3`, `scale=30`, `K=3`, `mp=0.06` y `k_top=5` sobre 21.615 locutores (`spk_num=21615`).
 
-El entrenamiento se realizó sobre VoxCeleb 1+2 dev con perturbación de velocidad (factores 0,9 / 1,0 / 1,1), aumentación con MUSAN (voz, ruido y música) y RIR, con probabilidad de aplicación de 0,5 en cada caso. Se entrenó durante 40 épocas en una sola GPU con batch global de 512 y precisión bf16-mixed, optimizador Adam (lr 0,001, weight decay 5e-5) y scheduler CosineAnnealingWarmupRestarts (primer ciclo de 72.690 pasos, warmup de 1.000). El muestreo usa `SpeakerBalancedBatchSampler` y el preprocesador fija recortes de 3 s para entrenamiento y 5 recortes de evaluación.
+El entrenamiento se realizo sobre VoxCeleb 1+2 dev con perturbacion de velocidad (factores 0,9 / 1,0 / 1,1), aumento con MUSAN (speech, noise, music) y RIR (`noise_apply_prob=0.5`, `rir_apply_prob=0.5`), durante 40 epocas en una sola GPU con batch global 512 y precision `bf16-mixed`. Optimizador Adam (`lr=0.001`, `weight_decay=5e-5`) con scheduler `CosineAnnealingWarmupRestarts` (`first_cycle_steps=72690`, `warmup_steps=1000`, `max_lr=0.001`, `min_lr=5e-6`, `gamma=0.75`). El muestreo usa `SpeakerBalancedBatchSampler`. No se menciona RLHF ni DPO, ya que no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Verificación de hablante: compara dos audios y devuelve una puntuación de similitud coseno.
-- Extracción de embeddings de hablante de 192 dimensiones.
-- Robustez a ruido y reverberación mediante aumentación MUSAN y RIR durante el entrenamiento.
-- Funciona a 16 kHz sobre forma de onda cruda, sin necesidad de features acústicas externas.
-- Integración nativa en el ecosistema ESPnet3 mediante `InferenceModel.from_packed`.
-- No soporta tool calling, agentes, generación de texto, visión ni audio-a-texto.
-- No es multilingüe en el sentido de generación: es independiente del idioma por naturaleza de la tarea.
+- Verificacion de locutor: compara dos audios (`speech` y `speech2`) y devuelve una puntuacion de similitud coseno.
+- Extraccion de embeddings de locutor de 192 dimensiones, aptos para comparacion por coseno sin normalizacion de puntuaciones.
+- Reconocimiento de locutor cerrado durante el entrenamiento (clasificacion sobre 21.615 identidades de VoxCeleb 1+2).
+- Robustez a ruido y reverberacion gracias al aumento con MUSAN y RIR durante el entrenamiento.
+- Robustez a variaciones de velocidad del habla (0,9x a 1,1x) por perturbacion de velocidad en entrenamiento.
+- Procesamiento de audio a 16 kHz con segmentos objetivo de 3,0 s en preprocesado.
+- No soporta generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues en el sentido de LLM: es un modelo discriminativo de audio.
 
 ## Casos de uso
 
-- Verificación biométrica de acceso: comparar un audio de enrolamiento con uno de prueba para autenticar a un usuario, usando la puntuación coseno y un umbral calibrado (EER de referencia 0,755 % en Vox1-O).
-- Detección de suplantación en call centers: comprobar que la voz del interlocutor coincide con el titular registrado antes de operaciones sensibles.
-- Deduplicación de hablantes en archivos de audio: extraer embeddings de múltiples segmentos y agrupar por similitud para consolidar identidades.
-- Control de calidad de datasets de voz: verificar que las grabaciones de un mismo hablante son consistentes y detectar etiquetados erróneos.
-- Reproducción de investigación en ESPnet-SPK: usar el bundle como baseline reproducible del sistema RawNet3 sobre VoxCeleb dentro de ESPnet3.
-- Integración en pipelines de diarización: emplear los embeddings como componente de similitud para asignar segmentos a hablantes.
-- Filtrado de audios en producción de contenido: detectar si una locución corresponde al locutor contratado antes de publicarla.
+- Autenticacion por voz en sistemas de acceso: el modelo compara un audio de enrolamiento con un audio de prueba y devuelve una puntuacion coseno; con un umbral calibrado sobre EER/minDCF se puede aceptar o rechazar al usuario.
+- Verificacion de identidad en call centers: permite comprobar si el locutor de una llamada coincide con el cliente enrolado, usando segmentos de 3 s y varios recortes por enunciado para reducir la varianza de la puntuacion.
+- Deteccion de fraude y suplantacion de identidad: al comparar la voz de una llamada con el perfil biometrico del titular, un EER de 0,755 % en Vox1-O ofrece una referencia de fiabilidad para decidir umbrales operativos.
+- Diarizacion asistida: los embeddings de 192 dimensiones se pueden usar para agrupar segmentos de audio por locutor en grabaciones de reuniones, entrevistas o transcripciones.
+- Investigacion en biometria de voz: sirve como linea base reproducible en ESPnet3 para comparar nuevas arquitecturas, funciones de perdida o estrategias de aumento de datos frente a un resultado conocido (0,755 % EER).
+- Control de calidad de datasets de audio: permite detectar si dos grabaciones etiquetadas con el mismo locutor corresponden realmente a la misma persona, o si hay duplicados entre particiones de entrenamiento y test.
+- Sistemas de kiosco o dispositivos con voz: con 28,5 M de parametros y 114 MB en float32, el modelo es lo bastante pequeno para ejecutarse en CPU o en GPU de consumo en tareas de verificacion puntual.
 
 ## Benchmarks y rendimiento
 
 | Dataset | EER (%) | minDCF |
 |---|---|---|
-| Vox1-O (cleaned) | 0,755 | 0,06078 |
+| vox1_o (Vox1-O limpio) | 0,755 | 0,06078 |
 
-Protocolo: pesos de la última época (`last.pth`, época 40), 4 recortes de 8 s equiespaciados por utterance, puntuación coseno, sin normalización de scores. El modelo ESPnet2 de referencia (`espnet/voxcelebs12_rawnet3`) reporta 0,739 % EER y obtiene 0,750 % bajo el mismo protocolo.
+Protocolo indicado en la model card: pesos de la ultima epoca (`last.pth`, epoca 40), 4 recortes de 8 s equiespaciados por enunciado, puntuacion coseno y sin normalizacion de puntuaciones. Como referencia, la receta ESPnet2 `espnet/voxcelebs12_rawnet3` reporta 0,739 % EER y su modelo publicado obtiene 0,750 % EER bajo el mismo protocolo. No se han publicado mas resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (28,5 M parámetros, ~114 MB de pesos); el pico depende del tamaño de lote y de la longitud de audio.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en cualquier RTX (incluso series 20xx en adelante) y en GPUs integradas con suficiente memoria compartida.
-- Despliegue: inferencia vía `espnet3.publication.inference_model.InferenceModel` (PyTorch); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; los pesos en float32 ocupan aproximadamente 114 MB, por lo que la inferencia cabe holgadamente en cualquier GPU con 1-2 GB de VRAM libre, incluyendo GPUs integradas o de gama baja.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier modelo desde una GTX 1060 o RTX 3060 en adelante es mas que suficiente; A100 o H100 no aportan ventaja practica para este tamano.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU de consumo e incluso en CPU.
+- Opciones de despliegue: el bundle se carga con `espnet3.publication.inference_model.InferenceModel.from_packed("model_pack")`; no se documentan exportaciones a ONNX, GGUF, vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | EER Vox1-O | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | EER Vox1-O | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| espnet/voxcelebs12_rawnet3_espnet3 | 28,5 M | no aplica | 0,755 % | no disponible | Hugging Face (ESPnet) |
-| espnet/voxcelebs12_rawnet3 | no disponible | no aplica | 0,739 % (reportado) / 0,750 % (mismo protocolo) | no disponible | Hugging Face (ESPnet) |
-| Modelos ECAPA-TDNN de referencia | no disponible | no aplica | no disponible | no disponible | no disponible |
+| espnet/voxcelebs12_rawnet3_espnet3 (este) | 28,5 M | segmentos de audio, 16 kHz | 0,755 % (minDCF 0,06078) | no disponible | Hugging Face, bundle ESPnet3 |
+| espnet/voxcelebs12_rawnet3 | no disponible | segmentos de audio | 0,739 % reportado / 0,750 % medido con el mismo protocolo | no disponible | Hugging Face, ESPnet2 |
+| Otras alternativas (ECAPA-TDNN, WavLM-based, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparativa con datos en la informacion disponible es frente a la receta ESPnet2 equivalente, que obtiene un EER ligeramente inferior (0,739 % reportado, 0,750 % medido). No se dispone de datos de otros sistemas de verificacion de locutor en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el entrenamiento se limita a VoxCeleb 1+2, por lo que el rendimiento puede degradarse en dominios acústicos distintos (telefonía, entornos muy ruidosos, idiomas o acentos poco representados).
-- Riesgo de error en verificación: con EER de 0,755 % en Vox1-O, existe una tasa no nula de falsos positivos y falsos negativos; requiere calibración de umbral por caso de uso.
-- La puntuación se obtiene sin normalización de scores, lo que puede afectar a la comparabilidad entre condiciones.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene verificar la licencia del corpus VoxCeleb y del código ESPnet antes de producción.
-- El bundle requiere `trust_user_code=True` en `InferenceModel.from_packed`, lo que implica ejecutar código del autor; auditar antes de desplegar.
-- No es un modelo generativo: no debe usarse para tareas de texto, visión ni diálogo.
-- El modelo card no documenta limitaciones adicionales ni evaluación fuera de Vox1-O.
+- Es un modelo discriminativo de audio, no un modelo de lenguaje: no genera texto ni responde instrucciones.
+- El EER de 0,755 % corresponde a Vox1-O limpio; en condiciones reales de ruido, canal telefonico o reverberacion el rendimiento degradara respecto a ese dato.
+- El protocolo de evaluacion usa 4 recortes de 8 s por enunciado y puntuacion coseno sin normalizacion; cambiar el numero de recortes, la duracion o aplicar normalizacion de puntuaciones altera los resultados.
+- La licencia no esta declarada en la informacion disponible, por lo que no se puede confirmar el uso comercial sin consultar el repositorio original.
+- Los datos de entrenamiento (VoxCeleb 1+2) son mayoritariamente de habla en ingles con condiciones de grabacion de YouTube; el sesgo hacia ese dominio y hacia determinados acentos o generos puede afectar a la generalizacion.
+- Riesgo de falsos positivos y falsos negativos en funcion del umbral elegido; el minDCF de 0,06078 indica que la calibracion del umbral es critica en produccion.
+- El modelo se distribuye como bundle propietario de ESPnet3 (`model_pack`) y depende de la libreria `espnet3` para su carga; no se documentan formatos alternativos de exportacion.
+- El repositorio tiene solo 46 descargas y 0 likes, y fue creado en 2026; se trata de un artefacto reciente con poca validacion externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/espnet/voxcelebs12_rawnet3_espnet3
-- Modelo ESPnet2 de referencia: https://huggingface.co/espnet/voxcelebs12_rawnet3
-- Repositorio ESPnet: https://github.com/espnet/espnet
-- Repositorio de origen del bundle: https://github.com/popcornell/espnet
-- Paper ESPnet-SPK (Jung et al., 2024): citado en la model card, sin URL explícita en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/espnet/voxcelebs12_rawnet3_espnet3
+- Receta ESPnet2 de referencia: https://huggingface.co/espnet/voxcelebs12_rawnet3
+- Repositorio de origen del bundle: https://github.com/popcornell/espnet.git
+- Cita ESPnet-SPK (Interspeech 2024): Jung, Jee-weon; Zhang, Wangyou; Shi, Jiatong; Aldeneh, Zakaria; Higuchi, Takuya; Theobald, Barry-John; Abdelaziz, Ahmed Hussen; Watanabe, Shinji. "ESPnet-SPK: full pipeline speaker embedding toolkit with reproducible recipes, self-supervised front-ends, and off-the-shelf models".

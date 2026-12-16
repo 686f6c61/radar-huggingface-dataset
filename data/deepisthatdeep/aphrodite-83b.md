@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Aphrodite 83B es un modelo de lenguaje de tipo mezcla de expertos (MoE) publicado por el usuario deepisthatdeep en Hugging Face, derivado del modelo base Qwen/Qwen4-35B-A3B mediante un proceso de entrenamiento continuado (CPT), ajuste supervisado (SFT), RLVR, SimPO y una tecnica de ortogonalizacion quirurgica de rango 1 con vectores de control. Con 82.724.024.118 parametros en BF16 y aproximadamente 3.000 millones de parametros activos por token, el modelo esta disenado para ofrecer la capacidad de un modelo grande con el coste de inferencia de uno pequeno.
+Aphrodite-83B es un modelo de lenguaje de tipo Mixture of Experts (MoE) publicado por el usuario deepisthatdeep en Hugging Face, derivado del modelo base Qwen/Qwen4-35B-A3B. Se distribuye bajo licencia Apache 2.0 y está orientado a generación de texto, con pesos en formato safetensors y GGUF, e incluye código personalizado (custom_code) para su carga e inferencia.
 
-La arquitectura se etiqueta como `qwen4_moe` (`Qwen4MoeForConditionalGeneration`) e incorpora una innovacion poco habitual denominada Dual-PLE, con capas PLE en los indices 2 y 18 que concentran 42.300 millones de parametros. El modelo incluye ademas una torre de vision de 0.450 millones de parametros, lo que sugiere capacidades multimodales, y artefactos de control de comportamiento como vectores de rechazo y precision en formato GGUF.
+El modelo se presenta como una variante o derivación del Qwen4-35B-A3B, con un nombre que sugiere una expansión o modificación del modelo original (83B frente a los 35B del base). La información pública disponible es muy limitada: no se especifican idiomas soportados, datos de entrenamiento, arquitectura detallada ni resultados de benchmarks. El repositorio ocupa 247,0 GB y el acceso está restringido (gated), lo que requiere aceptar condiciones en Hugging Face antes de la descarga.
 
-El modelo resulta relevante por su enfoque en el control fino del comportamiento mediante vectores de control (con un informe que reporta solo un 0.50% de rechazos, es decir, un 99.5% de cumplimiento) y por combinar un tronco MoE eficiente con capas PLE de gran capacidad. La licencia Apache 2.0 facilita su uso comercial, aunque la documentacion publica es escasa en cuanto a datos de entrenamiento, idiomas y benchmarks.
+Su relevancia actual es limitada y debe evaluarse con cautela: se trata de un modelo de autor individual con muy pocas descargas (604) y likes (2), sin documentación técnica publicada, por lo que cualquier uso en producción debería ir precedido de una validación exhaustiva propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (`qwen4_moe`), MoE con Dual-PLE |
-| Parametros totales | 82.724.024.118 (~82.72B) en BF16 |
-| Parametros activos | ~3B por token (256 expertos, 8 activos por token, 40 capas) |
+| Arquitectura | MoE (Mixture of Experts), etiqueta qwen4_moe; detalles no disponibles |
+| Parametros totales | 83B (según nombre del modelo; recuento de parámetros sin verificar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos originales); se incluyen artefactos GGUF para vectores de control |
+| Tipos de cuantizacion | bf16; GGUF (cuantizaciones específicas no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (38 shards, 1.603 tensores indexados); GGUF para vectores de control |
-
-Desglose de parametros segun la model card: Dual-PLE 42.30B (21.80B en la capa 1 + 20.50B en la capa 17), tronco + MTP 37.94B, embeddings + `lm_head` 2.03B, torre de vision 0.45B.
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer de mezcla de expertos con 40 capas, 256 expertos y 8 expertos activos por token, lo que da lugar a unos 3.000 millones de parametros activos sobre un total de 82.72B. La caracteristica distintiva es el mecanismo Dual-PLE con `ple_layer_ids = [2, 18]`, que anade capas de parametros de gran capacidad (42.30B en total) en dos puntos concretos de la red, mientras que el tronco y el modulo MTP (multi-token prediction) suman 37.94B. Incorpora una torre de vision de 0.45B, lo que apunta a entrada multimodal de imagenes.
+El modelo se etiqueta como MoE (qwen4_moe) y tiene como base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos. La ficha de Hugging Face incluye la etiqueta dual-ple y custom_code, lo que indica que requiere código personalizado para su carga. No se dispone de información sobre el número de expertos, la dimensión de las capas, el mecanismo de enrutamiento ni la estrategia de atención.
 
-El entrenamiento se realizo en varias fases: CPT (entrenamiento continuado sobre el modelo base Qwen/Qwen4-35B-A3B), SFT, RLVR (aprendizaje por refuerzo con recompensas verificables), SimPO (optimizacion de preferencias sin modelo de referencia) y una etapa final de ortogonalizacion quirurgica de rango 1 combinada con vectores de control. Esta ultima etapa busca modificar comportamientos especificos (rechazo y precision) sin degradar el resto de capacidades. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset.
+No hay datos publicados sobre el proceso de entrenamiento: ni número de tokens, ni composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning supervisado. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repositorio (247,0 GB) es coherente con pesos en bf16 de un modelo de gran tamaño, pero no permite inferir la arquitectura con precisión.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B y reforzados con RLVR y SimPO.
-- Procesamiento de vision: incluye una torre de vision de 0.45B, lo que habilita entrada de imagenes (capacidad multimodal).
-- Control de comportamiento mediante vectores de control: incluye `aphrodite_v3_cvec_refusal.gguf` y `aphrodite_v3_cvec_precision.gguf`, con un informe que reporta 1/200 rechazos (0.50%) y 99.5% de cumplimiento.
-- Prediccion multi-token (MTP) integrada en el tronco, potencialmente util para decodificacion especulativa.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto en formato de pipeline text-generation.
+- Capacidad de razonamiento, código y matemáticas: no documentada explícitamente, aunque plausible por herencia del modelo base Qwen4-35B-A3B.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Despliegue de inferencia de alta capacidad con coste reducido: al tener solo ~3B parametros activos por token, el modelo puede servir cargas de trabajo de generacion de texto con un coste computacional por token comparable al de un modelo de 3B, pero con la calidad de un modelo de 82.72B, adecuado para entornos con presupuesto de GPU limitado.
-- Moderacion y control de respuestas: los vectores de control de rechazo permiten ajustar la tasa de negativas del modelo (0.50% reportado) sin reentrenar, util para adaptar el modelo a politicas de contenido concretas en produccion.
-- Aplicaciones multimodales: la torre de vision de 0.45B permite procesar imagenes junto con texto, por ejemplo para descripcion de imagenes, extraccion de informacion de documentos escaneados o asistencia visual.
-- Investigacion en tecnicas de control: la combinacion de ortogonalizacion de rango 1 y vectores de control convierte al modelo en un banco de pruebas para estudiar como modificar comportamientos especificos sin degradar capacidades generales.
-- Generacion de texto a gran escala con cuantizacion: al publicarse en BF16 con shards safetensors y artefactos GGUF, puede integrarse en pipelines que requieran cuantizacion posterior para reducir huella de memoria.
-- Experimentacion con arquitecturas PLE: las capas Dual-PLE de 42.30B permiten investigar el equilibrio entre capacidad almacenada en capas dedicadas y el tronco MoE, util para equipos que disenen arquitecturas propias.
+- Evaluación experimental de modelos MoE: el modelo puede emplearse en entornos de investigación para comparar el comportamiento de una variante de 83B frente al Qwen4-35B-A3B original, siempre que se valide primero su calidad mediante pruebas propias.
+- Generación de texto en aplicaciones internas no críticas: dado su licencia Apache 2.0, puede integrarse en prototipos de generación de contenido donde el riesgo de errores sea tolerable y se disponga de revisión humana.
+- Fine-tuning posterior: al distribuirse en safetensors y con licencia permisiva, sirve como punto de partida para ajustes específicos de dominio, aunque la falta de documentación obliga a caracterizar antes su comportamiento base.
+- Despliegue con llama.cpp u Ollama: la disponibilidad de pesos GGUF permite probar el modelo en entornos locales con cuantización, útil para experimentación con hardware limitado.
+- Investigación sobre cuantización: la coexistencia de bf16 y GGUF facilita estudios comparativos de degradación de calidad por cuantización en modelos MoE de gran tamaño.
+- Banco de pruebas de infraestructura: el tamaño del repositorio (247 GB) y el acceso gated lo convierten en un caso práctico para validar pipelines de descarga, almacenamiento y serving (vLLM, TGI) en entornos con acceso restringido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 165 GB solo para pesos (82.72B x 2 bytes), mas overhead de activaciones y cache KV; requiere multiples GPU de alta gama.
-- VRAM estimada en cuantizacion de 8 bits: ~83 GB; en 4 bits: ~42 GB (estimaciones teoricas a partir del numero de parametros, no confirmadas por el autor).
-- GPU recomendadas: para BF16 completo, nodos multi-GPU con A100 80GB o H100 80GB (al menos 3 unidades); para cuantizacion 4 bits, una unica A100 80GB o H100.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en BF16 ni en 8 bits; en 4 bits podria requerir mas de 24 GB, por lo que no es viable en una sola GPU de consumo sin cuantizacion agresiva y offloading.
-- Opciones de despliegue: al ser un modelo `qwen4_moe` con safetensors, es compatible con stacks que soporten arquitecturas Qwen MoE (vLLM, TGI, llama.cpp/Ollama para GGUF); la model card menciona `aphrodite` como tag, lo que sugiere compatibilidad con el motor Aphrodite.
-- Latencia y throughput: no disponibles; al activar solo ~3B parametros por token, el throughput deberia aproximarse al de un modelo denso de 3B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma fiable. El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre "83B". Como referencia orientativa, un modelo de 83B en bf16 requeriría del orden de 166 GB de VRAM solo para pesos, pero este dato es una estimación genérica y no un dato publicado del modelo.
+- GPU recomendadas: no disponible. Para un modelo de esta magnitud en bf16 serían necesarios múltiples aceleradores de gama数据中心 (A100/H100), pero no hay confirmación en la documentación.
+- Cabe en GPU de consumo: no disponible; con cuantizaciones GGUF agresivas podría ser posible en GPUs de gama alta con mucha VRAM, pero no hay datos publicados.
+- Opciones de despliegue: llama.cpp y Ollama son plausibles por la disponibilidad de GGUF; vLLM y TGI no están confirmados. El requisito de custom_code puede complicar el despliegue en frameworks estándar.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Aphrodite 83B | 82.72B | ~3B | no disponible | Apache 2.0 | Dual-PLE, vision 0.45B, vectores de control |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva Aphrodite |
-| Alternativas MoE de ~80B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Aphrodite-83B | 83B (sin verificar) | no disponible | Apache 2.0 | Gated en HF | Derivado de Qwen4-35B-A3B; sin benchmarks |
+| Qwen/Qwen4-35B-A3B | 35B (A3B, MoE) | no disponible | no disponible | HF | Modelo base declarado |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se identifican comparables concretos en la información disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria.
+La comparación directa con el modelo base Qwen4-35B-A3B es la referencia más relevante, pero no se dispone de datos de rendimiento de ninguno de los dos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La documentacion publica es muy escasa: no se detallan datos de entrenamiento, idiomas soportados, longitud de contexto ni benchmarks, lo que dificulta evaluar su calidad real.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
-- Los vectores de control de rechazo (0.50% de rechazos) pueden suprimir negativas legitimas ante peticiones daninas; debe revisarse su comportamiento antes de usarlo en produccion.
-- El proceso de ortogonalizacion y los vectores de control pueden introducir sesgos no documentados en el comportamiento del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen4-35B-A3B, cuyos terminos de licencia deben verificarse por separado.
-- El modelo tiene solo 530 descargas y 2 likes en el momento de la consulta, lo que indica poca validacion por parte de la comunidad.
-- El tamano del repositorio (235.8 GB) y los requisitos de VRAM en BF16 limitan su despliegue a infraestructura de alta gama.
-- No hay informacion sobre sesgos conocidos ni sobre el rendimiento en idiomas distintos del ingles.
+- Ausencia total de documentación técnica: no hay model card detallada, ni datos de entrenamiento, ni benchmarks, lo que impide evaluar su calidad de forma objetiva.
+- Recuento de parámetros sin verificar: el nombre "83B" no está respaldado por datos comprobados; no debe usarse para dimensionar infraestructura sin validación previa.
+- Riesgo de alucinación: no cuantificado; al ser un modelo derivado sin evaluación publicada, el riesgo es desconocido.
+- Sesgos conocidos: no disponibles; no hay información sobre la composición del dataset de entrenamiento.
+- Limitaciones de contexto e idioma: desconocidas; los idiomas soportados no están especificados.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales que deben verificarse antes de explotarlo comercialmente.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatización de descargas en pipelines.
+- Requiere custom_code: la carga en frameworks estándar puede fallar sin código específico, lo que añade riesgo operativo en producción.
+- Repositorio de 247 GB: implica costes significativos de almacenamiento y transferencia.
+- Señales de baja adopción (604 descargas, 2 likes): conviene tratar el modelo como experimental y no como base para sistemas críticos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/deepisthatdeep/Aphrodite-83B
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen4-35B-A3B

@@ -2,78 +2,79 @@
 
 ## Resumen
 
-Restaurant Feedback AR Model es un repositorio publicado por el usuario Hani-al en Hugging Face que, segun su propia model card, no contiene pesos de aprendizaje automatico entrenados. Se trata de un repositorio de documentacion y operacion asociado a una demo interactiva alojada en un Space de Hugging Face, orientada al analisis de satisfaccion de comentarios de restaurantes en arabe. El autor lo describe explicitamente como "modelo de aplicacion" probado, con fines de experimentacion y educacion.
+`Hani-al/restaurant-feedback-ar-model` es un repositorio de Hugging Face publicado por el usuario Hani-al que documenta una aplicación de análisis de opiniones de restaurantes en árabe. El objetivo declarado es evaluar las puntuaciones de comida, servicio y recomendación a partir de reseñas en árabe, acompañado de un cuaderno de Google Colab, un Space interactivo y un dataset asociado.
 
-La ficha tecnica disponible no especifica arquitectura, numero de parametros, longitud de contexto ni proceso de entrenamiento. La model card indica que el analisis de satisfaccion es experimental y que los resultados se ven afectados por el tamano de la muestra y por sesgos. Por tanto, no debe interpretarse como un modelo de lenguaje con pesos publicados, sino como el artefacto documental de una aplicacion de demostracion.
+Es importante señalar que el propio autor indica en la model card que este repositorio es una "tarjeta de ejecución y documentación" y que **no contiene pesos de aprendizaje automático entrenados**. Los resultados que se muestran son sintéticos y educativos, no un rendimiento de producción. Por tanto, no se trata de un modelo desplegable en el sentido habitual (no hay safetensors, GGUF ni checkpoint), sino de un paquete de material didáctico y de demostración.
 
-Su relevancia actual es limitada para desarrolladores e investigadores que buscan un modelo desplegable: no hay pesos, no hay licencia declarada y no se han publicado benchmarks. Resulta util unicamente como referencia de una demo interactiva en arabe y como ejemplo de repositorio de aplicacion con advertencias explicitas sobre sus limites.
+Su relevancia actual es limitada desde el punto de vista técnico, pero puede resultar útil como ejemplo reproducible de un flujo completo de NLP en árabe: carga de CSV, análisis exploratorio, entrenamiento/ajuste y demo interactiva. No hay información sobre arquitectura, tamaño ni contexto porque no existe un modelo subyacente publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos de aprendizaje automatico entrenados) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de modelo entrenado) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | arabe (ar) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de documentacion/operacion, sin pesos) |
+| Formato de pesos | no disponible (solo cuaderno Colab, documentacion y enlaces a dataset/Space) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La model card afirma de forma explicita que el repositorio es documental y operativo y que no contiene pesos de aprendizaje automatico entrenados, por lo que no existe un proceso de entrenamiento que describir.
+No se ha publicado información sobre la arquitectura del modelo. La model card describe únicamente el propósito de la aplicación (análisis de puntuaciones de comida, servicio y recomendación en reseñas de restaurantes en árabe) y remite a un cuaderno de Colab y a un dataset propio.
 
-La unica innovacion tecnica mencionada es la existencia de una aplicacion interactiva en un Space de Hugging Face, con campos, botones, validacion de entradas, alertas, visualizacion de resultados y funciones de guardado o exportacion cuando estan disponibles. El autor indica que se verificaron el enlace de la aplicacion, el estado HTTP, las entradas, los botones, la entrada valida, las alertas y el resultado.
+El cuaderno, según la descripción del autor, lee un CSV real publicado en el proyecto, muestra una muestra, examina tipos, valores nulos y duplicados, y genera estadísticas descriptivas. No se detalla ningún proceso de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste (RLHF, DPO, SFT, etc.). El autor advierte explícitamente que los resultados son sintéticos y educativos, no un rendimiento de producción.
 
 ## Capacidades
 
-- Analisis de satisfaccion de comentarios de restaurantes en arabe, segun la descripcion de la demo interactiva.
-- Interaccion mediante formulario web con campos de entrada y botones.
-- Validacion de entradas y emision de alertas ante datos incorrectos.
-- Visualizacion de resultados del analisis.
-- Guardado o exportacion de resultados cuando la aplicacion lo permite.
-- No se documentan capacidades de generacion de texto libre, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling ni razonamiento multi-paso.
-- No se documenta soporte multilingue mas alla del arabe.
+- Análisis de reseñas de restaurantes en árabe (puntuaciones de comida, servicio y recomendación), según el objetivo declarado del proyecto.
+- Generación de estadísticas descriptivas sobre un CSV de reseñas (tipos, valores nulos, duplicados).
+- Demostración interactiva mediante un Space de Hugging Face.
+- Reproducción del flujo de trabajo mediante un cuaderno de Google Colab.
+- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de pensamiento.
+- Capacidades multilingües: no disponibles; el proyecto está orientado exclusivamente al árabe.
 
 ## Casos de uso
 
-- Demostracion educativa de analisis de sentimiento en arabe: la aplicacion permite introducir comentarios de restaurantes y observar la clasificacion de satisfaccion, con fines de docencia o prototipado.
-- Evaluacion de experiencia de usuario de un formulario: sirve para probar flujos de entrada, validacion, alertas y visualizacion de resultados en un Space de Hugging Face.
-- Referencia de documentacion de aplicacion: el repositorio puede tomarse como plantilla de model card para demos que no publican pesos.
-- Pruebas de integracion de un frontend con un backend de analisis: el autor indica que se verificaron enlace, estado HTTP, entradas y botones, lo que facilita reutilizar el patron de comprobacion.
-- Formacion sobre limitaciones de datos experimentales: la model card advierte que el analisis se ve afectado por el tamano de la muestra y el sesgo, lo que resulta util como caso de estudio de buenas practicas de advertencia.
-- Prototipo interno de analisis de opiniones en arabe: solo como prueba de concepto, ya que el autor senala que para produccion se requieren autenticacion, base de datos, pruebas automatizadas y monitorizacion de errores.
+- Análisis exploratorio de reseñas de restaurantes en árabe: el cuaderno carga el CSV del proyecto y genera estadísticas descriptivas (tipos, nulos, duplicados), lo que permite auditar la calidad de los datos antes de cualquier modelado.
+- Demostración educativa de un pipeline NLP en árabe: el Space interactivo sirve como ejemplo reproducible para docencia o prototipado, mostrando el flujo desde datos crudos hasta una interfaz de usuario.
+- Prototipado de clasificación de sentimiento por aspecto (comida, servicio, recomendación): el esquema de puntuaciones del proyecto puede reutilizarse como plantilla para etiquetar reseñas en árabe en un proyecto propio.
+- Evaluación de calidad de datasets: la rutina de inspección del cuaderno (nulos, duplicados, tipos) es aplicable a cualquier CSV de reseñas antes de entrenar un modelo.
+- Punto de partida para desarrollar un modelo propio: el repositorio enlaza dataset, datos crudos y cuaderno, de modo que un equipo puede clonar el flujo y sustituir el componente de modelado por un transformer preentrenado en árabe.
+- Documentación de referencia para proyectos similares: la estructura del repositorio (model card, cuaderno, Space, dataset) puede servir como plantilla organizativa para publicar demos reproducibles en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que los resultados mostrados son sinteticos y educativos, no un rendimiento de produccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos publicados.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la unica opcion documentada es el Space de Hugging Face del autor; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos de modelo entrenado.
+- GPU recomendadas: no aplica; el cuaderno de Colab puede ejecutarse en CPU o en GPU gratuita de Colab para el análisis de datos.
+- Cabe en GPU consumer: no aplica (no hay modelo que cargar).
+- Opciones de despliegue: no aplica para inferencia de modelo; el proyecto se despliega como Space de Hugging Face y cuaderno de Colab.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, dado que el repositorio no publica pesos ni metricas de rendimiento.
+No disponible. El repositorio no contiene un modelo entrenado con pesos publicados, por lo que no es comparable en parámetros, contexto ni rendimiento con modelos de análisis de sentimiento en árabe como AraBERT, CAMeLBERT o MARBERT. La comparación pertinente sería entre proyectos educativos de demostración, para los que no se dispone de datos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de aprendizaje automatico entrenados; es un repositorio de documentacion y operacion.
-- El analisis de satisfaccion es experimental y esta influido por el tamano de la muestra y por sesgos.
-- Los datos experimentales no demuestran precision en el mundo real, segun el propio autor.
-- Los resultados en ambitos medico, inmobiliario y deportivo no constituyen decision profesional.
-- Para uso en produccion se requiere autenticacion, base de datos, pruebas automatizadas y monitorizacion de errores.
-- No se declara licencia, por lo que el uso comercial queda sin marco juridico explicito.
-- Solo se documenta el idioma arabe.
-- No hay informacion sobre sesgos concretos, riesgo de alucinacion medido ni limites de contexto.
+- El repositorio no contiene pesos de modelo entrenado; no puede usarse para inferencia directa.
+- Los resultados son sintéticos y educativos, según el propio autor, y no representan rendimiento de producción.
+- No se especifica la licencia, lo que impide determinar si el uso comercial está permitido.
+- El proyecto está orientado exclusivamente al árabe; no hay soporte multilingüe documentado.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de contexto, al no existir un modelo subyacente.
+- El dataset asociado puede contener datos sintéticos o de baja calidad; conviene auditarlo antes de reutilizarlo.
+- La fecha de creación indicada (2026-11-26) es posterior a la fecha actual en el momento de redactar esta ficha; conviene verificar la integridad y procedencia de los artefactos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Hani-al/restaurant-feedback-ar-model
-- Aplicacion interactiva (Space): https://huggingface.co/spaces/Hani-al/restaurant-feedback-ar
+- Cuaderno de Colab: https://huggingface.co/Hani-al/restaurant-feedback-ar-model/blob/main/colab_restaurant-feedback-ar.ipynb
+- Space de la aplicación: https://huggingface.co/spaces/Hani-al/restaurant-feedback-ar
+- Dataset: https://huggingface.co/datasets/Hani-al/restaurant-feedback-ar-dataset
+- Datos crudos del dataset: https://huggingface.co/datasets/Hani-al/restaurant-feedback-ar-dataset/tree/main/data

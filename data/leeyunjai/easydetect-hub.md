@@ -2,101 +2,123 @@
 
 ## Resumen
 
-easydetect hub es un repositorio agregado de modelos de visión artificial listos para ejecutar, publicado por el autor leeyunjai (organización themakerrobot). No es un modelo único, sino una colección de 548 modelos ONNX entrenados sobre 218 conjuntos de datos públicos, que cubren cuatro tareas: detección de objetos (210 modelos), segmentación de instancias (11), detección de puntos clave (3) y clasificación de imagen (77). El propósito es ofrecer inferencia de visión en hardware modesto —CPU de portátil, NPU Intel o Raspberry Pi— sin necesidad de PyTorch ni GPU, con un único fichero `.onnx` que incluye los nombres de clase y el umbral dentro.
+easydetect hub es una colección de 548 modelos de visión por computador listos para ejecutar, entrenados sobre 218 conjuntos de datos públicos y publicada por el usuario leeyunjai en Hugging Face. La colección cubre cuatro tareas: detección de objetos (210 modelos), segmentación con máscaras (11), estimación de keypoints o pose (3) y clasificación de imágenes (77). Cada modelo se distribuye como un único archivo ONNX autocontenido, con los nombres de las clases y el umbral de confianza incluidos dentro del propio fichero, de modo que no requiere PyTorch ni GPU para la inferencia.
 
-La familia de detectores se denomina ed-s y ed-l. El modelo base ed-s es un DETR en tiempo real de aproximadamente 10 millones de parámetros, sin NMS que ajustar, disponible a 320 y 640 píxeles de resolución de entrada; ed-l 640 es una variante mayor orientada a GPU con mayor precisión. La colección incluye también clasificadores ed-s 224. Los modelos se exportan a ONNX y se cuantizan a int8 para despliegue en dispositivos de borde.
-
-El interés actual del repositorio radica en su enfoque de despliegue: un único fichero por modelo, ejecución en CPU con OpenVINO o ONNX Runtime, y métricas publicadas sobre las propias imágenes de validación de cada dataset evaluadas al estilo COCO, incluida la versión de 8 bits. La licencia es mixta: el modelo base ed-s es Apache-2.0, pero cada modelo concreto hereda los términos de su dataset de entrenamiento, por lo que debe revisarse antes de un uso comercial.
+El problema que resuelve es la fricción habitual del despliegue de visión en dispositivos de borde: en lugar de configurar dependencias, exportar pesos y ajustar preprocesado, el usuario instala la librería `easydetect` (que incorpora ONNX Runtime y OpenVINO) y ejecuta el modelo con una línea de código. La familia base, ed-s, es un DETR en tiempo real de unos 10 millones de parámetros sin NMS, con variantes a 320 y 640 píxeles y una variante mayor (ed-l 640) orientada a GPU. La relevancia de la colección reside en su cobertura temática (agricultura, seguridad, medicina, documentos, industria, juegos, etc.), su rendimiento medido en CPU, NPU y Raspberry Pi, y su enfoque en modelos pequeños y cuantizados a 8 bits para hardware de bajo consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DETR en tiempo real (ed-s, ed-l); sin NMS; exportación ONNX |
-| Parametros totales | ~10 M (ed-s); ed-l no disponible con cifra exacta |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | int8 (8 bits); pesos ONNX flotantes e int8 |
-| Idiomas soportados | no aplica (visión); etiquetas de clase en inglés |
-| Licencia | mixta: base ed-s Apache-2.0; cada modelo según los términos de su dataset (dataset-terms) |
-| Formato de pesos | ONNX (`.onnx`, un fichero por modelo con clases y umbral embebidos) |
+| Arquitectura | DETR en tiempo real (familia ed-s / ed-l), sin NMS |
+| Parametros totales | ed-s: ~10 M; ed-l: no disponible |
+| Parametros activos | no disponible (no es MoE; no aplica) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | FP32 y INT8 (8 bits); OpenVINO para NPU Intel |
+| Idiomas soportados | no disponible (modelos de visión; las clases van en ingles) |
+| Licencia | Base ed-s: Apache-2.0; cada modelo hereda los terminos de su dataset (license_name: dataset-terms) |
+| Formato de pesos | ONNX (un unico fichero .onnx por modelo); checkpoint PyTorch para fine-tuning |
+
+Datos adicionales de la coleccion:
+
+| Parametro | Valor |
+|---|---|
+| Numero de modelos | 548 (536 de deteccion/segmentacion/pose + 77 clasificadores; hay solapamiento en el recuento) |
+| Datasets cubiertos | 218 |
+| Resoluciones | ed-s 320 (224 modelos), ed-s 640 (224), ed-l 640 (23), ed-s 224 clasificadores (77) |
+| Tamano del repositorio | 73,9 GB |
+| Libreria | easydetect (PyPI), version 0.8.3 o posterior |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un DETR (Detection Transformer) en tiempo real, denominado ed-s, con aproximadamente 10 millones de parámetros y sin supresión no máxima (NMS), lo que simplifica el postprocesado. Se ofrece en dos resoluciones de entrada, 320 y 640 píxeles, y existe una variante mayor ed-l 640 para GPU. Los clasificadores ed-s 224 operan a 224 píxeles. Todos los modelos se exportan a ONNX y se cuantizan a int8 para su ejecución en CPU, NPU Intel (vía OpenVINO) y Raspberry Pi.
+Los modelos de deteccion y segmentacion se basan en ed-s, un DETR en tiempo real de aproximadamente 10 millones de parametros. Al tratarse de una arquitectura tipo DETR (transformer para deteccion con conjuntos de predicciones), elimina la necesidad de supresion de no-maximos (NMS), lo que simplifica el pipeline de inferencia y evita el ajuste del umbral de IoU. Existen tres variantes de tamano/resolucion: ed-s a 320 px (orientada a dispositivos pequenos, con ficheros de 8 bits), ed-s a 640 px (mayor precision) y ed-l a 640 px (variante mayor pensada para GPU, con mejores puntuaciones que ed-s). Los clasificadores usan ed-s a 224 px.
 
-El entrenamiento se realiza por separado sobre cada uno de los 218 conjuntos de datos públicos (COCO 2017, AP-10K, Oxford-IIIT Pet, Quick Draw!, subconjuntos de RF100, Global Wheat Head 2021, D-Fire, SwinePose, entre otros). Cada modelo se evalúa sobre las imágenes de validación de su propio dataset con la métrica de COCO, incluida la versión de 8 bits. El repositorio incluye los checkpoints para reentrenar y la herramienta easydetect lab para entrenar con datos propios en el navegador, incluso sin conexión. No se detalla en la información disponible el número de tokens ni la composición exacta de los datasets más allá de su procedencia pública.
+Cada modelo de la coleccion se entrena sobre un dataset publico concreto (COCO 2017, AP-10K, Oxford-IIIT Pet, Quick Draw!, Roboflow 100, Global Wheat Head 2021, D-Fire, SwinePose, entre otros) y se evalua sobre las imagenes de validacion del propio dataset siguiendo el protocolo de COCO, incluyendo la version cuantizada a 8 bits. La coleccion incluye el checkpoint necesario para hacer fine-tuning desde cada modelo, y la herramienta easydetect lab permite entrenar con imagenes propias desde el navegador, incluso sin conexion. No se detallan en la model card los tokens de entrenamiento ni el uso de RLHF/DPO (no aplicable a modelos de vision discriminativos).
 
 ## Capacidades
 
-- Detección de objetos con cajas delimitadoras en 210 modelos sobre 218 datasets.
-- Segmentación de instancias con máscaras en 11 modelos (por ejemplo, COCO 2017 y Oxford-IIIT Pet).
-- Detección de puntos clave en 3 modelos (pose), incluyendo COCO y AP-10K.
-- Clasificación de imagen en 77 modelos ed-s 224 (por ejemplo, Quick, Draw! 100).
-- Detección sobre dibujos a mano alzada: el modelo Quick, Draw! 100 identifica trazos en tiempo real y el detector Quick, Draw! localiza y nombra varios objetos dibujados en un mismo lienzo.
-- Inferencia en CPU, NPU Intel y Raspberry Pi sin PyTorch ni GPU.
-- Ejecución con un único fichero ONNX que embebe nombres de clase y umbral.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o texto.
+- Deteccion de objetos (cajas delimitadoras) con 210 modelos entrenados sobre 218 datasets publicos, resueltos con una sola llamada: `Detector("taco-ed-l-640.onnx")("photo.jpg")`.
+- Segmentacion de instancias con mascaras en 11 modelos (por ejemplo, COCO 2017 y Oxford-IIIT Pet).
+- Estimacion de pose/keypoints en 3 modelos (AP-10K, SwinePose).
+- Clasificacion de imagenes con 77 modelos a 224 px, incluido Quick, Draw! 100 (100 clases orientadas al aula, con version de 345 clases via `quickdraw`).
+- Deteccion multi-objeto sobre dibujos: variante detectora de Quick, Draw! que localiza y nombra cada dibujo en un mismo lienzo.
+- Inferencia en CPU de portatil, NPU de Intel (via OpenVINO) y Raspberry Pi, sin PyTorch ni GPU.
+- Cuantizacion INT8 integrada para dispositivos con recursos limitados.
+- Fine-tuning sobre datos propios mediante checkpoints incluidos y easydetect lab.
+- Metadatos autocontenidos: nombres de clases y umbral de confianza embebidos en el fichero ONNX.
+- No incluye capacidades de lenguaje, tool calling ni agentes: son modelos de vision puros.
 
 ## Casos de uso
 
-- Detección de objetos en dispositivos de borde: desplegar ed-s 320 en una Raspberry Pi 4B (318 ms por imagen en int8) para contar o localizar objetos en tiempo real en entornos sin GPU.
-- Inspección agrícola: usar los modelos entrenados sobre Global Wheat Head 2021 para detectar espigas de trigo en imágenes de campo y estimar densidad de cultivo.
-- Seguridad y detección de incendios: emplear el modelo D-Fire para localizar humo y llama en imágenes de vigilancia, con inferencia en CPU de bajo consumo.
-- Reconocimiento de residuos y reciclaje: aplicar el modelo Recode waste (RF100) para clasificar y localizar residuos en flujos de separación automatizada.
-- Monitorización de ganado: utilizar SwinePose para detección de pose de cerdos en granjas, con puntos clave que permiten analizar posturas y comportamiento animal.
-- Educación y demostraciones interactivas: el clasificador Quick, Draw! 100 permite reconocer dibujos infantiles en el navegador a medida que se trazan, útil en aulas o aplicaciones didácticas.
-- Análisis de documentos y pantallas: los modelos de la categoría documentos y pantallas permiten detectar y clasificar elementos de interfaz o regiones de documentos en pipelines de digitalización.
-- Segmentación en imágenes médicas o de microscopía: los modelos de la categoría correspondiente permiten obtener máscaras de instancias en imágenes de laboratorio con hardware modesto.
+- Deteccion de residuos para reciclaje: el modelo Recode waste (RF100VL) puede identificar y clasificar tipos de residuo en camaras de clasificacion de bajo coste, ejecutandose en CPU o NPU sin GPU dedicada.
+- Vigilancia de incendios forestales: D-Fire detecta humo y fuego en imagenes de camaras fijas, adecuado para despliegues en dispositivos de borde con alimentacion limitada gracias a la variante INT8 de 320 px.
+- Control de calidad agricola: Global Wheat Head 2021 cuenta espigas de trigo en imagenes de campo, y la inferencia en 318 ms por imagen a 320 px en Raspberry Pi 4B permite estaciones de monitorizacion autonomas.
+- Ganaderia de precision: SwinePose estima la pose de cerdos para monitorizar comportamiento y bienestar animal en granjas, combinando deteccion y keypoints en un solo modelo.
+- Reconocimiento de cartas de poker o naipes: poker-cards y uno-deck (Roboflow 100) sirven para sistemas de vision en mesas de juego automatizadas o aplicaciones de conteo de cartas.
+- Educacion e interfaces creativas: Quick, Draw! 100 clasifica dibujos a mano en tiempo real desde el navegador, util para talleres escolares y demos interactivas.
+- Inspeccion industrial: datasets de la categoria "industry and electronics" permiten detectar defectos o componentes en lineas de produccion con hardware convencional.
+- Analisis de documentos y pantallas: la categoria "documents and screens" cubre deteccion de elementos en capturas y documentos digitalizados para flujos de OCR previo o automatizacion de escritorio.
+- Prototipado rapido de vision: un desarrollador puede probar 548 modelos desde el navegador o con `pip install easydetect` antes de comprometerse con un dataset, acelerando la fase de evaluacion.
 
 ## Benchmarks y rendimiento
 
-| Modelo / tarea | Métrica | Resultado |
-|---|---|---|
-| ed-s 640, Intel CPU | Latencia por imagen a 640 px | 26 ms |
-| ed-s 640, Intel NPU (OpenVINO) | Latencia por imagen a 640 px | 38 ms |
-| ed-s 320, Raspberry Pi 4B (int8) | Latencia por imagen a 320 px | 318 ms |
-| Precisión por dataset (COCO-style) | Publicada por modelo, incluida versión int8 | en las tablas del repositorio, no reproducidas aquí |
+La model card indica que cada modelo se evalua sobre las imagenes de validacion de su dataset, con el protocolo de COCO y incluyendo la version INT8, pero no incluye las tablas de metricas concretas en el texto disponible (señala que "los numeros estan en las tablas y en la pagina de cada modelo"). Por tanto:
 
-No se han publicado en la información disponible resultados numéricos de benchmarks como MMLU, HumanEval o GSM8K, que no aplican a un modelo de visión. Las cifras de precisión por dataset están en las tablas del repositorio y en la página de cada modelo.
+No se han publicado resultados de benchmarks agregados en la informacion disponible.
+
+Tiempos de inferencia publicados para ed-s:
+
+| Plataforma | Resolucion | Precision | Latencia |
+|---|---|---|---|
+| CPU Intel | 640 px | FP32 | 26 ms por imagen |
+| NPU Intel (OpenVINO) | 640 px | FP32 | 38 ms por imagen |
+| Raspberry Pi 4B | 320 px | INT8 | 318 ms por imagen |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en CPU; para ed-s (~10 M parámetros) el modelo int8 ocupa del orden de decenas de MB, por lo que cabe en memoria de sistemas embebidos.
-- GPU recomendadas: no requiere GPU; ed-l 640 está pensado para GPU cuando se busca mayor precisión.
-- Cabe en GPU de consumo: sí, cualquier GPU moderna puede ejecutar los modelos ONNX; también en CPU de portátil, NPU Intel y Raspberry Pi 4B.
-- Opciones de despliegue: ONNX Runtime y OpenVINO (incluidos con `pip install easydetect`); ejecución en navegador; entrenamiento con easydetect lab.
-- Latencia y throughput: 26 ms/imagen en CPU Intel a 640 px; 38 ms en NPU Intel; 318 ms en Raspberry Pi 4B a 320 px en int8.
+- ed-s (~10 M parametros) es lo bastante ligero para ejecutarse en CPU de portatil: 26 ms por imagen a 640 px, sin GPU.
+- Raspberry Pi 4B ejecuta la variante de 320 px en INT8 a 318 ms por imagen, lo que la hace viable para aplicaciones no criticas en latencia.
+- NPU de Intel soportadas via OpenVINO (38 ms a 640 px); se recomiendan procesadores Intel con NPU integrada (por ejemplo, Core Ultra) para este camino.
+- ed-l 640, la variante mayor, esta orientada a GPU; no se especifica la VRAM necesaria (no disponible).
+- No se requieren GPUs de gama alta (A100, H100) para inferencia; el consumo estimado de VRAM para ed-s es muy bajo y la inferencia puede ser completamente sin GPU.
+- Despliegue: libreria `easydetect` (PyPI, 0.8.3 o posterior), que instala ONNX Runtime y OpenVINO; compatible con cualquier runtime ONNX estandar. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI (no aplicable a modelos de vision).
+- Fine-tuning requiere PyTorch, ya sea local o mediante easydetect lab en el navegador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| easydetect ed-s | ~10 M | 320/640 px | Apache-2.0 (base); por dataset en cada modelo | Hugging Face, PyPI, GitHub |
-| DETR estándar | ~41 M (ResNet-50) | 800 px | Apache-2.0 | Hugging Face, torchvision |
-| YOLO (familia) | variable, desde ~2 M | 320-1280 px | GPL/AGPL según versión | Ultralytics, ONNX |
-| RT-DETR | ~20-32 M | 640 px | Apache-2.0 | Hugging Face, PaddlePaddle |
+| Caracteristica | easydetect hub (ed-s) | YOLOv8n (Ultralytics) | RT-DETR (Baidu) |
+|---|---|---|---|
+| Parametros | ~10 M | ~3,2 M | ~20 M (R50) |
+| Arquitectura | DETR en tiempo real, sin NMS | YOLO CNN, con NMS | DETR en tiempo real |
+| Formato | ONNX autocontenido (clases y umbral incluidos) | PyTorch + export ONNX | PyTorch + export |
+| Tareas | Deteccion, segmentacion, pose, clasificacion | Deteccion, segmentacion, pose, clasificacion, OBB | Deteccion |
+| Cobertura de datasets | 218 datasets publicos, 548 modelos listos | Modelos genericos preentrenados (COCO) | COCO y entrenamiento a medida |
+| Cuantizacion INT8 | Incluida y evaluada | Disponible via export | Disponible |
+| Licencia | Base Apache-2.0; modelos ligados a terminos del dataset | AGPL-3.0 (uso comercial requiere licencia) | Apache-2.0 |
+| Entrenamiento propio | easydetect lab en navegador, offline | Ultralytics CLI | PaddleDetection |
 
-La comparación con DETR, YOLO y RT-DETR se ofrece como referencia de categoría; no se dispone en la información proporcionada de métricas comunes que permitan una comparación numérica directa.
+La ventaja diferencial de easydetect hub frente a alternativas como YOLOv8 es la variedad: en lugar de un modelo generico de COCO, ofrece 548 modelos afinados por dataset con licencias y metricas documentadas, y evita la licencia AGPL de Ultralytics en su base. Frente a RT-DETR original, ofrece variantes mucho mas pequenas (10 M frente a 20 M) y un pipeline de despliegue mas simple.
 
 ## Limitaciones y advertencias
 
-- Cada modelo está entrenado sobre un dataset concreto; su precisión fuera de la distribución de ese dataset puede degradarse notablemente.
-- La licencia es mixta: el modelo base ed-s es Apache-2.0, pero cada modelo concreto sigue los términos de su dataset de origen; es obligatorio revisarlos antes de un uso comercial.
-- Al ser modelos de visión, no procesan texto ni mantienen conversaciones; las etiquetas de clase están en inglés.
-- Riesgo de falsos positivos y negativos inherente a la detección de objetos, especialmente en imágenes con oclusiones, baja resolución o condiciones de iluminación adversas.
-- La cuantización int8 reduce la precisión respecto a los pesos flotantes; debe validarse en el caso de uso concreto.
-- No se documentan sesgos específicos por dataset en la información disponible; conviene auditar cada modelo según su dominio de aplicación.
-- El repositorio ocupa 73,9 GB; descargar la colección completa requiere espacio de almacenamiento considerable.
+- Licencias heterogeneas: la base ed-s es Apache-2.0, pero cada modelo hereda los terminos de su dataset de entrenamiento (license_name: dataset-terms). Es obligatorio revisar los terminos de cada dataset antes de cualquier uso comercial; algunos datasets pueden prohibirlo.
+- La model card exige mantener el credito correspondiente en los usos permitidos.
+- Cobertura limitada por dominio: cada modelo solo reconoce las clases de su dataset; no hay generalizacion zero-shot entre dominios ni soporte de texto libre.
+- Rendimiento en Raspberry Pi (318 ms por imagen a 320 px) limita la aplicabilidad a video en tiempo real con multiples fps en ese hardware.
+- Solo hay 3 modelos de pose y 11 de segmentacion, frente a los 210 detectores: la cobertura de tareas distintas a la deteccion es reducida.
+- Las metricas por modelo no estan agregadas en la model card; hay que consultar la pagina de cada modelo para conocer su mAP antes de elegir.
+- Los nombres de las clases aparecen en ingles; no se documenta localizacion de etiquetas a otros idiomas.
+- El repositorio pesa 73,9 GB, por lo que clonarlo completo es poco practico; se recomienda descarga selectiva por modelo.
+- Al ser modelos de vision discriminativos, no aplican los riesgos tipicos de alucinacion de LLMs, pero si existen falsos positivos y falsos negativos de deteccion que deben validarse por caso de uso.
+- La coleccion es relativamente reciente (creada en noviembre de 2026) y con pocas descargas (285), de modo que el soporte comunitario y la madurez en produccion son limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/leeyunjai/easydetect-hub
-- Demo en el navegador: https://themakerrobot.github.io/easydetect/
-- Space: https://huggingface.co/spaces/leeyunjai/easydetect
-- PyPI: https://pypi.org/project/easydetect/
-- GitHub: https://github.com/themakerrobot/easydetect
-- easydetect lab (entrenamiento): https://themakerrobot.github.io/easydetect-lab/
-- Probar Quick, Draw! 100: https://themakerrobot.github.io/easydetect/try.html#quickdraw-100/ed-s-224-cls
-- Probar Quick, Draw! detector: https://themakerrobot.github.io/easydetect/try.html#quickdraw-det/ed-s-640
-- Términos de licencia: https://huggingface.co/leeyunjai/easydetect-hub#licence
+- Model card en Hugging Face: https://huggingface.co/leeyunjai/easydetect-hub
+- Demo en navegador: https://themakerrobot.github.io/easydetect/
+- Space en Hugging Face: https://huggingface.co/spaces/leeyunjai/easydetect
+- Paquete en PyPI: https://pypi.org/project/easydetect/
+- Repositorio GitHub: https://github.com/themakerrobot/easydetect
+- easydetect lab (entrenamiento propio): https://themakerrobot.github.io/easydetect-lab/ y https://github.com/themakerrobot/easydetect-lab
+- Ejemplo interactivo de Quick, Draw! 100: https://themakerrobot.github.io/easydetect/try.html#quickdraw-100/ed-s-224-cls
+- Terminos de licencia: https://huggingface.co/leeyunjai/easydetect-hub#licence

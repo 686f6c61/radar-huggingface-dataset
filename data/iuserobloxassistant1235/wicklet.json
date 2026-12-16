@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "iuserobloxassistant1235/wicklet",
+  "slug": "iuserobloxassistant1235-wicklet",
+  "author": "iuserobloxassistant1235",
+  "url": "https://huggingface.co/iuserobloxassistant1235/wicklet",
+  "created_at": "2026-12-16T09:35:34.000Z",
+  "updated_at": "2026-12-16T09:35:34.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:gpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "iuserobloxassistant1235/Bentel-1 · Hugging Face",
+      "url": "https://huggingface.co/iuserobloxassistant1235/Bentel-1",
+      "snippet": "Bentel-1 is a specialized, open-source coding assistant model designed and trained for Roblox Studio development. It powers the …"
+    },
+    {
+      "title": "iuserobloxassistant1235 (John Gopher) - Hugging Face",
+      "url": "https://huggingface.co/iuserobloxassistant1235",
+      "snippet": "VuAIlity 🌐 Detect objects in images instantly iuserobloxassistant1235 about 5 hours ago"
+    }
+  ]
+}

@@ -2,112 +2,117 @@
 
 ## Resumen
 
-Elif-Bilge-9B-v0.2.0 es un modelo de lenguaje de 9.031 millones de parámetros especializado en conversación en turco, desarrollado por GriMedya sobre la base BILGEM-AI/Bilge-9B-base del consorcio público turco BILGEM. Su objetivo declarado es producir respuestas en turco de Estambul cuidado, sostener conversaciones multi-turno con coherencia de contexto y evitar presentar información no verificada como certeza, además de mantener una persona conversacional consistente sin afirmar conciencia real ni recuerdos personales vividos.
+Elif-Bilge-9B-v0.2.0-GGUF es la version cuantizada en formato GGUF del modelo Elif-Bilge-9B-v0.2.0, desarrollado por GriMedya. Se trata de un modelo de lenguaje de 9.031.693.312 parametros disenado especificamente para conversacion en turco (idioma `tr`), con enfasis en respuestas naturales, fluidas y en turco estandar de Estambul. La model card lo describe como un asistente conversacional orientado a dialogos multi-turno y a la coherencia de identidad, sin pretension de conciencia real.
 
-La versión v0.2.0 se centra en tres frentes: pulido del registro lingüístico, disciplina de parada mediante el token de fin de turno y una validación ciega de higiene estilística sobre 5.000 preguntas en turco. El modelo se distribuye únicamente en formato GGUF (Q8_0 y Q4_K_M) y está pensado para despliegue local con llama.cpp u Ollama, así como para uso con transformers 5 o superior.
+El modelo se distribuye bajo la licencia `bilge-community-1.0` (enlazada a bilge.gov.tr/license) y esta etiquetado con `qwen3`, lo que sugiere que su arquitectura base deriva de la familia Qwen3, aunque la model card no detalla la arquitectura interna. Su relevancia actual radica en ser una de las pocas opciones abiertas especializadas en turco conversacional con cuantizaciones listas para ejecucion local (Q8_0 y Q4_K_M) y compatibilidad directa con Ollama y la libreria `gguf`.
 
-Su relevancia actual radica en ser una de las pocas iniciativas abiertas centradas exclusivamente en turco con evaluación publicada en benchmarks nativos (TurBLiMP, Belebele-TR, XCOPA-TR, INCLUDE-TR, TurkishMMLU). No obstante, sus resultados en razonamiento matemático y seguimiento de instrucciones formales son muy limitados en esta versión, por lo que debe evaluarse como un modelo conversacional de nicho y no como un asistente generalista.
+La version v0.2.0 introduce disciplina de parada con el token `<|im_end|>`, turco estandar de Estambul y una verificacion ciega de higiene estilistica sobre 5.000 preguntas turcas. El repositorio GGUF ocupa 15,6 GB y registra 1.029 descargas en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (etiqueta qwen3 en el repositorio; detalles no disponibles) |
-| Parámetros totales | 9.031.693.312 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF Q8_0 y Q4_K_M publicados; bfloat16 en transformers |
-| Idiomas soportados | turco (tr) |
-| Licencia | bilge-community-1.0 (other) |
-| Formato de pesos | GGUF; safetensors en el modelo base |
-| Tokenizer | BOS=0, EOS=1, PAD=2; plantilla de chat con etiquetas im_start e im_end |
-| Tamaño del repositorio | 15,6 GB |
-| Fecha de publicación | 2026-12-13 |
+| Arquitectura | No disponible (etiquetado como `qwen3` en los tags; probablemente transformer decoder-only derivado de Qwen3) |
+| Parametros totales | 9.031.693.312 (~9B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (~9,5 GB) y Q4_K_M (~5,6 GB) |
+| Idiomas soportados | Turco (`tr`) |
+| Licencia | `bilge-community-1.0` (otra, enlazada a bilge.gov.tr/license) |
+| Formato de pesos | GGUF (repo principal); safetensors en el modelo base `GriMedya/Elif-Bilge-9B-v0.2.0` |
+| Libreria | `gguf` |
+| Pipeline | `text-generation` |
+| Modelo base | `GriMedya/Elif-Bilge-9B-v0.2.0` |
+| Tamano del repo | 15,6 GB |
+| Tokenizer | BOS=0, EOS=1, PAD=2 (segun la model card para v0.2.0) |
+| Descargas / likes | 1.029 / 1 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta qwen3 y del pipeline text-generation. El recuento de parámetros (9.031 millones) y el uso de una plantilla de chat con etiquetas im_start e im_end son compatibles con un transformer decoder-only de la familia Qwen3, pero no se confirma oficialmente. Tampoco se publican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado.
+La model card no proporciona detalles sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El unico indicio arquitectonico es el tag `qwen3`, que sugiere que el modelo base pertenece a la familia Qwen3 de Alibaba, aunque no se confirma explicitamente en el texto. Los parametros totales (9.031.693.312) coinciden con un modelo denso de ~9B, coherente con los tamanos tipicos de la familia Qwen3.
 
-El modelo se presenta como un ajuste sobre BILGEM-AI/Bilge-9B-base, con un plan de versiones explícito: v0.1.0 estableció el esqueleto de diálogo y la consistencia de identidad; v0.2.0 añadió el registro de turco de Estambul, la disciplina de parada con el token de fin de turno y una validación ciega de 5.000 preguntas; v0.3.0 (planificada) abordará conocimiento y coherencia multi-turno; v0.4.0 (planificada) se centrará en resolución numérica y cumplimiento formal de instrucciones. No se documentan innovaciones como decodificación especulativa o atención lineal.
+Las innovaciones tecnicas documentadas son de caracter conversacional y de control de salida: disciplina de parada con el token `<|im_end|>`, ajuste hacia turco estandar de Estambul y una validacion ciega sobre 5.000 preguntas turcas que mide fuga de palabras o marcas extranjeras (0/5.000), bucles de convergencia (0,02%, 1/5.000) y longitud media de respuesta (188,5 caracteres, dentro del rango humano de 180-255). No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco con registro cuidado y respuestas naturales.
-- Conversación multi-turno con uso del contexto previo y respuesta a preguntas de seguimiento.
-- Adaptación del nivel de detalle: respuestas breves o explicaciones extendidas según la petición.
-- Expresión de incertidumbre y solicitud de aclaración cuando la información es ambigua.
-- Abstención de presentar información no verificada como certeza.
-- Directrices de seguridad, privacidad personal y comunicación respetuosa.
-- Persona conversacional consistente (Elif Bilge) sin afirmar conciencia real ni recuerdos vividos.
-- Comprensión lectora en turco y razonamiento de sentido común moderados (ver benchmarks).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en turco con respuestas naturales y claras.
+- Dialogo multi-turno con uso del contexto previo y respuesta a preguntas de seguimiento.
+- Ajuste del nivel de detalle de la respuesta segun la peticion (respuestas breves o explicaciones extendidas).
+- Reconocimiento de incertidumbre: indicar ambiguedad, pedir aclaraciones y evitar presentar informacion no verificada como certeza.
+- Comprension lectora en turco (Belebele-TR 70,56%) e inferencia de sentido comun y causal (XCOPA-TR 68,00%).
+- Conocimiento cultural y de inclusion en turco (INCLUDE-TR 53,28%).
+- Conocimiento academico en turco en filosofia (62,00%), religion y moral (54,00%), geografia (49,00%), historia (42,00%) y lengua y literatura turcas (39,00%).
+- Seguimiento de instrucciones formales en 0-shot (IFEval: 36,09% laxo / 33,24% estricto en instrucciones; 25,59% / 21,48% en prompts).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atención al cliente: el modelo mantiene el hilo en conversaciones multi-turno y expresa incertidumbre cuando no dispone de datos, lo que reduce respuestas inventadas en consultas de soporte de primer nivel.
-- Chatbot educativo de acompañamiento: puede adaptar el nivel de detalle a la petición del estudiante y pedir aclaraciones, adecuado para tutoría informal en turco.
-- Prototipado local de interfaces de voz o texto en turco: al distribuirse en GGUF Q4_K_M (~5,6 GB) se puede ejecutar en estaciones de trabajo sin GPU de datacenter, útil para demos y pruebas de UX.
-- Generación de respuestas de estilo controlado: su validación ciega de higiene estilística (sin filtraciones de marcas ni extranjerismos en 5.000 preguntas) lo hace apto para entornos donde se exige un turco cuidado y consistente.
-- Asistente de escritura y reformulación en turco: puede reescribir o ampliar textos manteniendo un registro formal, aunque requiere revisión humana por su tendencia a la alucinación en datos factuales.
-- Despliegue con Ollama en equipos de desarrollo: la model card incluye un Modelfile listo para usar, lo que facilita la integración en flujos internos de prueba y evaluación.
-- Filtrado y clasificación conversacional ligera: puede mantener diálogos de aclaración antes de derivar a un sistema especializado, siempre que no se le exija razonamiento numérico ni seguimiento estricto de formatos.
+- **Atencion al cliente en turco**: el modelo puede gestionar conversaciones multi-turno con contexto previo y responder preguntas de seguimiento, gracias a su entrenamiento especifico en dialogo turco y a su disciplina de parada con `<|im_end|>`.
+- **Asistente conversacional local en escritorio**: con la cuantizacion Q4_K_M (~5,6 GB) puede ejecutarse en GPU de consumo mediante Ollama (`ollama run hf.co/GriMedya/Elif-Bilge-9B-v0.2.0:Q4_K_M`), ofreciendo un asistente en turco sin dependencia de la nube.
+- **Generacion de respuestas pedagogicas en turco**: para explicar conceptos de filosofia, religion, geografia o historia con un nivel de detalle ajustable, aprovechando sus resultados en TurkishMMLU (33-62% segun asignatura).
+- **Chatbot de comunidad o foro en turco**: para responder consultas habituales con un tono natural y controlado, respaldado por la verificacion ciega de 5.000 preguntas que no detecto fuga de marcas o palabras extranjeras.
+- **Prototipado de interfaces conversacionales en turco**: como backend de un chat en una aplicacion web o movil, usando la API de `transformers` con `apply_chat_template` y los tokens BOS/EOS/PAD documentados.
+- **Evaluacion de calidad linguistica en turco**: como referencia para comparar estilos de respuesta, dado que la model card publica metricas de longitud media (188,5 caracteres) y de convergencia (0,02%).
+- **Investigacion sobre modelos especializados en turco**: como punto de partida para estudiar el efecto de la cuantizacion Q8_0 frente a Q4_K_M en tareas de comprension lectora y conocimiento academico.
 
 ## Benchmarks y rendimiento
 
-Resultados 0-shot publicados por el autor con EleutherAI lm-evaluation-harness:
+Resultados 0-shot medidos con `EleutherAI lm-evaluation-harness`, segun la model card del autor:
 
-| Benchmark | Puntuación 0-shot | Nota |
+| Benchmark | 0-shot | Nota |
 |---|---:|---|
-| TurBLiMP | 95,51 % | Formas irregulares 100 %; marcadores 100 %; sufijos colgantes 100 % |
-| Belebele-TR | 70,56 % | Comprensión lectora en turco |
-| XCOPA-TR | 68,00 % | Sentido común y causalidad |
-| INCLUDE-TR | 53,28 % | Empresa 58,43 %; Ciencias Sociales 54,05 %; Ciencias 54,00 % |
-| TurkishMMLU — Filosofía | 62,00 % | Muestra por asignatura |
-| TurkishMMLU — Religión y Ética | 54,00 % | Muestra por asignatura |
-| TurkishMMLU — Geografía | 49,00 % | Muestra por asignatura |
-| TurkishMMLU — Historia | 42,00 % | Muestra por asignatura |
-| TurkishMMLU — Lengua y Literatura Turca | 39,00 % | acc_norm |
-| TurkishMMLU — Física/Biología/Matemáticas/Química | 33,00–37,00 % | Línea base v0.2.0 |
-| XNLI-TR | 42,41 % | Inferencia en lenguaje natural |
-| GSM8K | 0,68 % | Matemáticas verbales en inglés, 0-shot, flexible-extract |
-| IFEval | Instrucción: laxa 36,09 %, estricta 33,24 %; prompt: laxa 25,59 %, estricta 21,48 % | Seguimiento formal de instrucciones 0-shot |
+| TurBLiMP | 95,51% | Formas irregulares 100,00%; marcadores 100,00%; sufijos colgantes 100,00% |
+| Belebele-TR | 70,56% | Comprension lectora en turco |
+| XCOPA-TR | 68,00% | Sentido comun e inferencia causal |
+| INCLUDE-TR | 53,28% | Contexto cultural/inclusion; Empresa 58,43%; Ciencias Sociales 54,05%; Ciencias 54,00% |
+| TurkishMMLU - Filosofia | 62,00% | Muestra de rama |
+| TurkishMMLU - Religion y moral | 54,00% | Muestra de rama |
+| TurkishMMLU - Geografia | 49,00% | Muestra de rama |
+| TurkishMMLU - Historia | 42,00% | Muestra de rama |
+| TurkishMMLU - Lengua y literatura turcas | 39,00% | `acc_norm` |
+| TurkishMMLU - Fisica/Biologia/Matematicas/Quimica | 33,00-37,00% | Linea base de v0.2.0 |
+| XNLI-TR | 42,41% | Inferencia de lenguaje natural |
+| GSM8K | 0,68% | Matematicas verbales en ingles 0-shot; `flexible-extract` |
+| IFEval | Instrucciones: laxo 36,09%, estricto 33,24%; prompts: laxo 25,59%, estricto 21,48% | Seguimiento de instrucciones formales 0-shot |
 
-No se han publicado comparaciones directas con modelos similares en la información disponible.
+No se han publicado resultados de benchmarks comparativos frente a modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0 (~9,5 GB de pesos): en torno a 10–12 GB de VRAM para inferencia completa en GPU, más overhead de contexto.
-- VRAM estimada para Q4_K_M (~5,6 GB de pesos): en torno a 7–8 GB de VRAM, apto para GPUs de consumo de gama alta.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para Q8_0 con contexto amplio; RTX 4070 Ti / 4080 (12–16 GB) para Q4_K_M; A100 o H100 para despliegues con concurrencia.
-- Cabe en GPU de consumo: sí, con Q4_K_M en GPUs de 8 GB o más y con Q8_0 en GPUs de 12 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama (Modelfile incluido), transformers ≥5 con torch y accelerate en bfloat16; no se documenta soporte nativo de vLLM ni TGI para los GGUF publicados.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: Q8_0 ~9,5 GB de pesos (mas overhead de contexto y KV cache); Q4_K_M ~5,6 GB de pesos.
+- **GPU recomendadas**: no especificadas por el autor. Por tamano, Q8_0 encaja en GPUs con 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090, A10); Q4_K_M encaja en GPUs con 8-10 GB (RTX 3060 Ti, RTX 3070, RTX 4060 Ti).
+- **Cabe en GPU de consumo**: si, tanto Q4_K_M (en GPUs de 8 GB o mas) como Q8_0 (en GPUs de 12 GB o mas), siempre que la longitud de contexto no sea excesiva.
+- **Opciones de despliegue**: Ollama (documentado en la model card con `ollama run hf.co/GriMedya/Elif-Bilge-9B-v0.2.0:Q8_0` y `:Q4_K_M`), llama.cpp por ser formato GGUF, y `transformers>=5` con `torch` y `accelerate` para el modelo base en safetensors. No se documenta compatibilidad con vLLM ni TGI.
+- **Latencia y throughput estimados**: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada. Como referencia estructural, se puede contrastar con otros modelos abiertos de tamaño similar (7–9B) y enfoque multilingüe o específico de turco, pero sin cifras publicadas por el autor no es posible establecer una comparación rigurosa.
+La informacion proporcionada no incluye datos comparativos con otros modelos. A modo orientativo estructural (sin datos de rendimiento verificados en esta ficha):
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Elif-Bilge-9B-v0.2.0 | 9,03B | no disponible | bilge-community-1.0 | tr | GGUF en HF |
-| Alternativas 7–9B genéricas | 7–9B | variable | variable | multilingüe | safetensors/GGUF |
-| Modelos específicos de turco | no disponible | no disponible | no disponible | tr | no disponible |
+| Elif-Bilge-9B-v0.2.0-GGUF | ~9B | No disponible | Turco | bilge-community-1.0 | GGUF |
+| Qwen3-8B (referencia por tag `qwen3`) | ~8B | No disponible | Multilingue | No disponible en esta ficha | Safetensors / GGUF |
+| Otros modelos turcos de ~7-9B | No disponible | No disponible | Turco | No disponible | No disponible |
+
+No se dispone de resultados de benchmarks comparativos publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en matemáticas verbales (GSM8K 0,68 %) y en seguimiento formal de instrucciones (IFEval estricto 21–33 %), lo que desaconseja su uso en tareas que exijan cómputo numérico o formatos estrictos.
-- Resultados moderados en conocimiento factual y cultural (INCLUDE-TR 53,28 %, TurkishMMLU en ciencias 33–37 %), con riesgo de alucinación en preguntas de dominio.
-- Modelo monolingüe en turco: no se garantiza calidad en otros idiomas.
-- Longitud de contexto no documentada; debe verificarse en la configuración del archivo concreto antes de desplegarlo en producción.
-- Licencia bilge-community-1.0: es necesario revisar los términos en bilge.gov.tr/license antes de cualquier uso comercial; no es una licencia OSI estándar.
-- No debe usarse como sustituto de evaluación experta en salud, derecho, seguridad u otras decisiones de alto impacto; las salidas importantes deben verificarse con fuentes independientes.
-- La persona conversacional (Elif Bilge) no implica conciencia ni experiencia personal; debe encuadrarse como recurso de estilo.
-- Sin datos publicados sobre sesgos demográficos o culturales más allá de la validación de estilo.
-- Arquitectura, tokenizer y mapeo BOS/EOS/PAD deben confirmarse contra la configuración del archivo descargado.
+- **Idioma unico**: el modelo esta entrenado y evaluado solo en turco (`tr`); su rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera pobre. GSM8K en ingles es de 0,68%.
+- **Matematicas y razonamiento numerico muy limitados**: GSM8K 0-shot de 0,68% y TurkishMMLU en ciencias exactas de 33-37%; el autor indica que el modulo de resolucion numerica multi-paso se planifica para v0.4.0+.
+- **Seguimiento de instrucciones formales debil**: IFEval estricto en instrucciones 33,24% y en prompts 21,48%.
+- **Riesgo de alucinacion**: la model card advierte de no presentar informacion no verificada como certeza y de no usar el modelo en decisiones de alto impacto (salud, derecho, seguridad) sin evaluacion experta.
+- **Licencia restrictiva**: `bilge-community-1.0` (enlazada a bilge.gov.tr/license); no se detallan en la informacion disponible las condiciones para uso comercial, por lo que debe revisarse el texto completo de la licencia antes de desplegar en produccion.
+- **Datos tecnicos incompletos**: no se documentan arquitectura exacta, longitud de contexto, datos de entrenamiento ni metodos de alineacion (RLHF/DPO).
+- **Mapeo de tokens dependiente de version**: el mapeo BOS=0 / EOS=1 / PAD=2 documentado aplica solo al artefacto v0.2.0; el autor advierte de verificarlo en versiones posteriores.
+- **Sin soporte documentado de tool calling, agentes, vision ni audio**.
+- **Etiquetas think**: la model card no menciona etiquetas de razonamiento; no hay modo de pensamiento extendido documentado.
+- **Metricas de calidad dependientes de la tarea**: el autor indica que las competencias en turco varian segun el tipo de tarea y prompt.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/GriMedya/Elif-Bilge-9B-v0.2.0-GGUF
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia Bilge Community 1.0: https://bilge.gov.tr/license
-- Repositorio del autor en Hugging Face: https://huggingface.co/GriMedya
+- Repositorio GGUF: https://huggingface.co/GriMedya/Elif-Bilge-9B-v0.2.0-GGUF
+- Modelo base (safetensors): https://huggingface.co/GriMedya/Elif-Bilge-9B-v0.2.0
+- Licencia: https://bilge.gov.tr/license
+- Proyecto Bilge: https://bilge.gov.tr

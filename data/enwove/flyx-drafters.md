@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Flyx-drafters es un repositorio de metadatos publicado por Enwove que no contiene pesos de modelo. Su función es servir como índice de "drafters" (modelos borrador) utilizados por la herramienta de decodificación especulativa flyx, que acelera la inferencia de modelos base sin alterar la salida byte a byte. El repositorio aloja un fichero `drafters.json` que lista pares de modelo base y modelo drafter, junto con el tipo de drafter (`dflash2`, `dspark` o `dspine`).
+`Enwove/flyx-drafters` es un repositorio de metadatos publicado por Enwove que no contiene pesos de ningun modelo, sino un indice (`drafters.json`) de modelos "drafter" compatibles con flyx, una herramienta de decodificacion especulativa. El indice asocia cada modelo base (`base_model`) con el repositorio del drafter correspondiente y el tipo de drafter que flyx debe usar para ejecutarlo.
 
-La relevancia de este repositorio es operativa más que de modelado: permite a flyx descubrir qué drafters existen para un modelo base concreto (por ejemplo, `Qwen/Qwen3-8B` con el drafter `deepseek-ai/dspark_qwen3_8b_block7`) y ordenarlos según la velocidad observada en las ejecuciones del propio usuario. No se publican cifras de rendimiento propias ni benchmarks de ningún tipo.
+El objetivo es acelerar la inferencia mediante decodificacion especulativa sin alterar la salida del modelo base: segun la model card, con cada drafter la salida es identica byte a byte a la de la decodificacion normal, pero mas rapida. flyx lee este indice, muestra en su panel los drafters disponibles para un modelo base ordenados por la velocidad observada en las ejecuciones del propio usuario, y no publica cifras de velocidad propias.
 
-Al tratarse de un índice sin pesos, no dispone de arquitectura, parámetros, contexto ni idiomas propios. La información disponible se limita al fichero JSON de configuración y a la licencia Apache 2.0. Cualquier dato sobre el modelo subyacente debe consultarse en el repositorio del drafter o del modelo base correspondiente.
+Su relevancia es practica y acotada: no es un modelo generativo, sino un componente de infraestructura para quien quiera desplegar decodificacion especulativa con flyx sobre modelos como Qwen3-8B. La informacion disponible no incluye arquitectura, tamano, contexto ni benchmarks del propio repositorio.
 
 ## Especificaciones tecnicas
 
@@ -19,67 +19,68 @@ Al tratarse de un índice sin pesos, no dispone de arquitectura, parámetros, co
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio declara explicitamente que no contiene pesos) |
+| Formato de pesos | no aplica: el repositorio no contiene pesos |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura ni proceso de entrenamiento que describir: el repositorio contiene únicamente un fichero `drafters.json` con estructura `{"version": 1, "drafters": [...]}`. Cada entrada define tres campos: `base` (el modelo base tal como lo nombra su model card, p. ej. `Qwen/Qwen3-8B`), `repo` (el repositorio del drafter en el Hub) y `kind` (el identificador de drafter que flyx reconoce, limitado a `dflash2`, `dspark` o `dspine`).
+El repositorio no aloja ningun modelo entrenado. Su contenido es un fichero `drafters.json` con un campo `version` y una lista `drafters`, donde cada entrada declara tres campos: `base` (el modelo para el que se hizo el drafter, tal como lo nombra su model card en `base_model`), `repo` (el repositorio del drafter en el Hub) y `kind` (la palabra que acepta flyx en `--drafter`: `dflash2`, `dflash`, `dspark` o `dspine`; cada build de flyx solo ofrece los tipos que puede ejecutar).
 
-La innovación técnica asociada no reside en este repositorio sino en flyx: la decodificación especulativa con drafter produce salidas idénticas byte a byte a las de la decodificación normal del modelo base, pero más rápidas. flyx consulta este índice para ofrecer los drafters disponibles de un modelo y los ordena según la velocidad medida en las ejecuciones del usuario, sin publicar métricas propias.
+El ejemplo incluido en la model card asocia `Qwen/Qwen3-8B` con el repositorio `deepseek-ai/dspark_qwen3_8b_block7` y el tipo `dspark`. No se documentan datos de entrenamiento, proceso de destilacion ni detalles tecnicos de los drafters referenciados, ya que viven en sus propios repositorios.
 
 ## Capacidades
 
-- Descubrimiento de drafters: flyx lee `drafters.json` y presenta los drafters disponibles para un modelo base dado.
-- Ordenación por velocidad observada: el dashboard ordena los drafters según la velocidad de las ejecuciones del propio usuario, no según cifras del autor.
-- Selección por tipo de drafter: cada entrada declara un `kind` (`dflash2`, `dspark`, `dspine`) y flyx solo ofrece los tipos que su build es capaz de ejecutar.
-- Preservación exacta de la salida: la decodificación especulativa con estos drafters produce la misma salida byte a byte que la decodificación normal.
-- No contiene pesos: no ofrece generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, capacidades multilingües ni modos de pensamiento por sí mismo.
+- Indice de drafters para decodificacion especulativa: declara que drafter corresponde a cada modelo base.
+- Compatibilidad verificada con flyx: la model card afirma que los drafters listados producen la misma salida que la decodificacion normal, byte a byte.
+- Clasificacion por tipo de drafter (`dflash2`, `dflash`, `dspark`, `dspine`) para que flyx seleccione el ejecutor adecuado.
+- Ordenacion por velocidad en el panel de flyx, basada en las ejecuciones del propio usuario, no en cifras del autor.
+- No ofrece generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues propias: no es un modelo.
 
 ## Casos de uso
 
-- Acelerar la inferencia de Qwen3-8B en producción: usar el drafter `deepseek-ai/dspark_qwen3_8b_block7` con el modelo base `Qwen/Qwen3-8B` para decodificación especulativa, manteniendo la salida idéntica byte a byte y reduciendo la latencia por token.
-- Integración de decodificación especulativa en pipelines existentes: flyx consume el índice para localizar el drafter adecuado sin necesidad de configurar manualmente repositorios del Hub.
-- Comparación empírica de drafters: el dashboard ordena los drafters por la velocidad de las ejecuciones del usuario, lo que permite seleccionar el más rápido para el hardware y la carga concretos.
-- Despliegue de un servicio de chat con contexto largo: al acelerar la decodificación del modelo base, se reduce el tiempo hasta el primer token completo y el throughput de tokens por segundo en conversaciones multi-turno.
-- Generación de código en CI/CD: si el modelo base soporta tool calling, el drafter compatible puede reducir la latencia de las llamadas de generación dentro de pipelines automatizados.
-- Investigación sobre decodificación especulativa: usar el índice como catálogo de referencia de drafters por modelo base y tipo (`dflash2`, `dspark`, `dspine`) para experimentos comparativos.
-- Selección de drafter por compatibilidad de build: consultar el campo `kind` para elegir solo drafters que la versión de flyx desplegada puede ejecutar.
+- Acelerar la inferencia de Qwen3-8B en produccion: flyx lee `drafters.json`, identifica `deepseek-ai/dspark_qwen3_8b_block7` como drafter de tipo `dspark` y lo usa para decodificar de forma especulativa manteniendo la salida identica.
+- Despliegue de servicios de chat de baja latencia: al reducir el numero de pasos de decodificacion por token generado, se disminuye la latencia percibida en respuestas largas sin cambiar el modelo servido.
+- Evaluacion comparativa de drafters: el panel de flyx ordena los drafters disponibles segun la velocidad medida en las ejecuciones del usuario, lo que permite elegir el mas rapido en un hardware concreto.
+- Integracion en pipelines de inferencia existentes: el fichero JSON actua como catalogo que flyx consulta para resolver el drafter correcto segun el modelo base cargado.
+- Gestion de flotas con varios modelos base: un unico indice puede declarar drafters para distintos modelos, simplificando la configuracion de entornos con multiples despliegues.
+- Auditoria de fidelidad de salida: la garantia de salida byte a byte frente a decodificacion normal permite adoptar la aceleracion en casos donde la reproducibilidad exacta es requisito.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara explicitamente que flyx no proporciona cifras de velocidad propias; la ordenación se basa en las ejecuciones del usuario.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que flyx no ofrece cifras de velocidad propias y que la ordenacion de drafters se basa en las mediciones del usuario.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el repositorio no contiene pesos; el consumo depende del modelo base y del drafter seleccionado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y del drafter, no de este índice.
-- Opciones de despliegue: flyx (herramienta de decodificación especulativa que consume `drafters.json`); otros runners no disponibles.
-- Latencia y throughput: no se publican cifras; la ordenación de drafters se realiza con las mediciones del usuario.
+- VRAM estimada: no disponible; depende del modelo base (por ejemplo, Qwen3-8B) y del drafter concreto, no de este repositorio.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: flyx (herramienta del autor, https://github.com/enwove/flyx), que carga el indice `drafters.json` y ejecuta el drafter indicado.
+- Latencia y throughput: no se publican cifras; la model card solo afirma que la decodificacion es mas rapida que la decodificacion normal.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Contiene pesos | Licencia | Funcion |
-|---|---|---|---|---|
-| Enwove/flyx-drafters | Indice de drafters | No | Apache 2.0 | Catalogo de drafters para flyx |
-| deepseek-ai/dspark_qwen3_8b_block7 | Drafter (dspark) | No disponible en la informacion | No disponible | Acelerar Qwen3-8B |
-| Qwen/Qwen3-8B | Modelo base | No disponible en la informacion | No disponible | Modelo de lenguaje generativo |
+| Aspecto | Enwove/flyx-drafters | Repositorios de drafters individuales (p. ej. deepseek-ai/dspark_qwen3_8b_block7) | Modelos base (p. ej. Qwen/Qwen3-8B) |
+|---|---|---|---|
+| Tipo | Indice de metadatos | Pesos de un drafter | Modelo generativo completo |
+| Parametros | no disponible (sin pesos) | no disponible | no disponible en esta ficha |
+| Contexto | no disponible | no disponible | no disponible en esta ficha |
+| Licencia | Apache 2.0 | no disponible | no disponible en esta ficha |
+| Funcion | Catalogo para flyx | Acelerar decodificacion de un base concreto | Generacion de texto |
+
+No se dispone de datos suficientes para comparar rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos: no puede usarse directamente para inferencia ni para generar texto.
-- Dependencia de flyx: el fichero `drafters.json` solo tiene sentido dentro de la herramienta flyx; otros runners no lo consumen.
-- Cobertura limitada: solo aparecen los drafters registrados por el autor; modelos base no listados no tienen drafters disponibles a través de este índice.
-- Sin métricas propias: no se publican cifras de velocidad ni benchmarks; la ordenación depende de las ejecuciones del usuario y puede variar según hardware y carga.
-- Compatibilidad por build: cada entrada declara un `kind` y flyx solo ofrece los tipos que su build ejecuta; drafters de tipos no soportados no estarán disponibles.
-- Idiomas: no disponibles; no hay información sobre capacidades multilingües del modelo base ni del drafter.
-- Licencia: Apache 2.0 para el repositorio; las licencias de los drafters y modelos base referenciados deben verificarse en sus respectivos repositorios.
-- Fecha de creación: el repositorio figura creado el 2026-11-26, fecha futura respecto a la información habitual del Hub; conviene verificar su estado real.
-- Sin descargas ni likes registrados: tracción nula en el momento de la consulta, lo que limita la validación comunitaria.
+- El repositorio no contiene pesos: no puede usarse por si solo para inferencia.
+- La utilidad depende por completo de flyx y de que el build instalado soporte el `kind` declarado (`dflash2`, `dflash`, `dspark`, `dspine`).
+- La lista de drafters incluida en el ejemplo es minima (una entrada para Qwen3-8B); no se documenta cuantos drafters contiene el indice real.
+- No se publican cifras de velocidad ni benchmarks; la afirmacion de aceleracion es cualitativa.
+- La garantia de salida byte a byte es una afirmacion del autor en la model card, no verificada de forma independiente en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial del repositorio, pero no cubre los drafters referenciados, cuyas licencias deben comprobarse en sus propios repositorios.
+- Sin informacion sobre idiomas, sesgos o riesgo de alucinacion porque no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Enwove/flyx-drafters
-- Herramienta flyx: https://github.com/enwove/flyx
-- Drafter de ejemplo citado: https://huggingface.co/deepseek-ai/dspark_qwen3_8b_block7
-- Modelo base de ejemplo citado: https://huggingface.co/Qwen/Qwen3-8B
+- Hugging Face: https://huggingface.co/Enwove/flyx-drafters
+- Repositorio flyx: https://github.com/enwove/flyx
+- Drafter de ejemplo citado en la model card: https://huggingface.co/deepseek-ai/dspark_qwen3_8b_block7
+- Modelo base de ejemplo citado en la model card: https://huggingface.co/Qwen/Qwen3-8B

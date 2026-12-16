@@ -2,76 +2,83 @@
 
 ## Resumen
 
-DEFDVO es un modelo publicado en Hugging Face por el usuario buraks1 bajo licencia MIT. La informacion disponible en el momento de redactar esta ficha es practicamente inexistente: la model card no contiene mas que la declaracion de licencia, sin descripcion, sin arquitectura declarada, sin datos de entrenamiento y sin ejemplos de uso. El repositorio no registra descargas ni interacciones, lo que sugiere una publicacion reciente o de caracter experimental.
+DEFDVO (Deformable Deep Visual Odometry for Equirectangular Images) es un modelo de odometría visual profunda disenado especificamente para imagenes equirectangulares de 360 grados. Lo desarrollan Burak Sevsay, Egor Bondarev y Erkut Akdag, y su publicacion esta asociada a WACV 2027 (arXiv:2611.19095). El repositorio de Hugging Face, `buraks1/DEFDVO`, distribuye unicamente los pesos preentrenados en formato PyTorch (`.pth`).
 
-No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto ni idiomas soportados. El identificador del repositorio ("DEFDVO") no aporta pistas sobre la familia de modelos a la que podria pertenecer ni sobre su proposito. Tampoco se ha publicado un pipeline asociado en la plataforma, lo que impide confirmar si se trata de un modelo de generacion de texto, de vision, de audio u otra modalidad.
+El modelo aborda un problema concreto de robotica y vision por computador: estimar el movimiento de una camara a partir de secuencias de imagenes panoramicas 360, donde las distorsiones de la proyeccion equirectangular complican los metodos de odometria visual convencionales. La propuesta introduce mecanismos deformables ("deformable") para adaptarse a esas distorsiones geometricas.
 
-Dado que la unica informacion verificable es la licencia MIT y las etiquetas de region, cualquier evaluacion tecnica del modelo requiere inspeccionar directamente los archivos del repositorio, que no se han podido analizar en esta ficha. Se recomienda precaucion antes de integrarlo en cualquier flujo de produccion.
+Es relevante ahora porque la odometria visual con camaras 360 permite navegacion y mapeo con un campo de vision completo usando un unico sensor, lo que simplifica el hardware en robots, vehiculos y sistemas de realidad aumentada. El modelo se entrena sobre imagenes equirectangulares de TartanAirV2 (CC BY 4.0) y se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Red neuronal profunda de odometria visual con modulos deformables para imagenes equirectangulares (detalles de capas no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados (SSM) o cualquier otra variante. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+DEFDVO es una red de odometria visual profunda orientada a imagenes equirectangulares de 360 grados. El nombre indica el uso de mecanismos deformables, que en vision por computador se emplean para muestrear caracteristicas con offsets aprendidos y asi compensar deformaciones geometricas. En el caso de proyecciones equirectangulares, estas deformaciones son severas cerca de los polos, por lo que un muestreo adaptativo resulta adecuado. No se dispone en la informacion proporcionada del detalle de capas, numero de parametros ni del esquema exacto de entrenamiento (funcion de perdida, regimen de supervision, etc.).
 
-La ausencia de estos datos impide evaluar la idoneidad del modelo para tareas concretas y hace imposible reproducir o auditar su comportamiento.
+El entrenamiento se realizo sobre las imagenes equirectangulares del conjunto TartanAirV2, publicado bajo licencia CC BY 4.0. TartanAir es un entorno sintetico de referencia para odometria visual y SLAM, lo que permite disponer de poses ground truth precisas. No se indica en la model card el numero de tokens, episodios ni si se aplicaron tecnicas de aumento de datos o refinamiento adicional.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- No se confirma soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue.
-- No se confirma la existencia de modos especiales (thinking mode, vision, audio).
+- Estimacion de odometria visual (pose relativa entre fotogramas) a partir de imagenes equirectangulares de 360 grados.
+- Procesamiento de imagenes panoramicas con proyeccion equirectangular, incluyendo las zonas de distorsion polar.
+- Integracion en pipelines de vision por computador basados en PyTorch.
+- Evaluacion mediante el script `evaluate_360dvo.py` incluido en el repositorio de codigo.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- No se documentan capacidades de vision adicionales (deteccion, segmentacion, profundidad) en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion experimental: el modelo puede descargarse e inspeccionarse en un entorno aislado para determinar su arquitectura real y sus capacidades efectivas antes de considerar cualquier uso.
-- Pruebas de integracion en pipelines de investigacion: dado que la licencia MIT permite uso comercial y modificacion, podria servir como banco de pruebas para herramientas de despliegue (vLLM, llama.cpp, Ollama) una vez identificado el formato de pesos.
-- Analisis comparativo de modelos: util para investigadores que estudien la evolucion de publicaciones en Hugging Face con documentacion minima, aunque su valor tecnico es limitado sin datos.
-- Prototipado interno: si los archivos del repositorio resultan ser pesos funcionales, podria usarse en entornos cerrados de experimentacion, siempre con validacion manual de resultados.
-- Docencia sobre buenas practicas de publicacion: el caso sirve como ejemplo de model card insuficiente y de la importancia de documentar arquitectura, datos y limitaciones.
-- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo automatizada ni ningun escenario con requisitos de fiabilidad, al no existir evidencia de rendimiento.
+- Navegacion de robots moviles con camaras 360: el modelo estima el desplazamiento entre fotogramas panoramicos, lo que permite a un robot con una unica camara omnidireccional localizarse en interiores o exteriores sin depender de LiDAR.
+- SLAM visual con campo de vision completo: las estimaciones de odometria de DEFDVO pueden alimentar el front-end de un sistema SLAM, aprovechando que la vista 360 reduce el riesgo de perder caracteristicas por rotaciones bruscas.
+- Realidad aumentada y mixta: seguimiento de la pose de un casco o camara 360 para anclar contenido virtual de forma estable en entornos donde el usuario gira la cabeza.
+- Vehiculos autonomos y ADAS: estimacion de movimiento con camaras panoramicas montadas en el techo, util como fuente redundante frente a camaras frontales o LiDAR.
+- Drones e inspeccion aerea: odometria en grabaciones 360 de drones para reconstruccion y localizacion en entornos sin GPS.
+- Investigacion en odometria visual: DEFDVO sirve como baseline reproducible sobre TartanAirV2 para comparar metodos de odometria con imagenes equirectangulares.
+- Evaluacion de distorsion geometrica: el uso de modulos deformables permite estudiar como afecta la proyeccion equirectangular a los estimadores de pose y comparar con enfoques basados en cubemap o rectificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2611.19095) para los resultados experimentales, pero no se incluyen tablas de metricas (por ejemplo, error de trayectoria absoluto o relativo) en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer parametros y formato.
-- Opciones de despliegue: no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros motores.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio de Hugging Face ocupa 0.0 GB segun la metadata, por lo que el tamano real de los pesos no se puede inferir de esa cifra.
+- GPU recomendadas: no disponibles. Al ser un modelo de vision profunda en PyTorch, es esperable que pueda ejecutarse en GPU consumer, pero no hay datos confirmados en la informacion proporcionada.
+- Cabida en GPU consumer: no confirmado.
+- Opciones de despliegue: el flujo documentado usa el repositorio de GitHub (`BurakSevsay/DEFDVO`) y el script `evaluate_360dvo.py` con pesos `.pth`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado la categoria del modelo ni se dispone de datos de rendimiento que permitan una comparacion con alternativas.
+No se dispone de datos comparativos en la informacion proporcionada. Existen otros metodos de odometria visual profunda y de odometria con camaras 360 en la literatura (por ejemplo, enfoques basados en cubemap o en rectificacion de imagenes equirectangulares), pero no se incluyen en el material disponible cifras de parametros, contexto ni rendimiento que permitan una comparativa rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DEFDVO | no disponible | no aplica | no disponible | MIT | Pesos en Hugging Face |
+| Alternativas de odometria 360 | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia MIT, sin descripcion funcional.
-- Riesgo elevado de comportamiento impredecible al no conocerse datos de entrenamiento, sesgos ni filtros de seguridad.
-- Imposible estimar riesgo de alucinacion sin benchmarks ni ejemplos.
-- No se puede verificar el cumplimiento de requisitos de contexto o idioma para casos de uso concretos.
-- La licencia MIT permite uso comercial y modificacion, pero el autor no ofrece garantias de ningun tipo; la responsabilidad recae en el usuario.
-- Cero descargas y cero interacciones: no existe evidencia de comunidad, mantenimiento ni soporte.
-- Antes de cualquier uso en produccion, es imprescindible inspeccionar los archivos del repositorio, verificar la integridad de los pesos y realizar una evaluacion propia.
+- Sesgos conocidos: no documentados. Al entrenarse sobre TartanAirV2, un entorno sintetico, el rendimiento en escenas reales puede degradarse respecto al dominio de entrenamiento.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero la odometria puede acumular deriva (drift) en secuencias largas, como cualquier metodo de odometria visual.
+- Limitaciones de contexto o idioma: no aplica; el modelo procesa imagenes, no texto.
+- Restricciones de licencia: los pesos se publican bajo MIT, lo que permite uso comercial con atribucion. El conjunto de entrenamiento TartanAirV2 esta bajo CC BY 4.0, por lo que su uso debe respetar esa licencia.
+- Caveats para produccion: la model card no documenta requisitos de preprocesado, resolucion de entrada esperada, ni el formato exacto de las poses de salida; es necesario consultar el repositorio de codigo. El repositorio de Hugging Face aparece con 0 descargas y 0 likes, y su tamano reportado es 0.0 GB, lo que sugiere que la metadata puede estar incompleta o que los pesos no estan efectivamente subidos; conviene verificar la descarga antes de integrarlo.
+- El modelo esta asociado a una publicacion con fecha 2026/2027 (WACV 2027), por lo que la validacion por parte de la comunidad puede ser limitada en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/buraks1/DEFDVO
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Hugging Face: https://huggingface.co/buraks1/DEFDVO
+- Paper: https://arxiv.org/abs/2611.19095
+- Codigo: https://github.com/BurakSevsay/DEFDVO
+- Project page: https://buraksevsay.github.io/DEFDVO/

@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "cruziii/ppocr-fraktur-onnx",
+  "slug": "cruziii-ppocr-fraktur-onnx",
+  "author": "cruziii",
+  "url": "https://huggingface.co/cruziii/ppocr-fraktur-onnx",
+  "created_at": "2026-12-16T07:15:14.000Z",
+  "updated_at": "2026-12-16T07:26:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnxruntime",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "ocr",
+    "fraktur",
+    "blackletter",
+    "historical-documents",
+    "digital-humanities",
+    "paddleocr",
+    "rapidocr",
+    "crnn",
+    "svtr",
+    "image-to-text",
+    "de",
+    "dataset:GT4HistOCR",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 18612417,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Historical German Fraktur Line OCR (In-Distribution Held-Out Test)",
+      "dataset": "GT4HistOCR (Full Test Set, 27,254 lines)",
+      "metric": "Character Error Rate (%)",
+      "value": 0.62
+    },
+    {
+      "task": "Zero-Shot Cross-Corpus Historical German Newspapers (3,507 lines)",
+      "dataset": "BnL Historical Newspaper OCR",
+      "metric": "Character Error Rate (%)",
+      "value": 3.87
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Rumiii",
   "url": "https://huggingface.co/Rumiii/Inkling-2-Mini-CodeThinker-GGUF",
   "created_at": "2026-12-10T14:08:18.000Z",
-  "updated_at": "2026-12-10T19:48:08.000Z",
+  "updated_at": "2026-12-15T19:49:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -56,7 +56,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3760,
+  "downloads_30d": 3793,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",

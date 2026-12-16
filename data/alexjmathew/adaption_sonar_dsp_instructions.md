@@ -2,90 +2,92 @@
 
 ## Resumen
 
-`adaption_sonar_dsp_instructions` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base Qwen/Qwen3.5-2B, publicado por el usuario ALEXJMATHEW en Hugging Face. Se trata de un ajuste fino supervisado (SFT) generado mediante la plataforma Adaption y su herramienta AutoScientist, orientado a instrucciones del dominio que el autor denomina "sonar_dsp_instructions" (procesamiento de senal sonar y DSP, segun la nomenclatura del dataset). No es un modelo completo, sino un conjunto de pesos delta que deben combinarse con el modelo base para su uso.
+ALX_3 es un adaptador LoRA de ajuste fino por instrucciones construido sobre el modelo base Qwen/Qwen3.5-2B, orientado a tareas de sonar, procesamiento digital de senales (DSP) y dominios cientificos y de ingenieria relacionados. Lo desarrolla el usuario ALEXJMATHEW y se distribuye como adaptador PEFT en formato safetensors, con un tamano de repositorio de 0,1 GB, lo que refleja que solo se publican los pesos del adaptador y no el modelo completo.
 
-El adaptador emplea una configuracion LoRA de rango 32 y alpha 64, aplicada sobre los modulos de atencion y MLP del transformer subyacente. El entrenamiento se realizo sobre 29.134 filas de datos adaptados con una distribucion claramente sesgada hacia ciencia (49%) y codigo (22%), lo que sugiere un enfasis en tareas tecnicas y de razonamiento cientifico mas que en conversacion general.
+El objetivo declarado es mejorar la capacidad del modelo base para seguir instrucciones tecnicas, explicar conceptos de procesamiento de senales y asistir en tareas cientificas y de ingenieria. El entrenamiento se realizo mediante Supervised Fine-Tuning (SFT) con LoRA sobre un conjunto de 29.134 pares instruccion-respuesta, con un sesgo marcado hacia ciencia (49 %) y programacion (22 %).
 
-Su relevancia es limitada y muy especifica: se trata de un artefacto de investigacion con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicos verificables y con una licencia "other" no detallada. Resulta util unicamente como ejemplo de flujo de trabajo AutoScientist o para experimentacion con adaptadores de dominio cientifico sobre modelos pequenos de 2B parametros.
+Su relevancia actual es limitada pero concreta: demuestra un flujo de adaptacion de bajo coste (LoRA r=32 sobre un modelo de 2B) para especializar un LLM pequeno en un nicho tecnico muy especifico, con requisitos de hardware modestos y despliegue sencillo mediante transformers y PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-2B |
-| Parametros totales | no disponible (adaptador; el base tiene 2B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3.5-2B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las de Qwen3.5-2B) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-2B); adaptador LoRA sobre proyecciones de atencion y MLP |
+| Parametros totales | No disponible (modelo base de 2B; el adaptador LoRA no reporta numero de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft |
+| Modelo base | Qwen/Qwen3.5-2B |
+| Metodo de ajuste | Supervised Fine-Tuning (SFT) con LoRA |
+| Tamano del repositorio | 0,1 GB |
+| Descargas / likes | 10 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen/Qwen3.5-2B, un transformer decoder-only de 2.000 millones de parametros. El ajuste se realiza con LoRA de rango r=32, alpha=64 y dropout 0,05, aplicado sobre los modulos `k_proj`, `q_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento es SFT en formato chat, con 4 epocas, batch size maximo, learning rate 1,5e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01 y max_grad_norm 2. Se realizaron 5 evaluaciones intermedias y `train_on_inputs` esta desactivado, de modo que la perdida solo se calcula sobre las respuestas.
+El modelo es un adaptador LoRA aplicado sobre Qwen/Qwen3.5-2B, un transformer autoregresivo de 2.000 millones de parametros. El ajuste se realizo con SFT y LoRA con rango 32, alpha 64 y dropout 0,05, actualizando los modulos q_proj, k_proj, v_proj, o_proj, up_proj, down_proj y gate_proj. La configuracion de entrenamiento incluye 4 epocas, tasa de aprendizaje 0,00015 con scheduler coseno, warmup ratio 0,05, weight decay 0,01, max gradient norm 2,0, minimum learning rate ratio 0,1, scheduler cycles 0,5 y evaluacion cada 5 pasos.
 
-Los datos de entrenamiento consisten en 29.134 filas adaptadas con la siguiente distribucion por dominio: ciencia 49%, codigo 22%, tecnologia 7%, matematicas 6%, analisis y visualizacion de datos 4%, how-to 3%, educacion academica 3%, escritura y edicion 3%, gobernanza 1% y musica 1%. No se documenta el numero total de tokens, la composicion linguistica mas alla de "en", ni si hubo etapas de RLHF o DPO posteriores al SFT. La innovacion tecnica destacable es el uso del pipeline AutoScientist de Adaption para automatizar la seleccion de hiperparametros y el ajuste del adaptador.
+El conjunto de entrenamiento contiene 29.134 ejemplos de instruccion-respuesta con la siguiente distribucion: ciencia 49 %, programacion y codigo 22 %, tecnologia 7 %, matematicas 6 %, analisis de datos y visualizacion 4 %, instrucciones how-to 3 %, academico y educacion 3 %, escritura y comunicacion 3 %, gobernanza 1 % y musica 1 %. No se documenta el numero total de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; el metodo declarado es exclusivamente SFT. Tampoco se reportan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles con enfasis en contenido cientifico y tecnico.
-- Razonamiento cientifico y resolucion de problemas de dominio STEM, dada la sobrerrepresentacion de ciencia y matematicas en los datos.
-- Generacion y asistencia de codigo, con un 22% del corpus dedicado a programacion.
-- Analisis y visualizacion de datos (4% del dataset), orientado a tareas descriptivas y de interpretacion.
-- Redaccion tecnica y academica, incluyendo educacion y escritura-edicion.
-- Instrucciones tipo how-to y guias procedimentales.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto y seguimiento de instrucciones en dominios tecnicos y cientificos.
+- Explicacion de conceptos fundamentales y avanzados de DSP (filtrado, transformadas, muestreo, analisis espectral).
+- Descripcion de metodologias de procesamiento de senales de sonar.
+- Asistencia en programacion tecnica e implementacion de algoritmos de procesamiento de senales.
+- Interpretacion de algoritmos de procesamiento de senales y sus aplicaciones.
+- Explicaciones de conceptos matematicos y computacionales.
+- Soporte de conversaciones multi-turno mediante el formato de mensajes de chat del pipeline de transformers.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso explicito, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Asistente de documentacion cientifica: el adaptador puede redactar explicaciones y resumenes tecnicos en ingles apoyandose en el 49% de datos cientificos de su entrenamiento, adecuado para borradores de articulos o notas de laboratorio.
-- Generacion de codigo de apoyo en proyectos de procesamiento de senal: con un 22% de datos de codigo, puede producir fragmentos de scripts (por ejemplo, en Python) para filtrado, FFT o analisis espectral, siempre con revision humana.
-- Explicacion de conceptos de DSP a estudiantes: el modelo puede generar explicaciones paso a paso de algoritmos de procesamiento digital de senales, util en entornos de formacion tecnica en ingles.
-- Analisis exploratorio de datos: puede redactar codigo de visualizacion y descripciones interpretativas de resultados, apoyandose en el 4% de datos de analisis y visualizacion.
-- Generacion de guias how-to tecnicas: adecuado para producir tutoriales procedimentales sobre herramientas cientificas o flujos de trabajo de laboratorio.
-- Prototipado rapido de asistentes de dominio: al ser un adaptador LoRA pequeno (0,1 GB), permite experimentar con especializacion cientifica sobre un base de 2B en hardware modesto.
-- Evaluacion de pipelines AutoScientist: sirve como caso de estudio reproducible para comparar estrategias de ajuste automatico de hiperparametros en dominios tecnicos.
+- Asistente tecnico de DSP: el modelo responde preguntas sobre filtrado digital, transformada de Fourier, diseno de filtros FIR/IIR y muestreo, aprovechando el 49 % de datos cientificos y el 6 % de matematicas del entrenamiento.
+- Apoyo a la docencia en ingenieria: genera explicaciones paso a paso de conceptos de procesamiento de senales para estudiantes, con la ventaja de un modelo de 2B desplegable en hardware modesto.
+- Prototipado de codigo de procesamiento de senales: ayuda a escribir y explicar scripts de Python para analisis espectral o filtrado, gracias al 22 % de datos de programacion, aunque el codigo generado requiere verificacion.
+- Documentacion tecnica de sistemas de sonar: redacta descripciones de metodologias de procesamiento de senales acusticas para informes internos de ingenieria.
+- Consulta rapida en entornos con recursos limitados: al ser un adaptador sobre un modelo de 2B, puede ejecutarse en una GPU de consumo o incluso en CPU con cuantizacion del modelo base, sirviendo como asistente local de consulta tecnica.
+- Generacion de material formativo: produce resumenes y explicaciones de algoritmos de procesamiento de senales para cursos o guias internas, integrable en pipelines de generacion de contenido con transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones sobre un conjunto de test held-out en distribucion y un conjunto de test de dominio mas amplio, presentadas como imagenes (`training-metrics.png` y `win-rates.png`), pero no se proporcionan cifras numericas ni metricas concretas (MMLU, HumanEval, GSM8K u otras) en el texto disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona dos evaluaciones (in-distribution y especifica de dominio) y enlaza imagenes de metricas de entrenamiento y win-rates, pero no se proporcionan cifras concretas en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa unos 0,1 GB; el modelo base Qwen3.5-2B en fp16 requiere aproximadamente 4-5 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1,5-2 GB (estimacion orientativa, no confirmada en la informacion disponible).
-- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM para el base en fp16; RTX 3060, RTX 4060, RTX 4090 o superiores. Para despliegue en servidor, A100 o H100 no son necesarias dado el tamano del base.
-- Cabe en GPU consumer: si, en la mayoria de GPU modernas con 6 GB o mas, especialmente tras cuantizacion.
-- Opciones de despliegue: transformers + PEFT (merge_and_unload segun la model card), vLLM tras fusionar el adaptador, llama.cpp u Ollama si se convierte el modelo fusionado a GGUF, y TGI tras fusion y exportacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un modelo de 2B en fp16 requiere aproximadamente 4-5 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1,5-2 GB; el adaptador LoRA anade una sobrecarga minima (repositorio de 0,1 GB).
+- GPU recomendadas: no disponibles en la documentacion. Por tamano del modelo base, cabe en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, y en GPU de datacenter como A100 o H100 sin problema.
+- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con 6 GB o mas de VRAM en fp16, y en GPUs de 4 GB con cuantizacion del modelo base.
+- Opciones de despliegue: transformers con PEFT (flujo documentado en la model card: cargar base, cargar adaptador y merge_and_unload), pipeline de text-generation de transformers. No se documentan vLLM, llama.cpp, Ollama ni TGI, aunque el merge del adaptador permitiria exportar a otros formatos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| adaption_sonar_dsp_instructions | 2B (base) + LoRA r=32 | no disponible | Adaptador LoRA SFT | other | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | Modelo completo | segun Qwen | Hugging Face, ampliamente usado |
-| Otros adaptadores LoRA cientificos sobre modelos 2B-3B | 2B-3B | variable | LoRA SFT | variable | Hugging Face, comunidad |
+No se dispone de datos de rendimiento del modelo que permitan una comparativa cuantitativa. A continuacion se compara a nivel estructural con alternativas de la misma categoria (modelos pequenos especializados en dominios tecnicos):
 
-La comparacion directa con alternativas consolidadas no es posible con los datos disponibles: no se conocen benchmarks publicos del adaptador ni de adaptadores equivalentes del mismo dominio. El base Qwen3.5-2B es la referencia natural, y el adaptador anade especializacion cientifica a costa de perder generalidad y de requerir fusion con el base.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ALX_3 (este modelo) | Base 2B + adaptador LoRA | No disponible | other | Hugging Face (adaptador PEFT) | Especializado en sonar y DSP; solo ingles |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | No disponible | Hugging Face | Modelo generalista; ALX_3 hereda sus limitaciones |
+| Otros adaptadores LoRA de dominio | Variable | No disponible | Variable | Hugging Face | No se identifican alternativas comparables concretas en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: la distribucion de datos esta muy desequilibrada hacia ciencia (49%) y codigo (22%), lo que puede degradar el rendimiento en conversacion general, dominios creativos o temas no representados.
-- Riesgo de alucinacion: alto en dominios cientificos especializados, dado que el ajuste se realiza sobre un modelo base de solo 2B y con datos adaptados de origen no verificado.
-- Limitaciones de contexto o idioma: solo se declara ingles; no se documenta la longitud de contexto efectiva ni el comportamiento en otros idiomas.
-- Restricciones de licencia: la licencia es "other" sin texto adicional en la informacion disponible, por lo que el uso comercial no esta claro y requiere consultar los terminos del autor y del modelo base Qwen3.5-2B.
-- Caveat para produccion: cero descargas y cero likes, sin benchmarks numericos publicados ni validacion externa; no se recomienda su uso en produccion sin una evaluacion propia exhaustiva.
-- Dependencia del base: el adaptador no funciona de forma autonoma; requiere cargar Qwen/Qwen3.5-2B y fusionar los pesos, lo que anade complejidad operativa.
-- Trazabilidad limitada: la model card referencia imagenes de metricas que no se incluyen como datos textuales, impidiendo verificar el rendimiento declarado.
+- Hereda las limitaciones arquitectonicas y de conocimiento del modelo base Qwen/Qwen3.5-2B.
+- Riesgo de alucinacion: la model card advierte de que las respuestas pueden contener explicaciones tecnicas inexactas o codigo generado que requiere verificacion.
+- El rendimiento en tareas especificas de sonar depende de la cobertura y calidad del dataset de entrenamiento; la generalizacion a entornos acusticos del mundo real no esta garantizada.
+- No debe usarse como sustituto de validacion experimental ni de revision por expertos de dominio.
+- Solo soporta ingles; no hay soporte documentado de otros idiomas.
+- Licencia "other": las condiciones exactas de uso comercial no estan detalladas en la informacion disponible, por lo que deben consultarse antes de un uso en produccion.
+- Longitud de contexto no documentada; no se recomienda asumir ventanas largas sin verificar el modelo base.
+- Modelo con muy poca traccion (10 descargas, 0 likes) y sin benchmarks numericos publicados; no hay evidencia externa de calidad.
+- El texto de la model card aparece truncado en la seccion de limitaciones (se corta en "real-world acoustic envi"), por lo que puede haber advertencias adicionales no visibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ALEXJMATHEW/adaption_sonar_dsp_instructions
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Plataforma Adaption: https://adaptionlabs.ai
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Paper de LoRA: https://arxiv.org/abs/2106.09685
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

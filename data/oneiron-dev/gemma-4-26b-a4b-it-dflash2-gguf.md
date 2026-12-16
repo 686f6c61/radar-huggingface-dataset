@@ -2,68 +2,72 @@
 
 ## Resumen
 
-DFlash2 es un modelo borrador (*draft model*) para decodificación especulativa, diseñado específicamente para acelerar la inferencia de `google/gemma-4-26B-A4B-it` en `llama.cpp`. Lo publica el usuario `oneiron-dev` como pesos GGUF listos para usar con el flag `--spec-type draft-dflash2`. No es un modelo conversacional autónomo: es un componente de aceleración que propone tokens candidatos que el modelo objetivo verifica en paralelo, reduciendo el coste por token generado.
+DFlash2 es un modelo borrador (*draft model*) para decodificacion especulativa sobre `google/gemma-4-26B-A4B-it`, publicado por oneiron-dev en formato GGUF para `llama.cpp`. No es un modelo generativo autonomo: su funcion es proponer hasta 6 tokens en paralelo que el modelo objetivo (Gemma-4-26B-A4B-it) verifica en una sola pasada, acelerando la decodificacion sin modificar la distribucion de salida del modelo base.
 
-El borrador parte de `z-lab/gemma-4-26B-A4B-it-DFlash` (DFlash v1) y se entrena con *warm start* sobre trayectorias on-policy en BF16, incorporando convoluciones causales agrupadas, escalado de embeddings de Gemma-4 (`sqrt(2816)`), softcapping de logits a `30.0` y un selector de candidatos pairwise de bajo rango con pesos atados. La arquitectura del borrador es deliberadamente pequeña (5 capas, `block_size=16`, ventana deslizante de 2048, 6 *target taps*), con unos 953,8 millones de parámetros según los safetensors del repo, lo que permite cargarlo junto al modelo objetivo con una sobrecarga de VRAM de aproximadamente 1,5 GB.
+El borrador ocupa 953.794.816 parametros en el repositorio (5,2 GB totales en el Hub) y emplea una arquitectura de 5 capas con `block_size=16`, 6 *target taps* y ventana deslizante de 2048. Se inicializa desde `z-lab/gemma-4-26B-A4B-it-DFlash` y anade convoluciones causales agrupadas, escalado de embeddings de Gemma-4 (`sqrt(2816)`), *softcapping* de logits a 30,0 y un selector de candidatos pairwise de bajo rango atado.
 
-Su relevancia es práctica: en las pruebas del autor sobre una RTX 4090 con el objetivo en `UD-Q4_K_M`, el borrador ganador alcanza 252,30 tok/s frente a 157,51 tok/s del objetivo en solitario (1,602x), con una longitud de aceptación en vivo de 2,99. En categorías como matemáticas y extracción el factor sube a 2,55x y 2,39x respectivamente. La licencia es Apache 2.0 y no requiere parches en el motor ni cambios en el cliente.
+Su relevancia practica es directa: en una RTX 4090 con el objetivo cuantizado `UD-Q4_K_M`, eleva el rendimiento de 157,51 a 252,30 tok/s (1,602x) con una longitud de aceptacion en vivo de 2,99 tokens, con un sobrecoste de VRAM de 1560 MiB sobre los 17028 MiB del objetivo en solitario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificación especulativa DFlash2 (5 capas, `block_size=16`, ventana deslizante 2048, 6 target taps, convoluciones causales agrupadas, selector pairwise de bajo rango con pesos atados) |
-| Parametros totales | 953.794.816 |
-| Parametros activos | no disponible (no es MoE; el modelo objetivo sí lo es) |
-| Longitud de contexto | no disponible para el borrador; el objetivo se ejecuta con `-c 4096` en los benchmarks del autor |
-| Tipos de cuantizacion | Q4_0, Q4_0_D2 (cuerpo con selector y convoluciones en F16), Q4_0-mix, Q8_0 (cabeza y variantes d2t) |
-| Idiomas soportados | en, ja (heredados del modelo objetivo) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con `llama.cpp`) |
+| Arquitectura | Borrador especulativo DFlash2 (5 capas, `block_size=16`, 6 target taps, ventana deslizante 2048, convoluciones causales agrupadas) |
+| Parametros totales | 953.794.816 (metadatos del Hub) |
+| Parametros activos | no disponible (no es un modelo MoE; el MoE es el modelo objetivo) |
+| Longitud de contexto | no disponible de forma independiente; ventana deslizante interna de 2048 tokens y evaluado con `-c 4096` sobre un objetivo de 262.144 tokens |
+| Tipos de cuantizacion | Q4_0_D2 (cuerpo con selector y convolucion en F16), Q4_0-mix, Q4_0 y Q8_0 en la cabeza VocaTrim |
+| Idiomas soportados | en, ja |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un transformer ligero de 5 capas con atención de ventana deslizante de 2048 tokens y `block_size=16`, pensado para proponer bloques de tokens que el objetivo verifica en una sola pasada. Incorpora 6 *target taps* que conectan el borrador con estados intermedios del modelo objetivo, convoluciones causales agrupadas injertadas sobre el checkpoint de DFlash v1 y un selector de candidatos pairwise de bajo rango con pesos atados. El escalado de embeddings replica el de Gemma-4 (`sqrt(2816)`) y los logits pasan por un softcapping de `30.0`.
+El modelo es un borrador de decodificacion especulativa con `block_size=16`: genera bloques de hasta 6 tokens candidatos (`--spec-draft-n-max 6`) que el modelo objetivo valida. Consta de 5 capas, 6 *target taps* que extraen representaciones intermedias del modelo objetivo y una ventana de atencion deslizante de 2048 tokens. Sobre la base de `z-lab/gemma-4-26B-A4B-it-DFlash` se injertan convoluciones causales agrupadas, el escalado de embeddings propio de Gemma-4 (`sqrt(2816)`) y un *softcapping* de logits de 30,0.
 
-El entrenamiento se hizo sobre trayectorias on-policy en BF16 completo, cubriendo los modos de chat estándar y de razonamiento (etiquetas think), seguido de una fase de destilación dispersa top-64 en BF16 ajustada a las profundidades de verificación del MoE. La variante VocaTrim recorta el vocabulario del borrador a 65K, 98K o 131K entradas preservando caracteres atómicos, lo que reduce el tamaño del archivo y mejora ligeramente la tasa de aceptación. No se documenta el número total de tokens de entrenamiento ni la composición exacta del dataset.
+El entrenamiento parte de ese checkpoint y se realiza sobre trayectorias *on-policy* en BF16 completo, cubriendo los modos de chat estandar y de razonamiento, seguido de una destilacion dispersa top-64 en BF16 ajustada a las profundidades de verificacion del MoE. La variante VocaTrim reduce la cabeza de salida a un subconjunto del vocabulario (`d2t-98K` es la configuracion ganadora) preservando caracteres atomicos, lo que reduce el coste del borrador manteniendo la aceptacion. No se modifica el modelo objetivo: el borrador se carga con `-md` y `--spec-type draft-dflash2` en `llama.cpp` upstream, sin parches de motor ni cambios en el cliente.
 
 ## Capacidades
 
-- Generación de propuestas de tokens para decodificación especulativa sobre `gemma-4-26B-A4B-it` en `llama.cpp`.
-- Soporte de los dos modos de chat del objetivo: estándar y razonamiento (etiquetas think).
-- Funcionamiento con decodificación greedy y con muestreo no greedy (`--spec-draft-sampling greedy` o `probabilistic`).
-- Compatibilidad con caché KV cuantizada (`q8_0`) y con `--jinja` para plantillas de chat.
-- No realiza tool calling, agentes ni visión por sí mismo: esas capacidades pertenecen al modelo objetivo.
-- Multilingüe únicamente en la medida en que el objetivo lo es (en, ja declarados).
+- Decodificacion especulativa: propone hasta 6 tokens en paralelo por paso de verificacion.
+- Compatibilidad con el modo de razonamiento del objetivo (entrenado en modos estandar y *thinking*).
+- Longitud de aceptacion en vivo de 2,99 tokens en el conjunto de evaluacion (hasta 4,87 en matematicas y 4,43 en extraccion).
+- Funciona con decodificacion voraz y con muestreo no voraz (`--spec-draft-sampling probabilistic`, 1,469x frente a 1,553x).
+- No genera texto de forma autonoma ni soporta tool calling, vision o audio por si mismo; hereda esas capacidades del modelo objetivo.
+- Cobertura linguistica limitada a ingles y japones segun los metadatos del repositorio.
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia: cargar el borrador junto al objetivo con `-md` y `--spec-type draft-dflash2` reduce el tiempo por token en torno a un 60% en greedy, lo que se traduce directamente en respuestas más rápidas para un asistente conversacional.
-- Generación de código en producción: en la categoría coding el borrador alcanza 313,69 tok/s (1,984x) con longitud de aceptación 3,77, adecuado para autocompletado e integración en pipelines de CI/CD donde el coste por token es crítico.
-- Extracción de datos estructurados: con 370,81 tok/s (2,391x) y aceptación 4,43, es la segunda categoría con mejor factor; útil para procesar lotes de documentos y devolver JSON.
-- Razonamiento matemático y STEM: 396,25 tok/s (2,553x) en math y 238,73 tok/s (1,498x) en stem, escenario donde el borrador acierta más tokens por bloque y el ahorro es máximo.
-- Despliegue en una única RTX 4090: el conjunto objetivo más borrador más caché KV q8_0 a `-c 4096` ocupa 18.588 MiB, por lo que cabe en una GPU de 24 GB y permite servir un modelo de 26B-A4B en hardware de consumo.
-- Servicio con muestreo no greedy: con `T=1.0`, `top_p=0.95` y `top_k=64` el borrador mantiene 1,553x con muestreo greedy interno y 1,469x con probabilístico, útil para aplicaciones creativas o de roleplay.
-- Evaluación comparativa de infraestructura: sirve como referencia reproducible para medir el impacto de la decodificación especulativa frente a `ngram-mod`, MTP de Unsloth o DFlash v1 en un mismo servidor.
+- Servicio de chat de baja latencia: combinado con `gemma-4-26B-A4B-it-UD-Q4_K_M` en `llama-server`, reduce el tiempo por token en produccion con un sobrecoste de 1560 MiB de VRAM, sin tocar el codigo del cliente.
+- Generacion de codigo asistida: en la categoria `coding` el borrador alcanza 313,69 tok/s (1,984x) con aceptacion de 3,77 tokens, adecuado para autocompletado en IDE donde la latencia percibida es critica.
+- Extraccion estructurada de datos: 370,81 tok/s (2,391x) y aceptacion de 4,43 en `extraction`, util para pipelines de parsing de documentos con salida JSON repetitiva.
+- Razonamiento matematico por lotes: 396,25 tok/s (2,553x) y aceptacion de 4,87 en `math`, el mejor caso del borrador, apropiado para evaluacion de soluciones y generacion de trazas paso a paso.
+- Despliegue en una unica RTX 4090: el par objetivo mas borrador cabe en 24 GB con `-c 4096` y cache KV `q8_0` (18588 MiB pico), habilitando un endpoint de 26B MoE a 252 tok/s en hardware de consumo.
+- Agentes conversacionales multi-turno: el modo *thinking* esta cubierto en el entrenamiento y el borrador mantiene la distribucion del objetivo, por lo que es seguro en flujos con verificacion de herramientas del modelo base.
+- Evaluacion comparativa de tecnicas de aceleracion: sirve como brazo de referencia frente a `ngram-mod`, MTP de Unsloth y DFlash v1 en experimentos reproducibles con `question.jsonl`.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor en RTX 4090 con `llama.cpp` upstream, 80 prompts MT-Bench, greedy, `-c 4096`, caché KV `q8_0`, `--spec-draft-n-max 6`:
+Evaluacion retenida en RTX 4090 con `llama.cpp` upstream, `question.jsonl` (80 prompts MT-Bench, 8 categorias, decodificacion voraz, `-c 4096`, cache KV `q8_0`), orden simetrico A/B/B/A y dos ejecuciones en frio de la linea base (dispersion A/A del 2,62%).
 
-| Arm | tok/s ponderados | vs Plain | vs ngram-mod | vs Unsloth MTP | vs DFlash v1 | Aceptación en vivo |
-|---|---:|---:|---:|---:|---:|---:|
-| Plain target (dos ejecuciones en frío) | 157,51 | baseline | — | — | — | — |
-| `ngram-mod` | 158,82 | 1,008x | baseline | — | — | — |
-| Unsloth MTP `Q8_0` | 259,87 | 1,650x | — | baseline | — | 3,22 |
-| Anbeeld DFlash v1 `Q4_K_M` | 166,99 | 1,060x | — | — | baseline | 2,65 |
-| DFlash2 Q4_0_D2 (262K full) | 244,06 | 1,550x | 1,537x | 0,939x | 1,462x | 2,83 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q4_0 | 252,30 | 1,602x | 1,589x | 0,971x | 1,511x | 2,99 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-131K Q4_0 | 249,41 | 1,584x | 1,570x | 0,960x | 1,494x | 3,02 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q8_0 | 249,60 | 1,585x | 1,572x | 0,961x | 1,495x | 2,99 |
+| Brazo | tok/s ponderados | vs Plain (IC bootstrap) | vs ngram-mod | vs Unsloth MTP | vs DFlash v1 | Acept. en vivo | Div. especifica del borrador |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Objetivo solo (dos ejecuciones) | 157,51 | base | — | — | — | — | — |
+| `ngram-mod` | 158,82 | 1,008x | base | — | — | — | — |
+| Unsloth MTP `Q8_0` | 259,87 | 1,650x | — | base | — | 3,22 | — |
+| Anbeeld DFlash v1 `Q4_K_M` | 166,99 | 1,060x | — | — | base | 2,65 | — |
+| DFlash2 Q4_0_D2 (262K completo) | 244,06 | 1,550x [1,472; 1,636] | 1,537x | 0,939x | 1,462x | 2,83 | 0 |
+| DFlash2 Q4_0-mix (262K completo) | 243,89 | 1,549x [1,470; 1,636] | 1,536x | 0,939x | 1,460x | 2,83 | 0 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-65K | 248,41 | 1,577x [1,481; 1,688] | 1,564x | 0,956x | 1,488x | 2,93 | 0 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-98K | 252,30 | 1,602x [1,503; 1,714] | 1,589x | 0,971x | 1,511x | 2,99 | 0 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-131K | 249,41 | 1,584x [1,483; 1,698] | 1,570x | 0,960x | 1,494x | 3,02 | 0 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q8_0 | 249,60 | 1,585x [1,486; 1,696] | 1,572x | 0,961x | 1,495x | 2,99 | 0 |
+| DFlash2 Q4_0-mix + VocaTrim d2t-98K | 244,35 | 1,552x [1,456; 1,660] | 1,538x | 0,940x | 1,463x | 2,99 | 0 |
+| DFlash2 Q4_0-mix + VocaTrim d2t-131K | 245,47 | 1,559x [1,460; 1,670] | 1,546x | 0,945x | 1,470x | 3,02 | 0 |
 
-Desglose por categoría del borrador ganador (DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q4_0):
+Desglose por categoria de la configuracion ganadora (`DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q4_0`):
 
-| Categoría | tok/s ponderados | vs Plain | Aceptación en vivo |
+| Categoria | tok/s ponderados | vs Plain | Acept. en vivo |
 |---|---:|---:|---:|
 | coding | 313,69 | 1,984x | 3,77 |
 | extraction | 370,81 | 2,391x | 4,43 |
@@ -74,45 +78,51 @@ Desglose por categoría del borrador ganador (DFlash2 Q4_0_D2 + VocaTrim d2t-98K
 | stem | 238,73 | 1,498x | 2,81 |
 | writing | 205,15 | 1,311x | 2,39 |
 
-Muestreo no greedy (`T=1.0`, `top_p=0.95`, `top_k=64`, 16 prompts MT-Bench): objetivo en solitario 158,90 tok/s; borrador ganador con `--spec-draft-sampling greedy` 246,81 tok/s (1,553x, aceptación 2,92); con `probabilistic` 233,42 tok/s (1,469x, aceptación 2,78).
+Muestreo no voraz (`T=1.0`, `top_p=0.95`, `top_k=64`, 16 prompts MT-Bench balanceados):
+
+| Modo | tok/s ponderados | vs Plain | Acept. en vivo |
+|---|---:|---:|---:|
+| Objetivo solo (`T=1.0`) | 158,90 | base | — |
+| Borrador ganador (`--spec-draft-sampling greedy`) | 246,81 | 1,553x | 2,92 |
+| Borrador ganador (`--spec-draft-sampling probabilistic`) | 233,42 | 1,469x | 2,78 |
+
+VRAM pico con objetivo `UD-Q4_K_M`, borrador ganador y cache KV `q8_0` (`-c 4096`): 18588 MiB (objetivo solo: 17028 MiB; sobrecoste del borrador: 1560 MiB).
 
 ## Requisitos de hardware
 
-- Sobrecarga de VRAM del borrador: 1.560 MiB adicionales sobre el objetivo; pico total de 18.588 MiB con objetivo `UD-Q4_K_M`, borrador ganador y caché KV `q8_0` a `-c 4096`.
-- Objetivo en solitario: 17.028 MiB en el mismo escenario.
-- GPU recomendadas: RTX 4090 (probado), A100 y H100 para mayor contexto o concurrencia.
-- Cabe en GPU de consumo de 24 GB (RTX 4090, RTX 3090) con el objetivo cuantizado a Q4_K_M; en 16 GB no cabe el conjunto.
-- Despliegue: `llama.cpp` upstream con `llama-server` y soporte de `--spec-type draft-dflash2`; requiere `-ngl 99 -ngld 99 -fa on` y `--cache-type-k q8_0 --cache-type-v q8_0`.
-- Throughput medido: 252,30 tok/s ponderados con el borrador ganador frente a 157,51 tok/s sin él en RTX 4090.
-- No se documentan requisitos para vLLM, TGI u Ollama; el formato GGUF y el flag específico lo atan a `llama.cpp`.
+- VRAM estimada: 18588 MiB pico para el par objetivo `UD-Q4_K_M` mas borrador ganador con `-c 4096` y cache KV `q8_0`; el borrador por si solo anade 1560 MiB.
+- GPU recomendadas: RTX 4090 (24 GB) es la plataforma medida y la minima practica para el par completo; A100 40/80 GB y H100 para mayor contexto o concurrencia.
+- Cabe en GPU de consumo: si, en RTX 4090 con cuantizacion Q4_K_M del objetivo y contexto de 4096. En GPUs de 16 GB no cabe el par con esa configuracion.
+- Opciones de despliegue: `llama.cpp` upstream (`llama-server` con `-md`, `--spec-type draft-dflash2`, `--spec-draft-n-max 6`) y `llama-cli`. No se documenta soporte en vLLM, TGI ni Ollama.
+- Latencia y throughput: 252,30 tok/s ponderados en RTX 4090 (1,602x sobre 157,51 tok/s en solitario); 246,81 tok/s con muestreo no voraz en modo voraz del borrador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Licencia | Aceleración vs Plain | Disponibilidad |
-|---|---|---:|---|---:|---|
-| DFlash2 Q4_0_D2 + VocaTrim d2t-98K (este) | Borrador especulativo | 953,8 M | Apache 2.0 | 1,602x | GGUF, `llama.cpp` |
-| Anbeeld DFlash v1 `Q4_K_M` | Borrador especulativo | no disponible | no disponible | 1,060x | GGUF, `llama.cpp` |
-| Unsloth MTP `Q8_0` | Borrador MTP | no disponible | no disponible | 1,650x | GGUF, `llama.cpp` |
-| `ngram-mod` | Propuesta n-grama | no aplica | integrado en `llama.cpp` | 1,008x | `llama.cpp` |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (tok/s, RTX 4090) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DFlash2 Q4_0_D2 + VocaTrim d2t-98K (este) | Borrador especulativo DFlash2 | 953,8 M | ventana 2048; objetivo 262.144 | 252,30 (1,602x) | apache-2.0 | GGUF en Hugging Face |
+| Anbeeld DFlash v1 `Q4_K_M` | Borrador especulativo DFlash v1 | no disponible | no disponible | 166,99 (1,060x) | no disponible | GGUF |
+| Unsloth MTP `Q8_0` | Cabeza MTP | no disponible | no disponible | 259,87 (1,650x) | no disponible | GGUF |
+| `ngram-mod` | Borrador basado en n-gramas | 0 (sin pesos) | no aplica | 158,82 (1,008x) | integrado en llama.cpp | llama.cpp |
 
-El MTP de Unsloth supera ligeramente a DFlash2 en bruto (1,650x frente a 1,602x), pero DFlash2 gana en aceptación por bloque y en categorías específicas como math y extraction. La ventaja sobre DFlash v1 es clara (1,51x relativo) y sobre `ngram-mod` también (1,589x). No se dispone de datos de otros borradores comparables en la información proporcionada.
+DFlash2 supera a DFlash v1 en 1,511x y a `ngram-mod` en 1,589x, y queda un 2,9% por debajo de Unsloth MTP (0,971x) con una aceptacion en vivo inferior (2,99 frente a 3,22).
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el objetivo `gemma-4-26B-A4B-it` cargado no genera respuestas útiles.
-- Requiere `llama.cpp` upstream con `--spec-type draft-dflash2`; versiones antiguas o forks sin ese flag no lo cargarán.
-- Solo se ha validado con el objetivo en `UD-Q4_K_M` y caché KV `q8_0`; otros objetivos o cuantizaciones pueden degradar la tasa de aceptación.
-- La ventana deslizante del borrador es de 2048 tokens; con contextos muy largos la aceptación puede caer y el beneficio disminuir.
-- En muestreo no greedy la aceleración baja a 1,469x–1,553x, inferior al modo greedy.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente sin validación comunitaria independiente.
-- Los benchmarks son del propio autor, con una sola GPU y 80 prompts; no hay replicación externa.
-- Idiomas declarados solo en y ja; el comportamiento en castellano depende del objetivo y no está medido.
-- Riesgo de alucinación y sesgos: heredados del modelo objetivo, no evaluados específicamente para este borrador.
+- No es un modelo autonomo: requiere `google/gemma-4-26B-A4B-it` como objetivo y `llama.cpp` upstream con `--spec-type draft-dflash2`; no funciona en versiones sin ese soporte.
+- El rendimiento depende del objetivo y de la cuantizacion: las cifras de 252,30 tok/s corresponden a `UD-Q4_K_M` con `-c 4096` y cache KV `q8_0` en RTX 4090; otros objetivos o contextos mayores reducen la aceptacion.
+- La ganancia es desigual por dominio: 1,245x en roleplay y 1,283x en humanities frente a 2,553x en matematicas.
+- El muestreo probabilistico del borrador reduce la aceleracion a 1,469x; para maxima velocidad con muestreo no voraz se usa `--spec-draft-sampling greedy`.
+- La ventana deslizante interna de 2048 tokens limita la propuesta en contextos muy largos, aunque el objetivo mantenga 262.144 tokens.
+- Idiomas declarados: solo ingles y japones; el comportamiento en castellano no esta evaluado en la informacion disponible.
+- Licencia apache-2.0 en el borrador, pero el uso en produccion queda sujeto a los terminos del modelo objetivo Gemma-4, que deben verificarse por separado.
+- El conjunto de evaluacion son 80 prompts MT-Bench con un unico usuario y `-c 4096`; no hay datos publicados de concurrencia, lotes grandes ni contextos superiores.
+- Riesgo de alucinacion y sesgos: heredados del modelo objetivo, no caracterizados en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-DFlash2-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Modelo base del borrador: https://huggingface.co/z-lab/gemma-4-26B-A4B-it-DFlash
-- Objetivo GGUF usado en los benchmarks: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF
-- `llama.cpp`: https://github.com/ggml-org/llama.cpp
+- Checkpoint DFlash previo: https://huggingface.co/z-lab/gemma-4-26B-A4B-it-DFlash
+- GGUF del objetivo citado en el ejemplo: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

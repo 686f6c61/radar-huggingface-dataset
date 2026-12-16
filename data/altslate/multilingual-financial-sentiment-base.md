@@ -2,128 +2,127 @@
 
 ## Resumen
 
-El modelo `altslate/multilingual-financial-sentiment-base` es un clasificador de sentimiento financiero multilingüe desarrollado por el usuario altslate. Se trata de un encoder de 307 millones de parámetros derivado de `jhu-clsp/mmBERT-base`, una arquitectura ModernBERT multilingüe, afinado para etiquetar noticias financieras, titulares y tuits como negativos, neutros o positivos en inglés y otras doce lenguas (alemán, francés, español, portugués, italiano, ruso, árabe, hindi, japonés, chino, coreano e indonesio).
+`altslate/multilingual-financial-sentiment-base` es un clasificador de sentimiento financiero de tipo encoder, con 307,5 millones de parámetros, afinado sobre el modelo base `jhu-clsp/mmBERT-base` (familia ModernBERT multilingüe). Clasifica titulares, noticias y tuits financieros en tres etiquetas: negativo, neutro y positivo. Lo desarrolla el usuario de Hugging Face `altslate` y se publica con licencia Apache-2.0.
 
-El problema que aborda es la falta de clasificadores de sentimiento financiero que funcionen de forma fiable fuera del inglés y que además sean utilizables comercialmente. Muchos de los modelos populares en esta categoría (FinBERT de ProsusAI, FinancialBERT) tienen licencias no comerciales o no declaradas, y su rendimiento en otros idiomas es prácticamente nulo. Este modelo se publica bajo Apache-2.0 y entrena exclusivamente con fuentes que permiten uso comercial.
+Su relevancia radica en dos aspectos. Primero, cubre 13 idiomas (inglés, alemán, francés, español, portugués, italiano, ruso, árabe, hindi, japonés, chino, coreano e indonesio) en un único checkpoint, algo poco habitual en los clasificadores financieros, que suelen estar limitados al inglés. Segundo, toda la cadena de entrenamiento y los datos utilizados permiten uso comercial, a diferencia de FinBERT (CC BY-NC-SA 4.0) o de modelos entrenados con Financial PhraseBank, cuyo licenciamiento es no comercial.
 
-Su relevancia radica en la combinación de tres factores: tamaño contenido (307M) que permite inferencia rápida en CPU y GPU, cobertura real de trece idiomas con macro-F1 por encima de 0,66 en todos ellos, y un rendimiento en tuits financieros (0,870 macro-F1) superior al de alternativas generativas más grandes. Está pensado como componente de pipelines de análisis de noticias, señales de trading o monitorización de medios, no como modelo generativo.
+Al ser un encoder de 307M y no un modelo generativo, la inferencia es rápida tanto en CPU como en GPU, y se distribuye también en formato ONNX para su uso con transformers.js y text-embeddings-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer bidireccional), basado en jhu-clsp/mmBERT-base |
-| Parametros totales | 307.532.547 (307M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos safetensors en fp32/fp16; admite cuantizacion dinamica via PyTorch y exportacion a GGUF/ONNX por herramientas externas) |
-| Idiomas soportados | en, de, fr, es, pt, it, ru, ar, hi, ja, zh, ko, id |
+| Arquitectura | Encoder transformer (ModernBERT, base `jhu-clsp/mmBERT-base`) |
+| Parametros totales | 307.532.547 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors y ONNX; no se detallan variantes cuantizadas) |
+| Idiomas soportados | en, de, fr, es, pt, it, ru, ar, hi, ja, zh, ko, id (13) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 1,3 GB) |
+| Formato de pesos | safetensors, ONNX |
+
+Datos adicionales del repositorio: tamaño del repo de 3,1 GB, pipeline `text-classification`, librería `transformers`, y compatibilidad declarada con `text-embeddings-inference` y endpoints. El checkpoint dispone de 36 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/mmBERT-base`, un encoder ModernBERT multilingüe con 307M de parámetros. La cabeza de clasificación es una capa lineal sobre la representación del token de clasificación, con tres clases de salida (negative, neutral, positive). La arquitectura ModernBERT incorpora atención con rotaciones posicionales y capas alternas de atención global y local, lo que reduce el coste computacional frente a un transformer clásico a igualdad de contexto.
+El modelo parte de `jhu-clsp/mmBERT-base`, un encoder de la familia ModernBERT con 307M de parámetros, diseñado para contexto largo y con atención optimizada. Sobre esa base se ha realizado un ajuste supervisado de clasificación de secuencias con tres clases (negativo, neutro, positivo).
 
-El entrenamiento se realizó durante una sola época, con learning rate 3e-5 y batch size 32, sobre tres fuentes: 49.865 textos financieros en inglés del dataset `NOSIBLE/financial-sentiment` (ODC-BY) reetiquetados con el modelo generativo Ornith-1.5-35B-A3B (MIT); 23.615 traducciones de esos textos a doce idiomas generadas por el mismo modelo, conservando la etiqueta del original y descartando traducciones defectuosas; y 8.043 tuits etiquetados por humanos del split de entrenamiento de `zeroshot/twitter-financial-news-sentiment` (MIT). Se eliminaron las 1.500 filas reservadas para desarrollo y cualquier tuit presente también en el split de test. No se empleó RLHF ni DPO: es un ajuste supervisado estándar de clasificación.
+El conjunto de entrenamiento combina dos fuentes: `NOSIBLE/financial-sentiment` y el split de entrenamiento de `zeroshot/twitter-financial-news-sentiment`. La model card indica que las etiquetas de entrenamiento provienen únicamente de un modelo abierto con licencia MIT, a diferencia de otros modelos comparables que emplean etiquetas generadas por modelos cerrados (Claude y Gemini). No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste adicionales como DPO o calibración de umbrales.
+
+La evaluación se realizó con un protocolo pre-registrado: un único pase sobre los conjuntos de test tras seleccionar el checkpoint con datos de desarrollo separados. Los tres conjuntos de test son el split de validación de `zeroshot/twitter-financial-news-sentiment` (2.388 filas, in-domain), un subconjunto de `Kenpache/multilingual-financial-sentiment` (3.314 filas en ar, de, en, es, fr, ja y zh, dividido por hash de frase) y el split all-agree de Financial PhraseBank (680 filas, nunca visto en entrenamiento). El autor reconoce explícitamente que `permissive-models`, con modelos del mismo tamaño publicados en noviembre de 2026, supera a este modelo en el conjunto multilingüe y en PhraseBank.
 
 ## Capacidades
 
-- Clasificación de sentimiento financiero en tres clases (negativo, neutro, positivo) sobre titulares, párrafos de noticias y tuits.
-- Cobertura multilingüe real en trece idiomas, con macro-F1 individual entre 0,669 (árabe) y 0,766 (japonés).
-- Inferencia rápida en CPU y GPU gracias a su tamaño de 307M de parámetros.
-- Integración directa con la librería `transformers` mediante `pipeline("text-classification")`.
-- Compatible con Text Embeddings Inference (TEI) y con endpoints compatibles, según los tags del repositorio.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
-- No dispone de modo thinking, visión ni audio.
-- Salida con puntuación de confianza por clase, útil para umbrales y filtrado en producción.
+- Clasificación de sentimiento financiero en tres clases (negativo, neutro, positivo) para titulares, noticias, comunicados y tuits.
+- Cobertura multilingüe en 13 idiomas, con especial atención a mercados no anglófonos (árabe, hindi, japonés, chino, coreano, indonesio).
+- Clasificación de frases cortas y tuits con jerga financiera (tickers, referencias a resultados, dividendos, guías de ingresos).
+- Inferencia rápida en CPU y GPU al tratarse de un encoder de 307M, no de un modelo generativo.
+- Exportación a ONNX para despliegue en navegador o entornos sin Python mediante transformers.js.
+- Compatible con `text-embeddings-inference` y endpoints gestionados de Hugging Face.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Monitorización de noticias financieras en tiempo real: el modelo clasifica titulares de agencias y medios en varios idiomas y permite construir un feed de sentimiento agregado por activo o sector. Su velocidad en CPU facilita desplegarlo junto al ingestor de noticias sin GPU dedicada.
-- Señales de trading algorítmico: integrado en un pipeline que procesa tuits de FinTwit y titulares, genera una puntuación de sentimiento por ticker que puede combinarse con indicadores técnicos. El macro-F1 de 0,870 en tuits lo hace adecuado para este dominio específico.
-- Análisis de sentimiento de resultados corporativos multinacionales: al cubrir trece idiomas, una misma empresa puede evaluarse a partir de prensa en japonés, alemán o hindi sin necesidad de traducir previamente, evitando pérdida de matiz en la traducción.
-- Enrutamiento y priorización en mesas de análisis: clasificar automáticamente grandes volúmenes de documentos y destacar los de sentimiento negativo para revisión humana, reduciendo el tiempo de triaje.
-- Investigación académica en finanzas computacionales: al ser Apache-2.0 y no entrenar con Financial PhraseBank (licencia no comercial), permite reproducir experimentos y publicar resultados sin restricciones de licencia sobre los datos de entrenamiento.
-- Moderación y alertas en comunidades de inversión: detectar mensajes con tono negativo o positivo en foros multilingües para activar alertas o moderar contenido, con la ventaja de funcionar en foros en árabe, coreano o indonesio.
-- Enriquecimiento de bases de datos de eventos financieros: etiquetar corpus históricos de noticias para construir series temporales de sentimiento por empresa y país, aprovechando la cobertura de idiomas y la licencia permisiva.
+- Monitorización de sentimiento de mercado en tiempo real: el modelo puede clasificar flujos de titulares y tuits financieros en 13 idiomas con latencia baja en CPU, lo que permite alimentar paneles de sentimiento por ticker o sector sin depender de GPU.
+- Análisis de noticias multilingües para gestores de cartera: al cubrir árabe, hindi, japonés y chino además de las lenguas europeas, permite agregar sentimiento de fuentes locales que los clasificadores solo en inglés no capturan.
+- Filtrado previo en pipelines de research cuantitativo: clasificar grandes volúmenes de texto financiero (noticias, informes, transcripciones) antes de pasarlos a un LLM generativo, reduciendo coste y latencia al reservar el modelo grande solo para los documentos relevantes.
+- Señal de alerta en sistemas de risk management: detectar automáticamente comunicados o tuits con sentimiento negativo sobre una empresa cotizada para disparar revisiones manuales o alertas.
+- Enriquecimiento de datasets para entrenamiento: etiquetar corpus financieros multilingües con un modelo Apache-2.0 cuyas etiquetas provienen de un modelo abierto MIT, lo que evita restricciones de licencia en la cadena de datos.
+- Análisis de opinión en redes sociales financieras (FinTwit y equivalentes en otros idiomas): el modelo obtiene 0,870 de macro-F1 en el conjunto de tuits, el mejor resultado de su comparativa en ese dominio.
+- Clasificación en el navegador o en el edge: gracias a la exportación ONNX y a transformers.js, puede ejecutarse en clientes web para clasificar texto financiero sin enviar datos a un servidor.
 
 ## Benchmarks y rendimiento
 
-Macro-F1 en tres conjuntos de test retenidos, ejecutados una sola vez tras seleccionar el checkpoint con datos de desarrollo:
+Macro-F1 sobre tres conjuntos de test retenidos. Los asteriscos indican modelos entrenados con Financial PhraseBank (in-domain).
 
-| Modelo | Tamano | Licencia | Tweets | Multilingue | Phrasebank |
+| Modelo | Tamano | Licencia | Tweets | Multilingue | PhraseBank |
 |---|---|---|---|---|---|
-| Este modelo | 307M | Apache-2.0 | 0,870 | 0,733 | 0,928 |
-| StephanAkkerman/FinTwitBERT-sentiment | 110M | MIT | 0,795 | 0,367 | 0,712 |
-| mrm8488/distilroberta-financial-news-sentiment-analysis | 82M | Apache-2.0 | 0,706 | 0,327 | 0,998* |
-| ProsusAI/finbert | 110M | CC BY-NC-SA 4.0 | 0,668 | 0,356 | 0,960* |
-| ahmedrachid/FinancialBERT-Sentiment-Analysis | 110M | No declarada | 0,654 | 0,333 | 0,985* |
-| Horizon-Labs/multilingual-sentiment-small | 140M | Apache-2.0 | 0,523 | 0,534 | 0,464 |
-| Horizon-Labs/multilingual-sentiment-base | 307M | Apache-2.0 | 0,546 | 0,559 | 0,498 |
-| NOSIBLE/financial-sentiment-v1.2-base (LLM generativo) | 600M | Apache-2.0 | 0,766 | 0,768 | 0,976 |
+| **este modelo** | 307M | Apache-2.0 | **0.870** | **0.733** | 0.928 |
+| StephanAkkerman/FinTwitBERT-sentiment | 110M | MIT | 0.795 | 0.367 | 0.712 |
+| mrm8488/distilroberta-...-financial-news-sentiment-analysis | 82M | Apache-2.0 | 0.706 | 0.327 | 0.998* |
+| ProsusAI/finbert | 110M | CC BY-NC-SA 4.0 | 0.668 | 0.356 | 0.960* |
+| ahmedrachid/FinancialBERT-Sentiment-Analysis | 110M | no declarada | 0.654 | 0.333 | 0.985* |
+| Horizon-Labs/multilingual-sentiment-small | 140M | Apache-2.0 | 0.523 | 0.534 | 0.464 |
+| Horizon-Labs/multilingual-sentiment-base | 307M | Apache-2.0 | 0.546 | 0.559 | 0.498 |
+| permissive-models/multilingual-financial-sentiment-base | 307M | Apache-2.0 | 0.856 | **0.774** | 0.969 |
+| permissive-models/multilingual-financial-sentiment-small | 140M | Apache-2.0 | 0.841 | 0.748 | 0.960 |
+| NOSIBLE/financial-sentiment-v1.2-base (LLM generativo) | 600M | Apache-2.0 | 0.766 | 0.768 | **0.976** |
 
-\* Entrenados con Financial PhraseBank, por lo que su puntuación en ese conjunto es in-domain.
-
-Desglose de macro-F1 multilingüe por idioma:
+Macro-F1 por idioma en el conjunto multilingüe:
 
 | Modelo | ar | de | en | es | fr | ja | zh |
 |---|---|---|---|---|---|---|---|
-| Este modelo | 0,669 | 0,733 | 0,726 | 0,717 | 0,749 | 0,766 | 0,727 |
-| NOSIBLE v1.2 (600M) | 0,664 | 0,768 | 0,794 | 0,747 | 0,739 | 0,789 | 0,823 |
-| Horizon-Labs sentiment-base | 0,515 | 0,551 | 0,512 | 0,557 | 0,526 | 0,604 | 0,591 |
-| FinTwitBERT | 0,115 | 0,341 | 0,615 | 0,220 | 0,279 | 0,188 | 0,200 |
+| **este modelo** | 0.669 | 0.733 | 0.726 | 0.717 | 0.749 | 0.766 | 0.727 |
+| permissive-models base (307M) | 0.698 | 0.786 | 0.761 | 0.755 | 0.761 | 0.802 | 0.797 |
+| NOSIBLE v1.2 (600M) | 0.664 | 0.768 | 0.794 | 0.747 | 0.739 | 0.789 | 0.823 |
+| Horizon-Labs sentiment-base | 0.515 | 0.551 | 0.512 | 0.557 | 0.526 | 0.604 | 0.591 |
+| FinTwitBERT | 0.115 | 0.341 | 0.615 | 0.220 | 0.279 | 0.188 | 0.200 |
+
+El autor señala explícitamente que `permissive-models` supera a este modelo en el conjunto multilingüe y en PhraseBank, y que este modelo solo es mejor en tuits, por unos 0,01 puntos. La diferencia de origen de las etiquetas (modelos cerrados frente a un modelo abierto MIT) es el principal argumento del autor para preferir su checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,6 GB en fp16 y 1,2 GB en fp32 para los pesos; el pico de memoria durante la inferencia depende de la longitud de secuencia y del batch.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM sirve para lotes pequeños; para alto throughput, A100, H100, L4 o T4 son adecuadas. En consumer, una RTX 3060, 4060 o superior es más que suficiente.
-- Cabe holgadamente en GPU de consumo e incluso en CPU: el modelo está pensado para ejecutarse en CPU con latencias de milisegundos por muestra en lotes pequeños.
-- Opciones de despliegue: `transformers` (pipeline nativo), Text Embeddings Inference (TEI) para servir clasificación a escala, ONNX Runtime y exportación a GGUF para llama.cpp/Ollama mediante conversión externa. También es compatible con endpoints compatibles según los tags del repositorio.
-- Latencia y throughput: no se han publicado cifras concretas en la información disponible; por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU, pero no hay datos medidos que citar.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa a partir del tamaño (307M parámetros), en fp32 serían aproximadamente 1,2 GB de pesos; en fp16/bf16 unos 0,6 GB; en int8 unos 0,3 GB. Estas cifras son estimaciones derivadas del número de parámetros, no datos publicados por el autor.
+- GPU recomendadas: no disponible. Al ser un encoder de 307M, cualquier GPU consumer reciente (RTX 3060, RTX 4090) puede ejecutarlo con holgura; también es viable en CPU.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 2 GB de VRAM en fp16, aunque el autor no publica requisitos mínimos.
+- Opciones de despliegue: `transformers` (pipeline de text-classification), ONNX Runtime, transformers.js, `text-embeddings-inference` y endpoints de Hugging Face. No se menciona compatibilidad explícita con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La model card solo indica que "se ejecuta rápido en CPU o GPU" sin cifras.
 
 ## Comparativa con modelos similares
 
-| Criterio | Este modelo | ProsusAI/finbert | FinTwitBERT-sentiment | NOSIBLE v1.2-base |
-|---|---|---|---|---|
-| Parametros | 307M | 110M | 110M | 600M |
-| Tipo | Encoder clasificador | Encoder clasificador | Encoder clasificador | LLM generativo |
-| Idiomas | 13 | Solo inglés | Solo inglés | Multilingüe (sin detallar) |
-| Contexto | No disponible | 512 tokens | 512 tokens | No disponible |
-| Tweets (macro-F1) | 0,870 | 0,668 | 0,795 | 0,766 |
-| Multilingüe (macro-F1) | 0,733 | 0,356 | 0,367 | 0,768 |
-| Phrasebank (macro-F1) | 0,928 | 0,960* | 0,712 | 0,976 |
-| Licencia | Apache-2.0 | CC BY-NC-SA 4.0 | MIT | Apache-2.0 |
-| Uso comercial | Sí | No | Sí | Sí |
+| Modelo | Parametros | Contexto | Tweets (F1) | Multilingue (F1) | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| **altslate/multilingual-financial-sentiment-base** | 307M | no disponible | **0.870** | 0.733 | Apache-2.0 | Etiquetas de modelo abierto MIT; 13 idiomas |
+| permissive-models/multilingual-financial-sentiment-base | 307M | no disponible | 0.856 | **0.774** | Apache-2.0 | Mejor en multilingüe y PhraseBank; etiquetas parcialmente de modelos cerrados |
+| NOSIBLE/financial-sentiment-v1.2-base | 600M | no disponible | 0.766 | 0.768 | Apache-2.0 | LLM generativo, no encoder; mejor en PhraseBank |
+| ProsusAI/finbert | 110M | no disponible | 0.668 | 0.356 | CC BY-NC-SA 4.0 | Solo inglés; entrenado con PhraseBank; no comercial |
+| StephanAkkerman/FinTwitBERT-sentiment | 110M | no disponible | 0.795 | 0.367 | MIT | Buen rendimiento en tuits en inglés; multilingüe muy limitado |
 
-\* In-domain: entrenado con Financial PhraseBank.
-
-Frente a FinTwitBERT y finbert, la ventaja es la cobertura multilingüe y la licencia permisiva; frente a NOSIBLE v1.2, la ventaja es el rendimiento en tuits y el menor coste computacional, aunque NOSIBLE supera en el conjunto multilingüe y en phrasebank.
+La comparativa muestra que, entre los modelos con licencia permisiva y cobertura multilingüe real, los principales competidores son `permissive-models` (mismo tamaño, mejor en multilingüe) y `NOSIBLE` (600M, generativo, mejor en PhraseBank). Frente a los clasificadores clásicos en inglés (FinBERT, FinTwitBERT), este modelo gana en cobertura idiomática y en rendimiento sobre tuits, pero pierde en PhraseBank frente a los modelos entrenados in-domain con esa fuente.
 
 ## Limitaciones y advertencias
 
-- El árabe es el idioma más débil, con macro-F1 de 0,669, claramente por debajo del resto; conviene validar su uso en producción para ese idioma.
-- En el conjunto multilingüe y en PhraseBank, el modelo generativo NOSIBLE v1.2 (600M) obtiene mejores resultados (0,768 frente a 0,733 y 0,976 frente a 0,928); si el caso de uso no requiere tuits, NOSIBLE puede ser preferible.
-- Los modelos entrenados con Financial PhraseBank (finbert, mrm8488, FinancialBERT) puntúan más alto en ese conjunto por ser in-domain; la comparación directa en ese benchmark favorece artificialmente a esos modelos.
-- Las etiquetas de entrenamiento de los textos en inglés y de las traducciones fueron generadas por un modelo (Ornith-1.5-35B-A3B), no por anotadores humanos; esto puede introducir sesgos y errores sistemáticos heredados del etiquetador, especialmente en dominios financieros poco representados.
-- Las traducciones automáticas pueden contener artefactos o pérdida de matiz financiero; el autor descartó traducciones defectuosas, pero no hay garantía de calidad uniforme en los doce idiomas traducidos.
-- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí de clasificaciones erróneas con alta confianza en textos ambiguos, irónicos o fuera de dominio.
-- Sesgos conocidos: no se documentan análisis de sesgo demográfico, geográfico o de sector; el corpus de entrenamiento está dominado por textos en inglés y tuits financieros, lo que puede infrarepresentar mercados emergentes.
-- Licencia Apache-2.0 permite uso comercial, pero el autor advierte que las fuentes de entrenamiento permiten uso comercial; conviene revisar los términos de los datasets originales (ODC-BY y MIT) si se redistribuye el modelo.
-- No es un modelo generativo: no puede redactar resúmenes, responder preguntas ni razonar; su uso está limitado a clasificación de tres clases.
-- No se especifica la longitud máxima de contexto soportada en la información disponible; para documentos largos habrá que truncar o segmentar.
+- El propio autor reconoce que `permissive-models` supera a este modelo en el conjunto multilingüe (0,774 frente a 0,733) y en PhraseBank (0,969 frente a 0,928). Para texto no procedente de tuits, el autor recomienda preferir los modelos de `permissive-models`.
+- El rendimiento en árabe (0,669) y en inglés (0,726) es inferior al de los modelos comparables; el árabe es el idioma con peor macro-F1 de la tabla por idioma.
+- El test de tuits es in-domain (se entrenó con el split de entrenamiento de ese mismo dataset), por lo que el 0,870 puede sobreestimar el rendimiento en tuits financieros de otras fuentes o dominios.
+- El modelo no se ha entrenado con Financial PhraseBank por su licencia no comercial; su 0,928 en ese conjunto no es directamente comparable con los modelos que sí lo usan en entrenamiento.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas en textos ambiguos o con sarcasmo, habituales en tuits financieros.
+- No se documentan sesgos específicos del modelo ni análisis de sesgo por idioma o sector.
+- La longitud de contexto no está publicada; aunque ModernBERT soporta contextos largos, no se indica el máximo efectivo tras el ajuste.
+- Licencia Apache-2.0 permite uso comercial, pero el autor advierte que los datos de entrenamiento deben verificarse individualmente si se redistribuye el modelo o los datasets derivados.
+- El modelo tiene 36 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía muy limitada.
+- No se han publicado requisitos de hardware, latencias ni throughput, lo que dificulta estimar costes de despliegue en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/multilingual-financial-sentiment-base
+- Versión small (140M): https://huggingface.co/altslate/multilingual-financial-sentiment-small
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
 - Dataset NOSIBLE/financial-sentiment: https://huggingface.co/datasets/NOSIBLE/financial-sentiment
 - Dataset zeroshot/twitter-financial-news-sentiment: https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment
 - Dataset Kenpache/multilingual-financial-sentiment: https://huggingface.co/datasets/Kenpache/multilingual-financial-sentiment
-- Financial PhraseBank (all-agree): https://huggingface.co/datasets/gtfintechlab/financial_phrasebank_sentences_allagree
+- Dataset Financial PhraseBank (all-agree): https://huggingface.co/datasets/gtfintechlab/financial_phrasebank_sentences_allagree
+- Modelo comparable permissive-models: https://huggingface.co/permissive-models/multilingual-financial-sentiment-base
+- Modelo comparable NOSIBLE: https://huggingface.co/NOSIBLE/financial-sentiment-v1.2-base
 - Modelo comparable FinTwitBERT: https://huggingface.co/StephanAkkerman/FinTwitBERT-sentiment
-- Modelo comparable ProsusAI/finbert: https://huggingface.co/ProsusAI/finbert
-- Modelo comparable NOSIBLE v1.2-base: https://huggingface.co/NOSIBLE/financial-sentiment-v1.2-base
-- Modelo comparable Horizon-Labs sentiment-base: https://huggingface.co/Horizon-Labs/multilingual-sentiment-base
-- Modelo comparable mrm8488 distilroberta: https://huggingface.co/mrm8488/distilroberta-finetuned-financial-news-sentiment-analysis
-- Modelo comparable FinancialBERT: https://huggingface.co/ahmedrachid/FinancialBERT-Sentiment-Analysis
+- Modelo comparable FinBERT: https://huggingface.co/ProsusAI/finbert

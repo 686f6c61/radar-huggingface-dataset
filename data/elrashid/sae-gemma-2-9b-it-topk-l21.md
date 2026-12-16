@@ -2,102 +2,88 @@
 
 ## Resumen
 
-`elrashid/sae-gemma-2-9b-it-topk-l21` es un autoencoder disperso (sparse autoencoder, SAE) de tipo TopK entrenado sobre el flujo residual de la capa 21 de `google/gemma-2-9b-it`. No es un modelo generativo, sino un artefacto de interpretabilidad mecanicista: descompone las activaciones internas del modelo base en un diccionario sobredimensionado de características dispersas y monitorizables. Lo desarrolla M. Elrashid (BUiD) como parte del trabajo "The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence".
+`elrashid/sae-gemma-2-9b-it-topk-l21` es un sparse autoencoder (SAE) de tipo TopK entrenado sobre la capa 21 del modelo `google/gemma-2-9b-it`. Lo publica el usuario `elrashid` en Hugging Face y su proposito no es generar texto, sino descomponer las activaciones internas del modelo base en caracteristicas interpretables, una tecnica habitual en interpretabilidad mecanicista y seguridad de IA.
 
-El artefacto resulta relevante para investigadores de seguridad e interpretabilidad que trabajan con Gemma 2 y necesitan analizar cómo la cuantización afecta a la representación de características internas, en particular las asociadas a rechazo (refusal). Al estar anclado a una capa concreta (21) y a un modelo base concreto, su utilidad es muy específica pero directa: extraer características interpretables de las activaciones sin reentrenar el SAE.
+El artefacto se distribuye como pesos PyTorch (repo de 1,6 GB) y esta asociado al modelo base Gemma 2 9B Instruct de Google. Su relevancia radica en que permite analizar que representaciones internas activa el LLM en la capa 21, facilitando auditorias de comportamiento, deteccion de features asociadas a conceptos concretos y experimentos de interpretabilidad reproducibles.
 
-El repositorio ocupa 1,6 GB, tiene licencia MIT, acceso restringido (gated) y está publicado en formato PyTorch. Se complementa con otros artefactos del mismo autor, como `elrashid/gate-gemma-2-9b-it-l21`, una puerta de seguridad basada en regresión logística sobre las características del SAE.
+El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo, y la licencia declarada es `research-use-access-agreement`, lo que limita su uso comercial directo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder TopK sobre flujo residual (capa 21) |
+| Arquitectura | Sparse autoencoder TopK sobre activaciones de la capa 21 de Gemma 2 9B Instruct |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (artefacto de interpretabilidad, no modelo generativo) |
-| Tipos de cuantizacion | no disponible (el SAE en sí no se distribuye cuantizado según la información disponible) |
-| Idiomas soportados | no disponible (heredado del modelo base, no declarado) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (repositorio de 1,6 GB) |
-
-Parámetros específicos del SAE:
-
-| Parametro | Valor |
-|---|---|
-| Modelo base | google/gemma-2-9b-it |
-| Capa objetivo | 21 (flujo residual) |
-| Dimensión de entrada (d_in) | 3584 |
-| Dimensión del diccionario (d_sae) | 57344 |
-| Factor de expansión | 16x |
-| k (TopK) | 64 |
-| FVU (fraction of variance unexplained) | 0,4772 |
-| Receta de entrenamiento | v2 (BOS-drop + estandarización por dimensión) |
-| Dataset de entrenamiento | monology/pile-uncopyrighted |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a un SAE; depende del modelo base) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (heredados del modelo base, no declarados en la ficha) |
+| Licencia | research-use-access-agreement (acceso restringido) |
+| Formato de pesos | pesos PyTorch (libreria `pytorch`; repo de 1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El SAE es un autoencoder de una sola capa oculta con activación TopK: proyecta la activación residual de 3584 dimensiones de la capa 21 de Gemma 2 9B a un diccionario de 57344 características (expansión 16x) y conserva únicamente las k=64 activaciones de mayor magnitud, forzando dispersión estricta sin necesidad de penalización L1. Esta formulación TopK es habitual en interpretabilidad mecanicista porque produce características más limpias y con magnitudes comparables entre sí.
+Se trata de un sparse autoencoder con activacion TopK, una variante en la que se fuerza la esparsidad manteniendo activas solo las k caracteristicas de mayor magnitud en cada paso. El SAE se entrena para reconstruir las activaciones de la capa 21 del modelo `google/gemma-2-9b-it`, de modo que las unidades ocultas aprendidas actuan como diccionario de caracteristicas interpretables del LLM.
 
-El entrenamiento emplea la receta v2 del autor, que incorpora BOS-drop (exclusión del token de inicio de secuencia) y estandarización por dimensión de las activaciones de entrada, sobre el dataset `monology/pile-uncopyrighted`. El FVU reportado es de 0,4772, lo que indica que el SAE explica aproximadamente el 52 % de la varianza de las activaciones de esa capa. No se dispone de información sobre número de tokens de entrenamiento, hiperparámetros de optimización ni detalles del scheduler.
+El dataset declarado en las etiquetas del repositorio es `monology/pile-uncopyrighted`, un corpus de texto sin derechos de autor derivado de The Pile. No se dispone de informacion sobre el numero de tokens de entrenamiento, la tasa de expansion del SAE, el valor de k, la funcion de perdida exacta ni si se aplicaron tecnicas adicionales como normalizacion o regularizacion. Tampoco se documenta el proceso de seleccion de la capa 21 ni comparaciones con SAE entrenados en otras capas.
 
 ## Capacidades
 
-- Extracción de características dispersas interpretables de las activaciones de la capa 21 de Gemma 2 9B-it.
-- Análisis de la representación interna de conceptos, con foco declarado en características asociadas a rechazo (refusal).
-- Soporte para estudios de cuantización: el trabajo asociado analiza el destino de características bajo cuantización en entornos edge.
-- Base para clasificadores derivados: el repositorio hermano `gate-gemma-2-9b-it-l21` usa estas características para estimar P(harmful) a partir del prompt antes del primer token de salida.
-- No genera texto, no hace tool calling, no soporta agentes ni razonamiento multi-paso: es un componente de análisis, no un modelo de lenguaje.
-- Capacidades multilingües: no aplica directamente; dependen del modelo base sobre el que se aplique.
+- Extraccion de caracteristicas interpretables a partir de las activaciones de la capa 21 de Gemma 2 9B Instruct.
+- Reconstruccion de activaciones del modelo base (objetivo estandar de un SAE).
+- Analisis de esparsidad mediante activacion TopK.
+- Soporte para experimentos de interpretabilidad mecanicista y auditoria de seguridad.
+- No es un modelo generativo: no produce texto, codigo ni respuestas.
+- No soporta tool calling, agentes ni razonamiento multi-paso por si mismo.
+- Capacidades multilingues: no disponibles (dependen del modelo base y no se documentan).
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: descomponer activaciones de la capa 21 de Gemma 2 9B para identificar características monosesemánticas y estudiar su comportamiento en distintas entradas.
-- Auditoría de seguridad de LLM: analizar qué características se activan ante prompts dañinos y cómo se relacionan con el comportamiento de rechazo del modelo base.
-- Estudio del impacto de la cuantización: comparar la fidelidad de las características extraídas entre el modelo en precisión completa y versiones cuantizadas, cuantificando la degradación de la representación interna.
-- Construcción de clasificadores de seguridad ligeros: reutilizar las activaciones del SAE como features de entrada para una regresión logística (como en `gate-gemma-2-9b-it-l21`) que estime riesgo antes de generar el primer token.
-- Monitorización en producción: integrar la extracción de características en un pipeline de inferencia para detectar activaciones anómalas asociadas a contenido dañino y disparar guardarraíles.
-- Docencia y reproducción de experimentos: servir como ejemplo reproducible de entrenamiento de SAE TopK sobre un modelo abierto con receta documentada (BOS-drop + estandarización).
-- Investigación comparativa entre capas y modelos: usar el artefacto como referencia para comparar diccionarios de características entre capas o entre variantes de Gemma 2.
+- Auditoria de seguridad de Gemma 2 9B Instruct: analizar que caracteristicas se activan ante prompts sensibles (por ejemplo, contenido peligroso o sesgado) para identificar patrones internos antes de desplegar el modelo en produccion.
+- Investigacion en interpretabilidad mecanicista: estudiar la representacion de conceptos concretos en la capa 21 y comparar con SAE de otras capas o de otros modelos de la misma familia.
+- Deteccion de caracteristicas asociadas a dominios especificos: entrenar clasificadores sobre las activaciones del SAE para monitorizar temas (codigo, medicina, legal) en un pipeline de moderacion.
+- Analisis de sesgos: localizar features que se activen de forma diferencial ante grupos demograficos y documentar su comportamiento para estudios academicos.
+- Reproduccion de experimentos: servir como artefacto reproducible para validar resultados publicados sobre SAE TopK en modelos Gemma 2.
+- Educacion y formacion: usar el SAE como ejemplo practico en cursos de interpretabilidad y seguridad de IA, ya que el formato PyTorch y el modelo base ampliamente conocido facilitan la replicacion.
+- Base para tecnicas de steering o edicion de activaciones: manipular caracteristicas concretas del SAE para estudiar cambios de comportamiento en Gemma 2 9B Instruct (requiere trabajo adicional no incluido en el repo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo reportado es el FVU de 0,4772 sobre la capa 21, que mide la fracción de varianza no explicada por el SAE.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el SAE: el repositorio ocupa 1,6 GB; en FP32 la inferencia del SAE requiere del orden de 1-2 GB adicionales a las activaciones del modelo base.
-- El coste dominante es ejecutar Gemma 2 9B-it: en FP16 requiere aproximadamente 18-20 GB de VRAM; en cuantización de 4 bits, en torno a 6-7 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para trabajo en precisión completa con batches grandes; RTX 4090 (24 GB) suficiente para Gemma 2 9B en FP16 con batches moderados; RTX 3090/4080 para cuantizado.
-- Cabe en GPU de consumo: sí, siempre que se cuantice el modelo base; el SAE por sí solo es ligero.
-- Opciones de despliegue: PyTorch nativo (librería declarada); el modelo base puede servirse con vLLM, TGI o llama.cpp, pero la extracción de activaciones de la capa 21 requiere hooks personalizados, no soportados de forma nativa por esos servidores.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 1,6 GB en disco, por lo que la carga del SAE completo en GPU requiere al menos esa cantidad de VRAM mas overhead. Para extraer activaciones de la capa 21 de Gemma 2 9B Instruct es necesario cargar el modelo base, lo que eleva el requisito a aproximadamente 18-20 GB en fp16/bf16.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para ejecutar el modelo base junto al SAE en precision completa.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o RTX 3090 (24 GB) para el modelo base en bf16; en GPUs de 12-16 GB seria necesario cuantizar el modelo base (por ejemplo, con bitsandbytes), lo que puede afectar la fidelidad de las activaciones.
+- Opciones de despliegue: no es un modelo servible con vLLM, TGI, llama.cpp u Ollama; se usa mediante scripts PyTorch que cargan `google/gemma-2-9b-it` con `transformers` y aplican el SAE sobre las activaciones de la capa 21.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Capa | d_sae | k | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| elrashid/sae-gemma-2-9b-it-topk-l21 | SAE TopK | Gemma 2 9B-it | 21 | 57344 | 64 | MIT | Gated |
-| elrashid/gate-gemma-2-9b-it-l21 | Clasificador (regresión logística sobre SAE) | Gemma 2 9B-it | 21 | no disponible | no disponible | no disponible | Pública |
-| SAEs de Gemma Scope (Google DeepMind) | SAE (JumpReLU/TopK) | Gemma 2 9B | múltiples | múltiples | múltiples | Gemma Terms | Pública |
+| Modelo | Tipo | Modelo base | Capa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| elrashid/sae-gemma-2-9b-it-topk-l21 | SAE TopK | google/gemma-2-9b-it | 21 | research-use-access-agreement | Gated en Hugging Face |
+| SAE de Gemma Scope (Google DeepMind) | SAE (JumpReLU/TopK) | Gemma 2 9B | Multiples capas | Gemma Terms of Use | Publico en Hugging Face |
+| SAE de Llama Scope (cambios de la comunidad) | SAE | Llama 3.1 8B | Multiples capas | Llama Community License | Publico en Hugging Face |
 
-La comparación más directa es con la suite Gemma Scope, que cubre múltiples capas y anchos de diccionario para Gemma 2 9B. Este SAE se distingue por su receta v2 (BOS-drop + estandarización) y por estar orientado al estudio de cuantización y rechazo, no a cobertura exhaustiva de capas.
+La comparativa detallada con modelos concretos no esta disponible en la informacion proporcionada; los SAE de Gemma Scope son la referencia natural por compartir modelo base, pero no se dispone de datos de rendimiento ni de parametros para contrastar.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de interpretabilidad, no un modelo de lenguaje: no puede usarse para generación, razonamiento ni tareas de NLP de forma directa.
-- El FVU de 0,4772 implica que aproximadamente el 48 % de la varianza de las activaciones de la capa 21 no queda explicada; las características extraídas son una aproximación parcial.
-- Anclado exclusivamente a la capa 21 y a `google/gemma-2-9b-it`: no es transferible a otras capas, otros tamaños ni otras variantes de Gemma sin reentrenamiento.
-- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la reproducibilidad automatizada.
-- No se documentan sesgos específicos del SAE; los sesgos heredados del dataset Pile-uncopyrighted y del modelo base pueden reflejarse en las características aprendidas.
-- Riesgo de interpretación errónea: las características de un SAE no son necesariamente monosesemánticas ni causalmente relevantes; requieren validación con intervenciones (ablación, steering) antes de extraer conclusiones de seguridad.
-- La licencia MIT aplica al artefacto, pero el uso del modelo base Gemma 2 está sujeto a los Gemma Terms of Use, que imponen restricciones adicionales para uso comercial.
-- Sin métricas de rendimiento publicadas más allá del FVU: no hay evaluación de reconstrucción por características, dead features ni calidad de interpretabilidad.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es un artefacto de descarga libre.
+- Licencia `research-use-access-agreement`: no se garantiza uso comercial; cualquier aplicacion en produccion debe revisarse legalmente.
+- No es un modelo generativo: no puede usarse para tareas de texto, codigo o razonamiento por si mismo.
+- Dependencia del modelo base: la fidelidad de las caracteristicas extraidas depende de que se use exactamente `google/gemma-2-9b-it` en su version original; cambios de version o cuantizacion degradan la interpretabilidad.
+- Cobertura limitada a una capa: solo cubre la capa 21, por lo que no permite analisis end-to-end del comportamiento del LLM.
+- Sin documentacion de hiperparametros: no se especifican k, tasa de expansion, tokens de entrenamiento ni metricas de reconstruccion, lo que dificulta evaluar la calidad del SAE.
+- Riesgo de alucinacion de interpretaciones: las caracteristicas aprendidas por un SAE no son necesariamente causales ni semanticamente limpias; las conclusiones deben validarse con experimentos adicionales.
+- Idiomas no declarados: se desconoce si el SAE captura caracteristicas multilingues o solo del ingles predominante en The Pile.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad del SAE en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/elrashid/sae-gemma-2-9b-it-topk-l21
-- Gate asociado: https://huggingface.co/elrashid/gate-gemma-2-9b-it-l21
+- Hugging Face: https://huggingface.co/elrashid/sae-gemma-2-9b-it-topk-l21
 - Modelo base: https://huggingface.co/google/gemma-2-9b-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/monology/pile-uncopyrighted
-- DOI: https://doi.org/10.57967/hf/9442
+- Dataset declarado: https://huggingface.co/datasets/monology/pile-uncopyrighted
+- DOI: 10.57967/hf/9442

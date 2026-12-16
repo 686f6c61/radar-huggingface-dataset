@@ -2,95 +2,91 @@
 
 ## Resumen
 
-Kandinsky-SR-ComfyUI es un repositorio de pesos empaquetados para ComfyUI que reúne los modelos de superresolución de Kandinsky 6.0: el superresolutor de vídeo VSR 2.0 (variante destilada a 2 pasos) y el superresolutor de imagen ImageSR 2.0. No es un modelo nuevo entrenado por el autor del repositorio, sino una conversión de los pesos oficiales publicados por kandinskylab a ficheros safetensors individuales que llevan su arquitectura y configuración embebidas en los metadatos, de forma que las nodes de ComfyUI-KandinskySR pueden cargarlos sin ficheros de configuración ni una estructura de carpetas concreta. El repositorio lo mantiene PedroMarinhoDev y no está afiliado a kandinskylab.
+Kandinsky-SR-ComfyUI es un repositorio de conversion de pesos que empaqueta los modelos de superresolucion de imagen y video de Kandinsky (Kandinsky 6.0 Video Super-Resolution 2.0 y Kandinsky ImageSR 2.0, ambos de kandinskylab) en ficheros safetensors individuales listos para los nodos nativos de ComfyUI que proporciona el nodo externo ComfyUI-KandinskySR. No es un modelo entrenado por PedroMarinhoDev: el autor repaqueta los pesos publicados por kandinskylab, manteniendo el dtype de referencia y anadiendo variantes cuantizadas en int8 con el metodo convrot.
 
-El problema que resuelve es de tipo práctico: los bundles originales de Kandinsky VSR e ImageSR vienen en formato Diffusers, con directorios separados para transformer, VAE y latent upscaler, y requieren código de inferencia propio. Este repositorio los reempaqueta en siete ficheros safetensors listos para colocar en `ComfyUI/models`, incluyendo variantes cuantizadas a int8 en formato ConvRot de ComfyUI para reducir el consumo de VRAM. Los pesos son los liberados por kandinskylab, conservados en el dtype en que la referencia calcula (bf16), con verificación tensor a tensor por parte de los conversores.
+El objetivo practico es facilitar el despliegue en ComfyUI: cada fichero lleva su arquitectura y ajustes en los metadatos, de modo que no hacen falta ficheros de configuracion ni una estructura de carpetas concreta. El repositorio ofrece reescalado de video x2, x2.25 y x4, y de imagen x2 y x4, con un pipeline de video-to-video para el caso de video.
 
-La relevancia actual es doble: por un lado, permite usar superresolución de vídeo e imagen de última generación dentro de ComfyUI sin escribir código; por otro, las variantes int8 reducen el peso del transformer de vídeo de 3,19 GB a 1,96 GB y el de imagen de 9,06 GB a 5,14 GB, lo que acerca estos modelos a GPUs de consumo. La licencia MIT de los pesos originales se mantiene.
+Es relevante ahora porque la superresolucion generativa de video de alta fidelidad (hasta 4K a partir de 480p en 100 fotogramas) se ha vuelto viable en hardware de consumo con modelos destilados de dos pasos, y este paquete elimina la friccion de integrar los pesos en un flujo de trabajo de ComfyUI. El repositorio ocupa 27,4 GB y cuenta con 113 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (DiT) para VSR e ImageSR; VAE 3D convolucional (KVAE 3D 2.0) para vídeo; latent upscaler dedicado |
-| Parametros totales | no disponible (el repositorio distribuye pesos, no indica recuento de parámetros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de superresolución, no de lenguaje) |
-| Tipos de cuantizacion | bf16 y int8 ConvRot (formato int8 de ComfyUI para lineales de atención y feed-forward) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | MIT (pesos upstream); el VAE de ImageSR proviene de FLUX.1-schnell, Apache-2.0 |
-| Formato de pesos | safetensors (un fichero por componente, con metadatos de arquitectura embebidos) |
+| Arquitectura | no disponible (modelo generativo de difusion para superresolucion; arquitectura interna no detallada en la informacion proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | bf16 (dtype de referencia) e int8 mediante convrot (ficheros `int8_convrot`) |
+| Idiomas soportados | no disponible (modelo de imagen y video, no de texto) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (un fichero por modelo, con metadatos de arquitectura y ajustes) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio empaqueta dos familias de modelos. El VSR 2.0 de vídeo está compuesto por un transformer de difusión destilado con pi-Flow a 2 evaluaciones por tile, un VAE de vídeo KVAE 3D 2.0 con 64 canales, factor 16x espacial y 4x temporal, y un banco de latent upscalers x2 y x4 (el x2 se usa también para x2.25). El ImageSR 2.0 es un transformer de superresolución de imagen que soporta x2 y x4 en un solo paso, con tablas de timestep precalculadas ("baked"), y reutiliza el VAE de FLUX.1-schnell (`ae.safetensors`) tensor a tensor. Los conversores del repositorio de nodes verifican cada tensor escrito contra el original.
+La informacion proporcionada no detalla la arquitectura interna de los modelos de base. Se sabe que provienen de kandinskylab: Kandinsky 6.0 Video Super-Resolution 2.0 (variante destilada a dos pasos, en formato Diffusers) y Kandinsky ImageSR 2.0. La variante de video se distribuye como modelo destilado de dos pasos, lo que reduce el numero de evaluaciones del modelo por fotograma y permite procesar secuencias de cientos de fotogramas en tiempos razonables.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens o imágenes, ni sobre el proceso de alineación (RLHF/DPO) en la documentación proporcionada; esos detalles corresponden a las model cards upstream de kandinskylab, que no se incluyen aquí. La innovación técnica destacable es la destilación a 2 pasos del VSR (frente a muestreos más largos) y la conversión a int8 ConvRot, que mantiene la atención y las capas feed-forward en 8 bits con el formato nativo de ComfyUI.
+El trabajo de este repositorio es de empaquetado y cuantizacion, no de entrenamiento. Los pesos se mantienen en el dtype en que la referencia calcula (bf16) y se anaden variantes `int8_convrot` cuantizadas a int8. Cada fichero safetensors incorpora en sus metadatos la arquitectura y los ajustes necesarios, de modo que los nodos de ComfyUI-KandinskySR los cargan sin ficheros de configuracion externos. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes vistas, ni sobre si hubo fases de ajuste fino con preferencias.
 
 ## Capacidades
 
-- Superresolución de vídeo: aumenta la resolución espacial de vídeo mediante un transformer DiT con VAE 3D y upscalers latentes x2 y x4.
-- Superresolución de imagen: escalado x2 y x4 en un solo paso con el transformer ImageSR 2.0.
-- Inferencia destilada: el VSR 2.0 requiere solo 2 evaluaciones por tile, lo que reduce el coste computacional frente a modelos de difusión no destilados.
-- Integración nativa en ComfyUI: los ficheros llevan arquitectura y ajustes en metadatos, sin configs externas.
-- Cuantización int8: variantes ConvRot para atención y feed-forward que reducen el peso en disco y la VRAM.
-- Procesamiento por tiles: el VSR opera por tiles, lo que permite tratar vídeos de resolución alta sin cargar el frame completo en memoria.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: no es un modelo de lenguaje.
+- Superresolucion de video con factores de reescalado x2, x2.25 y x4, con preservacion de todos los fotogramas de origen cuando se introducen como frames (la entrada de video adelgaza fuentes por encima de 24 fps a 24 fps).
+- Superresolucion de imagen con factores x2 y x4.
+- Control de "creatividad" en el caso de imagen (valor 4 en los ejemplos de la model card), que regula el grado de sintesis de detalle.
+- Modo `fast` en los ejemplos de video e imagen, que reduce el coste computacional.
+- Modo de union de fotogramas `stitch` en pixeles para video, pensado para evitar costuras entre bloques procesados.
+- Integracion nativa con ComfyUI mediante nodos del repositorio ComfyUI-KandinskySR, tambien disponible en Comfy Registry como `kandinsky-sr-native`.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes: es un modelo de vision generative para reescalado.
 
 ## Casos de uso
 
-- Restauración de vídeo antiguo o de baja resolución: el VSR 2.0 con KVAE 3D y upscaler x2/x4 permite reescalar metraje SD a HD o 4K dentro de un flujo de ComfyUI, procesando por tiles para mantener la memoria bajo control.
-- Upstream de pipelines de generación de vídeo: usar el VSR como etapa final de superresolución sobre clips generados por modelos de vídeo de menor resolución, aprovechando la destilación a 2 pasos para no multiplicar el tiempo de inferencia.
-- Mejora de imágenes para impresión o catálogo: el ImageSR 2.0 en un solo paso escala fotografía x2 o x4, adecuado para lotes de producto o material editorial donde se requiere detalle fino sin pipeline de difusión completo.
-- Preprocesado para visión por computador: aumentar la resolución de frames o imágenes antes de pasarlos a detectores o segmentadores que rinden mejor con más píxeles, integrado como nodo en ComfyUI.
-- Postproducción audiovisual en estación de trabajo: con la variante int8 del transformer de vídeo (1,96 GB) y el KVAE bf16 (3,48 GB), el conjunto cabe en GPUs de consumo de 24 GB, lo que permite superresolver clips en local sin servicio en la nube.
-- Restauración de material de archivo y digitalización: combinar el upscaler x4 con el VSR para recuperar detalle en grabaciones históricas, controlando el coste por tile y la coherencia temporal que aporta el VAE 3D.
-- Prototipado e investigación en superresolución: al estar los pesos en safetensors con metadatos y conversores verificados, sirve como base para experimentar con cuantización int8 ConvRot y comparar fidelidad frente a bf16.
+- Restauracion de archivo audiovisual: reescalar material de baja resolucion (por ejemplo 480x270 a 1920x1080) manteniendo los 100 fotogramas de una secuencia a 25 fps; en el ejemplo de la model card se procesa en 69,1 s con una RTX 4090 y una RTX 3090.
+- Mejora de video para redes sociales y publicacion: subir clips de 360x360 a 1440x1440 a 30 fps (180 fotogramas en 133,2 s en la configuracion citada) para contenido vertical de alta resolucion.
+- Escalado de material rodado en camaras de baja resolucion para produccion 1440p o 4K: el ejemplo de 640x360 a 2560x1440 a 30 fps sobre 409 fotogramas se completa en 658,3 s con dos GPU.
+- Ampliacion de fotografia de producto: reescalar una imagen de 1024x768 a 4096x3072 en 12,8 s en una RTX 4090, util para etiquetas y texto pequeno en packaging.
+- Preparacion de imagenes para impresion o catalogos: ampliacion x4 de retratos y fotografia de moda (por ejemplo 800x1200 a 3200x4800 en 15,1 s) donde el detalle de tejidos y rostro es critico.
+- Flujos de trabajo dentro de ComfyUI para artistas tecnicos: al cargar los safetensors directamente en la carpeta `models` de ComfyUI y usar los nodos de ComfyUI-KandinskySR, se pueden encadenar etapas de superresolucion con otros nodos del grafo sin scripts externos.
+- Procesado por lotes en pipelines de postproduccion: la disponibilidad de variantes int8 convrot permite reducir huella de memoria en entornos con VRAM limitada, a costa de la fidelidad respecto a bf16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son tiempos de ejecucion medidos en los ejemplos de la model card, resumidos a continuacion:
+
+| Caso | Entrada | Salida | Fotogramas / fps | Configuracion | Tiempo | Hardware |
+|---|---|---|---|---|---|---|
+| Video | 480x270 | 1920x1080 (x4) | 100 / 25 fps | `kandinsky6_vsr_2.0_distilled2steps_bf16`, `fast`, `stitch`, seed 42 | 69,1 s | RTX 4090 + RTX 3090 |
+| Video | 360x360 | 1440x1440 (x4) | 180 / 30 fps | misma configuracion | 133,2 s | RTX 4090 + RTX 3090 |
+| Video | 640x360 | 2560x1440 (x4) | 409 / 30 fps | misma configuracion | 658,3 s | RTX 4090 + RTX 3090 |
+| Imagen | 800x1200 | 3200x4800 (x4) | n/a | `kandinsky_image_sr_2.0_bf16`, creatividad 4, `fast` | 15,1 s | RTX 4090 |
+| Imagen | 1080x1480 | 4320x5920 (x4) | n/a | misma configuracion | 29,6 s | RTX 4090 |
+| Imagen | 1024x768 | 4096x3072 (x4) | n/a | misma configuracion | 12,8 s | RTX 4090 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para VSR en bf16: transformer 3,19 GB + KVAE 3,48 GB + upscaler x2 1,53 GB o x4 2,89 GB; en la práctica, el consumo real depende del tamaño de tile y de la resolución del clip.
-- VRAM estimada para VSR en int8: transformer 1,96 GB + KVAE 3,48 GB + upscaler correspondiente.
-- VRAM estimada para ImageSR en bf16: transformer 9,06 GB + VAE de FLUX.1-schnell (no rehostado, ya presente en `models/vae/` de ComfyUI).
-- VRAM estimada para ImageSR en int8: transformer 5,14 GB + VAE de FLUX.1-schnell.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño de pesos, el VSR en int8 es candidato a GPUs de consumo de 24 GB (por ejemplo, RTX 4090) y el ImageSR en bf16 requiere GPUs de 24 GB o más con margen para el VAE y activaciones.
-- Cabe en GPU de consumo: sí para VSR int8 en tarjetas de 24 GB; el ImageSR bf16 es ajustado en 24 GB y más holgado en A100/H100.
-- Opciones de despliegue: ComfyUI con las nodes de ComfyUI-KandinskySR; descarga vía `hf download` al directorio `ComfyUI/models`. No se documentan opciones vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 27,4 GB y contiene varias variantes (bf16 e int8 convrot) para video e imagen; la variante int8 reduce la huella frente a bf16.
+- GPU recomendadas: los ejemplos se han ejecutado con una RTX 4090 y una RTX 3090 en configuracion `second_gpu` para video. Para imagen, los tiempos citados corresponden a una unica RTX 4090.
+- Cabe en GPU de consumo: si, segun los ejemplos publicados (RTX 4090 y RTX 3090). No se especifica si cabe en GPU con menos VRAM.
+- Opciones de despliegue: ComfyUI con el nodo ComfyUI-KandinskySR (instalable con `comfy node install kandinsky-sr-native` o clonando el repositorio en `custom_nodes`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: derivados de los ejemplos anteriores. Para video, aproximadamente 0,69 s por fotograma en 480x270 a 1080p (100 fotogramas en 69,1 s), 0,74 s por fotograma en 360x360 a 1440p (180 fotogramas en 133,2 s) y 1,61 s por fotograma en 640x360 a 1440p (409 fotogramas en 658,3 s), siempre con RTX 4090 + RTX 3090. Para imagen, entre 12,8 s y 29,6 s por imagen x4 en RTX 4090 segun resolucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kandinsky-SR-ComfyUI (este repo) | VSR + ImageSR empaquetado para ComfyUI | no disponible | no aplica | MIT (VAE ImageSR Apache-2.0) | safetensors bf16/int8 | Hugging Face, 0 descargas |
-| Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers (upstream) | VSR | no disponible | no aplica | MIT | Diffusers (directorios) | Hugging Face |
-| Kandinsky-ImageSR-2.0 (upstream) | ImageSR | no disponible | no aplica | MIT (VAE Apache-2.0) | Diffusers (directorios) | Hugging Face |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada; la comparativa se limita a las variantes upstream del mismo modelo.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio repositorio se compara visualmente con un reescalado bicubico (no generativo), que es la linea base usada en todos los ejemplos de la model card. No se han encontrado en la informacion disponible alternativas concretas de superresolucion generativa de video con las que establecer una comparativa numerica.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento, código ni tool calling; cualquier evaluación en esos ejes no aplica.
-- El repositorio no está afiliado a kandinskylab; la responsabilidad de la conversión recae en el autor del empaquetado, aunque los conversores verifican tensor a tensor.
-- Las variantes int8 ConvRot introducen una pérdida de fidelidad respecto a bf16 no cuantificada en la información disponible; conviene validar la calidad perceptual antes de producción.
-- El ImageSR requiere el VAE de FLUX.1-schnell, que no se rehosta en este repositorio y debe obtenerse por separado (Apache-2.0).
-- El VSR procesa por tiles: pueden aparecer costuras o inconsistencias entre tiles en clips con movimiento rápido o texturas repetitivas; no se documentan mitigaciones.
-- No se han publicado benchmarks ni métricas de latencia/throughput en la información disponible, por lo que no es posible comparar rendimiento objetivamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un empaquetado reciente (creado el 26 de noviembre de 2026) sin validación comunitaria documentada.
-- La licencia MIT permite uso comercial de los pesos, pero el VAE de ImageSR queda sujeto a Apache-2.0; hay que conservar los avisos de copyright de ambos.
-- No se dispone de información sobre sesgos del modelo de superresolución (por ejemplo, sesgos de dominio en caras o texto) en la documentación proporcionada.
+- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de fidelidad frente a la fuente; al ser un modelo generativo de superresolucion, puede sintetizar detalle inexistente en la imagen original (rostros, texto, texturas), lo que es especialmente relevante en contextos forenses o documentales.
+- En video, la entrada de video del nodo adelgaza fuentes por encima de 24 fps a 24 fps; para conservar todos los fotogramas hay que introducirlos como frames en la entrada `images`.
+- Los tiempos de video publicados requieren dos GPU (RTX 4090 + RTX 3090); no se documenta el rendimiento con una sola GPU.
+- La cuantizacion int8 convrot puede degradar la calidad respecto a bf16; no se publican metricas comparativas entre ambas variantes.
+- El repositorio es un empaquetado de terceros: la licencia MIT del paquete no sustituye a las condiciones de los modelos base de kandinskylab, que deben verificarse antes de uso comercial.
+- No se especifican los idiomas ni el tratamiento de texto en imagen; el modelo no es de proposito general y no debe usarse para tareas de lenguaje.
+- El repositorio ocupa 27,4 GB, por lo que la descarga y el almacenamiento requieren planificacion; la instruccion de descarga filtra solo por `*.safetensors`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI
-- Nodes de ComfyUI (GitHub): https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR
-- Conversores: https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR/tree/main/tools
-- Kandinsky 6.0 VSR 2.0 (upstream, Hugging Face): https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
-- Kandinsky ImageSR 2.0 (upstream, Hugging Face): https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
-- Repositorio kandinsky-video-sr: https://github.com/kandinskylab/kandinsky-video-sr
-- Repositorio kandinsky-image-sr: https://github.com/kandinskylab/kandinsky-image-sr
-- VAE de FLUX.1-schnell (ae.safetensors): https://huggingface.co/black-forest-labs/FLUX.1-schnell/blob/main/ae.safetensors
+- Nodos de ComfyUI: https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR
+- Modelo base de video: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Modelo base de imagen: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Organizacion kandinskylab: https://huggingface.co/kandinskylab
+- Comfy Registry (paquete `kandinsky-sr-native`): no disponible como URL directa en la informacion proporcionada

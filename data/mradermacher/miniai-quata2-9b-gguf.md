@@ -2,91 +2,89 @@
 
 ## Resumen
 
-MiniAI-Quata2-9b es un modelo de lenguaje de 9.197.093.888 parámetros (aproximadamente 9,2 mil millones) desarrollado por M1n1A1, orientado a razonamiento, tool calling y flujos agénticos. Esta ficha corresponde a la versión cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles. El modelo base se distribuye bajo licencia Apache 2.0 y está etiquetado como derivado de la familia Qwen 3.5, con entrenamiento adicional mediante GRPO (aprendizaje por refuerzo) sobre el modelo base.
+MiniAI-Quata2-9b es un modelo de lenguaje de 9.197.093.888 parámetros (aproximadamente 9,2 mil millones) publicado por el usuario M1n1A1 y cuantizado a formato GGUF por mradermacher. Según las etiquetas de la model card, deriva de la familia Qwen3.5 y está orientado a razonamiento, tool calling y uso en agentes, con entrenamiento mediante GRPO (reinforcement learning) sobre un modelo base de tipo transformer conversacional.
 
-El modelo está especializado en cuatro idiomas: inglés, serbio, croata y bosnio, lo que lo convierte en una opción poco habitual para aplicaciones en el ámbito lingüístico serbocroata. Incorpora capacidades declaradas de razonamiento, tool calling y uso como agente, y la presencia de archivos mmproj en el repositorio GGUF sugiere soporte multimodal (visión), aunque la model card no detalla la arquitectura de esa componente.
+El modelo cubre cuatro idiomas: inglés, serbio, croata y bosnio (en, sr, hr, bs), lo que lo convierte en una opción poco habitual para aplicaciones en el ámbito lingüístico serbocroata. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y está disponible exclusivamente en formato GGUF con múltiples niveles de cuantización (desde Q2_K de 4,1 GB hasta f16 de 18,5 GB), más ficheros mmproj para capacidades multimodales.
 
-La relevancia actual de esta ficha radica en que ofrece una vía práctica de evaluar un modelo de 9B con cuantizaciones estáticas listas para usar (desde Q2_K hasta Q8_0, además de IQ4_XS), sin necesidad de convertir pesos manualmente. No obstante, la información pública disponible es escasa: no se publican resultados de benchmarks ni detalles del dataset de entrenamiento.
+La relevancia de esta ficha radica en que el repositorio es una redistribución cuantizada (no el modelo original): el modelo base es M1n1A1/MiniAI-Quata2-9b, y las cuantizaciones permiten ejecutar el modelo en hardware de consumo con llama.cpp u Ollama. El repo acumula 947 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen 3.5, segun etiquetas del autor); detalles no disponibles |
-| Parametros totales | 9.197.093.888 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; mmproj en Q8_0 y f16 |
-| Idiomas soportados | en, sr, hr, bs |
+| Arquitectura | Transformer (derivada de Qwen3.5, segun etiquetas de la model card) |
+| Parametros totales | 9.197.093.888 (aprox. 9,2 B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles, serbio, croata, bosnio (en, sr, hr, bs) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo cuantizado); pesos originales en safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base es M1n1A1/MiniAI-Quata2-9b, etiquetado con las familias "quata", "quata2" y "qwen3.5", lo que sugiere una arquitectura transformer derivada de Qwen 3.5 con aproximadamente 9,2 mil millones de parámetros. El pipeline declarado en Hugging Face es "reinforcement-learning" y las etiquetas incluyen "grpo" y "reinforcement-learning", lo que apunta a un ajuste mediante Group Relative Policy Optimization, probablemente orientado a mejorar razonamiento y tool calling. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de SFT previas o DPO.
+La model card indica que el modelo base es M1n1A1/MiniAI-Quata2-9b y que la arquitectura pertenece a la familia Qwen3.5, aunque no se detallan capas, dimensiones de atención ni tipo de atención (estándar o linear). Las etiquetas incluyen `grpo` y `reinforcement-learning`, lo que sugiere que el ajuste se realizó mediante GRPO (Group Relative Policy Optimization), una variante de RL usada habitualmente para mejorar razonamiento y seguimiento de instrucciones en modelos conversacionales. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo fases adicionales de SFT o DPO.
 
-El repositorio GGUF incluye archivos mmproj (multi-modal supplement) en Q8_0 y f16, lo que indica que el modelo base incorpora algún componente multimodal, presumiblemente visión, aunque la model card no describe el codificador visual ni la resolución de imagen soportada. Tampoco se detalla ninguna innovación técnica adicional como decodificación especulativa o atención lineal. Las cuantizaciones publicadas son estáticas; el autor indica que las cuantizaciones ponderadas con imatrix no estaban disponibles en el momento de la publicación.
+El repositorio es una cuantización estática generada por mradermacher (quantize_version 2, output_tensor_quantised 1), con cuantizaciones ponderadas/imatrix disponibles en un repositorio separado (MiniAI-Quata2-9b-i1-GGUF). Se incluyen ficheros mmproj (Q8_0 de 0,7 GB y f16 de 1,0 GB), lo que indica que el modelo base incorpora algún componente multimodal (probablemente visión), aunque no se detalla su naturaleza en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, serbio, croata y bosnio.
-- Razonamiento explícito, según las etiquetas "reasoning" del autor; se desconoce si emplea etiquetas think o un modo de pensamiento separado.
-- Tool calling / function calling, declarado en las etiquetas del modelo.
-- Uso como agente y razonamiento multi-paso, según la etiqueta "agents".
-- Capacidades multimodales: la presencia de archivos mmproj sugiere entrada de imágenes, aunque no se documenta el alcance.
-- Entrenamiento con refuerzo (GRPO) orientado presumiblemente a mejorar la precisión en tareas de razonamiento y uso de herramientas.
-- No se documentan capacidades de audio ni de generación de código específicas más allá de lo que implica el razonamiento general.
+- Generación de texto conversacional en inglés, serbio, croata y bosnio.
+- Razonamiento explícito: las etiquetas incluyen `reasoning` y la model card menciona etiquetas think, lo que indica un modo de razonamiento con trazas internas.
+- Tool calling / function calling: etiqueta `tool-calling` presente.
+- Uso en agentes y razonamiento multi-paso: etiqueta `agents` presente.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj, lo que sugiere soporte de entrada visual (no se detalla el tipo).
+- Ajuste mediante reinforcement learning (GRPO) para mejorar el comportamiento en tareas de razonamiento y agentes.
+- No se documentan capacidades de audio, generación de imágenes ni otras modalidades más allá de la multimodal implícita en mmproj.
 
 ## Casos de uso
 
-- Atención al cliente en serbio, croata o bosnio: el modelo cubre los tres estándares del serbocroata, lo que permite desplegar un único modelo para mercados de Serbia, Croacia y Bosnia y Herzegovina sin cambiar de checkpoint.
-- Asistentes con tool calling: integración en un backend que exponga funciones (consultas a bases de datos, APIs internas) y deje que el modelo decida cuándo invocarlas, aprovechando su entrenamiento declarado en function calling.
-- Flujos agénticos multi-paso: pipelines donde el modelo planifica, ejecuta herramientas y revisa resultados, adecuado por su etiqueta "agents" y su ajuste con GRPO.
-- Razonamiento asistido en documentos: análisis de texto largo en inglés o serbocroata para extraer conclusiones, siempre que se valide la ventana de contexto real antes de producción.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S (5,6 GB) y Q2_K (4,1 GB) permiten ejecutar el modelo en GPUs de 8 GB o incluso en CPU con llama.cpp, útil para prototipos y entornos sin GPU dedicada.
-- Procesamiento multimodal ligero: con los archivos mmproj, experimentar con entrada de imágenes junto a texto en tareas de descripción o extracción de información, verificando previamente la calidad real del componente visual.
-- Investigación en ajuste por refuerzo: al estar entrenado con GRPO, sirve como punto de partida para estudiar la transferencia de RL a tareas de tool calling en lenguas de bajos recursos.
+- Atención al cliente en serbocroata: el modelo cubre serbio, croata y bosnio, por lo que puede gestionar conversaciones multi-turno en esos idiomas en centros de atención regionales, aunque la longitud de contexto no está documentada y debe validarse antes de desplegar.
+- Agentes con tool calling: las etiquetas `agents` y `tool-calling` indican que el modelo está pensado para orquestar llamadas a funciones; puede integrarse en pipelines de automatización donde el modelo decida qué herramienta invocar y encadene varios pasos.
+- Razonamiento asistido en entornos con recursos limitados: al distribuirse en GGUF con cuantizaciones desde 4,1 GB, es viable ejecutarlo en estaciones de trabajo sin GPU dedicada mediante llama.cpp u Ollama para tareas de análisis y resumen.
+- Generación de código y scripting en pipelines internos: con tool calling y modo de razonamiento, puede usarse como asistente de código en editores o CI/CD, siempre que se valide la calidad real del modelo base (no hay benchmarks publicados).
+- Procesamiento de documentos con componente visual: los ficheros mmproj permiten cargar el modelo en llama.cpp con soporte multimodal, útil para extracción de información de capturas o documentos escaneados en los idiomas soportados.
+- Prototipado de investigación en RL: al estar etiquetado como entrenado con GRPO, puede servir como referencia para estudiar el efecto del ajuste por refuerzo en modelos de 9B multilingües.
+- Despliegue en edge o servidores modestos: las cuantizaciones Q4_K_S (5,6 GB) y Q4_K_M (5,9 GB) están marcadas como "fast, recommended" por el cuantizador, lo que facilita su uso en máquinas con 8-12 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,1 GB con Q2_K, 5,6 GB con Q4_K_S, y en torno a 9-10 GB con Q8_0 (estimación a partir del tamaño de los archivos; no confirmada por el autor).
-- Los archivos mmproj añaden 0,7 GB (Q8_0) o 1,0 GB (f16) si se usa la componente multimodal.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 para cuantizaciones altas; A100/H100 solo si se necesita servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: sí, con Q4_K_S o Q2_K en tarjetas de 6-8 GB; con Q8_0 se recomienda al menos 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~4,1 GB; Q3_K_S ~4,5 GB; Q3_K_M ~4,9 GB; Q3_K_L ~5,3 GB; IQ4_XS ~5,5 GB; Q4_K_S ~5,6 GB; Q4_K_M ~5,9 GB; Q5_K_S ~6,6 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB. Añadir ~0,7-1,0 GB si se carga el mmproj multimodal.
+- GPU recomendadas: no hay recomendaciones oficiales. Por tamaño, el modelo cabe en RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080 16 GB y RTX 4090 24 GB con cuantizaciones Q4-Q8; para f16 se requiere una GPU de 24 GB o superior (A100 40/80 GB, H100).
+- Cabe en GPU de consumo: sí, con cuantizaciones Q2_K a Q8_0 en GPUs de 8-12 GB (Q4_K_M en 8 GB es ajustado; se recomienda 10-12 GB para margen).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El repositorio también declara compatibilidad con `endpoints_compatible` y la librería `transformers` para el modelo base.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MiniAI-Quata2-9b (esta ficha) | 9,2B | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en serbocroata, tool calling y agentes; sin benchmarks publicados |
-| Qwen 2.5 7B | 7,6B | 128K (en la familia Qwen 2.5) | Apache 2.0 | safetensors, GGUF | Referencia generalista multilingüe; el contexto de esta ficha no está confirmado para el modelo base |
-| Llama 3.1 8B | 8,0B | 128K | Llama 3.1 Community License | safetensors, GGUF | Multilingüe amplio, pero cobertura limitada de lenguas eslavas del sur |
-| Mistral 7B | 7,2B | 32K | Apache 2.0 | safetensors, GGUF | Buen equilibrio tamaño/calidad, sin especialización en serbocroata |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| MiniAI-Quata2-9b (GGUF) | ~9,2 B | No disponible | en, sr, hr, bs | Apache 2.0 | GGUF | Cuantizado por mradermacher; base Qwen3.5; GRPO |
+| Qwen3.5 9B (familia base) | ~9 B (según etiqueta) | No disponible | Multilingüe amplio | Apache 2.0 (según familia Qwen) | Safetensors / GGUF | Modelo de referencia del que deriva; cobertura idiomática mayor |
+| Llama 3.1 8B | 8,03 B | 128 K | Multilingüe (8 idiomas oficiales) | Llama 3.1 Community License | Safetensors / GGUF | Alternativa popular de tamaño similar; licencia más restrictiva |
+| Gemma 2 9B | 9,24 B | 8 K | Multilingüe | Gemma Terms of Use | Safetensors / GGUF | Tamaño comparable; contexto menor |
 
-La comparación directa de rendimiento no es posible porque MiniAI-Quata2-9b no publica benchmarks. La ventaja diferencial frente a los modelos citados es la cobertura nativa de sr/hr/bs y el ajuste declarado para tool calling y agentes; la desventaja es la ausencia de datos verificables de calidad y de contexto documentado.
+La comparativa es aproximada: no hay benchmarks públicos de MiniAI-Quata2-9b que permitan comparar rendimiento real frente a estas alternativas, y la longitud de contexto del modelo no está documentada. La principal diferencia frente a Llama 3.1 8B y Gemma 2 9B es la cobertura específica del serbocroata y la licencia Apache 2.0, más permisiva que las licencias comunitarias de Meta y Google.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados, por lo que la calidad real en razonamiento, código o matemáticas no puede verificarse a priori.
-- La longitud de contexto no está documentada; asumir ventanas largas sin comprobarlo puede provocar truncamientos silenciosos.
-- Riesgo de alucinación inherente a modelos de 9B, especialmente en tareas de razonamiento multi-paso y en idiomas de bajos recursos.
-- Sesgos potenciales derivados del dataset de entrenamiento, no documentado; la cobertura de sr/hr/bs puede ser desigual entre los tres estándares.
-- El componente multimodal solo está insinuado por los archivos mmproj; no se documenta resolución, calidad ni tareas soportadas.
-- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base original (Qwen 3.5) y de los datos de entrenamiento antes de uso comercial.
-- Las cuantizaciones son estáticas y sin imatrix; el autor advierte de que las versiones ponderadas podrían no publicarse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación comunitaria.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo ajustado con GRPO sobre una base Qwen3.5, hereda los sesgos del modelo base y del dataset de ajuste, que no se detalla.
+- Riesgo de alucinación: no cuantificado; no hay benchmarks ni evaluaciones de fidelidad publicadas. En tareas de tool calling y agentes conviene validar las llamadas antes de ejecutarlas en producción.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada, lo que impide planificar despliegues que requieran ventanas largas. El soporte multilingüe se limita a inglés, serbio, croata y bosnio; no hay evidencia de buen rendimiento en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base (M1n1A1/MiniAI-Quata2-9b) debe verificarse por si impone condiciones adicionales no reflejadas en este repositorio.
+- Caveats para producción: el repositorio es una cuantización de terceros (mradermacher), no el modelo oficial; la calidad de las cuantizaciones bajas (Q2_K, Q3_K) puede degradar el razonamiento y el tool calling. Los ficheros mmproj implican un componente multimodal cuyo comportamiento no está documentado. El pipeline declarado es `reinforcement-learning`, no `text-generation`, lo que puede afectar a la integración automática en algunas plataformas.
+- El modelo tiene 0 likes y 947 descargas en el momento de la consulta, con fecha de creación 2026-12-13; la madurez y el soporte de la comunidad son limitados.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/MiniAI-Quata2-9b-GGUF
 - Modelo base: https://huggingface.co/M1n1A1/MiniAI-Quata2-9b
-- Página de descargas del autor: https://hf.tst.eu/model#MiniAI-Quata2-9b-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/MiniAI-Quata2-9b-i1-GGUF
+- Página de overview del cuantizador: https://hf.tst.eu/model#MiniAI-Quata2-9b-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
 - Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Comparativa de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Comparativa de calidad de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

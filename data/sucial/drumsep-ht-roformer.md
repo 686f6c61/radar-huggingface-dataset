@@ -2,89 +2,83 @@
 
 ## Resumen
 
-drumsep-ht-roformer es un modelo de separación de fuentes de audio especializado en batería, desarrollado por el usuario Sucial y publicado en Hugging Face. Su función es descomponer una pista de batería en seis stems independientes: bombo (kick), caja (snare), charles (hihat), toms, platillos (cymbal) y un stem residual "other". Se trata, por tanto, de una herramienta de procesamiento de audio para producción musical, remezcla y análisis, no de un modelo de lenguaje.
+drumsep_ht_roformer es un modelo de separacion de fuentes de audio orientado exclusivamente a bateria, desarrollado por el usuario Sucial y publicado en Hugging Face. Se trata de un HTRoFormer (Hybrid Transformer RoFormer), una arquitectura que combina ramas de atencion en el dominio temporal y en el dominio tiempo-frecuencia para separar una mezcla de bateria en seis stems: bombo (kick), caja (snare), charles (hihat), tom, platillo (cymbal) y "other".
 
-La arquitectura, denominada HTRoFormer (Hybrid Transformer RoFormer), combina una rama espectral basada en BS-RoFormer (transformador con atención por bandas de frecuencia y RoPE) con una rama temporal de tipo U-Net convolucional, unidas mediante puentes de atención cruzada. El modelo tiene 186,6 millones de parámetros y un checkpoint de 747 MB en formato PyTorch (`.ckpt`), acompañado de un fichero YAML de configuración compatible con pymss/pymss-core.
+El modelo resuelve un problema concreto de produccion musical y procesado de audio: aislar los componentes individuales de una pista de bateria para tareas de mezcla, remezcla, transcripcion o edicion. Su relevancia practica radica en que ofrece una separacion de seis stems con un pipeline de inferencia muy ligero en dependencias (solo PyTorch para el modelo, mas soundfile/librosa para E/S de audio) y un unico checkpoint de 0,7 GB.
 
-Es relevante porque aplica el paradigma híbrido tiempo-frecuencia (popularizado por HTDemucs) a un backbone RoFormer, orientado específicamente a la separación multi-stem de batería con seis salidas, un caso de uso más granular que la separación convencional de cuatro stems (voz, batería, bajo, otros).
+El autor advierte explicitamente en la model card que el modelo tiene problemas legales y esta estrictamente prohibido su uso comercial. No se proporcionan datos sobre el dataset de entrenamiento, el numero de parametros ni los resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | HTRoFormer (Hybrid Transformer RoFormer): rama espectral BS-RoFormer + rama temporal Conv U-Net con puentes de atención cruzada |
-| Parámetros totales | 186,6 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana de audio de 266.240 muestras por chunk (múltiplo de 1024) |
-| Tipos de cuantización | no disponible (checkpoint en precisión de almacenamiento fp16 según verificación) |
-| Idiomas soportados | no disponible (modelo de audio, no lingüístico) |
-| Licencia | no disponible |
-| Formato de pesos | `.ckpt` (PyTorch state dict, carga con `strict=True`); configuración en `.yaml` |
-| Tamaño del repositorio | 0,7 GB |
-| Stems de salida | 6: kick, snare, hihat, tom, cymbal, other |
-| STFT | ventana 2048, hop 1024, 62 bandas, 1025 bins de frecuencia, 261 frames |
-| Dependencias de inferencia | torch, soundfile (librosa solo para remuestreo) |
+| Arquitectura | HTRoFormer (Hybrid Transformer RoFormer) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de audio); ventana de chunk por defecto de 266240 muestras (multiplo de 1024) |
+| Tipos de cuantizacion | no disponible (checkpoint en precision original, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
+| Licencia | no disponible; la model card prohibe estrictamente el uso comercial por "problemas legales" |
+| Formato de pesos | checkpoint PyTorch (.ckpt), carga con `strict=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una topología híbrida inspirada en HTDemucs. La rama espectral es un BS-RoFormer completo: aplica STFT (ventana 2048, hop 1024) sobre la mezcla estéreo, divide el espectro en 62 bandas y procesa la representación con 12 capas de transformador sobre los ejes de tiempo y frecuencia, usando atención con `F.scaled_dot_product_attention` y RoPE. La rama temporal es una U-Net convolucional que opera sobre la señal estandarizada globalmente como `(x-mean)/(std+1e-5)`, con tres etapas de downsample (64→128→192→256 canales) mediante convoluciones de stride 8, 8 y 16, y bloques DConvBlock con convoluciones dilatadas y activación GLU.
+El modelo emplea una arquitectura HTRoFormer, que combina procesamiento en el dominio temporal con procesamiento en el dominio tiempo-frecuencia (STFT) mediante mecanismos de atencion tipo RoFormer. La inferencia usa `F.scaled_dot_product_attention` de PyTorch, sin dependencias adicionales de einops, beartype ni rotary_embedding_torch. El modelo opera sobre espectros complejos: las salidas `stft_real`/`stft_imag` son espectros complejos multiplicados por mascara, no mascaras puras, y la reconstruccion iSTFT requiere hop 1024, `center=True` y ventana Hann.
 
-Las dos ramas se comunican mediante CrossBridge insertados tras las capas 0, 3, 6 y 9 del transformador, que combinan autoatención temporal, proyección frecuencia→tiempo y atención cruzada en ambos sentidos (Q=tiempo, KV=media de bandas; y Q=por banda, KV=tiempo). La salida final suma la iSTFT de los espectros complejos enmascarados (`stft_real + j*stft_imag`) con la salida temporal, un residual de aproximadamente el 1 % de la señal que cancela el sangrado de máscaras en stems vacíos. La verificación tensor a tensor del port a PyTorch reporta un error relativo de 1,5e-4 en el residual temporal y 2e-3 en las máscaras STFT. No se dispone de información sobre el dataset de entrenamiento, el número de tokens/audios, ni si hubo ajuste fino con preferencias.
+El procesamiento se realiza por chunks de 266240 muestras (la ventana de entrenamiento), con solapamiento estilo MSST de factor 2 (paso = chunk/2 y fundido lineal de chunk/10 muestras). El modelo estandariza internamente el chunk completo, por lo que `inference.normalize` debe permanecer en `false`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino supervisado.
 
 ## Capacidades
 
-- Separación de batería en seis stems: kick, snare, hihat, tom, cymbal y other.
-- Procesamiento por chunks con solapamiento MSST-style (overlap 2, step = chunk/2, fundido lineal de chunk/10 muestras).
-- Modos de salida configurables: `sum` (por defecto, suma espectral + temporal), `spectral` (solo rama espectral) y `time` (solo rama temporal).
-- Inferencia autónoma con solo torch y soundfile, sin einops, beartype ni rotary_embedding_torch.
-- Escritura de stems en FLAC, con nombres numerados (`1.flac`…`6.flac`) o descriptivos (`01_kick.flac`…).
-- Remuestreo automático cuando es necesario (requiere librosa).
-- No soporta tool calling, agentes, visión, audio-texto ni capacidades multilingües: es un modelo puramente de separación de audio.
+- Separacion de audio de bateria en seis stems: kick, snare, hihat, tom, cymbal y other.
+- Procesamiento de audio por chunks con solapamiento configurable (`--chunk_size` y `--overlap`).
+- Escritura de ficheros de salida en FLAC, con nombres numericos (`1.flac` a `6.flac`) o con nombres de stem (`01_kick.flac`, etc.) mediante `--stem_names`.
+- Re-muestreo automatico cuando es necesario (requiere librosa).
+- Entrada restringida a audio de bateria ("Drums only").
+- No soporta generacion de texto, codigo, vision, tool calling ni razonamiento multi-paso, al ser un modelo puramente de separacion de fuentes.
 
 ## Casos de uso
 
-- Producción musical y remezcla: separar una pista de batería en seis componentes permite sustituir o procesar individualmente el bombo, la caja o los platillos sin afectar al resto, algo útil en remezclas y edición multipista.
-- Sustitución de samples (drum replacement): aislar el kick o el snare para reemplazarlos por samples de biblioteca manteniendo la interpretación original, con la ventaja de disponer de stems separados de tom y cymbal que evitan contaminación cruzada.
-- Corrección y limpieza de grabaciones: atenuar o eliminar el sangrado de platillos en la pista de caja, o reducir el ruido del stem "other", gracias a la cancelación de sangrado que proporciona la suma espectral + temporal.
-- Extracción de MIDI y transcripción rítmica: los stems aislados sirven como entrada a detectores de onsets y transcriptores de batería, mejorando la precisión al reducir la polifonía de la señal de entrada.
-- Educación y análisis musical: estudiar la interpretación de cada componente de la batería por separado en grabaciones comerciales, útil en conservatorios y análisis musicológico.
-- Investigación en separación de fuentes: servir como baseline o componente de pipelines de investigación en music information retrieval (MIR), dado que el código de inferencia es autónomo y el checkpoint carga con `strict=True`.
-- Postproducción de vídeo y podcast: aislar la batería de una mezcla para reducir su nivel o aplicar procesado dinámico sin afectar a voces e instrumentos armónicos.
+- Remezcla y masterizacion de pistas de bateria: el modelo permite aislar bombo, caja, charles, tom y platillo para ajustar niveles, EQ o compresion de forma independiente en un proyecto de produccion musical.
+- Edicion y sustitucion de piezas: al separar los stems, un productor puede reemplazar solo la caja o el bombo por muestras de otra libreria sin alterar el resto de la interpretacion.
+- Transcripcion de bateria asistida: los stems aislados facilitan el analisis de patrones ritmicos y la deteccion de golpes por instrumento en tareas de notacion o analisis musical.
+- Limpieza de grabaciones en directo: en mezclas de conciertos con microfonos ambientales, la separacion permite recuperar componentes de bateria que de otro modo quedarian enmascarados.
+- Creacion de datasets de bateria etiquetados: los seis stems generados sirven como material de entrenamiento o evaluacion para otros modelos de separacion o de transcripcion ritmica.
+- Procesado por lotes en pipelines de audio: la inferencia solo requiere PyTorch y soundfile, lo que permite integrar el modelo en scripts de procesado masivo de ficheros WAV/FLAC sin un stack pesado de dependencias.
+- Investigacion en separacion de fuentes: el checkpoint y el codigo de inferencia permiten reproducir la separacion con parametros de chunk y solapamiento ajustables para experimentos comparativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 186,6 M de parámetros y checkpoint de 747 MB, la inferencia en fp16 requiere del orden de 1-2 GB de VRAM para pesos y activaciones, aunque esta cifra no está confirmada por el autor.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 4 GB de VRAM debería poder ejecutar el modelo; se recomienda una RTX 3060 o superior para procesar audio de forma ágil.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo, aunque no hay confirmación oficial.
-- Opciones de despliegue: script de inferencia autónomo incluido (`infer/inference.py`) con torch y soundfile; configuración compatible con pymss/pymss-core. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de audio).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa 0,7 GB, por lo que la inferencia en precision completa cabe con holgura en GPUs consumer de 8 GB o superiores.
+- GPU recomendadas: no se especifican; por tamano del checkpoint, cualquier GPU con al menos 4-8 GB de VRAM deberia ser suficiente, incluidas RTX 3060, RTX 4070 o RTX 4090.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU consumer moderna con 8 GB o mas de VRAM.
+- Opciones de despliegue: el autor proporciona un script `inference.py` basado en PyTorch; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de audio).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Stems | Licencia | Disponibilidad |
+| Modelo | Tipo | Stems | Parametros | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drumsep-ht-roformer | Híbrido BS-RoFormer + U-Net | 186,6 M | 6 (batería) | no disponible | Hugging Face (Sucial) |
-| Demucs (htdemucs) | Híbrido tiempo-frecuencia | no disponible en la información | 4 (voz, batería, bajo, otros) | MIT (versión original de Meta) | Repositorio oficial de Meta |
-| BS-RoFormer | Transformador espectral | no disponible en la información | variable (2-4 típicamente) | no disponible | Repositorios de la comunidad |
+| drumsep_ht_roformer | HTRoFormer (audio) | 6 (kick, snare, hihat, tom, cymbal, other) | no disponible | no disponible; uso comercial prohibido | Hugging Face (Sucial) |
+| Demucs (htdemucs) | Hybrid Transformer (audio) | 4 (drums, bass, vocals, other) | no disponible en la informacion | MIT (segun conocimiento general, no verificado aqui) | ampliamente disponible |
+| Spleeter | U-Net (audio) | 2 o 4 stems | no disponible en la informacion | MIT (segun conocimiento general, no verificado aqui) | ampliamente disponible |
 
-La comparación cuantitativa de rendimiento no está disponible en la información proporcionada. La diferencia principal frente a Demucs es la granularidad: drumsep-ht-roformer separa la batería en seis componentes, mientras que Demucs la trata como un único stem.
+La comparativa se limita a modelos de separacion de fuentes ampliamente conocidos; no se dispone de datos verificados de parametros ni de benchmarks para establecer una comparacion numerica rigurosa.
 
 ## Limitaciones y advertencias
 
-- El chunk debe ser múltiplo de 1024; de lo contrario, los recuentos de frames STFT y de la rama temporal no coinciden. El script de inferencia redondea hacia arriba y avisa.
-- La estandarización se aplica sobre el chunk completo, por lo que los límites entre bloques pueden diferir ligeramente; se recomienda el solapamiento MSST-style por defecto (overlap 2).
-- `inference.normalize` debe permanecer en `false`, ya que el modelo estandariza internamente.
-- Los tensores `stft_real/imag` son espectros complejos multiplicados por máscara, no máscaras puras; una iSTFT propia debe usar hop 1024, `center=True` y ventana Hann.
-- El modelo está entrenado exclusivamente para batería; no debe esperarse un rendimiento correcto en mezclas completas ni en otros instrumentos.
-- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor.
-- No se han publicado datos sobre sesgos, alucinaciones (no aplicable) ni evaluación objetiva de calidad de separación (SDR, SI-SNR).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del rendimiento real.
+- La model card advierte que el modelo tiene "problemas legales" y prohibe estrictamente su uso comercial; no se detalla la naturaleza de dichos problemas.
+- Entrada restringida a audio de bateria ("Drums only"); no esta disenado para separar mezclas musicales completas.
+- La longitud del chunk debe ser multiplo de 1024 (por defecto 266240 muestras); de lo contrario, las longitudes de la rama temporal y el numero de tramas STFT no coinciden. El script de inferencia redondea hacia arriba y avisa.
+- El modelo estandariza el chunk completo, por lo que pueden aparecer diferencias ligeras en los limites entre chunks; se recomienda el solapamiento estilo MSST de factor 2.
+- `inference.normalize` debe permanecer en `false`, ya que el modelo normaliza internamente.
+- Las salidas `stft_real`/`stft_imag` son espectros complejos multiplicados por mascara, no mascaras puras; una iSTFT propia debe usar hop 1024, `center=True` y ventana Hann.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (no aplica a un modelo de separacion) ni evaluacion cuantitativa de calidad de separacion.
+- La licencia no esta declarada en los metadatos de Hugging Face, lo que anade incertidumbre juridica adicional al aviso del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sucial/drumsep-ht-roformer
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

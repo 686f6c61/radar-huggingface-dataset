@@ -5,7 +5,7 @@
   "author": "OpenVINO",
   "url": "https://huggingface.co/OpenVINO/Qwen3-VL-4B-Instruct-int4-gq-ov",
   "created_at": "2026-10-15T13:08:02.000Z",
-  "updated_at": "2026-12-15T19:26:57.000Z",
+  "updated_at": "2026-12-15T19:49:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

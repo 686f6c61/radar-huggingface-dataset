@@ -5,7 +5,7 @@
   "author": "aegean-ai",
   "url": "https://huggingface.co/aegean-ai/minivla-clawgrab-ppo-60it-gamma0p9",
   "created_at": "2026-12-10T07:46:37.000Z",
-  "updated_at": "2026-12-10T11:44:02.000Z",
+  "updated_at": "2026-12-15T15:08:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,8 +34,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aegean-ai/picovla-d-clawgrab-ppo-60it-gamma0p9",
+  "renamed_at": "2026-12-16T07:47:39.363Z",
   "benchmarks": [],
   "sources": []
 }

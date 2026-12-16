@@ -2,87 +2,117 @@
 
 ## Resumen
 
-sys1-extract-4b-v3 es un ajuste fino del modelo Qwen/Qwen3.5-4B orientado a la extracción de información estructurada guiada por esquema (schema-guided JSON extraction). Lo desarrolla el usuario suraj-ranganath y se distribuye bajo licencia Apache 2.0. El modelo parte de la base multimodal Qwen3.5-4B (pipeline image-text-to-text) y se especializa en convertir documentos y transcripciones en JSON conforme a un esquema proporcionado en el prompt.
+System One 4B es un modelo de extraccion de informacion guiada por esquema (schema-guided extraction) desarrollado por Suraj Ranganath como fine-tuning de Qwen/Qwen3.5-4B. Su proposito es convertir un documento, una pregunta y un JSON Schema en un unico objeto JSON valido, resolviendo el problema de obtener salidas estructuradas y verificables a partir de texto no estructurado (facturas, extractos, pedidos, nominas, transcripciones de llamadas y reuniones). Fue la participacion mas rapida del autor en el Interfaze System One Extraction Challenge celebrado en Bengaluru en diciembre de 2026.
 
-Técnicamente es un modelo fusionado (merged) en precisión mixta: las proyecciones de texto usan FP8 por bloques de 128×128 con activaciones dinámicas, mientras que el resto de pesos permanece en BF16. El ajuste se realizó con LoRA sobre documentos y transcripciones sintéticas. El tamaño real de pesos en safetensors es de 4.539.265.536 parámetros y el repositorio ocupa 5,5 GB.
+El modelo parte de una arquitectura multimodal image-text-to-text de Qwen3.5 con 4.539.265.536 parametros, pero el checkpoint publicado se usa en modo solo texto (`--language-model-only` en vLLM) y esta especializado en extraccion en ingles. La relevancia practica esta en su equilibrio entre latencia y precision: 1,24 s de media por peticion en el conjunto de desarrollo del autor (98 documentos), con el 98/98 de respuestas validas frente al esquema, y un peso en disco de 5,51 GB gracias a la conversion parcial a FP8.
 
-Su relevancia actual reside en la demanda de modelos pequeños (rango 4B) capaces de ejecutar tareas de extracción estructurada con ventanas de contexto amplias y coste de inferencia reducido gracias a la cuantización FP8 parcial. La plantilla de chat usa por defecto generación sin modo thinking, aunque respeta la configuración explícita de thinking.
+El checkpoint se publica bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con transformers y vLLM. No es un modelo de proposito general: es una herramienta de extraccion estructurada afinada con LoRA en dos rondas sobre datos sinteticos generados por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5), fine-tune con LoRA; proyecciones de texto en FP8 por bloques 128×128 con activaciones dinámicas, resto en BF16 |
+| Arquitectura | Transformer multimodal image-text-to-text (base Qwen3.5-4B), usada en modo solo texto |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card indica que la ventana nativa completa no ha sido validada) |
-| Tipos de cuantizacion | FP8 (bloques 128×128) en proyecciones de texto; BF16 en el resto; el repositorio se publica en safetensors |
-| Idiomas soportados | no disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 49.152 tokens configurados en la receta de vLLM; contexto nativo de la base: 262.144 tokens (no evaluado por el autor) |
+| Tipos de cuantizacion | FP8 en bloque (200 matrices de proyeccion de texto convertidas a bloques 128x128 con activaciones dinamicas); resto de pesos en BF16 |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (5,51 GB en 5 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-4B, un transformer multimodal con capacidad image-text-to-text. Sobre esa base se aplicó un ajuste fino con LoRA orientado a extracción de información estructurada, entrenado con documentos y transcripciones sintéticas. Posteriormente los pesos se fusionaron en precisión mixta: las proyecciones de texto se almacenan en FP8 con cuantización por bloques de 128×128 y activaciones dinámicas, mientras que el resto de componentes mantiene BF16.
+El modelo hereda la arquitectura de Qwen3.5-4B, un transformer multimodal de tipo image-text-to-text con 4.539 millones de parametros. El fine-tuning se realizo en dos rondas de LoRA solo sobre el asistente (assistant-only LoRA), con rango 16, alpha 32, dropout cero, optimizador AdamW, tamano de lote efectivo de 8 tras acumulacion, semilla 42 y entropia cruzada sobre la finalizacion del JSON y el token de fin. La primera ronda (extraccion amplia) uso 1.024 ejemplos durante 128 pasos con tasa de aprendizaje 2,5e-5 en una H200; la segunda (contrastes dirigidos y revision) uso 432 ejemplos durante 54 pasos con tasa 1,2e-5 en una H100. El entrenamiento completo duro 6 minutos y 6 segundos, excluyendo preparacion, fusion de adaptadores, evaluacion y exportacion.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset sintético, ni si hubo fases de RLHF o DPO. La plantilla de chat está configurada para generar por defecto sin modo thinking, pero respeta los ajustes explícitos de thinking. La model card recomienda usar temperatura cero, incluir documento, pregunta y esquema JSON en el prompt, y emplear generación restringida por esquema cuando esté disponible.
+Los datos de entrenamiento son documentos sinteticos con objetivos calculados en Python, cubriendo facturas, extractos, pedidos, nominas, llamadas y reuniones. La segunda ronda incluyo 256 ejemplos emparejados, 128 ejemplos independientes y 48 ejemplos de reunion, disenados para contrastes finos como la cancelacion de una linea de un pedido activo frente a la sustitucion del pedido completo, o la linea con mayor precio unitario frente a la de mayor importe imponible. Los documentos de practica del reto y sus respuestas se excluyeron del entrenamiento, y no se usaron registros de entrenamiento del Structured Output Benchmark. Tras fusionar los adaptadores, se convirtieron 200 matrices de proyeccion de texto a FP8 en bloque 128x128 con activaciones dinamicas, dejando el resto en BF16, de modo que no es necesario cargar ningun adaptador por separado.
 
 ## Capacidades
 
-- Extracción de información guiada por esquema: genera JSON conforme a un esquema proporcionado en el prompt a partir de documentos y transcripciones.
-- Salida estructurada: soporta generación restringida por esquema (schema-constrained generation) cuando el runtime lo permite.
-- Procesamiento multimodal de entrada: el pipeline declarado es image-text-to-text, por lo que acepta imágenes junto a texto.
-- Conversación multi-turno: etiqueta conversational en los metadatos del modelo.
-- Modo thinking configurable: por defecto desactivado, pero respeta ajustes explícitos mediante etiquetas think.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Extraccion de informacion guiada por JSON Schema: dado un documento, una pregunta y un esquema, devuelve un unico objeto JSON valido.
+- Generacion de salida estructurada con restricciones de esquema (schema-constrained output), limitada a 2.048 tokens en la receta recomendada.
+- Comprension de documentos en ingles: facturas, extractos bancarios, pedidos, nominas y transcripciones con etiquetas de hablante.
+- Procesamiento de texto plano, salida de OCR y transcripciones etiquetadas por hablante.
+- Modo de pensamiento desactivado por defecto en la plantilla de chat (el autor recomienda thinking desactivado y temperatura cero).
+- Compatibilidad con tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible; el modelo esta disenado para una unica pasada de extraccion.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Vision y audio nativos: la arquitectura base es image-text-to-text, pero el autor indica que las imagenes crudas y el audio crudo quedaron fuera de su evaluacion y la receta de despliegue usa `--language-model-only`.
 
 ## Casos de uso
 
-- Extracción de campos de facturas y recibos: se envía la imagen o el texto del documento junto con un esquema JSON de campos (importe, fecha, emisor, líneas de detalle) y el modelo devuelve el JSON estructurado. Adecuado por su especialización en extracción guiada por esquema y su entrada multimodal.
-- Procesamiento de transcripciones de reuniones: a partir de una transcripción se solicita un JSON con asistentes, acuerdos, tareas y responsables según un esquema predefinido. El ajuste sobre transcripciones sintéticas encaja con este escenario.
-- Enriquecimiento de currículums: extracción estructurada de datos de candidatos (formación, experiencia, habilidades) para alimentar un ATS, usando temperatura cero y validación posterior del JSON.
-- Digitalización de formularios y documentos administrativos: conversión de documentos escaneados en registros JSON validables contra un esquema, con revisión independiente de cálculos monetarios tal como advierte la model card.
-- Normalización de datos para pipelines ETL: uso del modelo como paso de parsing estructurado dentro de un pipeline, con generación restringida por esquema para garantizar la validez del JSON de salida.
-- Extracción de entidades en documentación técnica o legal: definir un esquema de entidades y relaciones y obtener la estructura directamente, aprovechando el contexto amplio de la base Qwen3.5 (pendiente de validación en la ventana completa).
-- Asistencia a la revisión documental: comparar el JSON extraído con el documento original para detectar discrepancias, dado que la model card recomienda verificar cálculos y entradas largas de forma independiente.
+- Extraccion de campos de facturas en un pipeline contable: el modelo recibe el texto de la factura (o su salida de OCR) y un JSON Schema con campos como numero, fecha, base imponible, IVA y total, y devuelve el objeto JSON listo para insertar en una base de datos. La validacion 98/98 frente al esquema en el conjunto de desarrollo lo hace adecuado para procesos donde una respuesta mal formada romperia el pipeline.
+- Procesamiento de nominas y extractos bancarios: con una latencia mediana de 0,99 s por peticion, se puede procesar un lote de cientos de documentos en minutos en una sola GPU, extrayendo lineas de concepto, periodos y retribuciones con el esquema definido por el equipo financiero.
+- Analisis de transcripciones de llamadas y reuniones: el modelo acepta transcripciones etiquetadas por hablante y extrae compromisos, fechas implicitas y acciones acordadas. El autor advierte que la precision en transcripciones es la mas baja (32,2% en el reto), por lo que es adecuado como primer paso con revision humana.
+- Revision de pedidos y cambios comerciales: los contrastes de entrenamiento (cancelar una linea frente a sustituir el pedido completo, linea de mayor precio unitario frente a mayor importe imponible) lo hacen util para sistemas de gestion de pedidos que necesitan distinguir operaciones ambiguas sobre lineas de producto.
+- Servicio de extraccion como API interna: el despliegue con vLLM (`vllm serve`, `--max-model-len 49152`, `--max-num-seqs 1`) permite exponer un endpoint compatible con OpenAI para que aplicaciones internas envien documento, pregunta y esquema y reciban JSON.
+- Enriquecimiento de datos para busqueda y analitica: convertir documentos no estructurados en registros JSON validados por esquema antes de indexarlos en un almacen analitico, aprovechando la salida restringida por esquema para evitar campos inventados.
+- Clasificacion y extraccion en formularios de atencion al cliente: dado un correo o formulario y un esquema de incidencia, extraer categoria, producto, fecha y descripcion estructurada para enrutar el ticket.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados oficiales del Interfaze System One Extraction Challenge (evaluacion oculta del organizador, variante privada del Structured Output Benchmark, con calidad ponderada al 90% y velocidad al 10%):
+
+| Resultado oficial | Este 4B | Mixed 9B (mismo autor) |
+|---|---:|---:|
+| Puntos del evento | 74,30 | 74,82 |
+| Calidad de benchmark | 73,99% | 75,63% |
+| Precision de valores | 60,8% | 65,0% |
+| Precision de valores en email | 81,7% | 85,9% |
+| Precision de valores en OCR | 63,1% | 67,5% |
+| Precision de valores en transcripcion | 32,2% | 35,3% |
+| Shards de pesos | 5,51 GB | 11,91 GB |
+
+Latencia medida por el autor en un conjunto de desarrollo propio de 98 documentos, una peticion cada vez, sobre una Modal RTX PRO 6000 con vLLM 0.29.0, restricciones de esquema y prefix caching desactivados (el cronometro incluye formateo y generacion, excluye carga del modelo y red):
+
+| Conjunto de desarrollo | Media | Mediana | p95 | Esquema valido |
+|---|---:|---:|---:|---:|
+| 4B | 1,24 s | 0,99 s | 2,68 s | 98/98 |
+| 9B | 1,90 s | 1,51 s | 4,27 s | 98/98 |
+
+El 4B empleo aproximadamente un 35% menos de tiempo por peticion que el 9B mixto en la misma carga de trabajo, mientras que el 9B aventajo al 4B en 4,2 puntos porcentuales de precision de valores en el reto. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4.539 millones de parámetros, en BF16 se requieren aproximadamente 9 GB solo para pesos; el repositorio en FP8 parcial ocupa 5,5 GB, por lo que la inferencia en el formato publicado ronda los 6-7 GB de VRAM, más overhead de activaciones y caché KV.
-- GPU recomendadas: A100, H100 o L40S para despliegues de producción con concurrencia; RTX 4090 (24 GB) para desarrollo y pruebas con margen amplio.
-- GPU de consumo: cabe en GPUs consumer de 12 GB o más en el formato FP8 publicado; en 8 GB requeriría cuantizaciones adicionales no publicadas.
-- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible, y la compatibilidad con FP8 por bloques depende del runtime.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos ocupan 5,51 GB en disco (FP8 parcial + BF16); con la cache KV para 49.152 tokens de contexto se recomienda al menos 16-24 GB de VRAM, aunque el autor no publica una cifra exacta.
+- GPU recomendadas: el autor ejecuto la inferencia en una RTX PRO 6000 (Modal) y el entrenamiento en H200 y H100. Se requiere una GPU con soporte FP8 para el despliegue tal como esta publicado.
+- GPU de consumo: cabe en tarjetas consumer con 16 GB o mas (por ejemplo RTX 4090 o RTX 5080) siempre que soporten FP8; en GPUs sin FP8 nativo habria que reconvertir los pesos a BF16, lo que aumenta el uso de memoria.
+- Opciones de despliegue: vLLM 0.29.0 es la opcion documentada (`vllm serve suraj-ranganath/sys1-extract-4b-v3 --revision 56daf22d7a791abea802fb4c0a678464b680cc19 --host 127.0.0.1 --dtype bfloat16 --language-model-only --max-model-len 49152 --max-num-seqs 1`). Tambien es compatible con la libreria transformers. No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: 1,24 s de media y 0,99 s de mediana por peticion en una RTX PRO 6000 con `--max-num-seqs 1` y temperatura cero; el autor no reporta throughput agregado con concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el reto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sys1-extract-4b-v3 | 4,54 B | no disponible | Extracción JSON guiada por esquema, multimodal | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | ~4 B | no disponible | Modelo general multimodal | no disponible en esta ficha | Hugging Face |
-| Alternativas de extracción estructurada de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| sys1-extract-4b-v3 | 4.539 M | 49.152 configurados (262.144 nativos de la base) | 74,30 puntos; 60,8% precision de valores; 1,24 s/peticion | Apache 2.0 | Hugging Face |
+| sys1-extract-9b-mix (mismo autor) | No disponible | No disponible | 74,82 puntos; 65,0% precision de valores; 1,90 s/peticion | No disponible en la informacion | Hugging Face |
+| Qwen/Qwen3.5-4B (modelo base) | No disponible | 262.144 tokens nativos | No disponible | No disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks ni de modelos comparables verificados en la información proporcionada para establecer una comparación cuantitativa.
+El 4B se posiciona como la variante rapida y ligera frente al 9B mixto del mismo autor, con una diferencia de 0,52 puntos en la puntuacion oficial del evento y 4,2 puntos en precision de valores, a cambio de un 35% menos de tiempo por peticion y menos de la mitad de peso en disco. Frente al modelo base Qwen3.5-4B, la diferencia es de especializacion: el fine-tuning anade la capacidad de producir JSON valido contra un esquema concreto, a costa de perder generalidad fuera de la tarea de extraccion.
 
 ## Limitaciones y advertencias
 
-- La ventana de contexto nativa completa no ha sido validada; la model card recomienda comprobar entradas largas de forma independiente.
-- Los cálculos monetarios deben verificarse por separado; el modelo puede producir importes incorrectos aunque el JSON sea válido.
-- Entrenado con documentos y transcripciones sintéticas: posible brecha de dominio frente a documentos reales y riesgo de sobreajuste a los formatos sintéticos.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en campos no presentes en el documento de entrada.
-- Se recomienda temperatura cero y generación restringida por esquema; sin estas salvaguardas la validez del JSON no está garantizada.
-- Idiomas soportados no declarados; no se puede asumir cobertura multilingüe.
-- Sin descargas ni likes registrados en Hugging Face en el momento de la consulta: ecosistema y validación comunitaria inexistentes.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías del autor sobre exactitud en producción.
-- Compatibilidad del formato FP8 por bloques con distintos runtimes de inferencia no confirmada.
+- Riesgo de alucinacion y errores de calculo: el propio autor advierte que una respuesta sintacticamente valida puede contener calculos incorrectos u omitir una fecha implicita; recomienda revisar importes, revisiones, nombres y fechas contra la fuente.
+- Precision baja en transcripciones: la precision de valores en transcripciones es del 32,2%, muy inferior a la de email (81,7%) y OCR (63,1%); no es adecuado para extraccion automatica sin revision en ese tipo de documento.
+- Cobertura de evaluacion limitada: las imagenes crudas, el audio crudo y el contexto nativo completo de 262.144 tokens quedaron fuera de la evaluacion del autor; el uso multimodal no esta validado.
+- Idioma: el modelo esta afinado y documentado solo para ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que conviene verificar antes de un despliegue comercial.
+- Configuracion de despliegue sensible: la receta usa temperatura cero, thinking desactivado, salida limitada a 2.048 tokens y `--max-num-seqs 1`; no hay datos publicados sobre comportamiento con concurrencia alta ni con otros parametros de muestreo.
+- Modelo de nicho: no es un modelo de proposito general; fuera de la extraccion guiada por esquema su calidad no esta caracterizada.
+- Adopcion muy baja: 53 descargas y 0 likes en el momento de la consulta, sin validacion independiente de terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/suraj-ranganath/sys1-extract-4b-v3
-- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante 9B del mismo autor: https://huggingface.co/suraj-ranganath/sys1-extract-9b-mix
+- Codigo fuente y evaluacion: https://github.com/suraj-ranganath/sys-1-extraction
+- Receta de entrenamiento: https://github.com/suraj-ranganath/sys-1-extraction/blob/main/docs/training.md
+- Datos de latencia por tipo de documento: https://github.com/suraj-ranganath/sys-1-extraction/blob/main/experiments/latency.json
+- Reto Interfaze System One Extraction Challenge: https://interfaze.ai/challenges/system-1-extraction-challenge-blr-2026
+- Leaderboard del reto: https://interfaze.ai/challenges/system-1-extraction-challenge-blr-2026#leaderboard
+- Structured Output Benchmark: https://interfaze.ai/leaderboards/structured-output-benchmark
+- Documentos de practica del reto: https://huggingface.co/datasets/interfaze-ai/system-one-extraction
+- Documentacion de vLLM: https://docs.vllm.ai/en/v0.29.0/cli/serve/
+- Perfil del autor: https://huggingface.co/suraj-ranganath
+- Licencia: https://huggingface.co/suraj-ranganath/sys1-extract-4b-v3/blob/main/LICENSE

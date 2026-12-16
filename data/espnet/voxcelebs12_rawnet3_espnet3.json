@@ -5,7 +5,7 @@
   "author": "espnet",
   "url": "https://huggingface.co/espnet/voxcelebs12_rawnet3_espnet3",
   "created_at": "2026-11-20T21:03:50.000Z",
-  "updated_at": "2026-11-20T21:04:07.000Z",
+  "updated_at": "2026-12-09T18:20:09.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 28,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,90 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF es un fine-tune comunitario del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario banyohavlusu23 en Hugging Face. Se trata de una destilación orientada a programación y depuración de código, entrenada sobre 400 trayectorias curadas del dataset DSFFGFG456/fable-5-coding-and-debugging-traces, que actúa como "profesor" (Fable 5) para transferir capacidades de agente de código al modelo base. El resultado se distribuye principalmente en formato GGUF listo para ejecutar con llama.cpp, además de un adaptador LoRA en BF16.
+Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF es una colección de cuantizaciones GGUF de un ajuste fino (fine-tune) del modelo Qwen4-35B-A3B, desarrollado por el usuario banyohavlusu23 sobre el modelo base Qwen/Qwen4-35B-A3B. El ajuste se realizó mediante un LoRA en BF16 durante una época sobre el dataset DSFFGFG456/fable-5-coding-and-debugging-traces, que contiene trazas de codificación y depuración destiladas de un modelo denominado Fable 5. El objetivo es trasladar el estilo de trabajo de Fable 5 (leer el problema, razonar, corregir y explicar) a un modelo local de arquitectura MoE (Mixture of Experts) con 35.896.231.808 parámetros totales y solo 3B parámetros activos por token.
 
-El modelo base es un MoE de 35.896.231.808 parámetros totales con arquitectura híbrida que combina atención con GatedDeltaNet y una tabla de embeddings por capa (PLE, *Per-Layer Embedding*) de 20,5B parámetros en la capa 2. El fine-tune congela los routers del MoE y solo modifica atención, GatedDeltaNet y el experto compartido mediante un LoRA de rango 32, lo que preserva la estructura del modelo original y permite reutilizar la tabla PLE entre distintos modelos derivados.
+El modelo es relevante para desarrolladores que necesitan un asistente de código y depuración ejecutable localmente, con soporte nativo de tool calling en formato Qwen4 y compatibilidad con llama.cpp y clientes OpenAI-compatible como OpenCode, Cline o Roo. La colección incluye siete cuantizaciones GGUF (desde Q8_0 de 39,6 GB hasta IQ2_XXS de 13,7 GB) y el adaptador LoRA en BF16 (adapter_bf16.safetensors), lo que permite desplegarlo desde estaciones de trabajo con 48 GB de VRAM hasta portátiles con GPU de 8 GB combinando offload de expertos a RAM del sistema.
 
-Su relevancia ahora es doble: por un lado, demuestra un flujo de destilación de bajo coste (una época, 400 muestras, LoRA BF16) sobre un modelo MoE grande; por otro, expone una práctica de empaquetado GGUF poco habitual, separando el "backbone" de la tabla PLE para que el usuario descargue esta última una sola vez. El autor advierte explícitamente de que no hay evaluación independiente en leaderboards públicos.
+Un aspecto técnico crítico es que los GGUF publicados omiten la tabla de embeddings n-gram por capa (engram / PLE, per_layer_token_embd.weight), de 20,5B valores, porque el ajuste no la modifica. Es necesario descargar esa tabla por separado y pasarla con la opción `--ple` de llama.cpp; sin ella, el modelo no arranca.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atención híbrida (GatedDeltaNet + atención) y tabla PLE/Engram por capa |
-| Parametros totales | 35.896.231.808 (35,9B); tabla PLE de 20,5B en capa 2 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens en el ejemplo de llama-server (`-c 65536`); máximo nativo no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M; además LoRA BF16 (r=32) |
-| Idiomas soportados | no disponible (la model card no los declara) |
+| Arquitectura | Transformer MoE con GatedDeltaNet y tabla de embeddings n-gram por capa (engram / PLE) |
+| Parametros totales | 35.896.231.808 (35,9B) |
+| Parametros activos | 3B (aproximado, segun el autor: 35B total, 3B activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M, IQ2_XS, IQ2_XXS; LoRA BF16 (rango 32) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (backbone + shard PLE separado) y safetensors (adaptador LoRA BF16) |
+| Formato de pesos | GGUF (llama.cpp) y safetensors (adaptador LoRA BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 35,9B parámetros totales y una innovación estructural notable: una tabla de *Per-Layer Embedding* (PLE, también llamada Engram) de 20,5B parámetros alojada en la capa 2, que el autor mantiene intacta y exporta como shard independiente. La atención combina capas con GatedDeltaNet (atención lineal de estado recurrente) junto con atención estándar, y el MoE incluye routers y un experto compartido (*shared expert*).
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35,9B parámetros totales y aproximadamente 3B activos por token, combinada con capas GatedDeltaNet y una tabla de embeddings n-gram por capa (engram / PLE) de 20,5B valores (per_layer_token_embd.weight). Sobre esta base, el autor aplicó un fine-tune LoRA nativo en BF16 durante una época, con rango 32, que afecta a atención, GatedDeltaNet y el experto compartido, manteniendo congelados los routers. El adaptador resultante se fusionó en FP32 sobre los shards BF16 y se exportó a siete cuantizaciones GGUF.
 
-El fine-tune se realizó en una sola época con LoRA BF16 de rango 32 y alpha 32 (lr 5e-5, decaimiento coseno, batch efectivo 8, max_seq 4096) sobre 400 trayectorias curadas del dataset de trazas de código y depuración de Fable 5. Se aplicó máscara de pérdida solo sobre tokens del asistente (*response-only loss masking*) y se congelaron los routers del MoE. Los objetivos del LoRA fueron atención, GatedDeltaNet y el experto compartido. La fusión se hizo shard a shard con acumulación en FP32 hacia safetensors BF16. La pérdida de entrenamiento pasó de 0,6559 a 0,4947 en 50 pasos de optimizador. Los GGUF Q8_0 y Q6_K se construyeron fusionando el adaptador sobre los backbones Q8_0 y UD-Q6_K de Unsloth, almacenando en F16 los 220 tensores afectados por el LoRA y conservando el resto byte a byte.
+El dataset de entrenamiento es DSFFGFG456/fable-5-coding-and-debugging-traces, compuesto por trayectorias de codificación y depuración generadas por el modelo profesor Fable 5. La model card no detalla el número de tokens ni la composición exacta del dataset, ni menciona técnicas de RLHF o DPO. Las cuantizaciones Q8_0, Q6_K, IQ2_XS e IQ2_XXS se construyeron fusionando directamente adapter_bf16.safetensors sobre los pesos base y aplicando imatrix, según la nota de construcción incluida en la model card.
 
 ## Capacidades
 
-- Generación de texto y código, con especial énfasis en tareas de programación y depuración adquiridas por destilación.
-- Razonamiento multi-paso orientado a agentes de código (el autor menciona uso con OpenCode, Cline y Roo).
-- Tool calling / function calling nativo mediante el formato XML `<tool_call><function=...>` de Qwen4, activable con `--jinja` en llama-server.
-- Modo de razonamiento configurable: el autor sugiere `--no-reasoning-preserve` o `--chat-template-kwargs '{"reasoning_effort":"low"}'` para reducir coste en VRAM baja.
-- Conversación multi-turno (tag `conversational`).
-- Capacidades multilingües: no disponibles (no declaradas en la model card).
-- No se declaran capacidades de visión ni audio.
+- Generación de texto y razonamiento orientado a tareas de programación y depuración.
+- Estilo de trabajo destilado de Fable 5: leer el problema, razonar, corregir el código y explicar la solución.
+- Tool calling nativo con el formato `<tool_call>` de Qwen4, utilizable con `llama-server --jinja`.
+- Compatibilidad directa con clientes OpenAI-compatible como OpenCode, Cline y Roo.
+- Soporte para flujos agénticos y razonamiento multi-paso, según las etiquetas del repositorio (agentic, reasoning, code).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documentan capacidades de visión, audio ni modo thinking explícito.
 
 ## Casos de uso
 
-- Asistente de depuración en IDE: integrado vía llama-server con `--jinja`, el modelo puede recibir trazas de error, analizar el código y proponer parches, aprovechando la destilación específica sobre trazas de depuración de Fable 5.
-- Agente de código autónomo en OpenCode/Cline/Roo: el soporte de tool calling XML y el contexto de 65.536 tokens permiten cadenas de edición-verificación sobre repositorios medianos en una sola sesión.
-- Generación de tests unitarios: dado un módulo, producir casos de prueba y ejecutarlos mediante function calling en un pipeline de CI.
-- Revisión de pull requests: analizar diffs y señalar posibles errores lógicos o de estilo, con el modelo desplegado localmente para no enviar código propietario a la nube.
-- Refactorización asistida por lotes: procesar múltiples ficheros en un script que llame al endpoint local, con cuantización Q4_K_M para reducir requisitos de VRAM.
-- Enseñanza y pair programming: sesiones interactivas de explicación de código y corrección de ejercicios, con contexto largo para incluir varios ficheros de un proyecto didáctico.
-- Prototipado de agentes de investigación: usar el modelo como "cerebro" de un agente que planifica pasos, llama herramientas y sintetiza resultados, gracias a la ventana de 64K.
+- Asistente local de depuración de código: el modelo puede recibir un fragmento de código con un error, razonar sobre la causa raíz y proponer una corrección explicada, aprovechando las trazas de depuración de Fable 5 empleadas en el ajuste.
+- Integración en clientes de programación agéntica: mediante `llama-server --jinja` y el formato `<tool_call>` de Qwen4, puede conectarse a OpenCode, Cline o Roo para editar archivos, ejecutar comandos y verificar resultados en un bucle multi-paso.
+- Generación de parches en pipelines de CI/CD: el modelo puede analizar fallos de tests y proponer diffs concretos, con la ventaja de ejecutarse en infraestructura propia sin enviar código a servicios externos.
+- Revisión de código en entornos con requisitos de privacidad: al ser un modelo local con licencia Apache 2.0, es adecuado para equipos que no pueden enviar código propietario a APIs en la nube.
+- Despliegue en portátiles con GPU de 8 GB: con la cuantización Q4_K_M y `--n-cpu-moe 99`, la atención se ejecuta en GPU y los expertos en RAM del sistema (48 GB o más), permitiendo asistencia de código local en equipos modestos.
+- Servicio de autocompletado y explicación de código en estaciones de trabajo de 24-48 GB de VRAM: con Q4_K_M o Q8_0 puede servir múltiples peticiones concurrentes mediante llama.cpp o un servidor OpenAI-compatible.
+- Destilación y experimentación: el adaptador `adapter_bf16.safetensors` permite fusionar este ajuste en otras variantes de Qwen4-35B-A3B o reutilizarlo como punto de partida para nuevos fine-tunes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que la verificación se limitó a pruebas de humo (*smoke testing*) con `llama-server` y que no hay evaluación independiente en leaderboards públicos. El único dato cuantitativo de entrenamiento es la progresión de pérdida (0,6559 → 0,4947 en 50 pasos).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo completo ocupa 129,2 GB, pero cada cuantización se descarga por separado. Q8_0 pesa 39,6 GB y requiere además el shard PLE Q8_0 (~20,8 GB) o un PLE IQ4_NL (~11,5 GB).
-- Q6_K: 30,5 GB de backbone más el shard PLE correspondiente.
-- Q4_K_M, IQ4_XS y Q3_K_M: backbones más ligeros (tamaños exactos no disponibles en la model card) que igualmente requieren el shard PLE.
-- GPU recomendadas: no disponibles de forma explícita; por volumen, Q8_0 con PLE Q8_0 exige ~60 GB, lo que apunta a A100 80GB o H100 80GB. Las cuantizaciones Q4/IQ4 con PLE IQ4_NL podrían caber en configuraciones de 24-48 GB (RTX 4090 24GB, A6000 48GB), aunque el autor no lo confirma.
-- En consumer GPU: viable solo con cuantizaciones bajas y PLE IQ4_NL; no confirmado por el autor.
-- Despliegue: llama.cpp / llama-server (comando de ejemplo incluido), con `--jinja`, `--cache-type-k q8_0 --cache-type-v q8_0` y `-ngl 999`. Compatible con endpoints (`endpoints_compatible`). No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según cuantización, sin contar la tabla engram, que reside en RAM del sistema):
+  - Q8_0: 39,6 GB de pesos; recomendado para 48 GB o más de VRAM.
+  - Q6_K: 30,5 GB; recomendado para 32 GB de VRAM.
+  - Q4_K_M: 22,0 GB; recomendado para 24 GB de VRAM.
+  - IQ4_XS: 19,7 GB; recomendado para 20 GB de VRAM.
+  - Q3_K_M: 17,4 GB; recomendado para 16 GB de VRAM con `--n-cpu-moe 8`.
+  - IQ2_XS: 14,7 GB e IQ2_XXS: 13,7 GB; para 12-16 GB de VRAM o CPU-only, emparejados con la tabla engram IQ4_NL.
+- RAM del sistema adicional para la tabla engram: 21,8 GB con Q8_0 (recomendada) o 11,5 GB con IQ4_NL. La tabla se ubica en RAM con `-ot per_layer_token_embd=CPU`.
+- GPU recomendadas: el autor no especifica modelos concretos; las recomendaciones se basan en el tamaño de VRAM (48 GB+, 32 GB, 24 GB, 20 GB, 16 GB, 12-16 GB y 8 GB).
+- Cabe en GPU de consumo: sí, con Q4_K_M e inferiores; en un portátil con 8 GB de VRAM se indica Q4_K_M con `--n-cpu-moe 99` y 48 GB o más de RAM del sistema.
+- Opciones de despliegue: llama.cpp (`llama-server --jinja`), clientes OpenAI-compatible (OpenCode, Cline, Roo). No se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Fable-5-Coding-Distilled | 35,9B (MoE) | 65.536 en ejemplo | Apache 2.0 | GGUF + LoRA BF16 | Fine-tune comunitario de código; sin benchmarks públicos |
-| Qwen/Qwen4-35B-A3B (base) | 35,9B (MoE) | no disponible | Apache 2.0 | safetensors | Modelo original sin destilación de código |
-| unsloth/Qwen4-35B-A3B-GGUF | 35,9B (MoE) | no disponible | Apache 2.0 | GGUF | Backbones Q8_0 y UD-Q6_K usados como base del merge |
-| Otras alternativas de código de tamaño similar | no disponible | no disponible | no disponible | no disponible | No hay datos en la información proporcionada |
+| Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF | 35,9B totales / ~3B activos | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF en Hugging Face (7 cuantizaciones) + LoRA BF16 |
+| Qwen/Qwen4-35B-A3B (base) | 35,9B totales / ~3B activos | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF | 35,9B totales / ~3B activos | no disponible | no disponible en esta ficha | Apache 2.0 (según base) | GGUF en Hugging Face, incluye tabla engram IQ4_NL |
+
+La comparativa se limita a las variantes de Qwen4-35B-A3B mencionadas en la model card; no se dispone de datos de benchmarks ni de contexto para establecer comparaciones cuantitativas con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Sin evaluación independiente: el autor reconoce que no hay benchmarks públicos ni validación en leaderboards; el rendimiento real es incierto.
-- Entrenamiento muy reducido: solo 400 trayectorias y una época, con 50 pasos de optimizador; el riesgo de sobreajuste o de generalización limitada es alto.
-- Dataset de destilación de origen no verificado: las trazas de "Fable 5" y el dataset DSFFGFG456 no cuentan con validación externa en la información disponible.
-- Dependencia de la tabla PLE: sin el shard PLE correcto el modelo no funciona; mezclar cuantizaciones de PLE y backbone puede degradar la calidad (el autor recomienda PLE Q8_0 por menor KLD).
-- Idiomas no declarados: no hay garantía de calidad multilingüe más allá del inglés implícito en el dataset.
-- Riesgo de alucinación de código y APIs: inherente a modelos destilados sin RLHF extenso; conviene validar todo parche generado.
-- Sesgos: no documentados por el autor.
-- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen4 y de los backbones de Unsloth.
-- El tag `endpoints_compatible` y el nombre del autor sugieren un despliegue comunitario sin soporte oficial; no hay garantía de mantenimiento.
+- La tabla engram (per_layer_token_embd.weight) no está incluida en los GGUF; es obligatorio descargarla por separado y pasarla con `--ple`. Sin ella, llama.cpp no arranca.
+- El ajuste se realizó durante una sola época sobre un dataset de trazas de un modelo profesor denominado Fable 5; no se documentan evaluaciones que cuantifiquen la mejora frente al modelo base.
+- No hay información sobre sesgos conocidos, riesgo de alucinación ni idiomas soportados.
+- La longitud de contexto no está disponible en la información proporcionada.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificarse también frente a las condiciones del modelo base Qwen4-35B-A3B y del dataset de destilación.
+- El repositorio ocupa 157,6 GB en total; es necesario seleccionar la cuantización adecuada y descargar solo los archivos necesarios.
+- Las recomendaciones de VRAM se basan en el tamaño de los pesos; el consumo real depende del contexto, el batch y la configuración de offload de expertos (`--n-cpu-moe`).
+- No se documentan resultados de benchmarks que permitan validar el rendimiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
+- Repositorio Hugging Face: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de destilación: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
-- Backbones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Shard PLE Q8_0: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-PLE-Q8_0-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
+- Tabla engram Q8_0: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-PLE-Q8_0-GGUF
+- GGUF de Unsloth con tabla engram IQ4_NL: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Colecciones del autor: https://huggingface.co/banyohavlusu23/collections
+- Colección Qwen4 Frontier Distills: https://huggingface.co/collections/banyohavlusu23/qwen4-35b-a3b-frontier-distills-6b1f26816175265f257bf82c
+- Colección Coder Models: https://huggingface.co/collections/banyohavlusu23/coder-models-6b1f26847b76066ab7e6f5fa
+- Colección Agents & Tool Callers: https://huggingface.co/collections/banyohavlusu23/agents-and-tool-callers-6b1f2686d5c4f52b0256b6cc

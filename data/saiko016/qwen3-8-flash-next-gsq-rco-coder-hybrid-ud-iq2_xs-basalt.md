@@ -2,114 +2,107 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-GSQ-RCO-Coder-Hybrid-UD-IQ2_XS-basalt es un paquete de pesos cuantizados del modelo Qwen3.8-Flash-Next, una arquitectura Mixture of Experts (MoE) de la familia Qwen, empaquetado en formato propietario Basalt v2 (`.basalt`) por el usuario Saiko016. El objetivo del paquete es hacer viable la inferencia de un modelo de gran tamano en GPUs de consumo: ocupa aproximadamente 53,8 GiB en disco (57.797.215.045 bytes) y esta disenado para ejecutarse en una tarjeta NVIDIA Blackwell de 8 GB de VRAM, desbordando la capa de expertos a memoria del sistema.
+Qwen3.8-Flash-Next-GSQ-RCO-Coder-Hybrid-UD-IQ2_XS-basalt es un paquete cuantizado en formato Basalt (`.basalt`, version 2) del modelo MoE Qwen3.8-Flash-Next, publicado por el usuario Saiko016. No es un GGUF ni un safetensors: solo puede cargarse con el motor Basalt (licencia MIT), lo que lo convierte en un artefacto de despliegue autocontenido (pesos, tokenizador y configuracion en un unico archivo de 57.797.215.045 bytes, unos 53,8 GiB) dividido en dos partes de 29,0 GB y 28,8 GB.
 
-El paquete es un hibrido construido a partir de tres artefactos publicados: los pesos no-experto, router y mascara de poda del pack GSQ-RCO Coder de ISTA-DASLab (contenedor IQ1_M), los bancos de expertos enrutados de mayor precision (~2,6-3,1 bpw, UD-IQ2_XS) de Unsloth, y la cabeza MTP (multi-token prediction) del paquete canonico de Qwen para decodificacion especulativa. Se conservan 120 de los 144 expertos enrutados en la precision superior y los 24 restantes mantienen la cuantizacion IQ1_M agresiva del pack Coder.
+La propuesta tecnica es un hibrido de tres artefactos: la atencion, los expertos compartidos, el router y la mascara de poda del paquete GSQ-RCO Coder de ISTA-DASLab (contenedor IQ1_M), los bancos de expertos enrutados de mayor precision (UD-IQ2_XS, aproximadamente 2,6-3,1 bpw) de unsloth/Qwen3.8-Flash-Next-GGUF y la cabeza MTP de borrador del paquete canonico Qwen/Qwen3.8-Flash-Next para decodificacion especulativa. Se conservan 120 de los 144 bancos enrutados en precision UD-IQ2_XS y los 24 restantes mantienen la precision agresiva IQ1_M del paquete Coder.
 
-Es relevante porque demuestra una via practica para servir modelos MoE de gran escala en hardware de gama de entrada mediante poda de expertos, cuantizacion mixta y streaming de expertos desde RAM. No es un modelo nuevo ni un fine-tune: es una redistribucion cuantizada, y solo puede cargarse con el motor Basalt (licencia MIT), no con llama.cpp, vLLM ni Ollama.
+El objetivo declarado es ejecutar un MoE de gran tamano en GPUs pequenas: con el nivel de expertos derramado a RAM del sistema, el autor reporta ejecucion en una RTX 5050 Laptop de 8 GB con contextos de 64k-128k (contexto nativo 256k) y decodificacion especulativa MTP. Es relevante ahora porque demuestra una via de cuantizacion hibrida con poda selectiva de expertos para hardware consumer Blackwell, aunque con un coste claro en calidad frente al modelo base en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con cabeza MTP para decodificacion especulativa |
-| Parametros totales | no disponible (el paquete BF16 de referencia ocupa ~354 GB) |
+| Arquitectura | Transformer MoE (Qwen3.8-Flash-Next) con cabeza MTP de borrador; paquete Basalt v2 |
+| Parametros totales | no disponible (el autor solo indica 144 bancos de expertos enrutados, de los que se conservan 120; el BF16 de referencia ocupa ~354 GB) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (64k) |
-| Tipos de cuantizacion | Hibrida: IQ1_M en pesos no-experto/router y en 24 de 144 expertos; UD-IQ2_XS (~2,6-3,1 bpw) en 120 de 144 expertos; KV cache int8 |
+| Longitud de contexto | 256k nativo; 64k-128k en la tarjeta de referencia de 8 GB segun cuantizacion KV (16k/24k/32k/64k/96k/128k/256k configurables) |
+| Tipos de cuantizacion | Hibrida: IQ1_M (contenedor Coder) para atencion, router, expertos compartidos y 24 bancos enrutados; UD-IQ2_XS (~2,6-3,1 bpw) para 120 bancos enrutados; KV en int8, k8v4 o q4_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (motor Basalt: MIT) |
-| Formato de pesos | `.basalt` (v2, paquete autocontenido: pesos + tokenizer + config) |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en el repo) |
+| Formato de pesos | `.basalt` (Basalt format v2), 57.797.215.045 bytes en dos partes (29,0 GB + 28,8 GB); no compatible con GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE de la familia Qwen3.8-Flash-Next, con 144 expertos enrutados y una cabeza MTP de una capa para prediccion del siguiente token, usada para decodificacion especulativa. El paquete no entrena ningun peso nuevo: recombinan artefactos existentes. Los pesos de atencion, router, expertos compartidos y la mascara de retencion de expertos (RCO 256/512) provienen del pack GSQ-RCO Coder de ISTA-DASLab, que a su vez deriva de un ajuste orientado a codigo. Los bancos de expertos enrutados se sustituyen por las versiones de mayor precision del shard 2 de Unsloth (UD-IQ2_XS), insertados ranura a ranura sobre la mascara del pack Coder.
+El modelo subyacente es un transformer de mezcla de expertos (MoE) de la familia Qwen3.8-Flash-Next. El paquete no entrena pesos nuevos: recombina artefactos publicados. Del paquete GSQ-RCO Coder de ISTA-DASLab se toman los pesos no-expertos (atencion, expertos compartidos, router), la mascara de retencion de expertos RCO 256/512 y la poda asociada; de unsloth/Qwen3.8-Flash-Next-GGUF se injertan, ranura por ranura, los cortes de expertos enrutados del shard 2 en UD-IQ2_XS; y del paquete canonico de Qwen se anade una capa de borrador MTP para decodificacion especulativa.
 
-La innovacion tecnica del paquete es la cuantizacion mixta por capas: se preserva la seleccion y poda de expertos del pack Coder (que retiene 120 de 144 expertos) mientras se mejora la precision de esos expertos retenidos, a costa de mantener los 24 restantes en IQ1_M. El empaquetado se realizo con el conversor propio de Basalt (`tools/convert/convert.py`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El empaquetado se realizo con el convertidor propio de Basalt (`tools/convert/convert.py`), generando un archivo autocontenido con pesos, tokenizador y configuracion. La innovacion tecnica destacable es la cuantizacion hibrida por bancos: mantener la seleccion y poda del modelo afinado para codigo mientras se eleva la precision de 120 de los 144 bancos enrutados, reduciendo el dano de la cuantizacion a 1 bit sobre los expertos mas usados. El motor Basalt derrama a RAM del sistema (y opcionalmente a SSD) los expertos que no caben en VRAM, y admite un perfil de expertos calientes aprendido (`ista-coder-learned.prof`) para priorizar su residencia. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen3.8-Flash-Next.
-- Generacion de codigo: el pack deriva de un ajuste especifico para codigo (GSQ-RCO Coder), por lo que la atencion y los expertos compartidos estan orientados a tareas de programacion.
-- Soporte de tool calling y function calling: el autor reporta velocidad de 15-29 tok/s en cargas estructuradas con ~99 % de tasa de aceptacion especulativa.
-- Capacidades de agente y razonamiento multi-paso: etiquetado con `agent` y `code` en los metadatos del repositorio.
-- Contexto largo: ventana de 64k tokens, con prueba de recuperacion (needle) correcta sobre un prompt de 59.886 tokens.
-- Decodificacion especulativa mediante cabeza MTP (ventana de especulacion configurable, por defecto 8).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto autoregresiva orientada a codigo y tareas de agente, segun las etiquetas del repo (`code`, `agent`).
+- Decodificacion especulativa mediante cabeza MTP (un valor `--spec 8` y ventana MTP de 8192 en la configuracion de ejemplo).
+- Razonamiento multi-paso y uso en arneses de agente: el autor muestra el paquete ejecutandose en el arnes `dsh` generando un SVG animado.
+- Contexto largo configurable hasta 256k nativo, con opciones de KV int8, k8v4 y q4_0.
+- Servidor con API compatible con OpenAI en `http://127.0.0.1:8080/v1`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible (pipeline `text-generation`).
 
 ## Casos de uso
 
-- Asistencia de codigo en local: el pack esta ajustado para codigo y cabe en una GPU de 8 GB, lo que permite autocompletado y generacion de funciones en un portatil sin depender de la nube; el modo estructurado alcanza 15-29 tok/s, suficiente para iteracion interactiva.
-- Agentes de codigo con tool calling: la alta tasa de aceptacion especulativa (~99 %) en cargas estructuradas lo hace adecuado para pipelines donde el modelo emite llamadas a herramientas en formato JSON de forma repetida.
-- Procesamiento de repositorios y documentos largos: con 64k de contexto puede ingerir varios ficheros o un documento extenso en una sola pasada, util para resumen y busqueda semantica local.
-- Prototipado y evaluacion de modelos MoE en hardware de consumo: sirve para medir el comportamiento real de un MoE de gran escala (calidad, latencia, presion de memoria) antes de invertir en GPUs de datacenter.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en local con una API compatible con OpenAI en `http://127.0.0.1:8080/v1`, permite integrar el modelo en herramientas existentes sin enviar datos a terceros.
-- Experimentacion con decodificacion especulativa y streaming de expertos: el paquete y el perfil de expertos calientes (`ista-coder-learned.prof`) permiten estudiar el impacto de la residencia de expertos en VRAM/RAM sobre el throughput.
+- Asistencia de codigo en portatil con GPU de 8 GB: el paquete permite cargar un MoE de gran tamano en una RTX 5050 Laptop derramando el nivel de expertos a RAM, con ~7,9 tok/s en el ejemplo del autor, suficiente para autocompletado y generacion de fragmentos cortos.
+- Generacion de artefactos visuales en el propio arnes: el caso demostrado es la produccion de un SVG animado con vista previa en vivo, util para prototipado rapido de graficos o interfaces.
+- Agentes de codigo con contexto largo: con 64k-96k de contexto en 8 GB (int8 KV) el modelo puede mantener el estado de un repositorio pequeno o una sesion de depuracion multi-turno sin perder el hilo.
+- Servicio local compatible con OpenAI: al exponer `/v1`, puede sustituir a una API remota en entornos sin conexion o con requisitos de privacidad, integrándose en clientes y frameworks existentes.
+- Experimentacion en investigacion de cuantizacion: el paquete sirve como banco de pruebas para estudiar el impacto de IQ1_M frente a UD-IQ2_XS por bancos de expertos, con metricas de PPL y KLD ya publicadas por el autor.
+- Evaluacion de decodificacion especulativa MTP: la cabeza de borrador incluida permite medir aceleraciones de decodificacion en configuraciones con expertos derramados a RAM.
+- Despliegue en estaciones Windows x64 o Linux x86-64 con Blackwell: el motor soporta ambos sistemas, lo que facilita entornos de desarrollo locales con CUDA 13.
 
 ## Benchmarks y rendimiento
 
-El autor publica una puerta de calidad frente al modelo base BF16 (20 fragmentos, T=3):
+El autor publica una puerta de calidad frente al base BF16 (20 fragmentos, T=3):
 
-| Metrica | Hibrido UD-IQ2_XS | Pack Coder plano (referencia) | Base BF16 |
-|---|---|---|---|
-| PPL | 5,7306 ± 0,2036 | no disponible | 2,2883 |
-| KLD media | 1,15673 | 1,088 | 0 |
-| KLD mediana | 0,35505 | no disponible | 0 |
-| KLD p99 | 8,8253 | no disponible | 0 |
-| KLD max | 14,6558 | no disponible | 0 |
-| Top-1 coincidente con base | 66,90 % | 68,16 % | 100 % |
-| Media \|Δlogp\| en top-1 del base | 1,25020 | no disponible | 0 |
-
-Rendimiento en la maquina de referencia del autor (portatil con RTX 5050, 8 GB VRAM + 14 GB RAM, prompt de 16k, especulacion 8, cache de paginas caliente):
-
-| Carga | Velocidad |
+| Metrica | Valor |
 |---|---|
-| Conversacion | 5-10 tok/s (aceptacion ~70 %) |
-| Estructurado / tool calls | 15-29 tok/s (aceptacion ~99 %) |
-| Prefill | 230-340 tok/s |
-| Prueba en vivo a 64k (prompt de 59.886 tokens) | prefill 147 tok/s, TTFT ~6,5 min, needle recuperado correctamente |
+| PPL | 5,7306 ± 0,2036 (base BF16: 2,2883) |
+| KLD media | 1,15673 (mediana 0,35505, p99 8,8253, max 14,6558) |
+| Mismo top-1 que el base | 66,90 % |
+| Media de \|Δlogp\| en el top-1 del base | 1,25020 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El unico dato de rendimiento de inferencia es el del ejemplo: ~7,9 tok/s en una RTX 5050 Laptop de 8 GB con 14 GB de RAM.
 
 ## Requisitos de hardware
 
-- VRAM minima: 8 GB (NVIDIA Blackwell, sm_120, CUDA 13). En la maquina de referencia, 64k con `--resident-experts` y KV int8 consume ~4,7 GiB de VRAM y ~10,5 GiB de RAM.
-- RAM del sistema: 14 GB recomendados para contexto de 64k; el motor hace streaming de los expertos que no caben en VRAM desde RAM (y opcionalmente desde SSD).
-- Almacenamiento: ~53,8 GiB para el paquete; se recomienda NVMe rapido, ya que la velocidad de decodificacion depende del estado de la cache de paginas y de la temperatura del SSD (caches frias pueden reducirla a la mitad o mas).
-- GPUs compatibles: el autor solo documenta NVIDIA Blackwell (RTX 5050 Laptop como referencia). No se especifican otras GPU en la informacion disponible.
-- Motor de despliegue: exclusivamente Basalt >= 0.5.0 (MIT). No es compatible con llama.cpp, vLLM, Ollama ni TGI. Ofrece API compatible con OpenAI.
-- Limitacion conocida del motor: en Basalt 0.5.5-0.5.7 puede aparecer un interbloqueo especifico de Qwen (lazy-commit/verify-window) cuando la capa de expertos esta desbordada; se recomienda fijar la capa o usar 0.5.0.
-- Throughput y latencia: ver tabla de benchmarks (5-29 tok/s segun carga, TTFT de ~6,5 min en un prompt de 59.886 tokens).
+- VRAM minima: 8 GB, con GPU NVIDIA Blackwell (sm_120) y CUDA 13.
+- RAM del sistema: 14 GB recomendados para contextos de 64k-96k; en la maquina de referencia, 64k con `--resident-experts` y KV int8 consume ~4,7 GiB de VRAM y ~10,5 GiB de RAM.
+- Almacenamiento: 53,8 GiB para el `.basalt` unido; se recomienda NVMe rapido y cache de paginas libre porque el motor transmite expertos desde RAM (y opcionalmente SSD).
+- GPUs recomendadas: el autor solo valida la RTX 5050 Laptop (8 GB); no hay datos para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en Blackwell de 8 GB o superior con el nivel de expertos derramado; no hay datos sobre Ampere o Ada.
+- Opciones de despliegue: exclusivamente el motor Basalt (`basalt serve`), version 0.5.0 probada; no hay soporte para vLLM, llama.cpp, Ollama ni TGI al no ser GGUF ni safetensors.
+- Latencia y throughput: ~7,9 tok/s en el ejemplo del autor; no hay mas mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este paquete (Hibrido UD-IQ2_XS Basalt) | no disponible (144 expertos, 120 retenidos) | 64k | `.basalt` | Qwen Community 1.0 | Solo motor Basalt |
-| ISTA-DASLab Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF | no disponible | no disponible | GGUF (IQ1_M) | Qwen Community 1.0 | llama.cpp y derivados |
-| unsloth Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | GGUF (UD-IQ2_XS) | Qwen Community 1.0 | llama.cpp y derivados |
-| Qwen/Qwen3.8-Flash-Next (base BF16) | no disponible (pesos ~354 GB) | no disponible | safetensors | Qwen Community 1.0 | Requiere hardware de datacenter |
+| Este paquete (Basalt hibrido) | 120/144 bancos enrutados en UD-IQ2_XS + IQ1_M | 256k nativo; 64k-128k en 8 GB | PPL 5,73 frente a base BF16 2,29 | qwen-community-1.0 | Solo motor Basalt |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF | Mismo modelo base, IQ1_M | no disponible | no disponible | no disponible | GGUF |
+| unsloth/Qwen3.8-Flash-Next-GGUF | Mismo modelo base, UD-IQ2_XS | no disponible | no disponible | no disponible | GGUF |
+| Qwen/Qwen3.8-Flash-Next (BF16) | ~354 GB en BF16 | 256k nativo | PPL 2,29 (referencia) | qwen-community-1.0 | safetensors |
 
-El paquete hibrido mejora la precision de expertos respecto al pack Coder plano (KLD 1,157 frente a 1,088 y top-1 66,90 % frente a 68,16 %) a cambio de un peor ajuste de distribucion, pero con mayor precision efectiva en los expertos y mejor velocidad. No se dispone de datos de benchmarks estandar para comparar con modelos de otros fabricantes.
+La comparativa se limita a los artefactos del mismo modelo base; no se dispone de datos de modelos alternativos de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva (~2 bits): el propio autor advierte de una brecha visible frente al BF16, especialmente en razonamiento de formato largo y conocimiento poco frecuente. La PPL del paquete (5,73) mas que duplica la del base (2,29).
-- Solo 66,90 % de coincidencia en top-1 con el modelo base: puede producir respuestas plausibles pero distintas de las del original, con mayor riesgo de error en tareas de precision.
-- Dependencia total del motor Basalt: no hay soporte en ecosistemas estandar (llama.cpp, vLLM, Ollama, TGI), lo que limita portabilidad y opciones de despliegue en produccion.
-- Requisitos de plataforma estrictos: solo NVIDIA Blackwell (sm_120) con CUDA 13, Linux x86-64 o Windows x64, segun la informacion disponible.
-- Bug conocido de interbloqueo en Basalt 0.5.5-0.5.7 cuando la capa de expertos esta desbordada; requiere fijar la capa o usar 0.5.0.
-- Rendimiento muy dependiente del hardware: caches frias pueden reducir la velocidad de decodificacion a la mitad o mas; el TTFT en contextos de 64k puede superar los 6 minutos.
-- Licencia Qwen Community 1.0: permite uso, modificacion y redistribucion con condiciones de atribucion y una clausula de licencia separada para ofertas comerciales de Model-as-a-Service o AI Work Assistant. Revisar antes de uso comercial.
-- Este repositorio es un derivado comunitario no afiliado ni respaldado por Qwen/Alibaba, ISTA-DASLab ni Unsloth.
-- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad del modelo base en la documentacion proporcionada.
-- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad en el momento de la consulta.
+- Perdida de calidad significativa frente al base BF16: PPL de 5,73 frente a 2,29 y solo un 66,90 % de coincidencia en top-1, con KLD media de 1,16 y cola p99 de 8,83.
+- Dependencia total del motor Basalt: el archivo no es utilizable con herramientas estandar (llama.cpp, vLLM, TGI) y requiere versiones especificas.
+- Inestabilidad conocida: en Basalt 0.5.5-0.5.7 puede aparecer un interbloqueo especifico de Qwen en la ventana de verificacion cuando el nivel de expertos esta derramado; el autor recomienda fijar el nivel o usar 0.5.0.
+- Requisitos de plataforma estrictos: GPU NVIDIA Blackwell (sm_120), CUDA 13 y Linux x86-64 o Windows x64.
+- Rendimiento bajo en el caso demostrado (~7,9 tok/s), dependiente de la velocidad de RAM y NVMe.
+- La poda de 144 a 120 bancos de expertos puede degradar dominios poco representados en la seleccion del paquete Coder.
+- Idiomas soportados no disponibles; no hay garantia de cobertura multilingue.
+- Licencia qwen-community-1.0: es necesario revisar sus terminos antes de uso comercial; el repo la etiqueta como `other`.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas; la degradacion de PPL y KLD sugiere mayor probabilidad de errores que en el base.
+- El perfil de expertos calientes (`ista-coder-learned.prof`) es opcional, pero las metricas de 64k y latencia se midieron con el.
+- Repo con 0 descargas y 3 likes en el momento de la consulta: soporte comunitario minimo y sin validacion independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Saiko016/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Hybrid-UD-IQ2_XS-basalt
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia Qwen Community 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Pack GSQ-RCO Coder (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF
-- Pack GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Motor Basalt (MIT): https://github.com/jesdga95/basalt
+- Repositorio en Hugging Face: https://huggingface.co/Saiko016/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Hybrid-UD-IQ2_XS-basalt
+- Modelo base canonico: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Paquete GSQ-RCO Coder: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF
+- Paquete UD-IQ2_XS de unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Demo en video: https://huggingface.co/Saiko016/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Hybrid-UD-IQ2_XS-basalt/resolve/main/examples/demo-pelican-svg.mp4
+- Poster de la demo: https://huggingface.co/Saiko016/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Hybrid-UD-IQ2_XS-basalt/resolve/main/examples/demo-pelican-svg-poster.jpg

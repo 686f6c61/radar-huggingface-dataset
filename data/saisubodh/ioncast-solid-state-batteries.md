@@ -2,91 +2,90 @@
 
 ## Resumen
 
-IonCast-Solid-State-Batteries es un repositorio publicado en Hugging Face por el usuario SaiSubodh que contiene un sistema computacional de cribado de electrolitos solidos cristalinos para baterias de estado solido. No se trata de un modelo de lenguaje ni de una red neuronal generativa en el sentido habitual, sino de un conjunto de modelos de regresion supervisada (ensambles de arboles y stacking) que predicen la conductividad ionica a partir de archivos CIF (Crystallographic Information File) y datos derivados de Materials Project. El sistema descompone la prediccion en dos parametros fisicos: la energia de activacion de migracion (Ea, en eV) y el factor preexponencial (log10 A), que se recombinan mediante la relacion de Arrhenius para obtener la conductividad a una temperatura dada.
+IonCast es un framework de aprendizaje automático informado por la física (PIML) para el cribado de electrolitos sólidos en baterías de estado sólido de litio y sodio. Lo desarrolla SaiSubodh y se distribuye a través de Hugging Face como un repositorio de 0,2 GB que agrupa una suite de cuatro modelos predictivos, no un modelo de lenguaje. Su objetivo es predecir la conductividad iónica y la barrera de migración de iones a partir de estructuras cristalinas (archivos `.cif`) o, en su variante más rápida, únicamente a partir de la fórmula química.
 
-El autor lo presenta como una invencion con trazabilidad de patente (solicitud publicada bajo Section 11A, con reivindicaciones independientes 1, 11 y 14), e incluye cuatro variantes de modelo con distintos niveles de rendimiento declarado: un modelo base con CIF y datos de Materials Project (R² = 0,8229 en prediccion de Ea), un corrector OBLiEx que modela la brecha entre prediccion y realidad experimental (R² = 0,9387), un modelo libre de CIF que solo usa formula quimica (R² = 0,5382) y un modelo geometrico puro basado en Voronoi y Wyckoff (R² = 0,7902). El repositorio ocupa 0,2 GB y no declara licencia, idiomas ni pipeline en los metadatos de Hugging Face.
+El problema que aborda es que la evaluación tradicional mediante DFT y NEB requiere de días a semanas por material, lo que hace inviable el cribado a gran escala. IonCast afirma reducir esa evaluación a menos de 1,5 segundos por estructura, con un modelo base de regresión sobre 343 descriptores y una corrección posterior que ajusta la predicción ideal al comportamiento experimental de pellets policristalinos reales. La relevancia actual reside en la demanda de electrolitos sólidos para vehículos eléctricos y almacenamiento estacionario, donde la conductividad iónica a temperatura ambiente es el cuello de botella del descubrimiento.
 
-La relevancia actual radica en el cuello de botella del descubrimiento de electrolitos solidos: los calculos DFT-NEB requieren semanas por cristal, y este sistema propone una inferencia rapida sin DFT ni dinamica molecular en despliegue. No obstante, la informacion disponible es limitada: no hay model card estandar de Hugging Face, no se publican metricas de benchmarks estandar de ML, y la licencia no esta declarada en los metadatos.
+La información disponible no especifica arquitectura de red neuronal, número de parámetros ni longitud de contexto, ya que no se trata de un modelo generativo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensambles de arboles de decision y stacking: ExtraTrees, LightGBM y stacking con RidgeCV como meta-aprendiz; pipeline de extraccion de caracteristicas (Matminer, Pymatgen, GNN, Voronoi, Wyckoff) |
-| Parametros totales | no disponible (no es un modelo neuronal con parametros declarados; se describen 300 arboles en ExtraTrees, 100 arboles en el modelo geometrico y 6 aprendices base en el stacking) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; la entrada es un CIF o una formula quimica, no una secuencia de texto) |
-| Tipos de cuantizacion | no disponible (no se declaran pesos cuantizables; son modelos tabulares) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | no disponible en los metadatos de Hugging Face; la model card muestra un badge MIT, pero no se confirma en la ficha del repo |
-| Formato de pesos | no disponible (el repo ocupa 0,2 GB; no se especifica formato de artefactos) |
+| Arquitectura | No disponible (suite de 4 modelos de regresión PIML; no se detalla el tipo de red) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica; entrada basada en descriptores y grafos cristalinos) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | MIT (según badge de la model card; el campo de licencia de Hugging Face figura como no disponible) |
+| Formato de pesos | No disponible (el repo ocupa 0,2 GB; no se detalla el formato de los artefactos) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se estructura en seis etapas segun la model card: (1) parsing y normalizacion de CIF preservando ocupaciones y vacantes; (2) extraccion multimodal de 343 caracteristicas mediante Matminer, Pymatgen y GNN; (3) refinamiento FCAA de cuatro etapas que reduce de 343 a 60-80 caracteristicas; (4A) cabecera IonCast-Ea con ensamble apilado de 6 modelos y meta-aprendiz RidgeCV; (4B) cabecera IonCast-A con ensamble LightGBM de validacion cruzada estratificada de 5 folds; (5) motor de Arrhenius que recombina ambos parametros de forma determinista y monotona en temperatura; y (6) cribador HES/DRF con puerta de cuatro condiciones y puntuacion de incertidumbre.
+La model card describe cuatro modelos complementarios orientados a distintas fases del descubrimiento de materiales. El Modelo 2 (V5, "Base Surrogate") toma un archivo `.cif` tridimensional junto con características elásticas de Materials Project y predice la energía de activación Ea y el prefactor log10(A) de una relación de Arrhenius, con R² = +0,8229 y MAE = 0,1872 eV en validación cruzada. El Modelo 3 (V6, "OBLiEx Corrector") recibe el `.cif` y la predicción base para estimar la brecha entre conductividad experimental y predicha (Δ = σ_exp − σ_pred), con R² = +0,9387 y MAE = 0,4843 en escala logarítmica.
 
-El entrenamiento se realiza sobre datos de Materials Project (lattice y elasticidad) y rutas NEB (9.877 caminos en el modelo geometrico V8). No se detalla en la informacion proporcionada el numero total de tokens ni la composicion exacta del dataset, ni si hubo RLHF/DPO (no aplica a modelos tabulares). La innovacion tecnica destacable es la descomposicion fisica en dos parametros con recombion Arrhenius, que impone consistencia termodinamica frente a la prediccion directa de conductividad como objetivo unico.
+El Modelo 1 (V4, "CIF-Free PIML") predice directamente log10 σ a 300 K a partir de la fórmula química, sin necesidad de estructura cristalina, con R² = +0,5382 y MAE = 0,9033 log; su ventaja es la velocidad, inferior a 0,05 segundos por fórmula. El Modelo 4 (V8, "Geometric ML") usa coordenadas atómicas 3D y una red de saltos de Voronoi para predecir la barrera mínima de migración DFT, con R² = +0,7902 y MAE = 0,1210 eV. La model card menciona 343 descriptores y una "calibración del reality gap", pero no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó algún esquema de ajuste fino o validación adicional.
 
 ## Capacidades
 
-- Prediccion de energia de activacion de migracion ionica (Ea, eV) a partir de estructura cristalina y datos de Materials Project.
-- Prediccion del factor preexponencial (log10 A, S·K/cm) como segundo parametro de transporte.
-- Calculo de conductividad ionica sigma(T) mediante la relacion de Arrhenius con capa termica monotona.
-- Correccion de la brecha entre prediccion base y realidad experimental mediante el modelo OBLiEx (145 descriptores).
-- Prediccion de conductividad experimental a 300 K usando solo formula quimica, sin CIF.
-- Prediccion de barrera de salto minima DFT a partir de coordenadas 3D, Voronoi y Wyckoff.
-- Cribado con puerta de cuatro condiciones y puntuacion de incertidumbre (HES/DRF).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- Predicción de conductividad iónica y barrera de migración (Ea) a partir de estructuras cristalinas en formato `.cif`.
+- Cribado ultrarrápido a partir de fórmula química, sin estructura 3D, en menos de 0,05 segundos por composición.
+- Estimación de la brecha entre predicción ideal y comportamiento experimental en pellets policristalinos.
+- Cálculo de una puntuación de cribado (HES, "Screening Score") como salida agregada.
+- Análisis geométrico de redes de saltos de Voronoi para identificar cuellos de botella de percolación 3D y radios de anillo de migración.
+- Integración con la API de Materials Project y con Pymatgen para el tratamiento de cristalografía.
+- No dispone de generación de texto, tool calling, capacidades de agente ni soporte multilingüe, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Cribado temprano de candidatos a electrolito solido: dado un lote de archivos CIF, el sistema predice Ea y log10 A y calcula sigma(T) sin DFT, reduciendo el coste frente a calculos NEB de semanas por cristal.
-- Priorizacion de experimentos de sintesis: el modelo OBLiEx estima la brecha entre prediccion base y conductividad experimental, permitiendo ordenar candidatos por probabilidad de exito real antes de fabricar muestras.
-- Filtrado por formula quimica en etapas tempranas: el modelo libre de CIF (V4) permite descartar composiciones con baja conductividad predicha a 300 K cuando aun no se dispone de estructura cristalografica resuelta.
-- Analisis de rutas de migracion: el modelo geometrico V8, entrenado sobre 9.877 caminos NEB, permite identificar el cuello de botella microscopico de hopping a partir de coordenadas 3D y analisis de Voronoi.
-- Integracion en pipelines de materiales informatics: el sistema puede encadenarse con la API de Materials Project y Pymatgen para automatizar la evaluacion de bibliotecas cristalinas en un flujo de descubrimiento.
-- Evaluacion de estabilidad termica de candidatos: la capa de Arrhenius monotona en temperatura permite generar curvas sigma(T) para rangos de operacion de bateria y comparar candidatos por comportamiento termico.
-- Documentacion de invencion y transferencia tecnologica: la trazabilidad de reivindicaciones (Claims 1, 11, 14) y figuras (FIG. 1A a FIG. 8) facilita la evaluacion de patentabilidad y la transferencia a socios industriales.
+- Cribado masivo de composiciones hipotéticas: el Modelo 1 permite evaluar más de 100.000 fórmulas candidatas en minutos, filtrando antes de ejecutar cálculos DFT costosos.
+- Priorización de estructuras cristalinas: el Modelo 2 evalúa archivos `.cif` con precisión de R² = +0,8229 para ordenar candidatos por conductividad esperada entre 200 K y 1000 K.
+- Ajuste de predicciones a condiciones experimentales: el Modelo 3 corrige la brecha entre el cristal ideal y el pellet real, útil para decidir qué materiales merecen síntesis y caracterización.
+- Identificación de limitaciones de percolación: el Modelo 4 señala cuellos de botella en la red de saltos iónicos, orientando el diseño de dopajes o sustituciones.
+- Integración en pipelines de descubrimiento automatizado: combinado con Pymatgen y la API de Materials Project, permite construir flujos que descargan estructuras, predicen y filtran sin intervención manual.
+- Exploración de electrolitos de sodio: la model card menciona baterías de litio y sodio, por lo que el framework puede aplicarse a cribar composiciones de sodio con la misma metodología.
+- Documentación de trazabilidad para patentes: el proyecto incluye metadatos de solicitud de patente publicada (u/s 11A), lo que facilita el registro de resultados en contextos de I+D industrial.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de rendimiento disponibles son los declarados en la model card del autor, no verificados de forma independiente:
+Los únicos datos de rendimiento disponibles son las métricas de validación cruzada de los cuatro modelos, presentadas por el autor:
 
-| Modelo | Tarea | Metrica | Valor declarado |
+| Modelo | Tarea | R² | MAE |
 |---|---|---|---|
-| Model 2 (V5), base | Ea DFT (eV) | R² / MAE | 0,8229 / 0,1872 eV |
-| Model 3 (V6), OBLiEx | Brecha experimental | R² / MAE | 0,9387 / 0,4843 log |
-| Model 1 (V4), sin CIF | log10 sigma a 300 K | R² / MAE | 0,5382 / 0,9033 log |
-| Model 4 (V8), geometrico | Ea DFT (eV) | R² / MAE | 0,7902 / 0,1210 eV |
+| Modelo 2 (V5) Base Surrogate | Ea y log10(A) desde `.cif` | +0,8229 | 0,1872 eV |
+| Modelo 3 (V6) OBLiEx Corrector | Δ conductividad (exp − pred) | +0,9387 | 0,4843 log |
+| Modelo 1 (V4) CIF-Free PIML | log10 σ a 300 K desde fórmula | +0,5382 | 0,9033 log |
+| Modelo 4 (V8) Geometric ML | Barrera mínima de migración DFT | +0,7902 | 0,1210 eV |
 
-No se han publicado resultados de benchmarks estandar de ML (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no es un modelo de lenguaje. Tampoco se ofrecen comparaciones con otros modelos de prediccion de conductividad ionica.
+No se han publicado resultados de benchmarks comparativos frente a otros frameworks de cribado en la información disponible.
 
 ## Requisitos de hardware
 
-- No se declara VRAM ni requisito de GPU en la informacion disponible; son modelos tabulares de arboles, no redes neuronales profundas.
-- El repo ocupa 0,2 GB, por lo que el almacenamiento necesario es minimo.
-- Es previsible que la inferencia pueda ejecutarse en CPU, dado el tipo de algoritmos (ExtraTrees, LightGBM, RidgeCV), aunque no se confirma en la documentacion.
-- No se especifican opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) porque no aplican a este tipo de modelo.
-- No se publican datos de latencia ni throughput.
+- VRAM estimada: no disponible. El repositorio ocupa 0,2 GB, lo que sugiere que la inferencia puede ejecutarse en CPU y en GPU de gama baja, pero no se especifica.
+- GPU recomendadas: no disponible. No se indica si el framework requiere GPU o si funciona íntegramente en CPU.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio es compatible con equipos de consumo, pero no se confirma.
+- Opciones de despliegue: no se detalla soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje. La model card menciona un repositorio de GitHub con instrucciones de instalación en Python 3.11 o 3.13.
+- Latencia y throughput: la model card afirma menos de 1,5 segundos por estructura para el flujo completo y menos de 0,05 segundos por fórmula en el Modelo 1. No se reporta throughput agregado ni latencia en hardware concreto.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de prediccion de conductividad ionica ni referencias a alternativas como M3GNet, CHGNet, MEGNet u otros modelos de materiales, por lo que no es posible establecer una comparativa rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no cita alternativas de cribado de electrolitos ni frameworks PIML equivalentes. Por tanto, la comparativa se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en los metadatos de Hugging Face; el badge MIT de la model card no equivale a una licencia confirmada en el repo, lo que impide verificar el uso comercial.
-- Las metricas de rendimiento son declaradas por el autor y no han sido verificadas de forma independiente; no hay benchmarks estandar publicados.
-- El modelo V4 sin CIF tiene un R² de 0,5382 y un MAE de 0,9033 log, lo que implica un error de casi un orden de magnitud en la prediccion de conductividad; su uso debe limitarse a cribado grueso.
-- El modelo OBLiEx corrige la brecha con datos experimentales, pero su MAE de 0,4843 log sigue siendo sustancial para decisiones de ingenieria fina.
-- No se detalla la composicion del dataset de entrenamiento ni posibles sesgos hacia familias quimicas concretas (por ejemplo, sulfuros o oxidos), lo que puede limitar la generalizacion.
-- La dependencia de la API de Materials Project y de Pymatgen introduce requisitos de acceso y versionado que pueden afectar a la reproducibilidad.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues; cualquier uso en esos ambitos seria inadecuado.
-- La afirmacion de estado de patente publicado no ha sido verificada de forma independiente en la informacion disponible.
+- Los datos de rendimiento son autoinformados por el autor y no se ha verificado su reproducibilidad de forma independiente.
+- El Modelo 1 (CIF-Free) presenta un R² de +0,5382, bajo para cribado de alta precisión; conviene usarlo solo como prefiltro.
+- La licencia MIT aparece en el badge de la model card, pero el campo de licencia de Hugging Face figura como no disponible; conviene verificar el archivo LICENSE del repositorio antes de uso comercial.
+- No se detallan sesgos, cobertura del dataset de entrenamiento ni dominios químicos fuera de los electrolitos de litio y sodio.
+- El estado de patente publicado (u/s 11A) puede implicar restricciones o reclamaciones sobre los modelos base y el corrector; es necesario revisar los términos antes de uso industrial.
+- No se especifica el formato de los artefactos de pesos ni cómo cargarlos, lo que dificulta la integración directa en producción.
+- La fecha de creación (2026-11-26) y el estado de publicación de la patente (10/07/2026) son recientes; el proyecto puede carecer de validación por la comunidad (0 descargas, 0 likes).
+- Riesgo de extrapolación: los modelos se entrenaron sobre un conjunto limitado de estructuras y pueden fallar en familias cristalinas no representadas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SaiSubodh/IonCast-Solid-State-Batteries
+- Hugging Face: https://huggingface.co/SaiSubodh/IonCast-Solid-State-Batteries
+- Repositorio GitHub: https://github.com/SaiSubodh27/Surrogative-Model-1
 - Materials Project: https://materialsproject.org/
 - Pymatgen: https://pymatgen.org/
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo o demos adicionales.

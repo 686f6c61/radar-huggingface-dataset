@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "shebxyd/Nori-Gemma3-1B-Muda-RAG",
+  "slug": "shebxyd-nori-gemma3-1b-muda-rag",
+  "author": "shebxyd",
+  "url": "https://huggingface.co/shebxyd/Nori-Gemma3-1B-Muda-RAG",
+  "created_at": "2026-12-16T04:51:30.000Z",
+  "updated_at": "2026-12-16T04:53:21.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "es",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "gemma3_text",
+    "text-generation",
+    "gemma",
+    "gemma3",
+    "experimento-nori",
+    "litert-lm",
+    "litertlm",
+    "lora-hotswap",
+    "rag",
+    "tool-calling",
+    "json",
+    "apa7",
+    "docx",
+    "pptx",
+    "xlsx",
+    "modelo-mudo",
+    "conversational",
+    "es",
+    "en",
+    "base_model:google/gemma-3-1b-it",
+    "base_model:quantized:google/gemma-3-1b-it",
+    "license:gemma",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 999885952,
+  "parameters_human": "999.9M",
+  "storage_bytes": 4427024849,
+  "storage_human": "4.4 GB",
+  "context_length": 32768,
+  "base_model": "google/gemma-3-1b-it",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Silent RAG-Only JSON Document Synthesis (Experimento Nori)",
+      "dataset": "Nori Muda RAG-Docs 7-Test Suite",
+      "metric": "Nori Muda Protocol Pass Rate (3/7)",
+      "value": 42.9
+    },
+    {
+      "task": "Silent RAG-Only JSON Document Synthesis (Experimento Nori)",
+      "dataset": "Nori Muda RAG-Docs 7-Test Suite",
+      "metric": "Validation Loss",
+      "value": 0.1995
+    },
+    {
+      "task": "Silent RAG-Only JSON Document Synthesis (Experimento Nori)",
+      "dataset": "Nori Muda RAG-Docs 7-Test Suite",
+      "metric": "Training Loss",
+      "value": 0.2499
+    }
+  ],
+  "sources": []
+}

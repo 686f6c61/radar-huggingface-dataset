@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Wind F1 8B Crisp LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario tealmoon sobre el checkpoint base `unsloth/Qwen3-8B-Base-unsloth-bnb-4bit`, es decir, sobre Qwen3-8B en su variante base y cuantizada en 4 bits por Unsloth. No se trata de un modelo completo, sino de un adaptador de rango 32 y alpha 64 que debe cargarse junto al modelo base mediante la librería `peft`. Su objetivo declarado es producir respuestas conversacionales directas y con poco relleno ("crisp"), empleando la plantilla ChatML con los tokens `<|im_start|>` y `<|im_end|>`.
+Wind F1 8B Crisp LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario tealmoon sobre el checkpoint base `unsloth/Qwen3-8B-Base-unsloth-bnb-4bit`, derivado de la familia Qwen3 de 8.000 millones de parametros. El adaptador se entrena con Unsloth y TRL en dos fases: un ajuste supervisado (SFT) sobre ejemplos conversacionales multi-turno de OpenHermes-2.5 y OpenAssistant/oasst2, seguido de una fase de optimizacion por preferencias (DPO) de 157 pasos sobre 2.500 pares de preferencia extraidos de argilla/dpo-mix-7k y pares anti-verbosidad de nvidia/HelpSteer2.
 
-El entrenamiento se organiza en dos fases: un ajuste supervisado (SFT) sobre ejemplos multirretorno de OpenHermes-2.5 y OpenAssistant/oasst2 formateados en ChatML, seguido de una fase de optimización por preferencias directas (DPO) de 157 pasos sobre 2.500 pares de preferencia que combinan argilla/dpo-mix-7k con pares anti-verbosidad derivados de nvidia/HelpSteer2. El resultado es un adaptador orientado a la brevedad, no a la cobertura enciclopédica.
+Su objetivo declarado es producir respuestas conversacionales directas y con poco relleno ("crisp"), usando la plantilla ChatML con los tokens especiales de inicio y fin de turno. Al ser un adaptador de rango 32 y alpha 64, el repositorio ocupa solo 0,4 GB, lo que permite aplicarlo sobre el modelo base sin duplicar pesos completos.
 
-Es relevante ahora porque ejemplifica una tendencia práctica: adaptadores pequeños (0,4 GB de repositorio) que modifican el estilo de respuesta de un modelo de 8B sin necesidad de reentrenar los pesos completos. Sin embargo, al partir de un checkpoint base y no de una versión instruct/RLHF, el adaptador carece de bloques de razonamiento nativos (etiquetas think) y de rechazos de seguridad incorporados, lo que condiciona su uso en producción.
+Es relevante como ejemplo de un pipeline reproducible de alineacion ligera sobre un modelo base sin RLHF nativo: no incorpora bloque de razonamiento ni rechazos de seguridad integrados, por lo que su comportamiento depende por completo del adaptador y de la envoltura externa que se le aplique. El modelo esta etiquetado unicamente en ingles y no declara licencia en la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-8B Base |
-| Parametros totales | 8B en el modelo base; el adaptador LoRA es un subconjunto (r=32, lora_alpha=64) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (r=32, lora_alpha=64) |
+| Parametros totales | 8B en el modelo base; adaptador LoRA de rango 32 (tamano de repo 0,4 GB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3-8B; no especificada en la model card) |
-| Tipos de cuantizacion | base publicado en bnb-4bit; el adaptador se distribuye en safetensors (precision no detallada) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Base en 4 bits (bnb-4bit) segun el checkpoint base; el adaptador se distribuye en safetensors |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA), libreria `peft` |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), libreria peft |
+| Modelo base | unsloth/Qwen3-8B-Base-unsloth-bnb-4bit |
+| Plantilla de chat | ChatML (tokens de inicio y fin de turno) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-8B-Base, un transformer decoder-only denso de 8.000 millones de parametros. La contribucion del autor es exclusivamente el adaptador LoRA: rango 32, alpha 64, entrenado con Unsloth y TRL. La primera fase es SFT sobre ejemplos de conversacion multirretorno de OpenHermes-2.5 y OpenAssistant/oasst2, formateados con la plantilla ChatML. La segunda fase es DPO con 157 pasos de optimizacion sobre 2.500 pares de preferencia, mezclando argilla/dpo-mix-7k con pares anti-verbosidad extraidos de nvidia/HelpSteer2.
+El adaptador se monta sobre un transformer decoder-only de la familia Qwen3 con 8.000 millones de parametros, cargado en cuantizacion de 4 bits mediante bitsandbytes a traves del checkpoint de Unsloth. El adaptador LoRA tiene rango 32 y alpha 64, y se entrena con la libreria Unsloth junto a TRL.
 
-La innovacion tecnica es fundamentalmente de alineacion de estilo: el uso de pares anti-verbosidad en DPO empuja al modelo hacia respuestas concisas, y el entrenamiento sobre un checkpoint base (en lugar de uno instruct) evita heredar el tono y las muletillas de un RLHF previo. No se documentan tecnicas de decodificacion especulativa, atencion lineal ni modulos híbridos; el adaptador no altera la arquitectura subyacente. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni hiperparametros mas alla de los citados.
+El entrenamiento consta de dos etapas. La primera es un ajuste supervisado (SFT) sobre ejemplos de chat multi-turno curados de `teknium/OpenHermes-2.5` y `OpenAssistant/oasst2`, formateados con la plantilla ChatML. La segunda es una etapa de DPO con 157 pasos de optimizacion sobre 2.500 pares de preferencia que combinan `argilla/dpo-mix-7k` y pares anti-verbosidad derivados de `nvidia/HelpSteer2`, disenados para penalizar respuestas largas y redundantes. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni hiperparametros adicionales como tasa de aprendizaje o longitud de secuencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con estilo directo y bajo nivel de relleno.
-- Respuestas multirretorno gracias al formato ChatML (`<|im_start|>` / `<|im_end|>`).
-- Razonamiento y conocimiento general heredados del modelo base Qwen3-8B.
-- Generacion de codigo y matematicas en la medida en que lo soporte el checkpoint base (no evaluado en la model card).
-- Soporte de tool calling / function calling: no documentado; al partir de un base sin post-entrenamiento instruct, no cabe esperar un soporte fiable.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
-- Capacidades especiales: no incluye modo de razonamiento nativo (etiquetas think) ni rechazos de seguridad incorporados, segun advierte el propio autor.
+- Generacion de texto conversacional en ingles con respuestas concisas y directas, segun el objetivo declarado del adaptador.
+- Conversacion multi-turno mediante la plantilla ChatML.
+- Ajuste de estilo hacia menor verbosidad gracias a los pares anti-verbosidad de HelpSteer2 en la fase DPO.
+- Razonamiento y codigo heredados del modelo base Qwen3-8B, aunque no verificados en la ficha.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la ficha advierte de que el adaptador no incluye bloques de razonamiento nativos (etiquetas think).
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Modo thinking: no incluido; el autor indica explicitamente que, al partir de un checkpoint base y no de un modelo instruct/RLHF oficial, no hay bloque de razonamiento nativo.
+- Rechazos de seguridad integrados: no incluidos; deben anadirse mediante envoltura externa.
 
 ## Casos de uso
 
-- Asistentes conversacionales de respuesta breve: el adaptador esta entrenado explicitamente con pares anti-verbosidad, por lo que encaja en interfaces donde se prioriza la concision (chat de soporte, asistentes de terminal) sobre las respuestas extensas.
-- Prototipado rapido de chatbots en ingles: al ser un adaptador de 0,4 GB, permite experimentar con el estilo de Qwen3-8B sin descargar ni reentrenar pesos completos.
-- Generacion de resumenes y respuestas FAQ: la fase DPO con HelpSteer2 favorece salidas cortas y directas, adecuadas para respuestas de una o dos frases en bases de conocimiento.
-- Fine-tuning iterativo de estilo: sirve como punto de partida para equipos que quieran ajustar tono y brevedad sobre Qwen3-8B y luego aplicar sus propios adaptadores encadenados.
-- Evaluacion comparativa de tecnicas DPO: los 157 pasos y los 2.500 pares documentados lo convierten en un caso reproducible para estudiar el efecto de pares anti-verbosidad en un modelo de 8B.
-- Integracion en pipelines de generacion con `transformers` + `peft`: el ejemplo de la model card muestra la carga mediante `PeftModel.from_pretrained`, apta para entornos de investigacion con GPU unica.
-- Base para experimentos de alineacion sin RLHF: util en laboratorios que quieran medir el comportamiento de un modelo sin rechazos de seguridad incorporados, siempre en entornos controlados.
+- Asistentes conversacionales concisos en ingles: el adaptador esta optimizado para respuestas directas con poco relleno, adecuado en interfaces donde la brevedad reduce coste de tokens y mejora la legibilidad.
+- Generacion de respuestas FAQ y soporte de primer nivel: la plantilla ChatML y el entrenamiento multi-turno permiten gestionar intercambios encadenados en dominios acotados, siempre que se anada una capa de moderacion externa.
+- Prototipado rapido de chatbots sobre el checkpoint base: al ser un adaptador de 0,4 GB, se puede cargar sobre el modelo base ya desplegado y comparar comportamiento sin reentrenar pesos completos.
+- Investigacion en alineacion ligera: sirve como referencia reproducible de un pipeline SFT + DPO con Unsloth y TRL sobre un modelo base de 8B, util para estudiar el efecto de pares anti-verbosidad.
+- Generacion de resumenes y respuestas tecnicas breves: la penalizacion de verbosidad en DPO favorece salidas compactas en tareas de sintesis.
+- Evaluacion comparativa de adaptadores LoRA: su rango 32 y alpha 64 permiten experimentar con fusion de adaptadores o ajustes adicionales sobre la misma base.
+- Despliegue en entornos con VRAM limitada: al combinarse con el base en 4 bits, el conjunto puede ejecutarse en GPUs de consumo, lo que facilita pruebas locales.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +58,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base Qwen3-8B en fp16 requiere aproximadamente 16 GB de VRAM; en 4 bits (bnb-4bit, como el checkpoint de entrenamiento) baja a unos 5-6 GB, mas el overhead del adaptador LoRA (despreciable, menos de 1 GB).
-- GPU recomendadas: A100 40/80 GB o H100 para fp16 con contexto largo; RTX 4090 (24 GB) para fp16 con margen; RTX 3090/4080 (16-24 GB) para cuantizacion 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 y potencialmente en RTX 4070 Ti (12 GB) con cuantizacion 4 bits.
-- Opciones de despliegue: `transformers` + `peft` (metodo documentado por el autor); vLLM y TGI requieren fusionar el adaptador con el base o cargarlo como adaptador LoRA nativo; llama.cpp/Ollama exigirian convertir y fusionar previamente a GGUF.
+- VRAM estimada para inferencia: el modelo base de 8B en 4 bits requiere aproximadamente 5-6 GB de VRAM para los pesos, mas overhead de activaciones y cache KV; en fp16 el base completo ronda los 16 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en fp16 o 4 bits.
+- GPU de consumo: cabe en GPUs de 12-16 GB si se usa el base en 4 bits; en 8 GB es ajustado y depende de la longitud de contexto y del batch.
+- Opciones de despliegue: transformers con peft (uso documentado en la ficha), vLLM con soporte de adaptadores LoRA, llama.cpp/Ollama si se fusiona el adaptador y se convierte a GGUF, TGI con adaptadores.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wind F1 8B Crisp LoRA | 8B (base) + LoRA r=32 | no disponible | no disponible | safetensors (PEFT) | Adaptador de estilo sobre Qwen3-8B Base; solo ingles |
-| Qwen3-8B (instruct oficial) | 8B | no disponible en esta ficha | no disponible | safetensors, GGUF | Incluye RLHF, modo think y rechazos de seguridad; multilingue |
-| Qwen3-8B-Base | 8B | no disponible en esta ficha | no disponible | safetensors | Checkpoint base sin alineacion; punto de partida de este adaptador |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | safetensors, GGUF | Alternativa de tamano similar con post-entrenamiento instruct completo |
+| Wind F1 8B Crisp LoRA | 8B base + LoRA r=32 | no disponible | SFT + DPO anti-verbosidad | no disponible | Hugging Face (30 descargas) |
+| Qwen3-8B instruct oficial | 8B | no disponible en esta ficha | Instruct con RLHF y modo thinking | no disponible en esta ficha | Hugging Face |
+| Adaptadores LoRA comunitarios sobre Qwen3-8B | 8B base + LoRA | depende del base | Variables | variable | Hugging Face |
+
+La comparativa se limita a alternativas de la misma familia y tamano; no se dispone de datos de rendimiento para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere cargar el base `unsloth/Qwen3-8B-Base-unsloth-bnb-4bit` junto con el adaptador mediante `peft`.
-- Ausencia de razonamiento nativo: al entrenarse sobre un checkpoint base, no genera bloques de razonamiento (etiquetas think) salvo que se entrene o envuelva externamente.
-- Sin rechazos de seguridad incorporados: no incluye salvaguardas de alineacion; puede producir contenido inapropiado en produccion.
-- Solo ingles: la etiqueta de idioma del repositorio es `en`; el rendimiento en castellano no esta garantizado.
-- Licencia no disponible: deben revisarse los terminos del checkpoint base y de los datasets de entrenamiento (OpenHermes-2.5, oasst2, dpo-mix-7k, HelpSteer2) antes de cualquier distribucion publica o comercial.
-- Riesgo de alucinacion: inherente a un modelo de 8B sin verificacion factual; la brevedad inducida por DPO puede reducir la matizacion y aumentar la confianza aparente en respuestas erroneas.
-- Sesgos: no documentados por el autor; los datasets de origen (OpenHermes, oasst2, HelpSteer2) arrastran sesgos propios no auditados en esta ficha.
-- Contexto no especificado: la longitud de contexto efectiva depende del base y no se detalla; conviene verificarla antes de disenar prompts largos.
-- Repositorio con 0 descargas y 1 like: sin validacion comunitaria ni evaluaciones independientes; tratar como experimental.
+- Sesgos conocidos: no documentados; al entrenarse sobre OpenHermes-2.5, oasst2, dpo-mix-7k y HelpSteer2, hereda los sesgos de esos datasets.
+- Riesgo de alucinacion: presente como en cualquier modelo de 8B; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de contexto e idioma: solo ingles etiquetado; la longitud de contexto no se especifica en la ficha.
+- Ausencia de bloque de razonamiento nativo: el autor advierte de que, al partir de un checkpoint base, no hay etiquetas think ni modo de razonamiento integrado.
+- Sin rechazos de seguridad integrados: requiere moderacion o system prompt externo para uso publico.
+- Restricciones de licencia: la licencia del adaptador no esta declarada; deben revisarse las licencias del checkpoint base y de los datasets de entrenamiento antes de distribucion publica o comercial.
+- Caveat de produccion: es un adaptador PEFT, no un modelo autonomo; requiere cargar el base `unsloth/Qwen3-8B-Base-unsloth-bnb-4bit` y aplicar la plantilla ChatML correctamente.
+- Repositorio con muy poca traccion (30 descargas, 1 like) y sin validacion externa publicada.
 
 ## Enlaces
 
@@ -89,6 +93,5 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 - Dataset OpenAssistant/oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
 - Dataset argilla/dpo-mix-7k: https://huggingface.co/datasets/argilla/dpo-mix-7k
 - Dataset nvidia/HelpSteer2: https://huggingface.co/datasets/nvidia/HelpSteer2
-- Libreria PEFT: https://github.com/huggingface/peft
 - Unsloth: https://github.com/unslothai/unsloth
 - TRL: https://github.com/huggingface/trl

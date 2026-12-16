@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/gate-gemma-4-e2b-it-l17 - Hugging Face",
-      "url": "https://huggingface.co/elrashid/gate-gemma-4-e2b-it-l17",
-      "snippet": "elrashid/gate-gemma-4-e2b-it-l17 A SAE safety gate for google/gemma-4-E2B-it (MatFormer, multimodal): logistic regression over sparse-autoencoder features of the layer-17 residual stream, scoring P (harmful) from the prompt before generation."
-    },
-    {
-      "title": "elrashid/sae-gemma-4-e2b-it-topk-l17 at main - Hugging Face",
-      "url": "https://huggingface.co/elrashid/sae-gemma-4-e2b-it-topk-l17/tree/main",
-      "snippet": "elrashid / sae-gemma-4-e2b-it-topk-l17 like 0 sparse-autoencoder interpretability mechanistic-interpretability quantization safety License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    }
-  ]
+  "sources": []
 }

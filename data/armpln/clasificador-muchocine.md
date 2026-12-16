@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`armpln/clasificador-muchocine` es un clasificador de texto en espanol que predice la puntuacion en estrellas (de 1 a 5) de una resena de cine a partir de su resumen. El modelo parte de `mrm8488/electricidad-base-discriminator`, un discriminador ELECTRA en espanol de unos 110 millones de parametros, y se ha ajustado fino sobre el conjunto de datos `rubrix/frases_muchocine`, que recoge resenas de la web MuchoCine etiquetadas con una valoracion de 1 a 5 estrellas.
+`armpln/clasificador-muchocine` es un modelo de clasificación de texto en español que predice la puntuación en estrellas (de 1 a 5) de una reseña de cine a partir de su resumen. Lo desarrolla el usuario de Hugging Face armpln como ejercicio de curso universitario sobre ajuste fino de transformers con la API `Trainer` de Hugging Face.
 
-Se trata de un ejercicio academico de ajuste fino con la API `Trainer` de Hugging Face, no de un modelo orientado a produccion. Su interes practico es limitado: sirve como ejemplo reproducible de clasificacion de sentimiento granular (5 clases en lugar de positivo/negativo) sobre texto en espanol con una arquitectura ELECTRA de tamano base, ligera y rapida de desplegar.
+El modelo parte de `mrm8488/electricidad-base-discriminator`, un ELECTRA discriminador en español de tamaño base con unos 110 millones de parámetros, y lo ajusta para una tarea de clasificación de secuencia con cinco clases. La entrada es un resumen de reseña en español truncado a 512 tokens y la salida es una de cinco etiquetas (`LABEL_0` a `LABEL_4`, correspondientes a 1 a 5 estrellas).
 
-El modelo declara una exactitud de 0,9983 en el conjunto de evaluacion, aunque esa cifra debe interpretarse con cautela dado el caracter de ejercicio del proyecto y la ausencia de una particion de test independiente documentada. La licencia no esta especificada en la model card.
+Su relevancia es limitada y de carácter educativo: el propio autor indica explícitamente que no está pensado para uso en producción ni para tomar decisiones sobre usuarios o contenidos reales. Aun así, sirve como ejemplo reproducible de ajuste fino de un encoder español para análisis de sentimiento granular en un dominio concreto.
 
 ## Especificaciones tecnicas
 
@@ -14,92 +14,85 @@ El modelo declara una exactitud de 0,9983 en el conjunto de evaluacion, aunque e
 |---|---|
 | Arquitectura | ELECTRA (discriminador, transformer encoder) |
 | Parametros totales | 109.854.725 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 512 tokens (longitud maxima del tokenizador) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | espanol |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
+| Idiomas soportados | es |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tarea | Clasificacion de secuencia, 5 clases (LABEL_0 a LABEL_4) |
+| Tarea | Clasificación de secuencia, 5 clases (1 a 5 estrellas) |
 | Modelo base | mrm8488/electricidad-base-discriminator |
-| Tamano del repositorio | 0,4 GB |
+| Dataset de entrenamiento | rubrix/frases_muchocine |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ELECTRA discriminador de tamano base. ELECTRA sustituye el objetivo de modelado de lenguaje enmascarado por un objetivo de deteccion de tokens reemplazados: un generador pequeno produce tokens sustitutos y el discriminador aprende a identificar, para cada posicion, si el token es original o reemplazado. Esto permite entrenar con senal densa en todas las posiciones y resulta mas eficiente en computo que BERT a igualdad de rendimiento. Sobre esta base se anade una cabeza de clasificacion de secuencia con 5 etiquetas.
+El modelo es un ELECTRA discriminador de tamaño base. ELECTRA sustituye el objetivo de modelado de lenguaje enmascarado por un objetivo de detección de tokens reemplazados: un generador pequeño propone sustituciones y el discriminador aprende a distinguir tokens originales de reemplazados. El checkpoint base `mrm8488/electricidad-base-discriminator` fue entrenado en español y aquí se reutiliza como encoder para clasificación.
 
-El ajuste fino se realizo con la API `Trainer` de Hugging Face, usando padding dinamico (`DataCollatorWithPadding`), AdamW con betas (0,9; 0,999) y epsilon 1e-8, tasa de aprendizaje 5e-5 con planificador lineal, semilla 42, tamano de lote 64 (entrenamiento y evaluacion) y 3 epocas. El conjunto de datos de origen es `rubrix/frases_muchocine`, publicado como una unica particion `unlabelled` de 69.732 filas; la model card no detalla la division entre entrenamiento y evaluacion ni la composicion exacta del corpus. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un modelo de clasificacion.
+El ajuste fino se realizó con la API `Trainer` de Hugging Face, con padding dinámico (`DataCollatorWithPadding`) y evaluación una vez por época. Los hiperparámetros fueron: tasa de aprendizaje 5e-05, tamaño de lote de entrenamiento y evaluación de 64, semilla 42, optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08, planificador lineal y 3 épocas. El conjunto de datos es `rubrix/frases_muchocine`, publicado como un único split `unlabelled` de 69.732 filas con reseñas de cine en español de MuchoCine etiquetadas de 1 a 5 estrellas. El autor no detalla la composición exacta del conjunto ni si hubo etapas de RLHF o DPO (en un clasificador de este tipo no son habituales).
 
 ## Capacidades
 
-- Clasificacion de texto en espanol en 5 clases ordinales que corresponden a valoraciones de 1 a 5 estrellas.
-- Prediccion de sentimiento granular sobre resenas de cine, con intensidad (no solo polaridad positiva o negativa).
-- Procesamiento de entradas de hasta 512 tokens, suficiente para resumenes de resenas.
-- Inferencia ligera: al ser un encoder de 110 millones de parametros, el coste por peticion es bajo en CPU y trivial en GPU.
-- Integracion directa con el pipeline `text-classification` de Transformers.
-- No soporta tool calling ni function calling.
-- No esta disenado para razonamiento multi-paso ni para uso como agente.
-- No dispone de modo de razonamiento (thinking), vision ni audio.
-- Capacidad multilingue: no, unicamente espanol.
+- Clasificación de texto en español: asigna una de cinco etiquetas (`LABEL_0` a `LABEL_4`) que corresponden a 1, 2, 3, 4 y 5 estrellas.
+- Entrada de hasta 512 tokens; los resúmenes más largos se truncan.
+- Predicción de sentimiento granular (escala de 5 niveles) en el dominio de reseñas de cine.
+- Integración directa con la librería `transformers` mediante `pipeline("text-classification", ...)`.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible` en los tags).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- No es un modelo generativo: no produce texto libre, solo etiquetas y puntuaciones.
 
 ## Casos de uso
 
-- Analisis de sentimiento en resenas de cine: dado un resumen de critica en espanol, el modelo devuelve la clase de 1 a 5 estrellas, lo que permite agregar valoraciones de forma automatica en un catalogo o agregador de criticas.
-- Etiquetado asistido de corpus: uso como preetiquetador para acelerar el annotation de resenas en espanol, con revision humana posterior; su bajo coste de inferencia lo hace adecuado para lotes grandes.
-- Filtrado y moderacion de opiniones: clasificar resenas por intensidad permite priorizar la revision de las mas negativas (1-2 estrellas) en plataformas de contenido.
-- Prototipado academico y docencia: ejemplo reproducible de ajuste fino con `Trainer` para cursos de PLN; el pipeline en una linea permite demostrar el flujo completo en clase.
-- Baseline en experimentos de clasificacion: punto de partida para comparar tecnicas de ajuste fino, aumento de datos o modelos mayores sobre el mismo corpus de resenas.
-- Extraccion de senal de calidad en recomendadores: incorporar la prediccion de estrellas como caracteristica adicional en un sistema de recomendacion de peliculas, siempre que se valide en el dominio objetivo.
-- Analisis de tendencias por genero o director: agregando predicciones sobre resenas agrupadas se pueden estimar valoraciones medias por categoria, con las cautelas de sesgo descritas mas abajo.
+- Clasificación educativa de reseñas: uso directo en ejercicios y demostraciones de ajuste fino de transformers, ejecutando el pipeline sobre frases de ejemplo para ilustrar la predicción de etiquetas.
+- Análisis de opiniones en un corpus de cine en español: aplicar el modelo a resúmenes de reseñas para obtener una distribución de puntuaciones y estudiar tendencias de valoración por género, director o año.
+- Prototipado de un sistema de recomendación basado en sentimiento: usar la puntuación predicha como señal auxiliar para ordenar o filtrar reseñas en una prueba de concepto.
+- Etiquetado asistido en un flujo de anotación: preetiquetar resúmenes de reseñas antes de la revisión humana, siempre que el dominio coincida con el de entrenamiento.
+- Investigación sobre sesgos en clasificadores de sentimiento: analizar cómo el modelo puntúa reseñas que mencionan géneros, directores o países concretos para detectar sesgos heredados del corpus.
+- Evaluación comparativa de encoders en español: usar este checkpoint como línea base frente a otros modelos ajustados en la misma tarea y el mismo conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-La model card declara los siguientes resultados sobre el conjunto de evaluacion durante el entrenamiento:
+El autor declara métricas de validación durante el entrenamiento (accuracy), pero el `model-index` oficial del modelo no incluye resultados (`results: []`). Los datos disponibles son los de la tabla de entrenamiento de la model card:
 
-| Metrica | Valor |
-|---|---|
-| Exactitud (epoca 3) | 0,9983 |
-| Perdida de validacion (epoca 3) | 0,0114 |
-| Exactitud (epoca 2) | 0,9972 |
-| Perdida de validacion (epoca 2) | 0,0147 |
-| Exactitud (epoca 1) | 0,9861 |
-| Perdida de validacion (epoca 1) | 0,0569 |
+| Epoca | Paso | Perdida de entrenamiento | Perdida de validacion | Accuracy |
+|---|---|---|---|---|
+| 1.0 | 654 | 0.6381 | 0.0569 | 0.9861 |
+| 2.0 | 1308 | 0.0764 | 0.0147 | 0.9972 |
+| 3.0 | 1962 | 0.0203 | 0.0114 | 0.9983 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El `model-index` de la model card esta vacio. Las cifras anteriores proceden de la validacion interna del autor y no de un conjunto de test independiente, por lo que no deben compararse directamente con resultados de terceros.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores corresponden al conjunto de validación del propio autor y no deben interpretarse como rendimiento general fuera del dominio de reseñas de MuchoCine.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en precision FP32 (110 millones de parametros), y alrededor de 0,25 GB en FP16. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para clasificacion de frases cortas. En GPU, cualquier modelo desde una GTX 1650 en adelante es suficiente; A100 o H100 solo tendrian sentido para procesamiento masivo en lote.
-- Cabe en GPU consumer: si, en practicamente todas (incluidas GTX 1050 Ti, RTX 3060, RTX 4090).
-- Opciones de despliegue: `transformers` con `pipeline`, servidores de inferencia como TGI o vLLM (si bien vLLM esta optimizado para generacion, admite modelos de clasificacion), exportacion a ONNX, y conversion a GGUF para llama.cpp aunque no es el flujo habitual para encoders de clasificacion. Ollama no es la via natural para este tipo de modelo.
-- Latencia y throughput: no se han publicado mediciones. Por el tamano del modelo, en CPU se espera un orden de milisegundos a decenas de milisegundos por frase corta; en GPU, throughput de cientos a miles de frases por segundo en batching, aunque estas cifras son estimaciones no verificadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB para los pesos (110 M de parámetros); en fp16 o bf16, alrededor de 0,22 GB. Con activaciones y overhead, menos de 1 GB en la práctica.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; funciona sin problemas en RTX 3060, RTX 4090, A100 o H100, y también en CPU.
+- Cabe en cualquier GPU de consumo actual e incluso en equipos sin GPU dedicada.
+- Opciones de despliegue: `transformers` con `pipeline`, servidores de inferencia compatibles con `transformers` (por ejemplo TGI), y exportación a ONNX mediante herramientas externas. No hay pesos GGUF publicados en el repositorio.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, la inferencia en GPU es de milisegundos por secuencia, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| armpln/clasificador-muchocine | 110 M | 512 | Clasificacion 5 clases (resenas cine, es) | no disponible | Hugging Face |
-| mrm8488/electricidad-base-discriminator | 110 M | 512 | Modelo base ELECTRA (es), sin cabeza de clasificacion | no disponible | Hugging Face |
-| BERT-base multilingue | 178 M | 512 | Modelo base, requiere ajuste para clasificacion | Apache 2.0 | Hugging Face |
-| BETO (bert-base-spanish-wwm-cased) | 110 M | 512 | Modelo base BERT en espanol, requiere ajuste | no disponible | Hugging Face |
+| armpln/clasificador-muchocine | 109,9 M | 512 tokens | Clasificacion 1-5 estrellas (es) | no disponible | Hugging Face |
+| mrm8488/electricidad-base-discriminator | ~110 M | 512 tokens | Modelo base ELECTRA (es) | no disponible | Hugging Face |
+| BETO (dbmdz/bert-base-spanish-wwm-cased) | ~110 M | 512 tokens | Modelo base BERT (es) | no disponible | Hugging Face |
+| Modelos de analisis de sentimiento en espanol en el Hub | variable | variable | Clasificacion binaria o multietiqueta | variable | Hugging Face |
 
-La comparacion es estructural: los tres alternativos son modelos base que necesitarian ajuste fino para la misma tarea, mientras que `clasificador-muchocine` ya incorpora la cabeza de clasificacion de 5 clases. No hay datos publicados que permitan comparar rendimiento en la misma tarea con otros clasificadores de resenas en espanol.
+La comparativa se limita a modelos base de tamaño similar porque no se dispone de otros clasificadores de reseñas de cine en español con la misma escala de 5 estrellas publicados en la información disponible. El modelo aquí descrito es un ajuste fino específico de dominio, mientras que Electricidad y BETO son encoders generales sin cabeza de clasificación.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado exclusivamente con resenas de cine en espanol de MuchoCine; el rendimiento en otros dominios (productos, servicios, redes sociales) u otras variedades del espanol es desconocido y probablemente inferior.
-- Etiquetas genericas: la configuracion usa `LABEL_0` a `LABEL_4`; es necesario mapearlas manualmente a las estrellas 1-5 segun la tabla de la model card.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero el modelo puede producir clasificaciones erroneas con alta confianza en entradas fuera de distribucion; conviene calibrar los logits antes de usar umbrales.
-- Sesgos: puede reflejar sesgos presentes en las resenas de origen (por ejemplo, opiniones sobre generos, directores o paises), que se traducirian en predicciones sistematicamente sesgadas para ciertos contenidos.
-- Licencia no especificada: la ausencia de licencia explicita impide asumir permisos de uso comercial; debe consultarse con el autor antes de cualquier despliegue productivo.
-- Uso previsto educativo: la propia model card indica que no esta pensado para produccion ni para tomar decisiones sobre usuarios o contenidos reales.
-- Validacion no independiente: la exactitud de 0,9983 procede del conjunto de validacion durante el entrenamiento, sin particion de test separada documentada; puede estar sobreestimada.
-- Longitud maxima de 512 tokens: los resumenes mas largos se truncan, lo que puede eliminar informacion relevante para la clasificacion.
-- Sin soporte multilingue: entradas en otros idiomas produciran predicciones sin significado.
+- Dominio muy restringido: entrenado solo con reseñas de cine en español de MuchoCine; el rendimiento en otros dominios, otras variantes del español u otros idiomas es desconocido y probablemente peor.
+- Etiquetas genéricas: la configuración usa `LABEL_0` a `LABEL_4` en lugar de nombres legibles; es necesario mapearlas a 1-5 estrellas según la tabla de la model card.
+- Sesgos: puede reflejar sesgos presentes en las reseñas de entrenamiento (opiniones sobre géneros, directores o países).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede producir clasificaciones erróneas o poco calibradas fuera de la distribución de entrenamiento.
+- Truncamiento a 512 tokens: los resúmenes más largos pierden información.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier uso productivo.
+- El autor declara explícitamente que el modelo no está pensado para producción ni para tomar decisiones sobre usuarios o contenidos reales.
+- Las métricas de accuracy cercanas al 99,8 % proceden del conjunto de validación del autor y no deben extrapolarse a datos reales no vistos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/armpln/clasificador-muchocine
 - Modelo base: https://huggingface.co/mrm8488/electricidad-base-discriminator
-- Conjunto de datos: https://huggingface.co/datasets/rubrix/frases_muchocine
+- Dataset de entrenamiento: https://huggingface.co/datasets/rubrix/frases_muchocine

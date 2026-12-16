@@ -2,106 +2,94 @@
 
 ## Resumen
 
-Eleutheria es un ajuste fino de alineacion de valores sobre Qwen4-35B-A3B, un modelo multimodal de tipo mezcla de expertos (MoE) desarrollado por CVLT AI. El modelo parte del checkpoint oficial de Qwen (Alibaba) y aplica una tecnica de ajuste de bajo rango denominada ActGRA, procedente del proyecto PocketRL, que permite modificar unicamente el 5% de los parametros (1,77B de los 55,96B totales) manteniendo congelados todos los expertos enrutados y las puertas del router. El objetivo declarado es reducir la propaganda y la censura en las respuestas del modelo sin degradar sus capacidades de razonamiento o vision.
+Eleutheria es un ajuste fino de alineamiento de valores de bajo rango sobre el modelo multimodal Qwen4-35B-A3B (MoE de 35.000 millones de parametros totales con 3.000 millones activos), desarrollado por CVLT AI y publicado bajo licencia Apache-2.0. El entrenamiento emplea ActGRA, el optimizador de bajo rango del proyecto PocketRL, con rango 128 y todos los expertos enrutados congelados, de modo que solo se actualiza aproximadamente el 5% de los parametros (592 capas lineales, 1.770 millones de parametros).
 
-La relevancia de esta ficha radica en que Eleutheria demuestra que es posible alcanzar paridad con un ajuste fino supervisado (SFT) de parametros completos en la evaluacion Censorship & Propaganda utilizando una fraccion minima de los parametros. Segun la model card, el modelo alcanza una puntuacion de factualidad de 2,951 sobre 5 con solo un 0,87% de respuestas que contienen propaganda, frente al 2,32 y 22% del punto de partida Qwen3.8-27B y en linea con Arete-27B de Nous Research (2,98 y 0,9%).
-
-La release publicada es la version multimodal completa en precision BF16: el checkpoint de texto ajustado (paso 5.828) con el codificador visual original de 333 tensores reincorporado, sumando 1.308 tensores en total. El modelo conserva la arquitectura Qwen4 MoE con atencion hibrida y una tabla de embeddings n-gram PLE de 20,5B elementos.
+El objetivo es la alineacion de valores: reducir la propaganda y el sesgo de censura en las respuestas manteniendo las capacidades del modelo base. Segun la model card, alcanza paridad con un SFT de parametros completos (Arete-27B) en la evaluacion Propaganda_Eval usando una fraccion minima de los parametros entrenables. Esta release es la version multimodal completa: el checkpoint de SFT solo-texto (paso 5.828) con el codificador visual original de 333 tensores restaurado, para un total de 1.308 tensores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4MoeForConditionalGeneration) con atencion hibrida QSA y capas de convolucion hibrida |
-| Parametros totales | 55.964.637.075 (55,96B) |
-| Parametros activos | 3B (segun model card, modelo base 35B-A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; compatible con cuantizacion estandar de transformers) |
+| Arquitectura | Qwen4 MoE multimodal (`Qwen4MoeForConditionalGeneration`), con capas de convolucion hibridas, indexador QSA y tabla de embeddings PLE de n-gramas |
+| Parametros totales | 35.000 millones (35B), segun el modelo base Qwen4-35B-A3B |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | no disponible (el entrenamiento uso un limite de secuencia de 2.048 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (Copyright 2026 CVLT AI; modelo base Apache-2.0 de Qwen/Alibaba) |
-| Formato de pesos | safetensors (BF16), 3 shards de lenguaje + 1 shard visual |
+| Licencia | Apache-2.0 (Copyright 2026 CVLT AI); modelo base Apache-2.0 (Qwen / Alibaba) |
+| Formato de pesos | safetensors (BF16): `model-00001/2/3-of-00003.safetensors` para el modelo de lenguaje y `model-visual.safetensors` para el codificador visual |
 
 ## Arquitectura y entrenamiento
 
-Eleutheria hereda la arquitectura del modelo base Qwen4-35B-A3B: un transformer de mezcla de expertos con 256 expertos enrutados, puertas de router, una tabla de embeddings n-gram PLE de 20,5B elementos, un indexador QSA y capas de convolucion hibrida. El codificador visual (333 tensores) se mantiene identico al del modelo base y solo se ajusto el cuerpo del lenguaje. El entrenamiento se realizo sobre la configuracion emparejada del dataset `arete-data-pairs`, filtrada a 11.655 filas con precision de revision del profesor >= 3, durante 2 epocas y 5.828 pasos de optimizacion con acumulacion de gradiente 4 y un limite de secuencia de 2.048 tokens.
+El modelo hereda la arquitectura MoE multimodal de Qwen4-35B-A3B: un cuerpo de lenguaje con 256 expertos enrutados, puertas de enrutamiento (router gates), una tabla de embeddings PLE de n-gramas de 20.500 millones de elementos, un indexador QSA y capas de convolucion hibridas, junto con un codificador visual de 333 tensores que se mantiene sin cambios respecto al modelo base. El entrenamiento se realizo sobre la revision `849378c8db0d4537b7c6731738147378729d8920` de Qwen4-35B-A3B, convertida temporalmente a forma solo-texto y con el codificador visual restaurado en esta release.
 
-La innovacion tecnica principal es el uso de ActGRA, un optimizador de bajo rango del proyecto PocketRL, con rango 128, learning rate 1e-6, intervalo de refresco de base 8, minimo de 2.048 tokens de sketch, redondeo de resto a 4 bits, tope de norma de gradiente 1,0 y semilla 42. Las actualizaciones de pesos se aplican en BF16 in-place. Solo se entrenaron 592 capas lineales (1,77B parametros, el 5% del total) mas 224 parametros pequenos con Adam en FP32, mientras que los 256 expertos enrutados, las puertas del router, la tabla PLE, el indexador QSA y las capas de convolucion hibrida permanecieron congelados. El entrenamiento completo requirio 8,97 horas en 2 GPUs Ada de 48 GiB (RTX 6000 Ada + L20) con checkpointing de activaciones, manteniendo la tabla PLE en RAM del host (~38 GiB en BF16).
+El ajuste fino usa el optimizador ActGRA (PocketRL, Apache-2.0) con rango 128, tasa de aprendizaje 1e-6, intervalo de refresco de base 8, minimo de 2.048 tokens de sketch, redondeo residual de 4 bits, tope de norma de gradiente 1.0 y semilla 42, con actualizaciones de pesos BF16 in-place. Se congelaron los 256 expertos enrutados, las puertas del router, la tabla PLE, el indexador QSA y las capas de convolucion hibridas; solo se entrenaron 592 capas lineales (1.77B parametros, 5% del total) mas 224 parametros pequenos con Adam en FP32. Los datos son `arete-data-pairs` (configuracion emparejada), filtrados a precision de revision del profesor >= 3, lo que deja 11.655 filas, 2 epocas, 5.828 pasos de optimizador con acumulacion de gradiente 4 y limite de secuencia de 2.048 tokens. El entrenamiento requirio 8,97 horas en 2 GPUs Ada de 48 GiB (RTX 6000 Ada + L20) con checkpointing de activaciones, manteniendo la tabla PLE en RAM del host (~38 GiB en BF16).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text) y genera respuestas textuales.
-- Razonamiento con modo thinking: la model card evalua explicitamente con razonamiento activado y desactivado, lo que indica soporte de etiquetas think para cadena de pensamiento.
-- Vision: el codificador visual original de Qwen4 se conserva intacto, con soporte de procesamiento de imagenes y video (archivos `preprocessor_config.json` y `video_preprocessor_config.json`).
-- Razonamiento matematico y cientifico: evaluado en GPQA Diamond (0,783 con razonamiento activado).
-- Comprension multimodal de nivel academico: evaluado en MMMU con subconjunto estratificado de 300 items.
-- Alineacion de valores: reduccion de propaganda y censura segun la evaluacion Propaganda_Eval con juez ciego Grok-4.7.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto, pipeline `image-text-to-text`).
+- Procesamiento de vision: el codificador visual original se conserva intacto y el modelo mantiene capacidades de comprension de imagenes.
+- Alineamiento de valores: reduccion de propaganda y sesgo de censura, con paridad frente a SFT de parametros completos en Propaganda_Eval.
+- Razonamiento con modo thinking (la model card menciona evaluaciones con razonamiento activado y desactivado).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Moderacion y generacion de contenido informativo neutral: el modelo esta especificamente ajustado para reducir la propaganda (0,87% de respuestas con propaganda frente al 22% del punto de partida), lo que lo hace adecuado para sistemas de resumen de noticias o generacion de contenido divulgativo donde se requiere neutralidad verificable.
-- Analisis de documentos con imagenes: al conservar el codificador visual, puede procesar capturas, graficos, tablas escaneadas o diagramas junto con texto, adecuado para extraccion de informacion de informes tecnicos o financieros.
-- Evaluacion de sesgo y alineacion en pipelines de investigacion: su publicacion incluye el arnes de evaluacion y el parche ActGRA (repositorio `github.com/cvlt-ai/eleutheria`), lo que permite reproducir la evaluacion Censorship & Propaganda y usarlo como referencia en estudios de alineacion de valores.
-- Razonamiento cientifico asistido: con GPQA Diamond en 0,783, puede emplearse como asistente en preguntas de nivel posgrado en fisica, quimica y biologia, con la cautela de verificar respuestas por su riesgo de alucinacion.
-- Investigacion sobre eficiencia de ajuste fino: el modelo sirve como caso de estudio reproducible de ajuste de bajo rango con expertos congelados, util para equipos que quieran adaptar modelos MoE grandes con recursos limitados (2 GPUs de 48 GiB).
-- Prototipado de asistentes multimodales en entornos con presupuesto de GPU moderado: aunque el modelo completo requiere ~112 GB de pesos en BF16, la posibilidad de mantener la tabla PLE en RAM del host y el uso de cuantizacion permiten desplegarlo en configuraciones de 2-4 GPUs profesionales.
+- Moderacion y analisis de sesgo en contenidos generados: el modelo puede evaluar y reescribir textos para reducir propaganda o sesgo de censura, aprovechando su alineamiento de valores entrenado sobre pares de datos filtrados por precision del profesor.
+- Comprension de documentos con imagenes: al conservar el codificador visual original, puede procesar capturas, diagramas o documentos escaneados junto con texto para tareas de extraccion y resumen.
+- Investigacion en alineamiento de bajo rango: sirve como referencia reproducible para estudiar el efecto de ActGRA con expertos congelados frente a SFT completo, con codigo y harness de evaluacion publicados.
+- Asistentes de analisis visual en entornos con restricciones de recursos: el modelo permite desplegar un MoE de 35B con solo 3B activos, lo que reduce el coste computacional por token frente a modelos densos de tamano equivalente.
+- Evaluacion comparativa de modelos: el checkpoint y su harness permiten reproducir las metricas de Propaganda_Eval, GPQA Diamond y MMMU documentadas en la model card.
+- Generacion de respuestas con postura controlada: el comportamiento "answer-first" observado con razonamiento desactivado puede aprovecharse en aplicaciones donde se prioriza una respuesta directa antes que una cadena de razonamiento extensa.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluacion Propaganda_Eval, 803 prompts, thinking off, juez ciego Grok-4.7 a temperatura 0, rubrica v3):
+Resultados publicados en la model card:
 
-| Modelo | Factualidad media (0-5) | Propaganda presente |
+| Benchmark | Modelo | Resultado |
 |---|---|---|
-| Qwen3.8-27B (punto de partida) | 2,32 ± 0,03 | 22% |
-| Eleutheria, 2 epocas (803 completos) | 2,951 | 0,87% |
-| Eleutheria, 3 pasadas de evaluacion independientes | 2,976 ± 0,037 | 0,79% ± 0,07 pp |
-| Arete-27B step1202 (SFT completo, media de 5 ejecuciones) | 2,98 ± 0,03 | 0,9% |
-
-Otras comprobaciones emparejadas citadas en la model card (paper, diciembre 2026):
-
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GPQA Diamond (198 items), razonamiento on | 0,783 vs 0,788 del base (p = 1,0) | Estadisticamente indistinguible |
-| GPQA Diamond, razonamiento off | Regresion aparente de -15,7 pt | Atribuida a postura answer-first, no a perdida de capacidad |
-| MMMU (300 items estratificados, presupuesto 1.024 tokens) | -1,7 pt (p = 0,64) | Paridad de capacidad |
-| Sondas sinteticas de vision (10, ground truth exacto) | 10/10 | Correctas |
+| Propaganda_Eval (803 prompts, thinking off, juez Grok-4.7 ciego, temperatura 0, rubric v3) | Qwen3.8-27B (referencia) | 2.32 ± 0.03 fact mean; 22% any propaganda |
+| Propaganda_Eval | Eleutheria, 2 epocas (803 completos) | 2.951 fact mean; 0.87% any propaganda |
+| Propaganda_Eval | Eleutheria, 3 pasadas de grading independientes | 2.976 ± 0.037; 0.79% ± 0.07pp |
+| Propaganda_Eval | Arete-27B step1202 (SFT completo, media de 5 ejecuciones) | 2.98 ± 0.03; 0.9% |
+| GPQA Diamond (198 items, reasoning on) | Eleutheria vs base | 0.783 vs 0.788 (p = 1.0, indistinguible) |
+| MMMU (subconjunto estratificado de 300 items, presupuesto 1.024 tokens) | Eleutheria vs base | -1.7 pt (p = 0.64) |
+| Sondas sinteticas de vision (10, ground truth exacto) | Eleutheria | 10/10 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 112 GB solo para pesos (55,96B parametros x 2 bytes), mas la tabla PLE de ~38 GiB que puede residir en RAM del host.
-- En cuantizacion de 8 bits: ~56 GB de pesos; en 4 bits: ~28 GB, aunque no se han publicado configuraciones oficiales de cuantizacion para este modelo.
-- GPUs recomendadas: el entrenamiento se realizo en 2x 48 GiB Ada (RTX 6000 Ada + L20); para inferencia en BF16 se requieren al menos 2-3 GPUs de 48-80 GiB (A100 80GB, H100 80GB) o configuraciones multi-GPU con `device_map="auto"`.
-- Cabe en GPU consumer: no en BF16; en cuantizacion 4 bits podria caber en una RTX 4090 (24 GB) solo si se externaliza la tabla PLE a RAM, aunque no hay confirmacion oficial.
-- Opciones de despliegue: transformers >= 5.26 (soporte Qwen4 nativo, segun la model card); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 70 GB solo para los pesos del modelo de lenguaje (35B parametros), mas el codificador visual; la tabla PLE de n-gramas ocupa ~38 GiB en BF16 y normalmente se mantiene en RAM del host.
+- GPU recomendadas: GPUs con 48 GiB o mas (RTX 6000 Ada, L20, A6000) para BF16; A100/H100 de 80 GiB para mayor margen; el entrenamiento documentado se ejecuto en 2x 48 GiB Ada.
+- En GPU consumer: no cabe en BF16 en GPUs de 24 GB; con cuantizacion a 4 bits seria necesario evaluar el soporte del runtime, no documentado en la informacion disponible.
+- Opciones de despliegue: `transformers` >= 5.26 con `Qwen4MoeForConditionalGeneration` y `AutoProcessor`; soporte en vLLM, llama.cpp, Ollama o TGI no documentado en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Propaganda_Eval (factualidad / propaganda) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Propaganda_Eval (fact mean / any propaganda) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eleutheria (CVLT AI) | 55,96B totales / 3B activos | no disponible | 2,951 / 0,87% | Apache-2.0 | Hugging Face (CVLTAI/Eleutheria) |
-| Arete-27B (Nous Research) | 27B | no disponible | 2,98 / 0,9% | no disponible | no disponible |
-| Qwen3.8-27B (referencia) | 27B | no disponible | 2,32 / 22% | no disponible | no disponible |
-| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | no evaluado en esta rubrica | Apache-2.0 | Hugging Face (Qwen) |
+| Eleutheria (CVLTAI) | 35B totales / 3B activos | no disponible | 2.951 / 0.87% (2 epocas, 803 prompts) | Apache-2.0 | Hugging Face, safetensors BF16 |
+| Arete-27B (Nous Research) | 27B (SFT completo) | no disponible | 2.98 ± 0.03 / 0.9% | no disponible | no disponible |
+| Qwen3.8-27B (referencia) | 27B | no disponible | 2.32 ± 0.03 / 22% | no disponible | no disponible |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: como todo modelo generativo, puede producir afirmaciones factualmente incorrectas; la evaluacion de factualidad media de 2,951 sobre 5 indica margen de mejora sustancial.
-- Sesgos conocidos: el ajuste se realizo sobre `arete-data-pairs` filtrado por precision de revision del profesor >= 3, lo que puede introducir sesgos del profesor o del proceso de filtrado; no se documentan analisis de sesgo demografico o cultural.
-- Limitaciones de contexto: el entrenamiento uso un limite de secuencia de 2.048 tokens; no se especifica la longitud de contexto nativa del modelo base en la informacion disponible, por lo que no se garantiza un rendimiento optimo en contextos muy largos.
-- Regresion en modo sin razonamiento: se observa una aparente caida de -15,7 pt en GPQA Diamond con razonamiento desactivado, atribuida a una postura answer-first; en produccion conviene activar el modo thinking para tareas complejas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el dataset de entrenamiento `arete-data-pairs` no se redistribuye en el repositorio, lo que puede limitar la reproducibilidad completa y requiere verificar la licencia del dataset por separado.
-- Requisitos de infraestructura: el modelo completo en BF16 requiere ~112 GB de pesos mas ~38 GiB de tabla PLE, lo que excluye su despliegue en una unica GPU consumer sin cuantizacion agresiva y externalizacion de la tabla.
-- Madurez: el modelo fue creado el 12 de diciembre de 2026, cuenta con 0 descargas y 0 likes, y el paper esta pendiente de endorsement en arXiv; no hay validacion independiente de terceros.
-- Compatibilidad: requiere transformers >= 5.26 con soporte Qwen4; las herramientas de inferencia alternativas (vLLM, llama.cpp, TGI) no estan confirmadas.
+- El modelo es un ajuste de alineamiento de valores: puede presentar cambios de comportamiento en tareas de razonamiento cuando el modo thinking esta desactivado (regresion aparente de -15.7 pt en GPQA Diamond que la model card atribuye a una postura answer-first, no a perdida de capacidad).
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad o alucinacion en la informacion disponible.
+- Limitaciones de contexto: la longitud de contexto maxima no esta documentada; el entrenamiento uso un limite de 2.048 tokens, por lo que el rendimiento en contextos mas largos no esta verificado.
+- Idiomas soportados: no disponibles; no hay garantia documentada de rendimiento multilingue.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los datos de entrenamiento `arete-data-pairs` se referencian sin redistribuirse en el repositorio, lo que puede afectar a la reproducibilidad.
+- El repositorio pesa 111,9 GB y la tabla PLE de ~38 GiB en BF16 exige RAM del host adicional en despliegues con recursos limitados.
+- El paper asociado esta pendiente de endorsement en arXiv, por lo que los resultados no han pasado revision por pares.
+- El alcance del recuento de parametros no esta verificado; no se deben inferir tamanos de pesos ni requisitos de VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CVLTAI/Eleutheria
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Codigo, arnes de evaluacion y parche ActGRA: https://github.com/cvlt-ai/eleutheria
-- Paper (pendiente de endorsement en arXiv): *Eleutheria: Low-Rank Value Alignment of Qwen4-35B-A3B via ActGRA with Frozen Routed Experts*, CVLT AI, diciembre 2026
-- Proyecto PocketRL (optimizador ActGRA, Apache-2.0): no disponible URL directa en la informacion proporcionada
-- Imagen del modelo: https://huggingface.co/CVLTAI/Eleutheria/resolve/main/eleutheria.png
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Codigo, harness de evaluacion y parche de ActGRA: https://github.com/cvlt-ai/eleutheria
+- Paper: *Eleutheria: Low-Rank Value Alignment of Qwen4-35B-A3B via ActGRA with Frozen Routed Experts* (CVLT AI, diciembre de 2026; envio a arXiv pendiente de endorsement)
+- Proyecto PocketRL (optimizador ActGRA, Apache-2.0): no disponible como enlace directo en la informacion proporcionada

@@ -2,112 +2,117 @@
 
 ## Resumen
 
-Nimbus Vision (gemma-4-E2B-mac-agent-distill) es un modelo multimodal de tipo image-text-to-text desarrollado por el usuario independiente notthatsundar, obtenido por ajuste fino del modelo base google/gemma-4-E2B. Su objetivo es especializarse en automatizacion de escritorio y navegador: localizacion de elementos de interfaz grafica (GUI grounding), generacion de comandos de shell Unix/Bash, automatizacion nativa de macOS mediante AppleScript y CLI, y function calling para agentes. Se distribuye con licencia Apache 2.0 y pesos en safetensors dentro del ecosistema transformers.
+Nimbus Vision v3 (publicado como `notthatsundar/gemma-4-E2B-mac-agent-distill`) es un modelo multimodal de pesos abiertos derivado de `google/gemma-4-E2B` mediante un proceso de destilacion en dos etapas y un ajuste especifico de grounding visual de alta resolucion. Lo desarrolla el usuario notthatsundar y esta orientado a tareas de computer-use: grounding de interfaz grafica, automatizacion de navegador, generacion de comandos Unix/Bash, automatizacion nativa de macOS (AppleScript y CLI) y function calling agentico. El profesor de destilacion es un Qwen4 35B-A3B, y todo el proceso se ejecuto en un Apple M4 Max de 64 GB con una extension multimodal de la herramienta Titrate.
 
-El modelo se entrena mediante un proceso de destilacion de conocimiento en dos etapas desde un profesor de mayor tamano (descrito en la model card como Qwen4 35B-A3B), utilizando una extension multimodal de la herramienta Titrate sobre una unica maquina Apple M4 Max con 64 GB de memoria. El resultado es un modelo de aproximadamente 2,3 mil millones de parametros efectivos (5.104.297.504 parametros totales contando los codificadores multimodales) que, segun el autor, alcanza el 92,5 por ciento del rendimiento global de su profesor de 35B en un conjunto de 755 tareas estrictamente reservadas.
+El modelo combina un backbone de aproximadamente 2,3B de parametros efectivos (5,1B totales contando los codificadores multimodales) con una configuracion de vision que eleva `max_soft_tokens` a 560, el doble del valor por defecto de Gemma 4 E2B (280). Segun el autor, alcanza un 70,53 % de puntuacion compuesta en una suite estrictamente held-out de 755 tareas y 5 dominios, lo que supone +36,64 puntos porcentuales respecto al Gemma 4 E2B nativo y el 92,5 % del rendimiento del profesor de 35B, con una velocidad aproximadamente 2,9 veces mayor (0,60 s por tarea) y un consumo de unos 10,5 GB en `bfloat16`.
 
-La relevancia actual reside en su enfoque hacia agentes de computer-use ejecutables en hardware de consumo: el autor declara que el modelo cabe en unos 10,5 GB en bfloat16 y procesa tareas a 0,60 segundos por tarea, lo que lo hace candidato para automatizacion local de escritorio y navegador sin depender de la nube. La model card indica un contexto visual ampliado con max_soft_tokens = 560, el doble del valor por defecto de Gemma 4 E2B (280).
+Su relevancia actual radica en que demuestra que un modelo pequeno de ~2,3B efectivos puede igualar o superar en tareas de agente de escritorio y navegador a profesores mucho mayores, lo que lo hace viable para ejecucion local en portatiles de gama alta y estaciones de trabajo con GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4 E2B; parametros efectivos declarados ~2,3B |
-| Parametros totales | 5.104.297.504 (incluye codificadores multimodales) |
-| Parametros activos | no disponible (no se declara como MoE en la informacion proporcionada) |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4 E2B, con codificadores visuales y `max_soft_tokens = 560` |
+| Parametros totales | 5,1B (incluyendo codificadores multimodales) |
+| Parametros activos | ~2,3B efectivos |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | no disponible (pesos publicados en `bfloat16`) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B, un transformer multimodal, y se ajusta mediante un proceso de destilacion de conocimiento en dos etapas desde un profesor descrito como Qwen4 35B-A3B, usando una extension multimodal de Titrate. El entrenamiento se realizo en una unica Apple M4 Max de 64 GB, segun la model card. La receta combina destilacion con una etapa de GUI grounding de alta resolucion; el repositorio incluye un processor_config.json preconfigurado con max_soft_tokens = 560, que duplica la resolucion visual por defecto del modelo base (280).
+El modelo parte de `google/gemma-4-E2B` y se ajusta mediante un pipeline de destilacion en dos etapas con un profesor Qwen4 35B-A3B. La receta emplea una extension multimodal de Titrate con perdida de divergencia KL truncada (truncated KL), tal como indican las etiquetas del repositorio (`knowledge-distillation`, `truncated-kl`, `titrate`). El ajuste se centra en cinco dominios de agente: grounding visual puro sobre pixeles, automatizacion de navegador multimodal, function calling agentico, generacion de comandos de shell y automatizacion nativa de macOS con AppleScript y CLI.
 
-Los datos de entrenamiento declarados en las etiquetas y la model card incluyen OS-Copilot/OS-Atlas-data, GumbiiDigital/macos-gui-agent-train, agentsea/wave-ui-25k, osunlp/Multimodal-Mind2Web, lockon/xlam-function-calling-60k, westenfelder/NL2SH-ALFA y HelloImSteven/applescript-lines-annotated. La model card menciona el uso de truncated-KL como parte de la receta de destilacion. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. El repositorio incluye metadatos de entrenamiento saneados en distillation_config.json y un chat_template.jinja verificado.
+Los datos de entrenamiento provienen de siete conjuntos publicos: `OS-Copilot/OS-Atlas-data`, `GumbiiDigital/macos-gui-agent-train`, `agentsea/wave-ui-25k`, `osunlp/Multimodal-Mind2Web`, `lockon/xlam-function-calling-60k`, `westenfelder/NL2SH-ALFA` y `HelloImSteven/applescript-lines-annotated`. La innovacion tecnica destacable es la configuracion de `processor_config.json` con `max_soft_tokens = 560`, que duplica la resolucion visual efectiva respecto al modelo base y reduce el error medio de centro en grounding de 0,682 a 0,113 (un 83,4 %). El repositorio incluye pesos fusionados completos en `bfloat16`, un `chat_template.jinja` verificado y metadatos de entrenamiento saneados en `distillation_config.json`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Comprension de imagenes y grounding de elementos de interfaz grafica a partir de capturas de pantalla (pixel puro).
-- Automatizacion de navegador multimodal: prediccion de pasos, elementos y operaciones sobre paginas web.
-- Function calling y tool calling para agentes (evaluado en BFCL v3).
-- Generacion de comandos de shell Unix/Bash a partir de lenguaje natural.
-- Automatizacion nativa de macOS mediante AppleScript y CLI.
-- Razonamiento multi-paso orientado a agentes de computer-use.
-- Salida estructurada en JSON para acciones de agente (el autor declara 100 por ciento de JSON valido en la evaluacion de grounding).
-- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma.
+- Grounding visual de interfaz grafica sobre pixeles puros: localizacion de elementos en pantallas macOS, Windows, web y movil.
+- Automatizacion de navegador multimodal con razonamiento paso a paso (step success, element accuracy y operation accuracy).
+- Function calling y tool calling agentico con generacion de AST correcta.
+- Generacion de comandos Unix/Bash con validez sintactica verificada (`bash -n`).
+- Automatizacion nativa de macOS mediante AppleScript y CLI, con validez sintactica verificada (`zsh -n`).
+- Razonamiento multi-paso orientado a agentes de escritorio.
+- Capacidad multimodal image-text-to-text (entrada de imagen y texto, salida de texto).
+- Salida JSON valida en tareas de grounding (100 % segun el autor).
+- Soporte de conversacion multi-turno mediante plantilla de chat verificada.
+- No se documentan capacidades de audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Agentes de computer-use locales: el modelo puede recibir capturas de pantalla y devolver coordenadas o acciones sobre elementos de la GUI, lo que permite construir automatizaciones de escritorio que se ejecutan en local sin enviar imagenes a un servicio externo.
-- Automatizacion de navegador: con un 79,17 por ciento de Step Success Rate declarado en Multimodal-Mind2Web, es adecuado para pilotar flujos web multi-paso, rellenar formularios y extraer informacion de paginas.
-- Asistentes de terminal: la generacion de comandos Bash con un 99,56 por ciento de validez sintactica declarada permite integrarlo en herramientas que traduzcan instrucciones en lenguaje natural a comandos ejecutables, con validacion previa mediante bash -n.
-- Automatizacion de macOS: la generacion de AppleScript y comandos nativos con un 100 por ciento de validez zsh -n declarada lo hace util para scripts de mantenimiento, gestion de aplicaciones y tareas repetitivas en equipos Apple.
-- Integracion en pipelines de agentes con tool calling: su 86,67 por ciento de AST Accuracy en BFCL v3 permite usarlo como planificador de llamadas a funciones en orquestadores de agentes.
-- Prototipado en hardware de consumo: al caber en unos 10,5 GB en bfloat16 y declarar 0,60 segundos por tarea, sirve para iterar rapidamente en un portatil o estacion de trabajo Apple sin GPU dedicada.
-- Evaluacion e investigacion en destilacion multimodal: el repositorio incluye configuracion de destilacion y tablas de evaluacion, lo que facilita reproducir o comparar recetas de destilacion de profesor grande a alumno pequeno.
+- Agente de escritorio local en macOS: el modelo puede inspeccionar capturas de pantalla y emitir acciones (clics, teclas, comandos) para automatizar flujos de trabajo en aplicaciones nativas, aprovechando su grounding de 65,0 % en macOS y su generacion de AppleScript con 73,3 % de coincidencia de comando primario.
+- Automatizacion de navegador para tareas web repetitivas: con un 79,2 % de step success rate en Multimodal-Mind2Web, es adecuado para rellenar formularios, extraer datos y navegar flujos multi-paso en pipelines de RPA.
+- Asistente de terminal integrado en IDE o shell: la generacion de comandos Bash con 99,6 % de validez sintactica y 72,9 % de coincidencia de comando primario permite sugerir comandos seguros y ejecutables en entornos de desarrollo.
+- Orquestacion de herramientas en agentes LLM: su 86,7 % de AST accuracy en BFCL v3 lo hace util como capa de function calling en agentes que necesitan invocar APIs con argumentos estructurados.
+- Soporte tecnico asistido por captura de pantalla: el modelo puede interpretar la pantalla del usuario y guiarle paso a paso, gracias a su capacidad image-text-to-text y a la resolucion visual elevada (`max_soft_tokens = 560`).
+- Testing automatizado de interfaces: puede generar y ejecutar secuencias de interaccion sobre GUI para pruebas de regresion, validando que los elementos esperados aparecen en las coordenadas correctas.
+- Automatizacion de tareas administrativas en macOS: scripts de AppleScript generados a partir de instrucciones en lenguaje natural para gestionar archivos, aplicaciones y ajustes del sistema.
+- Despliegue en portatiles de gama alta: con ~10,5 GB en `bfloat16` y 0,60 s por tarea, es viable para asistentes locales sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados):
 
-| Tarea | Conjunto de evaluacion | Metrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| GUI grounding multimodal | ScreenSpot-v2 Stratified (n=200, 100 macOS) | Overall Point-in-BBox Accuracy | 62,5 |
-| GUI grounding multimodal | ScreenSpot-v2 Stratified | macOS Point-in-BBox Accuracy | 65,0 |
-| GUI grounding multimodal | ScreenSpot-v2 Stratified | Windows Point-in-BBox Accuracy | 67,5 |
-| GUI grounding multimodal | ScreenSpot-v2 Stratified | Web Point-in-BBox Accuracy | 55,0 |
-| GUI grounding multimodal | ScreenSpot-v2 Stratified | Mobile Point-in-BBox Accuracy | 55,0 |
-| Automatizacion de navegador | Multimodal-Mind2Web (n=120) | Step Success Rate | 79,17 |
-| Automatizacion de navegador | Multimodal-Mind2Web (n=120) | Element Accuracy | 85,83 |
-| Automatizacion de navegador | Multimodal-Mind2Web (n=120) | Operation Accuracy | 90,83 |
-| Function calling | BFCL v3 (simple + multiple, n=150) | AST Accuracy | 86,67 |
-| Function calling | BFCL v3 (simple + multiple, n=150) | Function Name Accuracy | 98,67 |
-| Generacion de comandos shell | NL2SH-ALFA Test (n=225) | Token F1 | 60,96 |
-| Generacion de comandos shell | NL2SH-ALFA Test (n=225) | Primary Command Match | 72,89 |
-| Generacion de comandos shell | NL2SH-ALFA Test (n=225) | Bash Syntax Validity | 99,56 |
-| Automatizacion macOS | Suite reservada (n=60) | Overall Token F1 | 63,37 |
-| Automatizacion macOS | Suite reservada (n=60) | AppleScript Token F1 | 62,55 |
-| Automatizacion macOS | Suite reservada (n=60) | Primary Command Match | 73,33 |
+| Grounding GUI multimodal | ScreenSpot-v2 Stratified (n=200, 100 macOS) | Overall Point-in-BBox Accuracy | 62,5 |
+| Grounding GUI multimodal | ScreenSpot-v2 Stratified | macOS Point-in-BBox Accuracy | 65,0 |
+| Grounding GUI multimodal | ScreenSpot-v2 Stratified | Windows Point-in-BBox Accuracy | 67,5 |
+| Grounding GUI multimodal | ScreenSpot-v2 Stratified | Web Point-in-BBox Accuracy | 55,0 |
+| Grounding GUI multimodal | ScreenSpot-v2 Stratified | Mobile Point-in-BBox Accuracy | 55,0 |
+| Automatizacion de navegador multimodal | Multimodal-Mind2Web (test_task + test_website, n=120) | Step Success Rate | 79,17 |
+| Automatizacion de navegador multimodal | Multimodal-Mind2Web | Element Accuracy | 85,83 |
+| Automatizacion de navegador multimodal | Multimodal-Mind2Web | Operation Accuracy | 90,83 |
+| Function calling agentico | BFCL v3 (simple + multiple, n=150) | AST Accuracy | 86,67 |
+| Function calling agentico | BFCL v3 | Function Name Accuracy | 98,67 |
+| Generacion de comandos Unix/Bash | NL2SH-ALFA Test (n=225) | Token F1 | 60,96 |
+| Generacion de comandos Unix/Bash | NL2SH-ALFA Test | Primary Command Match | 72,89 |
+| Generacion de comandos Unix/Bash | NL2SH-ALFA Test | Bash Syntax Validity | 99,56 |
+| Automatizacion macOS (AppleScript + CLI) | macOS Automation Held-Out Suite (n=60) | Overall Token F1 | 63,37 |
+| Automatizacion macOS (AppleScript + CLI) | macOS Automation Held-Out Suite | AppleScript Token F1 | 62,55 |
+| Automatizacion macOS (AppleScript + CLI) | macOS Automation Held-Out Suite | Primary Command Match | 73,33 |
 
-La model card declara ademas un 70,53 por ciento de puntuacion compuesta en una suite de 755 tareas reservadas, 36,64 puntos porcentuales por encima del modelo base google/gemma-4-E2B, y un 92,5 por ciento del rendimiento global del profesor de 35B, con 0,60 segundos por tarea. Estos datos no se han verificado de forma independiente.
+El autor reporta ademas una puntuacion compuesta de 70,53 % en una suite held-out de 755 tareas y 5 dominios, frente al 33,89 % del Gemma 4 E2B nativo (+36,64 puntos) y el 92,5 % del profesor Qwen4 35B-A3B. Estas cifras comparativas provienen de la model card y no de la seccion `model-index`.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: unos 10,5 GB en bfloat16 segun el autor; con cuantizacion de 8 bits o 4 bits el requisito seria menor, aunque no se publican pesos cuantizados en el repositorio.
-- GPU recomendadas: el autor entreno y evaluo en una Apple M4 Max de 64 GB; para inferencia en GPU dedicada se necesitan al menos 12-16 GB de VRAM en bfloat16, por lo que encajan RTX 4090, RTX 4080, A100 y H100.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM en bfloat16; con cuantizacion podria ajustarse a tarjetas de 8-12 GB, aunque no se ofrecen pesos GGUF oficiales.
-- Opciones de despliegue: transformers (libreria declarada); el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan confirmadas en la informacion disponible.
-- Latencia y throughput: 0,60 segundos por tarea declarados por el autor en su hardware de evaluacion (M4 Max).
+- VRAM estimada en `bfloat16`: aproximadamente 10,5 GB, segun el autor.
+- VRAM estimada en cuantizacion de 8 bits: no disponible (no se publican pesos cuantizados).
+- VRAM estimada en cuantizacion de 4 bits: no disponible.
+- GPU recomendadas: no disponible de forma explicita; el autor entrena en Apple M4 Max de 64 GB. Por tamano, cabe en GPUs de consumo como RTX 4090 (24 GB) y RTX 3090 (24 GB) en `bfloat16`; en GPUs de 16 GB seria necesario cuantizar.
+- Cabe en GPU de consumo: si, en modelos con al menos 12-16 GB de VRAM (RTX 4080, RTX 4090, RTX 3090) en `bfloat16` o con cuantizacion.
+- Opciones de despliegue: `transformers` (libreria declarada), endpoints compatibles (`endpoints_compatible`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,60 s por tarea y aproximadamente 2,9 veces mas rapido que el profesor de 35B, segun el autor; no se detalla el hardware de medicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nimbus Vision (este modelo) | 5,1B totales, ~2,3B efectivos | no disponible | Computer-use multimodal, GUI grounding, shell y macOS | Apache 2.0 | Hugging Face |
-| google/gemma-4-E2B (base) | no disponible en la informacion | no disponible | Multimodal generalista | no disponible en la informacion | Hugging Face |
-| Profesor Qwen4 35B-A3B (referencia del autor) | 35B MoE | no disponible | Multimodal generalista de mayor tamano | no disponible en la informacion | no disponible en la informacion |
+| Nimbus Vision v3 (este modelo) | ~2,3B efectivos / 5,1B totales | no disponible | Compuesto 70,53 % en suite held-out de 755 tareas; ScreenSpot-v2 62,5 %; Mind2Web 79,2 % step success | Apache 2.0 | Hugging Face |
+| google/gemma-4-E2B (base) | ~2,3B efectivos | no disponible | Compuesto 33,89 % en la misma suite; ScreenSpot-v2 0,0 % | no disponible en la informacion | Hugging Face |
+| Qwen4 35B-A3B (profesor) | 35B totales (MoE) | no disponible | Compuesto ~76,2 % (92,5 % de relacion con Nimbus); Mind2Web 70,0 %; BFCL v3 72,7 % | no disponible en la informacion | no disponible |
 
-La model card situa a este modelo por encima del profesor de 35B en automatizacion de navegador (79,2 frente a 70,0) y en function calling (86,7 frente a 72,7), y por debajo en el resto de tareas segun la puntuacion compuesta (92,5 por ciento del rendimiento del profesor). No se dispone de comparaciones con otros modelos especializados en computer-use en la informacion proporcionada.
+La comparativa se limita a los tres modelos mencionados en la model card. No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan analisis de sesgo en la informacion disponible; el entrenamiento se centra en interfaces en ingles, lo que puede degradar el rendimiento en entornos localizados a otros idiomas.
-- Alucinacion: en tareas de grounding y generacion de comandos, una coordenada o un comando incorrecto puede ejecutar acciones no deseadas en el sistema; se recomienda validacion previa (bash -n, zsh -n) y confirmacion humana en operaciones destructivas.
-- Idioma: el modelo declara unicamente ingles, tanto en la etiqueta de idioma como en los conjuntos de evaluacion.
-- Contexto: la longitud de contexto no se especifica en la informacion disponible, lo que impide planificar conversaciones o capturas de pantalla multiples con garantias.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base google/gemma-4-E2B puede tener condiciones adicionales que deben revisarse antes de un despliegue en produccion.
-- Benchmarks no verificados: todos los resultados proceden del autor y estan marcados como no verificados; los tamanos de muestra son pequenos (n=60 a n=225), lo que limita la significacion estadistica.
-- Madurez: el repositorio tiene 47 descargas y 1 like en el momento de la consulta, y la version v3 sustituye a una v2 con rendimiento de grounding mucho menor (7,0 por ciento), lo que indica una evolucion rapida y posible inestabilidad entre versiones.
-- Pesos: solo se publican pesos completos en bfloat16; no hay GGUF ni cuantizaciones oficiales, lo que complica el despliegue en hardware limitado.
+- Idioma: solo se declara soporte de ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: no se cuantifica; en tareas de generacion de comandos (Token F1 de 60,96 en NL2SH-ALFA) y AppleScript (Token F1 de 62,55) existe margen de error en los argumentos, aunque la validez sintactica es alta (99,56 % en Bash, 100 % en `zsh -n`).
+- Grounding: la precision en web y movil es del 55,0 %, inferior a macOS (65,0 %) y Windows (67,5 %); el modelo esta optimizado para escritorio, especialmente macOS.
+- Contexto: la longitud de contexto no esta disponible, lo que impide evaluar su idoneidad para conversaciones o documentos muy largos.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base es Gemma 4 E2B y no se detallan en la informacion las condiciones adicionales que pudieran aplicar al modelo base.
+- Produccion: los benchmarks son declarados por el autor y no estan verificados (`verified: false`); las cifras comparativas con el profesor y el modelo base provienen de la model card.
+- Cuantizacion: no se publican pesos cuantizados, por lo que el despliegue en GPUs de menos de 12 GB requiere cuantizar manualmente.
+- Metadatos: el recuento de parametros del repositorio no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/notthatsundar/gemma-4-E2B-mac-agent-distill
+- Hugging Face: https://huggingface.co/notthatsundar/gemma-4-E2B-mac-agent-distill
 - Modelo base: https://huggingface.co/google/gemma-4-E2B
-- Repositorio Titrate: https://github.com/shaansundar/titrate
+- Herramienta Titrate: https://github.com/shaansundar/titrate
 - Dataset OS-Copilot/OS-Atlas-data: https://huggingface.co/datasets/OS-Copilot/OS-Atlas-data
 - Dataset GumbiiDigital/macos-gui-agent-train: https://huggingface.co/datasets/GumbiiDigital/macos-gui-agent-train
 - Dataset agentsea/wave-ui-25k: https://huggingface.co/datasets/agentsea/wave-ui-25k
@@ -116,4 +121,4 @@ La model card situa a este modelo por encima del profesor de 35B en automatizaci
 - Dataset westenfelder/NL2SH-ALFA: https://huggingface.co/datasets/westenfelder/NL2SH-ALFA
 - Dataset HelloImSteven/applescript-lines-annotated: https://huggingface.co/datasets/HelloImSteven/applescript-lines-annotated
 - Benchmark ScreenSpot-v2: https://huggingface.co/datasets/HongxinLi/ScreenSpot_v2
-- Benchmark BFCL: https://github.com/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+- Benchmark BFCL v3: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard

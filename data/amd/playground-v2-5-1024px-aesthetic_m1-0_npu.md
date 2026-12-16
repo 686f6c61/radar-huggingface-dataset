@@ -2,94 +2,82 @@
 
 ## Resumen
 
-Playground v2.5 es un modelo de difusion texto-a-imagen desarrollado por Playground AI, derivado de la familia Stable Diffusion XL y ajustado para priorizar la calidad estetica de las imagenes generadas. Esta version concreta, publicada por AMD bajo el identificador `amd/playground-v2.5-1024px-aesthetic_m1.0_npu`, es una conversion a formato ONNX cuantizado, optimizada para ejecutarse en las unidades de procesamiento neuronal (NPU) de los procesadores AMD Ryzen AI. El modelo genera imagenes de 1024x1024 pixeles a partir de descripciones textuales en ingles.
+Playground v2.5 1024px Aesthetic es un modelo de difusion texto-a-imagen derivado de la familia Playground v2.5, desarrollado originalmente por Playground AI y distribuido en esta variante por AMD como port optimizado para aceleradores NPU (Neural Processing Unit) de la plataforma Ryzen AI. Resuelve el problema de generar imagenes de alta resolucion (hasta 1024x1024) con calidad estetica mejorada respecto a las versiones anteriores de la familia, y esta pensado para ejecutarse en hardware de consumo con NPU integrada en lugar de requerir GPUs dedicadas de gran VRAM.
 
-La relevancia de esta variante radica en que traslada un modelo de difusion de gran tamano (27,5 GB de repositorio) al ecosistema de inferencia local sobre hardware de consumo AMD, mediante cuantizacion y exportacion a ONNX. Esto permite ejecutar generacion de imagenes sin depender de GPUs dedicadas de datacenter, un escenario historicamente limitado por la huella de memoria de los modelos SDXL.
-
-El acceso al repositorio esta restringido: es necesario aceptar las condiciones de la licencia `playground-v2dot5-community` en Hugging Face antes de descargar los pesos. El modelo solo declara soporte para ingles y esta orientado a la generacion de imagenes con enfasis en calidad estetica, no a tareas de razonamiento, codigo o texto.
+La variante concreta `playground-v2.5-1024px-aesthetic_m1.0_npu` se publica en formato ONNX cuantizado, con el objetivo de habilitar inferencia local de difusion en PCs con procesadores Ryzen AI. El repositorio ocupa 27,5 GB y el acceso es restringido (gated): requiere aceptar las condiciones de la licencia `playground-v2dot5-community` en Hugging Face antes de descargar los pesos. La arquitectura subyacente es un modelo de difusion latente (UNet + VAE) con un codificador de texto, del que no se detallan parametros totales en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion latente (base SDXL), exportado a ONNX y cuantizado para NPU Ryzen AI |
+| Arquitectura | Modelo de difusion latente (texto-a-imagen), variante ONNX para NPU Ryzen AI |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (prompt de texto; sin ventana de contexto declarada) |
-| Tipos de cuantizacion | Cuantizacion para NPU (ONNX); niveles concretos no disponibles |
+| Longitud de contexto | no disponible (prompt de texto; no se especifica limite) |
+| Tipos de cuantizacion | Quantization (ONNX, cuantizado para NPU; no se detalla el esquema exacto) |
 | Idiomas soportados | en (ingles) |
-| Licencia | playground-v2dot5-community (acceso restringido, requiere aceptacion) |
-| Formato de pesos | ONNX (repositorio de 27,5 GB) |
-| Resolucion de salida | 1024x1024 px |
-| Pipeline | text-to-image |
-| Hardware objetivo | NPU de AMD Ryzen AI |
-| Fecha de creacion | 2026-08-25 |
-| Ultima actualizacion | 2026-11-23 |
+| Licencia | playground-v2dot5-community (acceso restringido, gated) |
+| Formato de pesos | ONNX (variante NPU cuantizada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original Playground v2.5 se basa en la arquitectura de difusion latente de Stable Diffusion XL, con un autoencoder variational, un codificador de texto y un UNet que opera en el espacio latente. Playground AI ajusto el modelo con un enfasis explicito en la preferencia estetica humana, empleando tecnicas de alineacion con juicios humanos sobre calidad visual. El articulo asociado (arXiv:2402.17245) documenta este enfoque de entrenamiento orientado a la estetica.
+Se trata de un modelo de difusion latente de la familia Playground v2.5, que emplea un UNet como red denoiser junto con un VAE y un codificador de texto para condicionamiento por prompt. Esta variante concreta ha sido convertida a ONNX y cuantizada por AMD para su ejecucion en NPUs Ryzen AI, lo que implica una reescritura del grafo computacional y una reduccion de precision para adaptarse a las unidades de inferencia del hardware. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
-La variante de AMD no modifica el proceso de entrenamiento, sino el formato de despliegue: convierte los pesos a ONNX y aplica cuantizacion para que el grafo sea ejecutable en la NPU de los procesadores Ryzen AI. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni sobre el esquema de cuantizacion empleado (precision por capa, calibracion, etc.).
+El articulo asociado (arXiv:2402.17245) corresponde a la publicacion de Playground v2.5, que introduce mejoras en la calidad estetica de las imagenes generadas respecto a versiones previas y a modelos comparables de la epoca. La innovacion principal de la variante de AMD no es arquitectonica sino de despliegue: portar el modelo a ONNX cuantizado para ejecutarse en NPU sin GPU dedicada.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 1024x1024 pixeles a partir de prompts en ingles.
-- Enfasis en calidad estetica y composicion visual, derivado del ajuste del modelo original.
-- Ejecucion sobre NPU de AMD Ryzen AI mediante ONNX Runtime, sin requerir GPU dedicada.
-- Soporte de los parametros habituales del pipeline de difusion (prompt negativo, pasos de inferencia, escala de guiado), sujeto a la implementacion ONNX concreta.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No dispone de modo de pensamiento (thinking), vision de entrada, audio ni capacidades de agente.
-- Capacidad multilingue limitada al ingles.
+- Generacion de imagenes texto-a-imagen en resolucion de hasta 1024x1024.
+- Enfoque en calidad estetica ("aesthetic") de las imagenes generadas.
+- Condicionamiento mediante prompt de texto en ingles.
+- Ejecucion en hardware con NPU Ryzen AI mediante ONNX cuantizado.
+- Compatibilidad con el ecosistema Diffusers/ONNX para pipelines de difusion.
+- No se indica soporte de tool calling, agentes, vision de entrada ni modo de razonamiento (no aplica a un modelo de difusion texto-a-imagen).
+- Capacidad multilingue limitada al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Prototipado de arte conceptual en equipos con portatiles AMD Ryzen AI: el modelo permite generar bocetos de 1024x1024 localmente, sin enviar prompts a servicios en la nube, lo que reduce la dependencia de conectividad y protege la confidencialidad de las ideas.
-- Generacion de ilustraciones para documentacion tecnica y blogs: con prompts en ingles se pueden producir imagenes de cabecera y diagramas conceptuales de forma iterativa, aprovechando la inferencia local para ajustar el resultado sin coste por llamada.
-- Creacion de assets para videojuegos indie: estudio de variaciones de personajes, entornos y objetos a resolucion 1024 px, integrables en un pipeline de arte 2D previo al retoque manual.
-- Generacion de material de marketing y redes sociales: produccion de imagenes de producto o fondos abstractos en lotes, con la ventaja de que los datos no salen del equipo del disenador.
-- Experimentacion academica en difusion sobre hardware de consumo: la version ONNX para NPU sirve como banco de pruebas para medir latencia, consumo energetico y calidad frente a la ejecucion en GPU, en el contexto de investigacion sobre eficiencia de modelos generativos.
-- Automatizacion de variantes visuales en herramientas de diseno: integracion del grafo ONNX en una aplicacion de escritorio que ofrezca al usuario generar alternativas de una imagen base, aprovechando la NPU para no bloquear la CPU durante la generacion.
-- Demostraciones de IA local en entornos educativos: permite mostrar un modelo de difusion SDXL funcionando en un portatil Ryzen AI sin infraestructura de GPU, lo que facilita talleres y clases practicas.
+- Generacion de ilustraciones y concept art en local: el modelo permite crear imagenes 1024x1024 en un PC con NPU Ryzen AI sin depender de servicios en la nube, util para artistas y disenadores que trabajan offline.
+- Prototipado rapido de assets visuales: equipos de producto pueden generar variaciones de imagenes para mockups y presentaciones ejecutandolas en hardware de consumo, reduciendo costes de GPU en la nube.
+- Creacion de contenido para marketing y redes: generacion de imagenes esteticas a partir de descripciones en ingles para banners, fondos y material promocional.
+- Aplicaciones de escritorio con privacidad: al ejecutarse en NPU local, los prompts y las imagenes no salen del dispositivo, adecuado para entornos con requisitos de confidencialidad.
+- Educacion e investigacion en difusion: permite experimentar con pipelines de difusion cuantizados en ONNX y estudiar el impacto de la cuantizacion en la calidad de imagen.
+- Integracion en pipelines de diseno asistido: combinado con herramientas de edicion, sirve para generar bases sobre las que aplicar retoque o inpainting en un flujo local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de FID, CLIP score ni comparativas cuantitativas con otros modelos, y tampoco se proporcionan datos de latencia o throughput para la ejecucion en NPU Ryzen AI.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU integrada en procesadores AMD Ryzen AI; la ejecucion fuera de esta plataforma no esta garantizada.
-- VRAM estimada: no disponible. El repositorio ocupa 27,5 GB, pero el peso en memoria tras la cuantizacion para NPU no se especifica.
-- GPU recomendadas: no aplica para esta variante; el modelo esta optimizado para NPU, no para CUDA.
-- Compatibilidad con GPU de consumo: no confirmada para este artefacto ONNX concreto; la version original de Playground v2.5 en safetensors puede ejecutarse en GPUs con memoria suficiente, pero esta conversion esta pensada para NPU.
-- Opciones de despliegue: ONNX Runtime con el proveedor de ejecucion de Ryzen AI; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a modelos de difusion de este tipo.
+- VRAM/RAM: el repo ocupa 27,5 GB en disco; al estar cuantizado para NPU, la inferencia se ejecuta en la NPU Ryzen AI en lugar de requerir VRAM de GPU dedicada, aunque no se especifica el consumo exacto de memoria en inferencia.
+- GPU recomendadas: no aplica como requisito principal; el modelo esta orientado a NPUs Ryzen AI. No se indican GPUs compatibles en la informacion.
+- Cabe en hardware de consumo: si, en PCs equipados con procesador Ryzen AI con NPU, que es el publico objetivo de esta variante.
+- Opciones de despliegue: runtime ONNX con soporte Ryzen AI (NPU); compatible con el ecosistema ONNX/Diffusers. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Contexto de prompt | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/Prompt | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Playground v2.5 1024px (AMD, NPU) | no disponible | 1024x1024 | no disponible | playground-v2dot5-community (gated) | ONNX para NPU Ryzen AI |
-| Playground v2.5 original | no disponible | 1024x1024 | no disponible | playground-v2dot5-community | Pesos diffusers/safetensors en Hugging Face |
-| Stable Diffusion XL | no disponible | 1024x1024 | no disponible | CreativeML Open RAIL++-M | Amplia, multiples formatos |
-| SDXL Turbo | no disponible | 512x512 a 1024x1024 | no disponible | no disponible | Pesos diffusers |
+| Playground v2.5 1024px Aesthetic (AMD NPU, ONNX) | no disponible | prompt en ingles | no disponible | playground-v2dot5-community (gated) | Hugging Face, acceso restringido |
+| Playground v2.5 original (Diffusers) | no disponible | prompt en ingles | no disponible en esta ficha | playground-v2dot5-community | Hugging Face |
+| Stable Diffusion XL (referencia de categoria) | no disponible | prompt en ingles | no disponible en esta ficha | CreativeML OpenRAIL++-M | Hugging Face |
 
-La comparacion cuantitativa de rendimiento no esta disponible en la informacion proporcionada. La diferencia principal de esta variante frente al Playground v2.5 original es el formato (ONNX cuantizado) y el hardware objetivo (NPU Ryzen AI), no la calidad del modelo subyacente.
+La comparativa se limita a la categoria (difusion texto-a-imagen de alta resolucion); no se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar la licencia `playground-v2dot5-community` en Hugging Face; el uso comercial esta sujeto a los terminos de dicha licencia, que deben revisarse antes de desplegar el modelo en produccion.
-- Solo soporta prompts en ingles; el rendimiento con otros idiomas no esta garantizado y probablemente sea deficiente.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomias incorrectas, texto ilegible en las imagenes y composiciones incoherentes con el prompt.
-- Sesgos inheritados del dataset de entrenamiento original, no documentados en la informacion disponible; pueden manifestarse en la representacion de personas y culturas.
-- La cuantizacion para NPU puede degradar la calidad de imagen respecto a los pesos originales en precision completa; no se aportan metricas que cuantifiquen esa perdida.
-- Dependencia de hardware especifico: el grafo ONNX esta optimizado para NPU Ryzen AI, lo que limita la portabilidad a otras plataformas.
-- Sin datos publicados de latencia, consumo energetico ni throughput, lo que dificulta planificar despliegues en produccion.
-- El repositorio no registra descargas ni interacciones, por lo que no hay evidencia de comunidad ni de validacion externa del artefacto.
+- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia `playground-v2dot5-community` en Hugging Face antes de descargar los pesos.
+- Licencia community con condiciones especificas: revisar los terminos antes de uso comercial; no es una licencia permisiva generica.
+- Solo ingles: los prompts deben formularse en ingles; el rendimiento con otros idiomas no esta garantizado.
+- Riesgo de sesgos y alucinacion visual: como todo modelo de difusion, puede reproducir sesgos del dataset de entrenamiento y generar contenido inexacto o no solicitado.
+- Cuantizacion ONNX: la version cuantizada para NPU puede degradar la calidad de imagen respecto al modelo original en precision completa; no se documenta la magnitud de esa perdida.
+- Especifica de hardware: la variante NPU esta pensada para Ryzen AI; su uso en otras plataformas no esta garantizado.
+- Sin datos de benchmarks ni de latencia publicados en la informacion disponible, lo que dificulta evaluar su rendimiento en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/amd/playground-v2.5-1024px-aesthetic_m1.0_npu
-- Articulo de Playground v2.5: https://arxiv.org/abs/2402.17245
-- Repositorio original de Playground v2.5 (referencia de la familia de modelos): no disponible en la informacion proporcionada
-- Documentacion de AMD Ryzen AI: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/amd/playground-v2.5-1024px-aesthetic_m1.0_npu
+- Paper de referencia (Playground v2.5): https://arxiv.org/abs/2402.17245
+- Repositorio de la familia Playground v2.5 en Hugging Face: https://huggingface.co/playgroundai/playground-v2.5-1024px-aesthetic

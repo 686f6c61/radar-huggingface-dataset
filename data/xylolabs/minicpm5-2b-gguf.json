@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/MiniCPM5-2B-GGUF",
   "created_at": "2026-12-06T17:40:51.000Z",
-  "updated_at": "2026-12-14T03:18:35.000Z",
+  "updated_at": "2026-12-16T02:10:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 13501,
+  "downloads_30d": 14814,
   "trending_score": 0,
   "parameters": 2516756480,
   "parameters_human": "2.52B",

@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AuthorMix: Modular Authorship Style Transfer via Layer-wise ... - arXiv",
-      "url": "https://arxiv.org/abs/2603.23069",
-      "snippet": "24.03.2026 ... Existing style transfer methods train a single model on large corpora to model all target styles at once: this high-cost approach offers ..."
-    },
-    {
-      "title": "News - Sarubi Thillainathan | Personal Portfolio",
-      "url": "https://www.sarubi.com/news",
-      "snippet": "Oct 2026: Presenting AuthorMix as an oral talk at EMNLP 2026 in Budapest (Session 11: Generation 2, 27 Oct, 11:00). Sep 2026: Presented a poster on ..."
-    }
-  ]
+  "sources": []
 }

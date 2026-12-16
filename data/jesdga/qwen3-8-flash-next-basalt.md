@@ -2,54 +2,65 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Basalt es un repositorio de pesos cuantizados del modelo Qwen3.8-Flash-Next, un transformer de mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. El repositorio lo publica el usuario jesdga y no contiene un modelo nuevo entrenado, sino empaquetados en formato propietario `.basalt` (version 2) para el motor de inferencia Basalt, un runtime local orientado a GPU NVIDIA Blackwell (sm_120). Cada fichero `.basalt` es autocontenido: incluye pesos, tokenizador, drafter MTP, proyector de vision y la tabla de hyper-conexiones en int8 que el motor lee al arrancar.
+Qwen3.8-Flash-Next-Basalt es un paquete de pesos cuantizados del modelo Qwen/Qwen3.8-Flash-Next, una arquitectura de mezcla de expertos (MoE) de la familia Qwen, publicados por el usuario jesdga para su uso con Basalt, un motor de inferencia local desarrollado por el mismo autor. El repositorio no contiene un modelo nuevo, sino conversiones a un formato propio (`.basalt`, version 2) que empaqueta pesos, tokenizador, un drafter MTP, el proyector de vision y una tabla de hiperconexiones en int8 en un unico fichero autocontenido.
 
-La relevancia de este repositorio es practica: ofrece una via para ejecutar un MoE de gran tamano en hardware de consumo con dos GPU, manteniendo los expertos que no caben en VRAM en RAM del sistema y sirviendo una API compatible con OpenAI y Anthropic. Incluye once packs con cuantizaciones que van desde IQ1_S (65,6 GiB) hasta Q8_0 (178,3 GiB), ademas de dos variantes NVFP4 derivadas de los pesos de NVIDIA.
+El objetivo del proyecto es ofrecer inferencia de alta velocidad de este MoE en GPU NVIDIA Blackwell (sm_120) bajo Linux, con la posibilidad de usar una segunda GPU como nivel de expertos y de mantener en RAM del sistema los expertos que no caben en VRAM. El repositorio incluye once variantes de cuantizacion (desde IQ1_S hasta Q8_0, ademas de dos packs NVFP4 de NVIDIA) y datos medidos de velocidad y de fidelidad frente a precision completa.
 
-El modelo base es un MoE de la familia Qwen3.8 con capacidades multimodales (proyector de vision incluido) y decodificacion especulativa mediante una capa MTP. La licencia del modelo base es `qwen-community-1.0`, que impone condiciones de uso comercial que deben revisarse antes de desplegar en produccion.
+Su relevancia practica radica en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo de gama alta (RTX 5090 mas una RTX 5060 Ti como peer), con tasas de 300 a 763 tokens/s en un solo flujo segun el pack, y con una API compatible con OpenAI y Anthropic.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con capa MTP para decodificacion especulativa y proyector de vision |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XS, IQ3_XXS, IQ4_XS, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_0, NVFP4 (con proyecciones densas en Q6_K o Q8_0) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (`license: other` en el repo) |
-| Formato de pesos | `.basalt` version 2 (autocontenido); kit de conversion desde GGUF en `convert/` |
+| Arquitectura | Mezcla de expertos (MoE) del modelo base Qwen/Qwen3.8-Flash-Next |
+| Parametros totales | No disponible en la informacion proporcionada |
+| Parametros activos | No disponible en la informacion proporcionada |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Unsloth UD (IQ1_S, IQ1_M, IQ2_XS, IQ3_XXS, IQ4_XS, Q4_K_XL, Q5_K_XL, Q6_K_XL), Q8_0 y NVIDIA NVFP4 (con proyecciones densas en Q6_K o Q8_0) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | qwen-community-1.0 (identificada como "other" con nombre qwen-community-1.0) |
+| Formato de pesos | `.basalt` version 2 (autocontenido: pesos, tokenizador, drafter MTP, proyector de vision y tabla de hiperconexiones int8) |
+| Tamano del repositorio | 2569,7 GB |
+| Tamano de fichero por pack | De 65,6 GiB (UD-IQ1_S) a 178,3 GiB (Q8_0) |
+| Libreria | basalt |
+| Modelo base | Qwen/Qwen3.8-Flash-Next (relacion: quantized) |
+| Fecha de creacion | 2026-10-06 |
+| Ultima actualizacion | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos con enrutamiento disperso. El repositorio no documenta el numero de parametros totales ni activos, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esos datos deben consultarse en la model card oficial de Qwen. Lo que si se detalla es la infraestructura de inferencia: el motor Basalt implementa un esquema de expertos residentes en VRAM con desbordamiento a RAM del sistema, admite una segunda GPU como peer tier de expertos y utiliza KV cache en int8.
+El modelo subyacente es Qwen3.8-Flash-Next, un transformer de mezcla de expertos. La informacion disponible no detalla el numero de capas, el numero de expertos ni el regimen de entrenamiento (tokens, composicion del dataset, RLHF o DPO), por lo que estos datos deben considerarse no disponibles.
 
-La innovacion tecnica mas destacable del empaquetado es la capa MTP (multi-token prediction) autodestilada que incorporan los packs IQ1_S, IQ1_M, IQ2_XS, IQ3_XXS, IQ4_XS y NVFP4, con el objetivo de elevar la tasa de aceptacion del drafter durante la decodificacion especulativa. Los packs de mayor precision conservan la capa MTP original. Ademas, el formato version 2 almacena la tabla de hyper-conexiones en int8 para evitar reconstruirla en cada arranque, y separa el perfil de expertos del fichero de pesos para que el motor pueda actualizarlo sin requerir una nueva descarga. Las variantes NVFP4 conservan los expertos de NVIDIA bit a bit y solo recuantizan cabeza y embeddings a Q8_0.
+Lo que si se detalla es la capa de conversion que anade este repositorio. Cada fichero `.basalt` de version 2 incluye los pesos cuantizados, el tokenizador, un drafter MTP (multi-token prediction) para decodificacion especulativa, el proyector de vision y la tabla de hiperconexiones en int8 que el motor lee al arrancar. Respecto a la version 1, se elimina la politica del motor del propio pack (el perfil de expertos residentes pasa a distribuirse con el motor) y se almacena la tabla de hiperconexiones para evitar reconstruirla en cada inicio; los pesos no cambian y la salida es identica.
+
+Un detalle tecnico relevante: los packs UD-IQ1_S, UD-IQ1_M, UD-IQ2_XS, UD-IQ3_XXS, UD-IQ4_XS y NVFP4 incorporan una capa MTP auto-destilada (`convert/mtp/rt/dense.bin`) para aumentar la tasa de aceptacion del borrador; el resto conserva la original. Los dos packs NVFP4 mantienen los expertos NVFP4 de NVIDIA bit a bit, con cabeza y embeddings en Q8_0, y difieren en el formato de las proyecciones densas (Q6_K frente a Q8_0). El directorio `convert/` permite convertir cualquier cuantizacion GGUF de este modelo a `.basalt`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno a traves de una API compatible con OpenAI y Anthropic.
-- Razonamiento y respuesta estructurada: el benchmark interno mide un modo "structured" con throughput superior al de prosa, lo que sugiere soporte para salidas con formato (JSON, esquemas).
-- Procesamiento de vision: cada pack incluye el proyector de vision del modelo base, por lo que hereda las capacidades multimodales de Qwen3.8-Flash-Next.
-- Decodificacion especulativa con capa MTP para acelerar la generacion token a token.
-- Despliegue local con reparto de expertos entre VRAM y RAM del sistema, y entre dos GPU.
-- Capacidades multilingues: no documentadas en este repositorio; dependen del modelo base.
-- Tool calling y uso como agente: no documentado explicitamente en la informacion disponible; debe verificarse en la model card de Qwen3.8-Flash-Next.
+- Generacion de texto en modo prosa, salida estructurada y conversacion (las tres metricas de velocidad se reportan por separado).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3.8-Flash-Next, aunque no se documentan resultados especificos en la informacion disponible.
+- Vision: los packs incluyen el proyector de vision empaquetado, lo que indica soporte multimodal de imagen.
+- Decodificacion especulativa mediante capa MTP, con drafter auto-destilado en determinados packs.
+- Servidor con API compatible con OpenAI y Anthropic, lo que habilita integracion directa con clientes y frameworks existentes.
+- Ejecucion distribuida: una segunda GPU puede actuar como nivel de expertos peer y los expertos que no caben en VRAM permanecen en RAM del sistema.
+- Soporte de KV cache en int8 (configurable en `basalt_config.json`).
+- Capacidades de tool calling, agentes y multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE grande en estacion de trabajo con dos GPU Blackwell: el motor reparte expertos entre la RTX 5090 y una RTX 5060 Ti como peer tier, manteniendo en RAM los expertos que no caben en VRAM. Es adecuado cuando se quiere evitar costes de API en cargas sostenidas.
-- Sustitucion de endpoints OpenAI o Anthropic en desarrollo: al exponer una API compatible, el modelo puede conectarse a clientes y frameworks existentes sin reescribir integraciones, usando el pack IQ1_S o IQ2_XS para minimizar huella de memoria.
-- Procesamiento de documentos con componente visual: el proyector de vision incluido permite tareas de extraccion o descripcion de imagenes junto a texto, en un unico modelo servido localmente.
-- Generacion estructurada en pipelines internos: el rendimiento medido en modo structured (hasta 763 tokens/s con IQ1_S) lo hace viable para rellenar esquemas JSON o formularios en lote.
-- Experimentacion con cuantizaciones extremas: la tabla de calidad permite elegir el pack segun el compromiso entre KLD y VRAM; por ejemplo, IQ4_XS ofrece KLD 0,0818 con 90,9 GiB de fichero, frente a IQ1_S con KLD 0,2676 y 65,6 GiB.
-- Evaluacion de tecnicas de decodificacion especulativa: la capa MTP autodestilada en varios packs permite comparar tasas de aceptacion del drafter frente a los packs con MTP original.
-- Servicio de asistente conversacional con contexto largo: el KV cache en int8 y la API de servidor permiten mantener sesiones multi-turno en una sola maquina, siempre que el modelo base soporte la ventana requerida.
+- Inferencia local de alta velocidad en estacion de trabajo: con un pack UD-IQ3_XXS o UD-IQ1_S en una RTX 5090 y una RTX 5060 Ti como peer se obtienen entre 342 y 763 tokens/s en un solo flujo, suficiente para asistentes interactivos con latencia percibida muy baja.
+- Servidor de chat compatible con OpenAI: el motor expone una API compatible con OpenAI y Anthropic, de modo que puede sustituir a un endpoint remoto en herramientas que ya hablan ese protocolo sin cambiar el codigo cliente.
+- Procesamiento por lotes de texto estructurado: los packs rinden entre 601 y 763 tokens/s en salida estructurada, lo que los hace adecuados para extraccion de campos, generacion de JSON y tareas de clasificacion masiva en local.
+- Analisis de documentos con imagenes: al incluir el proyector de vision en el mismo fichero, el pack puede alimentar pipelines de extraccion de informacion de PDF escaneados o capturas sin depender de un servicio externo.
+- Despliegue con memoria limitada: los packs IQ1_S e IQ1_M ocupan 65,6 y 67,1 GiB respectivamente y solo 31,1 y 32,4 GiB de expertos, permitiendo ejecutar el modelo con parte de los expertos en RAM del sistema en equipos con VRAM inferior al total del modelo.
+- Entornos con requisitos de soberania de datos: al ejecutarse integramente en local sobre Linux y GPU Blackwell, el modelo evita el envio de datos a terceros, algo relevante en sectores regulados.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica KLD y acuerdo top-1 frente a BF16 para once packs, lo que permite elegir el punto de equilibrio entre calidad y velocidad con datos medidos en lugar de estimaciones.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en el repositorio (single stream, RTX 5090 a 400 W + RTX 5060 Ti a 180 W, tokens/s):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos publicados son de velocidad de decodificacion y de fidelidad de cuantizacion.
+
+Velocidad medida en un solo flujo, RTX 5090 a 400 W mas RTX 5060 Ti a 180 W (tokens/s):
 
 | Pack | Prosa | Estructurado | Chat |
 |---|---:|---:|---:|
@@ -61,63 +72,63 @@ Rendimiento medido en el repositorio (single stream, RTX 5090 a 400 W + RTX 5060
 | UD-IQ1_M | 364 | 732 | 434 |
 | Q8_0 | 112 | 166 | 101 |
 
-Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 (512 tokens), referencia BF16 con PPL 3,273:
+Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 de 512 tokens, con KV en int8, frente a una referencia BF16 en llama.cpp (PPL de referencia 3,273):
 
-| Pack | Fichero (GiB) | Expertos (GiB) | PPL | KLD medio | Top-1 coincidente |
-|---|---:|---:|---:|---:|---:|
-| UD-IQ1_S | 65,6 | 31,1 | 3,405 | 0,2676 | 82,76% |
-| UD-IQ1_M | 67,1 | 32,4 | 3,379 | 0,2560 | 83,19% |
-| UD-IQ2_XS | 74,4 | 39,4 | 3,289 | 0,1829 | 86,21% |
-| UD-IQ3_XXS | 81,6 | 46,8 | 3,242 | 0,1188 | 88,67% |
-| UD-IQ4_XS | 90,9 | 56,2 | 3,231 | 0,0818 | 90,52% |
-| UD-Q4_K_XL | 106,7 | 71,7 | 3,321 | 0,0496 | 92,63% |
-| NVFP4-DQ6_K | 122,0 | 63,3 | 3,304 | 0,0624 | 91,65% |
-| NVFP4-DQ8 | 123,3 | 63,3 | 3,297 | 0,0561 | 92,25% |
-| UD-Q5_K_XL | 150,5 | 91,6 | 3,293 | 0,0255 | 94,82% |
-| UD-Q6_K_XL | 160,6 | 101,7 | 3,283 | 0,0209 | 95,22% |
-| Q8_0 | 178,3 | 119,5 | 3,279 | 0,0200 | 95,34% |
+| Pack | Origen | Fichero | Expertos | PPL | KLD media | Mismo top-1 |
+|---|---|---:|---:|---:|---:|---:|
+| UD-IQ1_S | Unsloth | 65,6 GiB | 31,1 GiB | 3,405 | 0,2676 | 82,76% |
+| UD-IQ1_M | Unsloth | 67,1 GiB | 32,4 GiB | 3,379 | 0,2560 | 83,19% |
+| UD-IQ2_XS | Unsloth | 74,4 GiB | 39,4 GiB | 3,289 | 0,1829 | 86,21% |
+| UD-IQ3_XXS | Unsloth | 81,6 GiB | 46,8 GiB | 3,242 | 0,1188 | 88,67% |
+| UD-IQ4_XS | Unsloth | 90,9 GiB | 56,2 GiB | 3,231 | 0,0818 | 90,52% |
+| UD-Q4_K_XL | Unsloth | 106,7 GiB | 71,7 GiB | 3,321 | 0,0496 | 92,63% |
+| NVFP4-DQ6_K | NVIDIA | 122,0 GiB | 63,3 GiB | 3,304 | 0,0624 | 91,65% |
+| NVFP4-DQ8 | NVIDIA | 123,3 GiB | 63,3 GiB | 3,297 | 0,0561 | 92,25% |
+| UD-Q5_K_XL | Unsloth | 150,5 GiB | 91,6 GiB | 3,293 | 0,0255 | 94,82% |
+| UD-Q6_K_XL | Unsloth | 160,6 GiB | 101,7 GiB | 3,283 | 0,0209 | 95,22% |
+| Q8_0 | Unsloth | 178,3 GiB | 119,5 GiB | 3,279 | 0,0200 | 95,34% |
 
-No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) para el modelo base ni para los packs.
+El pack NVFP4-DQ8 reduce el KLD en 0,0059 respecto al NVFP4-DQ6_K y decodifica aproximadamente un 7% mas lento en prosa y un 3% mas lento en salida estructurada.
 
 ## Requisitos de hardware
 
-- GPU Blackwell obligatoria (sm_120): RTX 5090, RTX 5060 Ti u otras tarjetas de esa generacion. El motor no soporta arquitecturas anteriores.
-- Linux como unico sistema operativo soportado.
-- VRAM: los expertos residentes ocupan entre 31,1 GiB (IQ1_S) y 119,5 GiB (Q8_0); el resto de expertos se aloja en RAM del sistema, por lo que se necesita RAM abundante proporcional al tamano del pack.
-- Configuracion de referencia del autor: RTX 5090 a 400 W mas RTX 5060 Ti a 180 W, con la segunda GPU como peer tier de expertos.
-- Despliegue: exclusivamente mediante el motor Basalt (`bin/basalt serve`), con API compatible con OpenAI y Anthropic. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI con estos ficheros; el kit `convert/` permite convertir GGUF a `.basalt`, no al contrario.
-- Throughput: entre 101 y 763 tokens/s segun pack y modo; Q8_0 es el mas lento por su mayor volumen de pesos.
-- Almacenamiento: el repositorio completo ocupa 2.569,7 GB, aunque basta descargar el pack individual deseado.
+- GPU: cualquier NVIDIA Blackwell (sm_120) bajo Linux. Las mediciones publicadas se hicieron con una RTX 5090 a 400 W y una RTX 5060 Ti a 180 W como peer de expertos.
+- VRAM: depende del pack. Los expertos residentes en VRAM van de 31,1 GiB (UD-IQ1_S) a 119,5 GiB (Q8_0); el fichero completo va de 65,6 GiB a 178,3 GiB. Los expertos que no caben en VRAM se mantienen en RAM del sistema.
+- Cabe en GPU de consumo: si, en RTX 5090 para los packs IQ1_S, IQ1_M, IQ2_XS e IQ3_XXS con parte de los expertos en RAM; los packs Q8_0 y Q6_K_XL requieren configuraciones multi-GPU o mucho mas espacio en RAM.
+- Despliegue: motor Basalt (binario `bin/basalt serve`), con API compatible con OpenAI y Anthropic. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI para este formato; el repositorio incluye utilidades de conversion desde GGUF.
+- Almacenamiento: el repositorio completo ocupa 2569,7 GB, aunque basta descargar el fichero `.basalt` del pack elegido.
+- Latencia y throughput: 101-763 tokens/s en un solo flujo segun pack y tipo de salida, con el hardware citado. No se publican datos de concurrencia ni de latencia de primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Basalt | no disponible | no disponible | `.basalt` / Basalt | qwen-community-1.0 | Hugging Face (este repo) |
-| Qwen3.8-Flash-Next (Unsloth GGUF) | no disponible | no disponible | GGUF / llama.cpp y derivados | qwen-community-1.0 | Hugging Face |
-| Qwen3.8-Flash-Next NVFP4 (NVIDIA) | no disponible | no disponible | NVFP4 / TensorRT-LLM y otros | qwen-community-1.0 | Hugging Face |
+| Qwen3.8-Flash-Next-Basalt (este) | No disponible | No disponible | 300-763 tokens/s en un flujo; KLD 0,0200-0,2676 segun pack | qwen-community-1.0 | Hugging Face, formato `.basalt` |
+| Qwen/Qwen3.8-Flash-Next (original) | No disponible | No disponible | Referencia BF16 con PPL 3,273 en wikitext-2 | No disponible | Hugging Face |
+| unsloth/Qwen3.8-Flash-Next-GGUF | No disponible | No disponible | No disponible | No disponible | Hugging Face, formato GGUF |
+| nvidia/Qwen3.8-Flash-Next-NVFP4 | No disponible | No disponible | No disponible | No disponible | Hugging Face, formato NVFP4 |
 
-La comparacion se limita a los empaquetados del mismo modelo base; no se dispone de datos para comparar con modelos de otras familias en parametros, contexto o rendimiento.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion disponible no incluye modelos de otra familia con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una recuantizacion y empaquetado del modelo base Qwen3.8-Flash-Next, con la licencia `qwen-community-1.0` heredada, que puede restringir el uso comercial. Revisar el fichero LICENSE antes de desplegar.
-- Dependencia total del motor Basalt y de hardware Blackwell: no hay ruta de ejecucion con llama.cpp, vLLM u Ollama, y no funciona en GPU Ampere, Ada ni en CPU.
-- Las cuantizaciones bajas degradan la calidad de forma medible: IQ1_S tiene KLD 0,2676 y solo 82,76% de coincidencia top-1 con la referencia BF16, lo que puede aumentar alucinaciones y errores en tareas sensibles.
-- El desbordamiento de expertos a RAM del sistema introduce latencia dependiente del ancho de banda de memoria; el throughput publicado asume una configuracion concreta de dos GPU y no es extrapolable.
-- Los numeros de rendimiento y calidad los publica el autor del motor; no hay verificacion independiente en la informacion disponible.
-- Riesgo de alucinacion y sesgos del modelo base: no documentados en este repositorio; deben consultarse en la model card de Qwen3.8-Flash-Next.
-- Idiomas soportados no declarados; el comportamiento multilingue depende del modelo base y de la cuantizacion elegida.
-- El formato `.basalt` version 2 requiere Basalt 0.2.0 o superior; los ficheros version 1 necesitan migracion con `tools/migrations/basalt_v1_to_v2.py`.
+- Los packs de baja precision (IQ1_S, IQ1_M, IQ2_XS) presentan una divergencia apreciable frente a BF16: KLD de 0,2676, 0,2560 y 0,1829, con acuerdo top-1 del 82,76%, 83,19% y 86,21%. Para tareas sensibles a la fidelidad conviene usar Q5_K_XL, Q6_K_XL o Q8_0 (KLD entre 0,0200 y 0,0255).
+- La PPL de cada pack no es una medida de cercania a precision completa; hay que leerla junto con KLD y el acuerdo top-1.
+- Requiere GPU NVIDIA Blackwell (sm_120) y Linux; no hay soporte documentado para GPU AMD, Apple Silicon ni Windows.
+- El formato `.basalt` version 2 exige Basalt 0.2.0 o posterior; los ficheros de version 1 requieren conversion local con `basalt_v1_to_v2.py`.
+- El modelo base se distribuye bajo qwen-community-1.0, una licencia "other" con terminos propios que deben revisarse antes de cualquier uso comercial.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, por lo que estos aspectos deben validarse antes de llevar el modelo a produccion.
+- El rendimiento publicado corresponde a un unico flujo y a un hardware concreto; no hay datos de concurrencia, latencia de primer token ni comportamiento bajo carga.
+- El repositorio ocupa 2569,7 GB en total; conviene descargar solo el pack necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
-- Web del motor Basalt: https://basaltllm.com
-- Repositorio del motor: https://github.com/jesdga95/basalt
+- Repositorio en Hugging Face: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+- Motor Basalt (GitHub): https://github.com/jesdga95/basalt
+- Web del proyecto: https://basaltllm.com
 - Changelog del formato de fichero: https://github.com/jesdga95/basalt/blob/main/docs/basalt-file-changelog.md
+- Documentacion del fichero de modelo: https://github.com/jesdga95/basalt/blob/main/docs/model-file.md
 - Documentacion de precision: https://github.com/jesdga95/basalt/blob/main/docs/precision
-- Documentacion del formato de modelo: https://github.com/jesdga95/basalt/blob/main/docs/model-file.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Pack NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4

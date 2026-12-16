@@ -5,11 +5,11 @@
   "author": "ShamelesAbyss",
   "url": "https://huggingface.co/ShamelesAbyss/Mistral-Small-24B-Instruct-2501-QMF",
   "created_at": "2026-12-06T19:44:18.000Z",
-  "updated_at": "2026-12-10T20:20:05.000Z",
+  "updated_at": "2026-12-15T09:41:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "quantum-morph-laboratory",
   "languages": [
     "en",
     "fr",
@@ -23,6 +23,7 @@
     "ko"
   ],
   "tags": [
+    "quantum-morph-laboratory",
     "mistral",
     "quantized",
     "qmf",

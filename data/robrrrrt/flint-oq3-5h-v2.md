@@ -2,94 +2,93 @@
 
 ## Resumen
 
-flint-oQ3.5h-v2 es una cuantizacion mixta de precision del modelo RecursiveSI/flint, publicada por el usuario robrrrrt y orientada al runtime MLX de Apple. No es un modelo entrenado desde cero: es un checkpoint derivado que aplica la tecnica oQ (oMLX v0.8.6rc1) sobre los pesos en bfloat16 del modelo base, con un promedio efectivo de 4,005 bits por peso y un tamano de repositorio de 19,9 GB. El checkpoint contiene 6.466.312.672 parametros totales y esta pensado para generacion de texto y conversacion.
+flint-oQ3.5h-v2 es un checkpoint cuantizado del modelo base RecursiveSI/flint, publicado por el usuario robrrrrt. No es un modelo nuevo entrenado desde cero, sino una conversión de precisión mixta en formato oQh trellis v2, una variante propietaria del ecosistema oMLX (proyecto de jundot) que almacena la mayoría de los pesos como códigos trellis en lugar de niveles uniformes para conservar más calidad por bit.
 
-Su interes practico reside en que comprime un modelo de aproximadamente 6.500 millones de parametros hasta un tamano que cabe en equipos con memoria unificada de gama alta (Apple silicon de 48 GB o mas) manteniendo una ventana de contexto nativa de hasta 256K tokens. La cuantizacion se genero en Linux con CUDA sobre una NVIDIA H200, usando el backend CUDA de MLX para calcular matrices de Gram y el helper de CUDA para la busqueda trellis, con las factorizaciones en CPU mediante NumPy.
+El checkpoint ocupa 19,9 GB en disco y almacena 39,785 mil millones de pesos lógicos con una media efectiva de 4,005 bits por peso. La mayor parte de la masa (91,0 % del almacenamiento) corresponde a expertos enrutados, lo que indica que el modelo base tiene arquitectura MoE. Fue generado en Linux con CUDA sobre una NVIDIA H200 a partir de los pesos bfloat16 del modelo original, y se ha probado su carga y generación en Apple silicon con oMLX (M5 Max de 48 GB, unos 150-155 tokens/s en decodificación).
 
-El estado del proyecto es beta: el autor indica explicitamente que no hay benchmarks de calidad y que el checkpoint solo se ha probado a nivel de carga y generacion en un Apple M5 Max. Ademas, requiere una build de oMLX que lea el formato oQh v2; ni mlx-lm ni mlx-vlm estandar pueden cargarlo. Es, por tanto, un artefacto de investigacion y experimentacion, no una opcion recomendada para produccion sin validacion previa.
+Su relevancia es acotada pero técnica: sirve como ejemplo de cuantización trellis de bajo bit para MoE y como alternativa de despliegue en Mac con ventanas de contexto muy largas (hasta 256K tokens en equipos de 48 GB o más). Es un checkpoint en estado beta, sin benchmarks de calidad publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles del modelo base no disponibles); pesos cuantizados con oQh v2 trellis |
-| Parametros totales | 6.466.312.672 |
-| Parametros activos | no disponible (no se confirma que sea MoE, aunque la model card menciona "expertos enrutados") |
-| Longitud de contexto | 256K tokens (limite del modelo); KV cache de aproximadamente 3,5 GiB por 128K tokens en fp16 |
-| Tipos de cuantizacion | oQ mixta de precision; 3-bit trellis en expertos enrutados; promedio efectivo de 4,005 bits/peso |
+| Arquitectura | Transformer MoE (según la distribución de pesos del checkpoint; detalles del modelo base no disponibles) |
+| Parametros totales | 39,785B lógicos (según la tabla de distribución de bits del autor) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 256K tokens (límite del modelo; 75K-176K en Mac de 36 GB, 256K completo en 48 GB o más) |
+| Tipos de cuantizacion | oQh v2 trellis 3-bit, 3.5-bit y 4-bit; afín 6-bit (grupo 64), afín 8-bit (grupo 128 y 64), BF16; media efectiva 4,005 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato oQh v2 de oMLX; no compatible con mlx-lm/mlx-vlm estandar) |
+| Formato de pesos | safetensors en formato oQh v2 trellis, librería mlx (no cargable con mlx-lm ni mlx-vlm estándar) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no incluye entrenamiento propio: hereda la arquitectura del modelo base RecursiveSI/flint (revision 2a247be0c0aec895ccb0ac7ca92229ec6df37288) en bfloat16 y aplica sobre el una cuantizacion post-entrenamiento. La tecnica oQ de oMLX combina precision mixta con codificacion trellis: los expertos enrutados se almacenan como codigos trellis v2 (palabras tq, signos de rotacion y escalas de fila por experto), mientras que otras partes del modelo conservan mayor precision. La calibracion se realizo con 128 muestras de 512 tokens.
+El checkpoint deriva de RecursiveSI/flint en revisión `2a247be0c0aec895ccb0ac7ca92229ec6df37288` (pesos bfloat16). La distribución de almacenamiento muestra que el 91,0 % del espacio corresponde a expertos enrutados (18,122 GB), lo que confirma una arquitectura de mezcla de expertos; el resto se reparte entre atención, expertos compartidos y otras capas (1,219 GB) y embeddings con cabeza de salida (0,577 GB). No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-El proceso de conversion se ejecuto en Linux x86_64 sobre una NVIDIA H200 de 140 GiB, con MLX 0.32.5.dev y matmuls en float32 completo (MLX_ENABLE_TF32=0), lo que difiere de una conversion nativa en Mac, donde los matmuls usan TF32 en GPUs de clase M5. El checkpoint es solo texto: no incluye torre de vision ni de audio, y se excluyo la cabeza MTP. La carga requiere una build de oMLX de la rama feat/standalone-cuda-oqh (commit f7239fd0), que anade 22 commits sobre upstream 8460f8d2 para soportar la cuantizacion CUDA independiente y la lectura de oQh v2.
+La innovación técnica está en la cuantización: el planificador oQ elige los bits por tensor y la mayoría de los pesos se guardan como códigos trellis (oQh v2: `tq_words`, signos de rotación y escalas por fila para cada experto), lo que conserva más calidad por bit que niveles uniformes a igual tamaño de archivo, a costa de una decodificación unos pocos por ciento más lenta que el formato oQe. El proceso se ejecutó con el conversor CUDA independiente de oMLX (22 commits sobre el upstream `8460f8d2`), con 128 muestras de calibración de 512 tokens y matmul en float32 completo (`MLX_ENABLE_TF32=0`). No se incluye la cabeza MTP y el checkpoint es solo texto, sin torre de visión ni audio.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, con ventana de contexto de hasta 256K tokens.
-- Generacion de codigo: en la prueba del autor, con muestreo recomendado (temperatura 1.0) produjo un parser de duraciones ISO-8601 funcional cuyos cinco tests pasaron.
-- Razonamiento de varios pasos y tareas de codigo con verificacion propia (el ejemplo del parser incluye tests).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision y audio: no incluidas en este checkpoint (solo texto).
-- Modo thinking: no disponible en la informacion proporcionada.
-- Decodificacion streaming a traves del servidor oMLX, con reutilizacion de cache de prefijo y offload de expertos.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Generación de código: en la prueba del autor con muestreo recomendado (temperatura 1.0) escribió un parser de duraciones ISO-8601 funcional con cinco tests superados.
+- Contexto largo de hasta 256K tokens, con caché KV de aproximadamente 3,5 GiB por cada 128K tokens en fp16.
+- Razonamiento multi-turno y conversación, según el pipeline declarado; no hay datos específicos sobre tool calling o function calling.
+- Capacidades multilingües: no disponible.
+- Sin visión ni audio en este checkpoint.
+- Compatible con el servidor de oMLX: streaming coherente con no streaming, reutilización de caché de prefijo y offload de expertos (0.5) con salida idéntica a residente completo.
 
 ## Casos de uso
 
-- Generacion de codigo asistida en local: el modelo puede integrarse en un flujo de edicion de codigo sobre Apple silicon con 48 GB o mas, aprovechando sus 256K de contexto para incluir varios ficheros del repositorio en el prompt y generar parches o funciones nuevas.
-- Parseo y transformacion de datos estructurados: la prueba del autor con un parser ISO-8601 muestra utilidad para tareas de conversion de formatos, validacion de entradas y generacion de utilidades pequenas con tests asociados.
-- Procesamiento de documentos largos: con 256K tokens de contexto y una KV cache de unos 3,5 GiB por 128K, permite resumir, extraer entidades o responder preguntas sobre contratos, informes o bases de conocimiento extensas en una sola pasada.
-- Chat de asistencia tecnica en local: conversaciones multi-turno con contexto largo para soporte interno, sin enviar datos a servicios externos, sobre equipos Apple de gama alta.
-- Experimentacion en investigacion de cuantizacion: sirve como caso de estudio de oQh v2 y del backend CUDA de MLX, comparando calidad y velocidad frente al modelo base en bfloat16.
-- Prototipado de agentes de codigo: aunque el soporte de tool calling no esta documentado, el modelo puede usarse como generador de acciones en un bucle controlado por el desarrollador, con validacion externa de las salidas.
-- Despliegue en servidor oMLX: el checkpoint se ha probado con streaming, cache de prefijo y offload de expertos al 0,5, lo que permite servir peticiones concurrentes en una maquina Apple con memoria suficiente.
+- Procesamiento de documentos largos en Mac: con 256K tokens de contexto en equipos de 48 GB o más, el modelo puede resumir o analizar contratos, libros técnicos o bases de código completas en una sola pasada sin trocear el texto.
+- Asistente de programación local en Apple silicon: el checkpoint rinde a 150-155 tokens/s en un M5 Max de 48 GB, suficiente para autocompletado y generación de funciones en un flujo de desarrollo sin depender de la nube.
+- Servidor de inferencia con oMLX: la integración con el servidor de oMLX (streaming, caché de prefijo, offload de expertos) permite atender peticiones concurrentes compartiendo un presupuesto de contexto total de 256K tokens.
+- Prototipado de cuantización trellis: investigadores que estudien formatos de compresión de MoE pueden usar este checkpoint como referencia reproducible, con el detalle completo de la distribución de bits y los commits del conversor publicados.
+- Evaluación de despliegue en memoria limitada: la tabla de ajuste de memoria del autor (75K-176K tokens en 36 GB, 256K en 48 GB) sirve para planificar el dimensionado de contexto según el hardware disponible.
+- Generación de utilidades y scripts: el caso validado por el autor (parser ISO-8601 con tests) muestra que es apto para tareas de código autocontenidas con verificación por pruebas unitarias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible. El autor lo indica explicitamente: "No quality benchmarks yet". Los unicos datos de rendimiento son de carga y generacion:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no hay benchmarks de calidad y que las pruebas en Apple silicon son de carga y generación, no de calidad.
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Tamano cargado | 18,75 GB | oMLX en Apple M5 Max, 48 GB |
-| Velocidad de decodificacion | 150-155 tokens/s | batch 1, balanced memory guard |
-| Prueba funcional | Parser ISO-8601 con 5 tests superados | temperatura 1.0 |
-| Decodificacion greedy | Sin bucles, pero con bug de parsing (rechazo de P1DT1H) | temperatura 0 |
+Únicos datos de rendimiento publicados: decodificación de aproximadamente 150-155 tokens/s en un Apple M5 Max de 48 GB (oMLX, batch 1, guardia de memoria equilibrado); tamaño cargado de 18,75 GB; decodificación unos pocos por ciento más lenta que el formato oQe.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 18,75 GB cargado en oMLX; el fichero del repositorio ocupa 19,9 GB y oMLX cuenta los pesos a 1,05x el tamano de fichero.
-- Memoria para contexto: KV cache de aproximadamente 3,5 GiB por 128K tokens en fp16; dos peticiones de 128K consumen lo mismo que una de 256K.
-- Cabe en consumer GPU: si, en Apple silicon con memoria unificada. Con 24 GB no entra; con 36 GB alcanza 75K tokens (limite 2/3) o 176K (limite 75%); con 48 GB o mas alcanza los 256K completos.
-- GPU recomendadas: Apple M5 Max de 48 GB o superior para contexto completo. La conversion se realizo en NVIDIA H200, pero la inferencia probada es en MLX sobre Apple silicon. No hay datos de inferencia en CUDA.
-- Opciones de despliegue: oMLX con la rama feat/standalone-cuda-oqh (commit f7239fd0); servidor oMLX con streaming y cache de prefijo. No es compatible con mlx-lm ni mlx-vlm estandar, ni se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: aproximadamente 150-155 tokens/s de decodificacion en M5 Max de 48 GB con batch 1.
+- Tamaño en disco: 19,9 GB; tamaño cargado en memoria: 18,75 GB; la memoria cuenta los pesos a 1,05× el tamaño de archivo.
+- Caché KV: aproximadamente 3,5 GiB por cada 128K tokens en fp16.
+- Apple silicon (oMLX, guardia de memoria equilibrado): 24 GB no cabe; 36 GB admite 75K tokens (2/3 del límite) o 176K (75 % del límite); 48 GB, 64 GB, 96 GB y 128 GB admiten los 256K completos. Las cifras son de tokens totales entre peticiones concurrentes.
+- GPU CUDA: no hay datos de inferencia publicados; el checkpoint se construyó en una NVIDIA H200 de 140 GiB con Linux x86_64 y MLX 0.32.5.dev, pero el autor solo ha probado la ejecución en Apple silicon.
+- GPU de consumo: no disponible.
+- Opciones de despliegue: oMLX 0.8.6rc2 o posterior (obligatorio: las versiones anteriores no cargan oQh v2); stock mlx-lm y mlx-vlm no pueden cargarlo; la rama `feat/standalone-cuda-oqh` de robrrrrt/omlx es necesaria en la prueba del autor, ya que el oMLX upstream todavía no carga checkpoints oQh de Flint.
+- Ajuste de memoria: se puede ampliar el contexto subiendo `iogpu.wired_limit_mb` en macOS.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni comparaciones con otros modelos de la misma categoria, y el modelo base RecursiveSI/flint no cuenta con especificaciones publicadas en esta ficha. Como referencia estructural, el checkpoint ocupa 19,9 GB con 6.466 millones de parametros y contexto de 256K, pero sin metricas de calidad no es posible establecer una comparacion rigurosa con alternativas.
+No hay datos suficientes para comparar con alternativas concretas: no se dispone de benchmarks de calidad ni de especificaciones del modelo base (parámetros activos, entrenamiento). La única comparación interna documentada es con el formato oQe del mismo ecosistema:
+
+| Aspecto | oQh v2 trellis (este checkpoint) | oQe |
+|---|---|---|
+| Formato | oQh v2 trellis, solo oMLX | MLX estándar, cualquier motor MLX compatible |
+| Calidad por bit | Mayor (códigos trellis) | Alta (recomendado por oMLX) |
+| Velocidad de decodificación | Unos pocos por ciento más lenta | Referencia |
+| Tamaño de archivo | Aproximadamente igual a oQe al mismo nivel | Aproximadamente igual a oQh |
 
 ## Limitaciones y advertencias
 
-- Estado beta: el autor no ha publicado benchmarks de calidad; solo se ha verificado carga y generacion en un unico equipo Apple.
-- Compatibilidad restringida: requiere una build no publicada de oMLX (rama feat/standalone-cuda-oqh); las herramientas estandar de MLX no pueden cargarlo.
-- Solo texto: no incluye vision ni audio, y se excluyo la cabeza MTP.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks no hay evidencia sobre su tasa de error en tareas factuales.
-- Idiomas soportados: no disponibles, por lo que no se puede garantizar un rendimiento adecuado en castellano.
-- Tool calling y agentes: no documentados; cualquier uso en ese sentido requiere validacion externa.
-- Decodificacion greedy: en la prueba del autor produjo codigo con un bug de parsing, por lo que se recomienda usar el muestreo de generation_config.json.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado cuantizado conviene verificar la licencia y condiciones del modelo base RecursiveSI/flint antes de desplegarlo.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Diferencias de conversion: la cuantizacion se hizo con matmuls en float32 completo en CUDA, no es byte-identica a una conversion nativa en Mac con TF32.
+- Estado beta: construido con el conversor CUDA independiente de oMLX, que no es una release oficial; solo se ha probado en Apple silicon y no hay benchmarks de calidad.
+- Sin datos de sesgos, idiomas soportados ni composición del entrenamiento: no se puede evaluar su comportamiento fuera de inglés o en dominios sensibles.
+- Riesgo de alucinación no medido; la decodificación greedy (temperatura 0) terminó sin bucles pero produjo código con un bug de parseo (rechazaba `P1DT1H`) que falló su propio test.
+- Restricción de licencia: Apache 2.0 permite uso comercial, pero el formato oQh v2 solo se carga con oMLX 0.8.6rc2 o posterior (y en la práctica con la rama del autor, porque el upstream aún no lo soporta), lo que limita la portabilidad a otros motores.
+- No incluye cabeza MTP ni torres de visión o audio; es exclusivamente texto.
+- El contexto máximo real depende de la memoria del equipo: en Mac de 36 GB queda en 75K-176K tokens y en 24 GB no cabe.
+- El recuento de parámetros del repo está sin verificar; las cifras de pesos lógicos provienen de la tabla del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/robrrrrt/flint-oQ3.5h-v2
 - Modelo base: https://huggingface.co/RecursiveSI/flint
-- Repositorio oQ/oMLX: https://github.com/jundot/omlx
-- Commit de oMLX usado: https://github.com/robrrrrt/omlx/commit/f7239fd05f872db3fd2fdc74cbbb104330be7fb0
-- Rama de conversion CUDA: https://github.com/robrrrrt/omlx/tree/feat/standalone-cuda-oqh
+- Proyecto oQ / oMLX: https://github.com/jundot/omlx
+- Pull request del formato oQh trellis: https://github.com/jundot/omlx/pull/6211
+- Última release de oMLX: https://github.com/jundot/omlx/releases/latest
+- Rama del conversor CUDA: https://github.com/robrrrrt/omlx/commit/f7239fd05f872db3fd2fdc74cbbb104330be7fb0
+- Detalle de compilación: `oq_build.json` en el repositorio del modelo

@@ -2,99 +2,96 @@
 
 ## Resumen
 
-gemma-coder-dev es un ajuste fino (fine-tune) orientado a seguridad defensiva del modelo base google/gemma-4-E4B-it, desarrollado por el usuario Monibee-Fudgekins. El modelo se presenta como una herramienta para revisión de código seguro: determinar si una función es vulnerable, clasificar la debilidad segun CWE y proponer una reescritura segura. Se distribuye bajo licencia Apache 2.0 y con el pipeline de text-generation de transformers.
+`gemma-coder-dev` es un ajuste fino (fine-tune) de tipo defensivo del modelo base `google/gemma-4-E4B-it`, publicado por el usuario Monibee-Fudgekins. Su proposito declarado es la revision de codigo seguro: decidir si una funcion es vulnerable, identificar la clase de debilidad (CWE) y proponer una reescritura segura. Se distribuye bajo licencia Apache 2.0 en formato safetensors, con un tamano de repositorio de 3,0 GB.
 
-El ajuste se ha realizado mediante QLoRA con Unsloth sobre el modelo base en 4 bits, con adaptadores LoRA de rango 16 y alpha 32 aplicados a las capas de atención y MLP. El entrenamiento utiliza cuatro conjuntos de datos públicos de detección de vulnerabilidades y corrección de código (CodeXGLUE defect detection, DiverseVul, BigVul y CVEfixes), formateados en tres tareas de chat: detección, clasificación CWE y corrección segura.
+El modelo se ha entrenado con QLoRA (Unsloth) sobre cuatro conjuntos de datos de vulnerabilidades extraidos de commits (`code_x_glue_cc_defect_detection`, `diversevul`, `bigvul` y `cvefixes`), formateados en tres tareas de chat: deteccion, clasificacion CWE y correccion segura. La model card indica que el modelo fue generado por un pipeline semanal de reentrenamiento y que, en la ultima ejecucion registrada (2026-12-07), **no fue promovido** (`promoted: False`), con metricas de validacion a cero (F1 de deteccion 0,0000, CWE top-1 0,0000 y proxy de validez de correccion 0,0000).
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el propio autor indica que la ejecución corresponde a un modo "smoke" con solo 10 de 4000 pasos completados, que el modelo no ha sido promovido ("promoted: False") y que la evaluación publicada muestra un F1 de detección de 0.0000 y una validez de corrección de 0.0000 sobre 20 elementos. Es, por tanto, un artefacto experimental en estado embrionario, no un modelo listo para producción.
+Su relevancia es limitada en el estado actual: las descargas son 0 y las metricas publicadas no demuestran ninguna capacidad adquirida sobre el modelo base. Se documenta aqui como referencia tecnica de un ajuste experimental, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base google/gemma-4-E4B-it); ajuste QLoRA |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de `google/gemma-4-E4B-it`; detalles internos no disponibles) |
+| Parametros totales | no disponible (el repo pesa 3,0 GB; el modelo base es una variante "E4B", sin cifra exacta en la informacion proporcionada) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (longitud máxima de secuencia de entrenamiento: 768 tokens) |
-| Tipos de cuantizacion | base entrenado en 4 bits (QLoRA); otras cuantizaciones no disponibles |
+| Longitud de contexto | no disponible (la longitud maxima de secuencia durante el entrenamiento fue de 768 tokens) |
+| Tipos de cuantizacion | Base entrenada en 4 bits (QLoRA); cuantizaciones de inferencia publicadas no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repositorio de transformers); tamano del repo 0.0 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, un modelo de la familia Gemma 4 en su variante E4B (instruida). Sobre esa base se aplica un ajuste QLoRA con Unsloth: base cuantizada a 4 bits, adaptadores LoRA de rango 16 y alpha 32 sobre las capas de atención y MLP, learning rate 2e-4, longitud máxima de secuencia 768 y optimizador adamw_8bit.
+El modelo parte de `google/gemma-4-E4B-it` y se ajusta mediante QLoRA con Unsloth: base cuantizada en 4 bits, adaptadores LoRA con rango 16 y alpha 32 aplicados a las capas de atencion y MLP, tasa de aprendizaje 2e-4, longitud maxima de secuencia 768 y optimizador `adamw_8bit`. El ciclo documentado es el numero 3, con 4000 de 4000 pasos completados.
 
-Los datos de entrenamiento provienen de cuatro fuentes: google/code_x_glue_cc_defect_detection, bstee615/diversevul, bstee615/bigvul y hitoshura25/cvefixes. El script finetune/security_data.py los formatea en tres tareas de chat (detección de vulnerabilidad, clasificación CWE y corrección segura), con deduplicación de funciones, límite de longitud y tope por fuente; se excluye una porción de validación fija por hash de función. El progreso declarado es de solo 10 pasos de 4000 del primer ciclo, en modo smoke, y el modelo no fue promovido por el pipeline de evaluación.
+Los datos provienen de cuatro fuentes de vulnerabilidades minadas de commits, formateados por `finetune/security_data.py` en tres tareas de chat (detectar, clasificar CWE y corregir de forma segura). Las funciones se deduplican, se limitan por longitud y se acotan por fuente. Se aplica una particion fija con semilla 60/20/20 (entrenamiento/validacion/test) por hash de funcion: la validacion monitoriza el entrenamiento y decide la promocion, y el test solo se puntua si la validacion promueve. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Detección de vulnerabilidades en funciones de código (tarea de clasificación binaria vulnerable/no vulnerable).
-- Clasificación de debilidades según CWE.
-- Propuesta de reescritura segura de código (secure fix).
-- Generación de código orientada a evitar clases comunes de debilidad.
-- Conversación multi-turno en formato chat (heredada del modelo base instruido).
-- Capacidades del modelo base (razonamiento, código general, multilingüismo) no verificadas en este ajuste; no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto orientada a revision de codigo seguro.
+- Deteccion de vulnerabilidades en funciones: clasificacion binaria vulnerable/no vulnerable.
+- Clasificacion de debilidades por CWE (top-1).
+- Propuesta de reescritura segura de codigo vulnerable (puntuada mediante un proxy de validez, no una prueba formal).
+- Formato conversacional de chat (tres tareas: detect / CWE classify / secure fix).
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Revisión de código en pull requests: el modelo podría recibir una función y devolver una etiqueta de vulnerabilidad y el CWE correspondiente, integrándose como paso de revisión automatizada en un pipeline de CI. Adecuado por su formato de chat de tres tareas, aunque el estado actual del ajuste (10 pasos) hace que su fiabilidad sea muy baja.
-- Triaje de hallazgos de analizadores estáticos: usar el modelo para clasificar CWE y priorizar alertas antes de la revisión manual. Requiere validación previa, dado el F1 de detección nulo reportado.
-- Sugerencia de parches seguros: generar una reescritura de la función vulnerable como borrador para el revisor humano. El propio autor advierte que la puntuación de corrección es un proxy y no una prueba de que la vulnerabilidad haya desaparecido.
-- Formación y concienciación en seguridad: usar el modelo para explicar clases de debilidad y mostrar ejemplos de reescritura segura en entornos controlados.
-- Generación de código con conciencia de seguridad: pedir al modelo que escriba funciones evitando patrones comunes de CWE, siempre con revisión y tests posteriores.
-- Experimentación e investigación: servir como punto de partida para reproducir el pipeline de fine-tune (QLoRA + Unsloth) sobre datasets de vulnerabilidades y comparar con el modelo base.
-- Clasificación por CWE en bases de datos de CVEs: procesar descripciones o parches de CVEfixes para asignar categorías de debilidad, con validación humana obligatoria.
+- Revision de pull requests en CI: el modelo puede clasificar funciones modificadas como vulnerables o seguras y nombrar el CWE, integrándose como paso previo a la revision humana. Es adecuado por su formato de chat especifico para deteccion, aunque las metricas actuales no respaldan su fiabilidad.
+- Triaje de hallazgos de SAST: dado un aviso estatico, el modelo puede intentar asignar la clase CWE concreta y priorizar los hallazgos. Util como capa de enriquecimiento, no como decisor final.
+- Sugerencia de parches en revision asistida: el modelo puede proponer una reescritura segura de una funcion marcada como vulnerable, que un desarrollador revisa y prueba antes de fusionar. El proxy de validez de correccion no garantiza que la vulnerabilidad desaparezca.
+- Formacion y concienciacion en seguridad: generar ejemplos de funciones vulnerables junto a su version corregida y la CWE asociada para material didactico interno.
+- Analisis de codigo legado en auditorias: procesar funciones extraidas de repositorios antiguos para obtener una primera lista de candidatos a revision manual, aprovechando su entrenamiento sobre `bigvul` y `diversevul`.
+- Evaluacion comparativa de pipelines de seguridad: servir como linea base reproducible (particion fija por hash) frente a otros modelos o reglas estaticas en experimentos internos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (evaluación sobre 20 elementos: semilla sintética y porción de validación):
+Datos de validacion publicados en la model card (520 elementos: semilla sintetica mas porcion de validacion):
 
 | Modelo | Detection F1 | CWE top-1 | Fix-validity (proxy) |
 |---|---|---|---|
-| Este run (gemma-coder-dev) | 0.0000 | 1.0000 | 0.0000 |
-| Base (adapter off) | no medido | no medido | no medido |
+| Esta ejecucion | 0,0000 | 0,0000 | 0,0000 |
+| Base (adaptador desactivado) | no medido | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor declara explícitamente que no se han ejecutado evaluaciones de ExploitGym.
+La model card indica que la promocion exige superar al modelo base por margenes configurados en F1 de deteccion y precision CWE, y que el proxy de correccion no empeore. En la ultima ejecucion el modelo no fue promovido. No se han publicado resultados de test ni de ExploitGym (esta evaluacion no se ha ejecutado).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Al tratarse de un ajuste sobre Gemma 4 E4B, el requisito depende del tamano del modelo base, que no se detalla.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el entrenamiento se realizó con QLoRA en 4 bits, lo que sugiere viabilidad en GPU de consumo, pero no se confirma.
-- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 3,0 GB en safetensors y el modelo base es una variante "E4B", por lo que cabe en GPUs de consumo con cuantizacion de 4 u 8 bits.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: previsiblemente si (variante de ~4B de parametros del modelo base), aunque no se especifican modelos concretos.
+- Opciones de despliegue: `transformers` (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-coder-dev | no disponible | no disponible | Seguridad defensiva (detección CWE, fix) | apache-2.0 | Experimental, 10/4000 pasos, no promovido |
-| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base instruido general | no disponible | Disponible |
-| Alternativas de detección de vulnerabilidades | no disponible | no disponible | no disponible | no disponible | no disponible |
+| gemma-coder-dev | no disponible (base E4B) | no disponible | F1 deteccion 0,0000 (val) | Apache 2.0 | Hugging Face, 0 descargas |
+| google/gemma-4-E4B-it (base) | no disponible (variante E4B) | no disponible | no medido en esta ficha | Apache 2.0 | Hugging Face (modelo base) |
+| Alternativas de deteccion de vulnerabilidades | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría; los datos de parámetros, contexto y rendimiento del modelo base y de alternativas no están disponibles en la información proporcionada.
+No se dispone de datos de benchmarks de terceros en la informacion proporcionada para establecer una comparativa cuantitativa con otros modelos de revision de codigo seguro.
 
 ## Limitaciones y advertencias
 
-- El modelo está en estado experimental: solo 10 de 4000 pasos del primer ciclo de entrenamiento, en modo smoke, y no fue promovido por el pipeline de evaluación.
-- La evaluación publicada muestra un F1 de detección de 0.0000 y una validez de corrección de 0.0000 sobre 20 elementos; el CWE top-1 de 1.0000 es sospechoso con tan pocos datos y no compensa el resto.
-- Las etiquetas provienen de datasets minados de commits, por lo que son ruidosas.
-- La puntuación de corrección es un proxy, no una prueba de que la vulnerabilidad se haya eliminado.
-- Uso no previsto: desarrollo de exploits, uso ofensivo, parcheo automático sin revisión y decisiones de seguridad críticas.
-- Riesgo de alucinación en la clasificación CWE y en las reescrituras propuestas; se requiere revisión y pruebas humanas.
-- Idiomas soportados no disponibles; el modelo base instruido puede tener capacidades multilingües, pero no se han verificado en este ajuste.
-- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0.0 GB, lo que sugiere que los pesos pueden no estar publicados o estar incompletos.
-- Licencia Apache 2.0 permite uso comercial, pero el estado del modelo desaconseja cualquier despliegue en producción sin una reevaluación completa.
+- Las metricas de validacion publicadas son todas 0,0000 y el modelo no fue promovido en la ultima ejecucion: no hay evidencia de que el ajuste haya aportado capacidad alguna sobre el modelo base.
+- Las etiquetas provienen de conjuntos minados de commits, con ruido conocido; los falsos positivos y negativos son esperables.
+- La puntuacion de correccion es un proxy, no una prueba de que la vulnerabilidad haya desaparecido; todo parche propuesto debe revisarse y probarse.
+- Uso previsto exclusivamente defensivo: la model card prohibe explicitamente el desarrollo de exploits y cualquier uso ofensivo, el parcheo automatico sin revision y las decisiones de seguridad criticas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base puede tener sus propios terminos que deben verificarse.
+- Idiomas soportados no documentados; el entrenamiento se limita a codigo y a una longitud maxima de 768 tokens, lo que restringe el analisis de funciones largas.
+- No se han ejecutado evaluaciones de seguridad ofensiva (ExploitGym) ni pruebas de test independientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Monibee-Fudgekins/gemma-coder-dev
+- Modelo en Hugging Face: https://huggingface.co/Monibee-Fudgekins/gemma-coder-dev
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio del pipeline: https://github.com/Monibee-Fudgekins/remote-agent-dev-platform
-- Dataset CodeXGLUE defect detection: https://huggingface.co/datasets/google/code_x_glue_cc_defect_detection
-- Dataset DiverseVul: https://huggingface.co/datasets/bstee615/diversevul
-- Dataset BigVul: https://huggingface.co/datasets/bstee615/bigvul
-- Dataset CVEfixes: https://huggingface.co/datasets/hitoshura25/cvefixes
+- Dataset `google/code_x_glue_cc_defect_detection`: https://huggingface.co/datasets/google/code_x_glue_cc_defect_detection
+- Dataset `bstee615/diversevul`: https://huggingface.co/datasets/bstee615/diversevul
+- Dataset `bstee615/bigvul`: https://huggingface.co/datasets/bstee615/bigvul
+- Dataset `hitoshura25/cvefixes`: https://huggingface.co/datasets/hitoshura25/cvefixes

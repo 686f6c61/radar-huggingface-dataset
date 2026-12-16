@@ -5,13 +5,14 @@
   "author": "k2loras",
   "url": "https://huggingface.co/k2loras/krea2-lora-archive",
   "created_at": "2026-07-16T20:34:14.000Z",
-  "updated_at": "2026-12-03T06:45:55.000Z",
+  "updated_at": "2026-12-15T09:51:06.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "region:us"
   ],
   "likes": 85,
@@ -19,11 +20,13 @@
   "trending_score": 12,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 4729485914035,
-  "storage_human": "4729.5 GB",
+  "storage_bytes": 4738274559579,
+  "storage_human": "4738.3 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

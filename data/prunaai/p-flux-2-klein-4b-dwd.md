@@ -2,50 +2,48 @@
 
 ## Resumen
 
-P-Flux-2-Klein-4B-DWD es un modelo de generacion de imagenes a partir de texto (text-to-image) publicado por PrunaAI. Se trata de un ajuste fino (finetune) del modelo base black-forest-labs/FLUX.2-klein-4B, sobre el que PrunaAI aplica su tecnica propietaria DWD (decoder-free, VAE-free), orientada a eliminar el decodificador VAE convencional del pipeline de difusion. El resultado es un modelo de aproximadamente 4 mil millones de parametros distribuido en un repositorio de solo 1,1 GB, lo que sugiere pesos en precision reducida o un empaquetado especialmente compacto.
+P-Flux-2-Klein-4B-DWD es un modelo de generacion de imagenes a partir de texto (text-to-image) desarrollado por PrunaAI, obtenido mediante un finetune del modelo base black-forest-labs/FLUX.2-klein-4B. Su rasgo diferencial es la incorporacion de la tecnica DWD (decoder-free, VAE-free), que elimina la necesidad de un decodificador VAE en el proceso de generacion de imagenes, reduciendo el coste computacional y la complejidad del pipeline respecto al modelo original de FLUX.2-klein.
 
-La propuesta de valor del modelo es la eficiencia en el despliegue: al prescindir del decodificador VAE y trabajar en un espacio libre de decodificador, se reducen los requisitos de memoria y el coste computacional de la etapa final de generacion, manteniendo la fidelidad del modelo base FLUX.2 Klein. Esta pensado para desarrolladores que quieren integrar generacion de imagenes en entornos con recursos limitados o con requisitos de latencia estrictos.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato diffusers, y esta orientado a la generacion de imagenes a partir de prompts en ingles. Su tamano de repositorio (1.1 GB) y la referencia "4B" en el nombre indican un modelo de aproximadamente 4.000 millones de parametros, disenado para ser desplegable en hardware de consumo y entornos de produccion con requisitos moderados.
 
-El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial, y esta etiquetado unicamente para el idioma ingles. Es relevante en el contexto actual de optimizacion de modelos generativos, donde la reduccion de componentes (VAE, decodificadores) sin perdida significativa de calidad es una linea de investigacion activa, respaldada por la referencia al paper arXiv:2611.22287 que aparece en las etiquetas del repositorio.
+Su relevancia actual radica en la combinacion de una arquitectura FLUX.2-klein optimizada con la eliminacion del VAE, lo que puede facilitar la inferencia en entornos con VRAM limitada y reducir la latencia en pipelines de generacion de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion text-to-image derivado de FLUX.2 Klein, con decodificador DWD (decoder-free, VAE-free) |
-| Parametros totales | Aproximadamente 4 mil millones (segun el nombre del modelo base FLUX.2-klein-4B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de generacion de imagenes, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de 1,1 GB; libreria pruna-ai) |
+| Arquitectura | FLUX.2-klein (transformer de difusion) con tecnica DWD (decoder-free, VAE-free) |
+| Parametros totales | ~4B (segun el nombre del modelo; cifra exacta no disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | diffusers (safetensors presumiblemente; no confirmado explicitamente) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de FLUX.2-klein-4B, un modelo de difusion para generacion de imagenes de aproximadamente 4 mil millones de parametros. Sobre esa base, PrunaAI aplica su tecnica DWD, que segun las etiquetas del repositorio elimina el decodificador VAE tradicional y opera en un espacio libre de decodificador. Esto implica que el proceso de generacion no depende de una etapa separada de decodificacion latente a pixeles mediante VAE, lo que simplifica el pipeline y reduce el consumo de memoria y computo en la fase final.
+El modelo se basa en la arquitectura FLUX.2-klein de Black Forest Labs, un transformer de difusion para generacion de imagenes a partir de texto. Sobre este modelo base, PrunaAI aplica un finetune que introduce la tecnica DWD (decoder-free, VAE-free), que prescinde del decodificador VAE habitual en los modelos de difusion latente. Esto implica que la generacion de imagenes se realiza sin la etapa de decodificacion latente-a-pixel tradicional, lo que simplifica el pipeline y reduce el coste de inferencia.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card no incluye esos datos. La relacion con el modelo base es de finetune, y la innovacion tecnica destacable es precisamente la arquitectura DWD (decoder-free, VAE-free), que constituye la contribucion principal de esta variante. Existe una referencia a un paper (arXiv:2611.22287) en las etiquetas, que probablemente documenta la tecnica, pero no se ha proporcionado su contenido.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, ya que la model card no proporciona estos datos. La relacion con el modelo base es de finetune, segun los metadatos del repositorio.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales en ingles (pipeline text-to-image).
-- Generacion sin decodificador VAE, lo que reduce la huella de memoria del pipeline completo.
-- Compatible con el ecosistema FLUX.2 Klein, heredando sus capacidades de fidelidad y coherencia visual.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
-- Capacidades multilingues: limitadas al ingles en la generacion de texto de entrada.
-- Capacidades especiales: arquitectura decoder-free y VAE-free como diferenciador tecnico.
+- Generacion de imagenes a partir de prompts de texto en ingles (text-to-image).
+- Pipeline compatible con la libreria diffusers.
+- Inferencia sin decodificador VAE (decoder-free), lo que reduce la complejidad del pipeline.
+- No se documentan capacidades de edicion de imagen, inpainting, vision, audio ni tool calling.
+- No se documenta soporte multilingue mas alla del ingles.
+- No se documenta modo de razonamiento ni capacidades de agentes.
 
 ## Casos de uso
 
-- Generacion de imagenes en produccion con recursos limitados: al eliminar el decodificador VAE, el pipeline requiere menos memoria y computo, lo que permite desplegar generacion de imagenes en GPUs de gama media o en entornos con presupuesto de VRAM ajustado.
-- Prototipado rapido de conceptos visuales: desarrolladores y disenadores pueden generar imagenes de referencia a partir de prompts en ingles para iterar sobre ideas de producto o marketing sin infraestructura pesada.
-- Integracion en aplicaciones web de generacion de imagenes: la licencia Apache 2.0 y el tamano compacto del repositorio (1,1 GB) facilitan el despliegue en servicios cloud o entornos contenedorizados con requisitos de arranque rapido.
-- Generacion de contenido para redes sociales y blogs: el modelo puede producir ilustraciones y banners a partir de descripciones textuales, adecuado para equipos de contenido que necesitan imagenes originales sin depender de servicios externos.
-- Investigacion en optimizacion de modelos generativos: la tecnica DWD sirve como caso de estudio para comparar calidad y eficiencia frente a pipelines tradicionales con VAE, util para academicos que estudian la eliminacion de componentes en modelos de difusion.
-- Entornos con restricciones de privacidad: al poder ejecutarse en infraestructura propia, permite generar imagenes sin enviar prompts a APIs de terceros, relevante para sectores con datos sensibles.
-- Educacion y demostraciones tecnicas: su tamano y licencia permisiva lo hacen util para talleres y cursos sobre generacion de imagenes y optimizacion de pipelines de difusion.
+- Generacion de imagenes para prototipado rapido: el modelo permite crear imagenes a partir de prompts en ingles en entornos con recursos moderados gracias a la eliminacion del VAE, lo que reduce la latencia y el consumo de memoria en comparacion con pipelines tradicionales.
+- Integracion en pipelines de diseno grafico automatizado: al ser compatible con diffusers y tener licencia Apache 2.0, puede integrarse en flujos de generacion de assets visuales para aplicaciones web o moviles sin restricciones comerciales.
+- Generacion de ilustraciones para contenido editorial: el modelo puede producir imagenes bajo demanda para blogs, articulos o presentaciones, con la ventaja de un despliegue mas ligero al prescindir del decodificador VAE.
+- Experimentacion en investigacion sobre modelos de difusion sin VAE: el modelo sirve como referencia para estudiar el impacto de la tecnica DWD en la calidad de imagen y la eficiencia computacional.
+- Despliegue en entornos con VRAM limitada: al ser un modelo de ~4B parametros y sin VAE, es adecuado para inferencia en GPUs de consumo como la RTX 4090 o incluso inferiores, segun la cuantizacion disponible.
+- Generacion de imagenes en aplicaciones de entretenimiento o demos interactivas: su tamano moderado y licencia permisiva facilitan su uso en demos publicas o aplicaciones de generacion de imagenes bajo demanda.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,1 GB, lo que sugiere que los pesos en precision reducida podrian caber en GPUs consumer con 8-12 GB de VRAM, aunque no se confirma en la model card.
-- GPU recomendadas: no disponible. Por el tamano del modelo base (4B), es plausible que funcione en RTX 3090, RTX 4090, A100 o H100, pero no hay datos oficiales.
-- Cabe en GPU consumer: probablemente si, en GPUs con suficiente VRAM (estimacion no confirmada), gracias a la eliminacion del decodificador VAE.
-- Opciones de despliegue: la libreria indicada es pruna-ai; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI (estas herramientas estan orientadas a modelos de lenguaje, no a difusion).
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de ~4B parametros en precision FP16 se estima un rango de 8-12 GB, aunque al ser decoder-free el consumo podria ser menor. No se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con GPUs de consumo como RTX 4090, aunque no se documenta.
+- Cabe en consumer GPU: probablemente si, segun el tamano de ~4B y la ausencia de VAE, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: diffusers (libreria indicada en los metadatos). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| P-Flux-2-Klein-4B-DWD | ~4B | No aplica | No disponible | Apache 2.0 | Hugging Face (PrunaAI) |
-| black-forest-labs/FLUX.2-klein-4B | ~4B | No aplica | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
-| Otros modelos text-to-image de ~4B | No disponible | No aplica | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| P-Flux-2-Klein-4B-DWD | ~4B | no disponible | Apache 2.0 | Hugging Face (diffusers) |
+| black-forest-labs/FLUX.2-klein-4B (modelo base) | ~4B | no disponible | no disponible | Hugging Face |
+| Otros modelos text-to-image de ~4B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no es posible.
+No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al ser un finetune de FLUX.2 Klein, podria heredar sesgos del modelo base, pero no se confirma.
-- Riesgo de alucinacion: en generacion de imagenes, el riesgo se traduce en imagenes que no reflejan fielmente el prompt o que contienen artefactos; no hay evaluacion publicada.
-- Limitaciones de contexto o idioma: el modelo esta etiquetado solo para ingles, por lo que los prompts en otros idiomas pueden degradar la calidad.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial, pero se recomienda verificar las condiciones del modelo base FLUX.2-klein-4B, cuya licencia no se detalla en la informacion proporcionada.
-- Caveats para produccion: no hay datos publicados de latencia, throughput ni calidad objetiva; la tecnica DWD es propietaria y su impacto en la fidelidad visual no esta cuantificado en la model card. El modelo tiene 0 descargas y solo 2 likes, lo que indica una validacion comunitaria practicamente nula.
+- Solo soporta prompts en ingles; no se documenta soporte multilingue.
+- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagenes, puede producir contenidos inexactos o no fieles al prompt; no se documenta mitigacion especifica.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base FLUX.2-klein-4B, cuya licencia no se detalla en la informacion disponible.
+- Al ser un finetune con tecnica DWD (decoder-free), la calidad de imagen podria diferir respecto al modelo base con VAE; no se aportan comparativas de calidad.
+- No se documentan limitaciones de contexto ni de resolucion de imagen.
+- El modelo tiene pocas descargas (514) y likes (3), lo que sugiere un ecosistema limitado y poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PrunaAI/P-Flux-2-Klein-4B-DWD
-- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- GitHub de PrunaAI: https://github.com/PrunaAI/pruna
-- Twitter/X: https://twitter.com/PrunaAI
-- LinkedIn: https://www.linkedin.com/company/pruna-ai
-- Discord: https://discord.com/invite/JFQmtFKCjd
+- Repositorio GitHub de PrunaAI: https://github.com/PrunaAI/pruna
+- Twitter/X de PrunaAI: https://twitter.com/PrunaAI
+- LinkedIn de PrunaAI: https://www.linkedin.com/company/pruna-ai
+- Discord de PrunaAI: https://discord.com/invite/JFQmtFKCjd
 - Dashboard de PrunaAI: https://dashboard.pruna.ai/login
-- Paper de referencia (etiqueta arXiv): arXiv:2611.22287 (no se ha proporcionado el contenido)
+- Paper de referencia (arxiv:2611.22287): https://arxiv.org/abs/2611.22287
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B

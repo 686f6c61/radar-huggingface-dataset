@@ -2,54 +2,57 @@
 
 ## Resumen
 
-cagliostro-v2 es un modelo de lenguaje pequeño (SLM) de 150 millones de parámetros desarrollado por bench-labs (Cagliostro Labs), una comunidad virtual de investigación en IA. Se trata de la segunda versión de la familia cagliostro, entrenada desde cero sobre 50 000 millones de tokens con una mezcla de datos educativos y de alta calidad. El modelo está diseñado para ofrecer un rendimiento competitivo en tareas de razonamiento y comprensión del lenguaje con un coste computacional reducido, lo que lo hace adecuado para entornos con recursos limitados.
+cagliostro-v2 es un modelo de lenguaje causal de 150 millones de parametros entrenado desde cero por bench-labs sobre 50.000 millones de tokens. Se trata de un small language model (SLM) con arquitectura decoder-only transformer de 30 capas, hidden size 640 y ventana de contexto de 2048 tokens, disenado para tareas de generacion de texto en entornos con recursos limitados.
 
-Arquitectónicamente es un transformer decoder causal con atención por grupos de queries (GQA), incrustaciones compartidas y normalización RMSNorm. Incorpora dos innovaciones que no añaden parámetros: *Exclusive Self Attention* (XSA), que elimina la componente redundante de cada cabeza de atención respecto a su propio vector de valor, y *soft-capping* de logits con un valor máximo de 15. Según la model card, estas técnicas mejoran la pérdida en una cantidad medible y se validaron mediante ablaciones controladas.
+El modelo incorpora dos modificaciones tecnicas sobre un decoder estandar, ambas sin coste adicional de parametros: Exclusive Self Attention (arXiv:2603.09078) y logit soft-capping con cap 15. Su relevancia inmediata radica en que bench-labs publica un proceso de ablacion muy detallado (5B tokens por brazo, mismo seed y shards pre-tokenizados) y una comparativa honesta frente a su version anterior, cagliostro-v1, corrigiendo metricas de su propia model card.
 
-La relevancia de cagliostro-v2 reside en su eficiencia de tokens: alcanza un índice de inteligencia SLM de 19.99, comparable al de un checkpoint interno de 70 000 millones de tokens, pero utilizando 20 000 millones menos de tokens de entrenamiento. Además, supera a su predecesor cagliostro-v1 en cuatro de seis componentes evaluados. El modelo se distribuye bajo licencia Apache 2.0 con pesos en formato safetensors.
+Segun la model card, alcanza un Open SLM Intelligence Index de 19.99, 0.84 puntos por encima de v1 medido con el mismo harness. La actualizacion del leaderboard del 16 de diciembre de 2026, que sustituye ArithMark-3 por ArithMark-4, situa al modelo en 17.16 en la nueva escala.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal con GQA, RoPE, SwiGLU, RMSNorm y embeddings atados |
-| Parametros totales | 150 038 400 (129 066 880 excluyendo embeddings) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only causal con Exclusive Self Attention y logit soft-capping |
+| Parametros totales | 150.038.400 (129.066.880 sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | No disponibles en la informacion proporcionada |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 0.3 GB, requiere `trust_remote_code`) |
+
+Detalles arquitectonicos adicionales: 30 capas, hidden size 640, 10 cabezas de atencion con 5 KV heads (grouped-query attention), MLP SwiGLU con hidden 1600, vocabulario de 32768 tokens, RoPE con theta 100000, RMSNorm con q/k norm por cabeza y embeddings atados (tied).
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder estándar con 30 capas, tamaño oculto de 640, 10 cabezas de atención y 5 cabezas KV (GQA). La capa MLP tiene un tamaño oculto de 1600 con activación SwiGLU. La codificación posicional usa RoPE con theta 100 000, y las embeddings son compartidas entre entrada y salida. Se añaden dos mecanismos sin parámetros adicionales: *Exclusive Self Attention* (XSA), que elimina la proyección de cada cabeza sobre su propio vector de valor para evitar redundancia en el flujo residual, y *soft-capping* de logits con `cap * tanh(logits / cap)` con cap=15. Ambos están implementados en el código de modelado incluido en el repositorio, por lo que se requiere `trust_remote_code` para cargarlos correctamente.
+El modelo sigue el esquema de un transformer decoder-only estandar con dos anadidos que no incrementan el numero de parametros. Exclusive Self Attention (XSA) elimina, tras la atencion, la componente del output de cada cabeza que yace a lo largo de su propio vector value, evitando que el bloque re-codifique informacion ya presente en el residual stream; en ablacion de 5B tokens reporta -0.0785 nats sobre un baseline identico. El logit soft-capping aplica `cap * tanh(logits / cap)` con cap 15 y reporta -0.027 nats, estable en los cuatro cuartiles de la ablacion. Como ninguna de las dos anade tensores al state dict, un checkpoint cargado sin ellas puntua a nivel de azar aunque todas las comprobaciones de forma pasen; por eso el autor exige `trust_remote_code`.
 
-El entrenamiento se realizó sobre 50 000 millones de tokens con una mezcla de FineWeb-Edu (57.6 %), DCLM-baseline (38.4 %) y Cosmopedia (4 %). Se utilizó el optimizador AdamW con betas 0.9/0.95 y weight decay 0.1, una tasa de aprendizaje máxima de 1.5e-3 con un programa de calentamiento estable y decaimiento final del 15 %, y precisión bfloat16. El hardware empleado fueron 4 GPU RTX 5090 durante aproximadamente 40 horas, alcanzando un throughput de 348 000 tokens por segundo. La pérdida final fue de 2.8489. Se realizaron ablaciones en ejecuciones de 5 000 millones de tokens, de las cuales se mantuvieron XSA y el soft-capping, mientras que otras propuestas (capas canonical, residual de valor, ReLU cuadrado en MLP) se descartaron por falta de mejora neta.
+El entrenamiento cubre 50.000 millones de tokens en 508.625 pasos, con 98.304 tokens por paso, optimizador AdamW (betas 0.9/0.95, weight decay 0.1), LR pico 1.5e-3 y schedule warmup-stable-decay (200 pasos de warmup, ultimo 15 por ciento decaido), en bfloat16 sobre 4x RTX 5090 durante unas 40 horas a 348k tokens/s. La perdida final es 2.8489. Los datasets citados son HuggingFaceFW/fineweb-edu, mlfoundations/dclm-baseline-1.0 y HuggingFaceTB/smollm-corpus. La model card no detalla composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto causal: el modelo produce texto coherente y contextualmente relevante para su tamaño.
-- Razonamiento de sentido común: muestra resultados en benchmarks como HellaSwag y PIQA, indicando cierta capacidad de inferencia pragmática.
-- Comprensión lectora y respuesta a preguntas: evaluado en ARC-Easy y ARC-Challenge, supera el azar y mejora significativamente respecto a la versión anterior en ARC-Challenge.
-- Aritmética básica: el componente ArithMark-3 del índice sugiere capacidad para resolver operaciones numéricas simples, aunque con margen de mejora.
-- No se dispone de información sobre soporte de *tool calling*, capacidades de agente, visión, audio o *thinking mode* en la documentación proporcionada.
-- Multilingüismo: no se especifican idiomas soportados; los datos de entrenamiento son principalmente en inglés, por lo que es probable que su rendimiento en otros idiomas sea limitado.
+- Generacion de texto autoregresiva en contexto de 2048 tokens.
+- Razonamiento basico y resolucion de tareas de conocimiento general evaluadas en HellaSwag, ARC y PIQA.
+- Aritmetica basica medida por ArithMark-3 (35.20) y ArithMark-4 (24.98 segun el leaderboard actualizado).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no declara capacidades de thinking mode.
+- Capacidades multilingues: no disponible; la model card no especifica idiomas.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Experimentación académica: por su tamaño reducido y código abierto, es útil para estudiar técnicas de entrenamiento eficiente, ablaciones y comparativas de arquitecturas en laboratorios con recursos limitados.
-- Prototipado rápido: integrable en pipelines de transformers para validar ideas de generación de texto o clasificación antes de escalar a modelos mayores.
-- Generación de texto en entornos edge: con 150M parámetros, puede ejecutarse en CPU o GPU de baja gama, permitiendo asistentes de escritura o generación de contenido corto en dispositivos sin conexión.
-- Fine-tuning para tareas específicas: al ser un modelo base, puede ajustarse para clasificación de textos, análisis de sentimiento, extracción de entidades o generación de respuestas en dominios concretos con datasets pequeños.
-- Evaluación de técnicas de inferencia: sirve como banco de pruebas para medir el impacto de cuantización, poda o destilación en modelos pequeños.
-- Educación y divulgación: su licencia permisiva y su documentación detallada lo convierten en un recurso didáctico para enseñar arquitecturas transformer y metodologías de entrenamiento.
+- Prototipado rapido de pipelines de generacion de texto en local: con 150M de parametros y pesos en safetensors de 0.3 GB, el modelo se carga en una unica GPU consumer para experimentar con prompts y evaluar comportamiento antes de escalar a modelos mayores.
+- Clasificacion y etiquetado ligero de texto: la ventana de 2048 tokens permite procesar parrafos completos y generar etiquetas o resumenes cortos en tareas de moderacion o enrutado.
+- Investigacion en eficiencia de entrenamiento: el modelo sirve como referencia reproducible de un run from-scratch de 50B tokens con ablaciones documentadas, util para validar tecnicas como XSA o logit soft-capping en presupuestos pequenos.
+- Educacion y docencia sobre LLMs: su tamano reducido y su codigo de modelado incluido en el repo permiten inspeccionar la implementacion completa de atencion GQA, RoPE y RMSNorm en un modelo entrenado de verdad.
+- Generacion de texto en dispositivos con VRAM limitada: al no requerir cuantizacion agresiva para entrar en GPUs de gama media, puede desplegarse como asistente de autocompletado o generacion de borradores en entornos sin acceso a la nube.
+- Evaluacion de harnesses de benchmarks: la model card documenta discrepancias entre su harness interno y lm-eval (3.9 puntos en ARC-Challenge), por lo que el modelo es util como caso de prueba para calibrar pipelines de evaluacion propios.
 
 ## Benchmarks y rendimiento
 
-Los resultados presentados en la model card se obtuvieron con lm-eval a 0-shot acc_norm para HellaSwag, ARC y PIQA, y con bencharithmark-3 para ArithMark. El índice se calcula como `(N(HellaSwag,25) + N(CombinedARC,25) + N(PIQA,50) + 0.65*N(ArithMark,25)) / 3.65`, donde `N(v,c) = 100(v-c)/(100-c)`. Se reportan dos ejecuciones del nuevo modelo con valores 20.05 y 19.93, tomando como índice final la media de 19.99.
+Resultados publicados en la model card, medidos con lm-eval a 0-shot acc_norm para HellaSwag, ARC y PIQA, y con bencharithmark-3 para ArithMark:
 
-| Componente | cagliostro-v2 | cagliostro-v1 | run interno 70B |
+| Componente | cagliostro-v2 | cagliostro-v1 (re-scored) | run interno 70B |
 |---|---|---|---|
 | HellaSwag | 36.76 | 36.70 | 36.92 |
 | ARC-Easy | 47.43 | 48.95 | 47.39 |
@@ -57,47 +60,43 @@ Los resultados presentados en la model card se obtuvieron con lm-eval a 0-shot a
 | CombinedARC | 38.00 | 37.57 | 36.41 |
 | PIQA | 65.67 | 65.34 | 65.29 |
 | ArithMark-3 | 35.20 | 33.20 | 37.20 |
-| **Índice** | **20.05 / 19.93 / 19.99 (media)** | 19.22 | 19.80 |
+| Intelligence Index | 20.05 | 19.22 | 19.80 |
 
-Nota: la model card indica que el run interno de 70B es un checkpoint no publicado con currículo escalonado y aritmética sintética, incluido solo como referencia. La comparación con v1 se hace contra la puntuación corregida (19.22) y no contra los valores publicados originalmente (17.85 y 19.13), que provenían de un harness interno desfasado.
+El Index reportado es 19.99, media de dos ejecuciones (20.05 y 19.93) realizadas en GPUs distintas y con batch sizes distintos, con una discrepancia de 0.12. La formula del Index es `(N(HellaSwag,25) + N(CombinedARC,25) + N(PIQA,50) + 0.65*N(ArithMark,25)) / 3.65` con `N(v,c) = 100(v-c)/(100-c)`. Con la actualizacion del leaderboard a ArithMark-4, la puntuacion baja a 17.16 (ArithMark-4 24.98).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable gracias al tamaño de 150M parámetros; con cuantización de 8 bits o 4 bits, puede ejecutarse en un portátil sin GPU.
-- VRAM estimada: los pesos en bfloat16 ocupan aproximadamente 300 MB, por lo que cabe en cualquier GPU moderna con más de 1 GB de VRAM. Con cuantización a 4 bits, el uso de memoria sería aún menor.
-- GPU recomendadas: cualquier GPU con soporte CUDA, incluidas RTX 3060, RTX 4090 o incluso GPUs integradas; el entrenamiento se realizó en RTX 5090, pero la inferencia es mucho menos exigente.
-- Opciones de despliegue: compatible con la librería transformers (con `trust_remote_code`), y puede exportarse a GGUF para su uso con llama.cpp, Ollama o text-generation-webui.
-- Latencia y throughput: no se proporcionan datos oficiales para inferencia; en una GPU moderna se espera una generación de decenas a cientos de tokens por segundo, y en CPU unos pocos tokens por segundo.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 0.3 GB de pesos mas overhead de activaciones y KV cache; cabe holgadamente en cualquier GPU con 4 GB o mas.
+- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100, H100; el modelo no necesita GPUs de datacenter.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU con llama.cpp si se convierte a GGUF (la model card no publica conversiones).
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; no se mencionan recetas para vLLM, llama.cpp, Ollama ni TGI. Dado que la arquitectura requiere codigo custom para XSA y logit soft-capping, la portabilidad a otros runtimes no esta garantizada sin adaptar el modelado.
+- Latencia y throughput: no disponibles para inferencia; en entrenamiento se reportan 348k tokens/s sobre 4x RTX 5090.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa oficial con otros SLM de tamaño similar en los mismos benchmarks. Como referencia general, modelos como SmolLM2-135M, Qwen2.5-0.5B o TinyLlama-1.1B son alternativas en el rango de 100M-1B parámetros, pero no se han evaluado con el mismo harness, por lo que no es posible establecer una comparación cuantitativa rigurosa. La siguiente tabla resume características conocidas de algunos de ellos:
+| Modelo | Parametros | Contexto | Licencia | Index / rendimiento | Disponibilidad |
+|---|---|---|---|---|---|
+| cagliostro-v2 | 150M | 2048 | Apache 2.0 | 19.99 (Index propio) | Hugging Face, 73 descargas |
+| cagliostro-v1 | 150M (aprox.) | no disponible | Apache 2.0 | 19.22 (re-scored) | Hugging Face |
+| Run interno 70B de bench-labs | 150M | no disponible | no disponible | 19.80 (Index propio) | No publicado |
+| SmolLM2-135M | 135M | no disponible en la informacion | no disponible en la informacion | no disponible | Hugging Face (dataset smollm-corpus citado) |
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| cagliostro-v2 | 150M | 2048 | Apache 2.0 | Entrenado desde cero con innovaciones propias |
-| SmolLM2-135M | 135M | 2048 | Apache 2.0 | Modelo base de Hugging Face, entrenado con datos diversos |
-| Qwen2.5-0.5B | 500M | 32768 | Apache 2.0 | Mayor contexto y capacidad, pero más pesado |
-| TinyLlama-1.1B | 1100M | 2048 | Apache 2.0 | Modelo más grande, entrenado con 3T tokens |
-
-Se recomienda consultar el leaderboard de Open SLM Intelligence Index para obtener comparativas actualizadas si estuvieran disponibles públicamente.
+La comparativa con modelos de terceros no esta disponible en la informacion proporcionada. El unico contraste cuantitativo publicado es frente a cagliostro-v1 y al checkpoint interno de 70B tokens de la misma familia.
 
 ## Limitaciones y advertencias
 
-- El modelo requiere `trust_remote_code` para cargarse correctamente, ya que las innovaciones (XSA y soft-capping) no son visibles en el estado del diccionario y sin el código personalizado el modelo puntuaría al azar.
-- Contexto limitado a 2048 tokens, lo que restringe su uso en tareas que necesiten ventanas largas.
-- No se especifican los idiomas soportados; los datos de entrenamiento son predominantemente en inglés, por lo que el rendimiento en otros idiomas probablemente sea deficiente.
-- Riesgo de alucinación y sesgos derivados de los datos de entrenamiento (FineWeb-Edu, DCLM, Cosmopedia), que aunque filtrados, pueden contener contenido tendencioso o factualmente incorrecto.
-- No hay información sobre capacidades de *tool calling*, agentes o razonamiento multi-paso; su uso en aplicaciones de producción que requieran estas funciones no está validado.
-- La licencia Apache 2.0 permite uso comercial, pero es responsabilidad del usuario verificar el cumplimiento de las licencias de los datasets utilizados en el entrenamiento.
-- Los benchmarks reportados son limitados y no cubren tareas como código, matemáticas avanzadas o comprensión multilingüe.
+- Riesgo de alucinacion alto: con 150M de parametros y 50B tokens de entrenamiento, el conocimiento factual es muy limitado; los scores de HellaSwag (36.76) y ARC-Challenge (28.58) estan cerca de los niveles de azar en tareas de conocimiento.
+- Idiomas soportados no declarados: la model card no especifica cobertura multilingue, por lo que no debe asumirse soporte fuera del ingles.
+- Contexto corto (2048 tokens): insuficiente para documentos largos, conversaciones multi-turno extensas o tareas de retrieval con muchos pasajes.
+- Carga obligatoria con `trust_remote_code`: sin el codigo de modelado incluido, el checkpoint puntua a nivel de azar porque XSA y logit soft-capping no dejan rastro en el state dict. Cualquier runtime que no ejecute ese codigo produce resultados invalidos silenciosamente.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no ofrece garantias de calidad para produccion en tareas sensibles.
+- Metricas en revision: la model card advierte de que el Index cambio de formula el 16 de diciembre de 2026 (ArithMark-3 a ArithMark-4) y que las cifras de v1 en su propia card estaban infladas por un harness retirado; conviene citar siempre la version del Index.
+- Sin datos de cuantizacion ni de despliegue en runtimes alternativos, la portabilidad a llama.cpp o vLLM no esta verificada.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: bench-labs/cagliostro-v2](https://huggingface.co/bench-labs/cagliostro-v2)
-- [Modelo anterior: bench-labs/cagliostro-v1](https://huggingface.co/bench-labs/cagliostro-v1)
-- [Perfil de Cagliostro Labs en Hugging Face](https://huggingface.co/cagliostrolab)
-- [Perfil de Cagliostro Labs en GitHub](https://github.com/CagliostroLab)
-- [Paper de Exclusive Self Attention (arXiv:2603.09078)](https://arxiv.org/abs/2603.09078)
-- [BenchGecko - Cagliostro Lab](https://benchgecko.ai/provider/cagliostrolab)
-- [Leaderboard LLM (BenchLM)](https://benchlm.ai/)
+- Modelo en Hugging Face: https://huggingface.co/bench-labs/cagliostro-v2
+- Paper de Exclusive Self Attention: https://arxiv.org/abs/2603.09078
+- Dataset HuggingFaceFW/fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset mlfoundations/dclm-baseline-1.0: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
+- Dataset HuggingFaceTB/smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus

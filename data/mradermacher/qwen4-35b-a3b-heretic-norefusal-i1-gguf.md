@@ -2,50 +2,51 @@
 
 ## Resumen
 
-mradermacher/Qwen4-35B-A3B-Heretic-NoRefusal-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base sss22213/Qwen4-35B-A3B-Heretic-NoRefusal. Se trata, por tanto, de un artefacto de distribucion (pesos cuantizados para inferencia local) y no de un modelo entrenado desde cero por el autor del repositorio. El nombre sugiere una variante de la familia Qwen4 con arquitectura MoE (35B totales, 3B activos) y un ajuste orientado a eliminar rechazos ("Heretic-NoRefusal"), aunque la model card no aporta documentacion tecnica sobre dicho ajuste.
+Qwen4-35B-A3B-Heretic-NoRefusal-i1-GGUF es una cuantizacion en formato GGUF, generada con imatrix, del modelo sss22213/Qwen4-35B-A3B-Heretic-NoRefusal, una variante "abliterated" (sin rechazo) del modelo base Qwen4-35B-A3B de arquitectura MoE. El autor de la cuantizacion es mradermacher, que publica el repositorio el 13 de diciembre de 2026 bajo licencia Apache 2.0.
 
-El repositorio incluye un conjunto amplio de cuantizaciones (desde IQ1_S hasta Q6_K, pasando por Q2_K, Q3_K, Q4_K, Q5_K, IQ4_XS, etc.), generadas con el metodo de imatrix/weighted quants, lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta servidores. El dato de parametros reportado en safetensors (56.376.690.560) no coincide con el "35B-A3B" del nombre, lo que conviene tener en cuenta al dimensionar hardware.
+El modelo base pertenece a la familia Qwen4 en su variante MoE de 35B de parametros totales con aproximadamente 3B de parametros activos por token (segun la nomenclatura A3B), lo que lo hace especialmente interesante para despliegue en hardware de consumo: pese a los 56.376.690.560 parametros de pesos completos reportados en los metadatos del Hub, solo una fraccion se activa en cada paso de inferencia. La variante "Heretic-NoRefusal" aplica tecnicas de abliteration y arbitrary-rank-ablation para eliminar los mecanismos de rechazo del modelo original, orientandola a casos de uso sin censura.
 
-La relevancia de esta ficha es practica: permite a desarrolladores evaluar rapidamente si esta distribucion GGUF encaja en su infraestructura. No obstante, la ausencia de licencia declarada, de idiomas soportados, de benchmarks y de model card detallada limita seriamente su uso en produccion sin una verificacion adicional por parte del integrador.
+La relevancia de esta ficha radica en que ofrece un abanico muy amplio de cuantizaciones (desde IQ1_S de 20,1 GB hasta Q5_K_M de 41,6 GB) con archivos imatrix, lo que permite ajustar el equilibrio entre calidad y requisitos de memoria. Ademas, la model card indica que se trata de un modelo con capacidad de vision, con archivos mmproj disponibles en el repositorio estatico del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer MoE, sin confirmar) |
-| Parametros totales | 56.376.690.560 (safetensors); el nombre indica 35B-A3B |
-| Parametros activos | 3B segun el nombre (no confirmado en model card) |
+| Arquitectura | MoE (Mixture of Experts) basada en transformer, familia Qwen4 |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura del modelo: 35B |
+| Parametros activos | ~3B (segun nomenclatura A3B; dato exacto no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, Q4_1, IQ3_XS, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); origen en safetensors |
-| Tamano del repo | 89,3 GB |
-| Metodo de cuantizacion | imatrix / weighted quants (quantize_version 2) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M (todas con prefijo i1, generadas con imatrix) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura del modelo base. El identificador "35B-A3B" es consistente con un transformer de mezcla de expertos (MoE) con aproximadamente 35 mil millones de parametros totales y 3 mil millones activos por token, pero este dato no aparece confirmado en la documentacion disponible. El recuento real de parametros en safetensors (56,38B) contradice el "35B" del nombre, por lo que la cifra de parametros debe tratarse con cautela.
+El modelo base es Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4. La nomenclatura indica 35B de parametros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso de tamano equivalente. Los metadatos del Hub reportan 56.376.690.560 parametros de pesos completos, cifra que difiere de la nomenclatura comercial y que conviene verificar en la model card del modelo base.
 
-Respecto al entrenamiento, la model card no documenta el numero de tokens, la composicion del dataset, ni si hubo etapas de RLHF, DPO o similar. El sufijo "Heretic-NoRefusal" sugiere un ajuste de fine-tuning orientado a reducir comportamientos de rechazo, pero no se especifica metodologia, datos ni evaluacion. La unica informacion tecnica verificable es el proceso de cuantizacion: cuantizaciones ponderadas con imatrix, version 2 del formato de cuantizacion, a partir del modelo sss22213/Qwen4-35B-A3B-Heretic-NoRefusal.
+La variante Heretic-NoRefusal se obtiene mediante tecnicas de abliteration y arbitrary-rank-ablation, un proceso que identifica y elimina las direcciones de activacion asociadas al comportamiento de rechazo. Los datasets listados en la model card del modelo base son mlabonne/harmless_alpaca, mlabonne/harmful_behaviors y JailbreakBench/JBB-Behaviors, habituales en pipelines de evaluacion y calibracion de modelos abliterated. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset original ni si hubo fases de RLHF o DPO. La model card indica que se trata de un modelo con capacidad de vision, con archivos mmproj en el repositorio estatico del autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag "conversational" en el repositorio).
-- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su despliegue mediante APIs compatibles con el formato de Hugging Face.
-- Cuantizaciones disponibles en un rango muy amplio (IQ1_S a Q6_K), lo que permite ajustar calidad frente a memoria.
-- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponibles en la informacion proporcionada.
-- Soporte multilingue: no disponible.
-- Capacidades especiales (thinking mode, audio, etc.): no disponibles.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y generacion de codigo (capacidades inferidas de la familia Qwen4; no se detallan en la model card).
+- Capacidad de vision (la model card indica explicitamente "This is a vision model", con archivos mmproj en el repositorio estatico).
+- Comportamiento sin rechazo (no refusal) gracias a la abliteration, orientado a usos donde el modelo base rechazaria peticiones.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a ingles y chino segun los metadatos.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: las cuantizaciones Q2_K, IQ3_XS o Q4_K_S permiten ejecutar el modelo en GPUs con 8-16 GB de VRAM mediante llama.cpp u Ollama, util para prototipado y pruebas offline.
-- Despliegue en servidor con vLLM o TGI: las cuantizaciones Q5_K_M o Q6_K, si el backend las soporta, permiten servir el modelo con mayor fidelidad en GPUs A100/H100 para entornos de investigacion.
-- Chat conversacional sin rechazos: el ajuste "NoRefusal" puede interesar a equipos que investigan comportamiento de modelos ante peticiones sensibles, siempre que se apliquen las salvaguardas externas adecuadas.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, lo que permite medir el impacto de la cuantizacion en calidad y latencia sobre una misma tarea.
-- Fine-tuning posterior o destilacion: partir de una cuantizacion intermedia (Q4_K_M) para experimentos de investigacion en entornos con recursos limitados.
-- Pruebas de integracion con endpoints compatibles: el tag "endpoints_compatible" facilita montar un servicio HTTP de pruebas para validar pipelines de aplicaciones antes de migrar a pesos completos.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el efecto de la abliteration comparando su comportamiento con el modelo base Qwen4-35B-A3B, util para analizar que mecanismos de rechazo se eliminan y con que coste en capacidad general.
+- Despliegue en hardware de consumo con cuantizaciones bajas: las variantes IQ2/IQ3 (22-31 GB) permiten ejecutar un MoE de 35B en GPUs de 24-32 GB de VRAM, aprovechando que solo ~3B de parametros se activan por token.
+- Generacion de texto en ingles y chino en entornos con restricciones de memoria: la cuantizacion Q4_K_M (36,7 GB) ofrece el equilibrio recomendado por el autor entre tamano, velocidad y calidad para servidores con 48 GB de VRAM.
+- Aplicaciones de vision-language: al tratarse de un modelo con capacidad de vision, puede emplearse en tareas de descripcion de imagenes y analisis visual combinadas con generacion de texto, usando los archivos mmproj del repositorio estatico.
+- Fine-tuning o evaluacion de modelos abliterated: los archivos imatrix (0,5 GB) permiten generar cuantizaciones propias adaptadas a un hardware concreto, util en pipelines de investigacion.
+- Despliegue local con llama.cpp u Ollama: el formato GGUF y el amplio rango de cuantizaciones facilitan la integracion en entornos de inferencia local sin necesidad de infraestructura de servidor.
+- Evaluacion comparativa de cuantizaciones: el repositorio permite medir el impacto de la cuantizacion (de IQ1_S a Q5_K_M) en la calidad de un MoE, un caso de interes para investigadores que calibran presupuestos de memoria.
 
 ## Benchmarks y rendimiento
 
@@ -53,28 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. IQ1_S/IQ2_XXS pueden caber en torno a 8-12 GB; Q4_K_M en torno a 20-24 GB; Q6_K supera los 30 GB. Estas cifras son estimaciones a partir del tamano del repo (89,3 GB para todas las variantes) y deben validarse con la ficha de cada archivo GGUF.
-- GPU recomendadas: RTX 3060/4060 Ti (16 GB) para cuantizaciones bajas; RTX 4090 (24 GB) para Q4_K_M; A100 40/80 GB o H100 para Q5_K_M y Q6_K.
-- Cabe en GPU de consumo: si, en cuantizaciones IQ1-IQ4 segun VRAM disponible.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y backends compatibles con GGUF. vLLM y TGI requieren verificar soporte de GGUF en la version concreta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 20,1 GB (i1-IQ1_S) y 41,6 GB (i1-Q5_K_M) solo para los pesos, mas el espacio de contexto y los archivos mmproj si se usa vision.
+- Cuantizaciones recomendadas por el autor: i1-Q4_K_S (35,3 GB, "optimal size/speed/quality") e i1-Q4_K_M (36,7 GB, "fast, recommended").
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano de pesos, las cuantizaciones IQ2/IQ3 (22-31 GB) encajan en GPUs de 32 GB (por ejemplo, A100 40 GB o RTX 5090 de 32 GB), y las Q4/Q5 (35-42 GB) requieren 48 GB o mas (A6000, A100 80 GB, H100).
+- Cabe en consumer GPU: las cuantizaciones IQ1/IQ2 (20-25 GB) caben en GPUs de 24 GB como la RTX 4090; las Q4_K_M (36,7 GB) no caben en 24 GB y requieren 48 GB o descarga parcial a RAM.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base en transformers/safetensors puede servirse con vLLM o TGI (no confirmado para esta variante).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables con datos verificables de parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Heretic-NoRefusal-i1-GGUF (este) | 56,4B totales, ~3B activos | no disponible | Apache 2.0 | GGUF (i1 con imatrix) | Variante abliterated sin rechazo, con vision |
+| sss22213/Qwen4-35B-A3B-Heretic-NoRefusal | 56,4B totales | no disponible | Apache 2.0 | transformers/safetensors | Modelo base del que deriva esta cuantizacion |
+| mradermacher/Qwen4-35B-A3B-Heretic-NoRefusal-GGUF | 56,4B totales | no disponible | Apache 2.0 | GGUF (cuantizaciones estaticas) | Mismo modelo en cuantizaciones estaticas, incluye mmproj |
+| Qwen4-35B-A3B (original) | 35B totales, ~3B activos | no disponible | no disponible | safetensors | Modelo base de la familia, con rechazo activo |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido. Verificar antes de cualquier despliegue en produccion.
-- Idiomas no declarados: no se puede garantizar calidad en castellano ni en otros idiomas.
-- Discrepancia de parametros: el nombre indica 35B-A3B pero safetensors reporta 56,38B; conviene validar el modelo base antes de dimensionar infraestructura.
-- Model card practicamente vacia: sin informacion sobre arquitectura, entrenamiento, contexto o evaluacion.
-- El ajuste "NoRefusal" implica un riesgo elevado de generar contenido que otros modelos rechazarian; requiere moderacion externa en cualquier aplicacion expuesta a usuarios.
-- Riesgo de alucinacion no cuantificado: sin benchmarks ni evaluaciones publicadas.
-- Cuantizaciones muy agresivas (IQ1, IQ2) degradan notablemente la calidad; no recomendadas para produccion.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: sin validacion por parte de la comunidad.
+- La abliteration elimina los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas para esta variante; la abliteration puede degradar capacidades generales del modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; los modelos abliterated suelen amplificar sesgos al eliminar capas de moderacion.
+- Limitaciones de idioma: solo ingles y chino segun los metadatos; el rendimiento en castellano no esta documentado.
+- Longitud de contexto: no disponible; conviene verificar en la model card del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso de un modelo sin rechazo en produccion puede implicar riesgos legales y de reputacion que deben evaluarse.
+- Cuantizaciones muy bajas (IQ1, IQ2) degradan notablemente la calidad; el autor recomienda Q4_K_M o superior para uso general.
+- El tamano del repositorio (687,6 GB) refleja el conjunto completo de cuantizaciones; descargar solo el archivo necesario.
+- La capacidad de vision requiere archivos mmproj adicionales del repositorio estatico; no estan incluidos en este repositorio i1.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Heretic-NoRefusal-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Heretic-NoRefusal-i1-GGUF
 - Modelo base: https://huggingface.co/sss22213/Qwen4-35B-A3B-Heretic-NoRefusal
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Heretic-NoRefusal-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Heretic-NoRefusal-i1-GGUF
+- Referencia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors

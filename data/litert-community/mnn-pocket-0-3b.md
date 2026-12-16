@@ -2,116 +2,106 @@
 
 ## Resumen
 
-MNN-Pocket-0.3B es un modelo de lenguaje instructivo de aproximadamente 300 millones de parametros disenado por el equipo MNN (taobao-mnn) para ejecucion en dispositivo (on-device). La version aqui descrita es una conversion realizada por litert-community al formato LiteRT-LM de Google AI Edge, empaquetada como ficheros `.litertlm` listos para desplegar en moviles Android y macOS con el runtime LiteRT-LM 0.19.1. Resuelve el problema de disponer de un asistente conversacional ligero, con soporte de tool calling y sin dependencia de red, en hardware de consumo.
+MNN-Pocket-0.3B es un modelo de lenguaje conversacional de aproximadamente 300 millones de parametros desarrollado por el equipo de MNN (Taobao) y redistribuido por la comunidad litert-community en formato LiteRT-LM para su ejecucion en dispositivos. Se trata de un transformer denso de 28 capas con hidden size de 896 y 14 cabezas de atencion que comparten 2 cabezas key-value (GQA), disenado especificamente para asistentes on-device, extraccion de datos y pipelines agenticos ligeros.
 
-Arquitectonicamente es un transformer denso de 28 capas, tamano oculto 896 y 14 cabezas de atencion con atencion de grupo (GQA) de 2 cabezas clave-valor, con embeddings de entrada y salida compartidos. Su vocabulario bilingue (chino e ingles) de 65.536 tokens y una ventana de contexto de hasta 4.096 tokens lo situan en la gama de asistentes embebidos, no en la de modelos de razonamiento. La relevancia actual radica en que demuestra inferencia acelerada por NPU en telefonos Snapdragon de gama alta (SM8850) con velocidades de decodificacion cercanas a 150-158 tokens/s.
+La relevancia de esta version concreta radica en su empaquetado para LiteRT-LM 0.19.1: incluye variantes int8 para CPU y GPU, y variantes optimizadas para la NPU de Qualcomm (Snapdragon SM8850), con velocidades de decodificacion de hasta 158 tokens/s en un Galaxy S26 tras un prefill de 1.024 tokens y creacion del motor en 0,27 s. El modelo base esta entrenado en ingles y chino con un vocabulario de 65.536 tokens y embeddings de entrada y salida compartidos.
 
-La ficha cubre tanto la variante int8 para CPU/GPU como las variantes compiladas para NPU Qualcomm, incluyendo una precompilada para el chip SM8850 que evita la compilacion en el dispositivo al crear el motor.
+El modelo no dispone de modo de razonamiento separado ni capacidades de vision o audio, y sus propios autores lo desaconsejan para tareas intensivas en razonamiento como matematicas avanzadas o generacion de codigo de largo alcance. Su interes esta en el despliegue en movil con latencias muy bajas y huella de memoria reducida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (28 capas, hidden 896, 14 cabezas de atencion, GQA con 2 cabezas KV) |
-| Parametros totales | ~300M (0,3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (variante `_int8`) / 2.048 tokens (variantes `_ekv2048` y NPU) |
-| Tipos de cuantizacion | int8 (una escala por canal de salida) con activaciones float; fp16 en GPU; activaciones int16 en NPU |
-| Idiomas soportados | Ingles y chino |
+| Arquitectura | Transformer denso (estilo Qwen3), 28 capas, hidden size 896, 14 cabezas de atencion con 2 cabezas KV (GQA) |
+| Parametros totales | ~300 M (0,3 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4.096 tokens (variante `int8.litertlm`); 2.048 tokens (variantes `ekv2048` y NPU) |
+| Tipos de cuantizacion | int8 con una escala por canal de salida y activaciones float (GPU en fp16); int8 con activaciones enteras de 16 bits en la variante NPU |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); existen tambien builds int4 MNN, GGUF y pesos originales en el repo base |
-| Vocabulario | 65.536 tokens (bilingue en/zh) |
-| Embeddings | Entrada y salida compartidos (tied) |
-| Formato de chat | ChatML con definiciones de herramientas (tool definitions) |
-| Modo thinking | No declarado; control "never" (sin bloque de razonamiento separado) |
-| Vision / audio | No soportado |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base tambien se distribuye en int4 para MNN y en GGUF |
+| Vocabulario | 65.536 tokens (chino e ingles), embeddings de entrada y salida compartidos |
+| Backends soportados | CPU, GPU y NPU (Qualcomm Snapdragon) |
 | Runtime minimo | LiteRT-LM 0.19.1 |
-| Backends | CPU, GPU, NPU (Qualcomm) |
+| Formato de chat | ChatML con definiciones de herramientas |
 | Tamano del repo | 2,4 GB |
-| Ficheros principales | int8 (320.045.056 B), int8 ekv2048 (320.045.056 B), NPU (374.213.768 B), NPU SM8850 AOT (380.374.152 B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 28 capas con tamano oculto 896 y 14 cabezas de atencion que comparten 2 cabezas clave-valor (atencion de grupo, GQA), lo que reduce el coste de memoria de la cache KV. Emplea embeddings de entrada y salida compartidos y un vocabulario bilingue de 65.536 tokens. La conversion a LiteRT-LM mantiene los pesos en int8 con una escala por canal de salida y activaciones en coma flotante; en el backend GPU se usan pesos fp16 y en el NPU de Qualcomm las activaciones pasan a enteros de 16 bits, con rangos calibrados sobre 48 prompts (32 preguntas del split de entrenamiento de GSM8K en formato de 4 ejemplos y las 16 primeras prompts de calibracion de litert-torch).
+El modelo es un transformer denso de 28 capas con dimension oculta de 896 y 14 cabezas de atencion, de las cuales solo 2 son cabezas key-value, lo que reduce el coste de la cache KV en inferencia. Los embeddings de entrada y salida estan atados (tied), lo que ahorra parametros en un modelo de este tamano. El vocabulario cubre 65.536 tokens para chino e ingles.
 
-El modelo base es la version instructiva de proposito general del equipo MNN para uso en dispositivo, ajustada para conversacion en formato ChatML con soporte de definiciones de herramientas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La model card del autor original califica el modelo como adecuado para asistentes en dispositivo, extraccion de datos y pipelines agenticos ligeros, y lo desaconseja para tareas con alta carga de razonamiento (matematicas avanzadas o generacion de codigo de horizonte largo). Existe un informe tecnico en arXiv (2611.12311) que no se ha podido consultar en detalle.
-
-La innovacion practica de esta conversion es el empaquetado para LiteRT-LM con firmas de prefill de 128 y 1.024 tokens, y la variante compilada por adelantado (AOT) para el SoC SM8850 con QAIRT 2.47.0.260601, que elimina la compilacion en el telefono al crear el motor.
+La model card de esta conversion no detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo base. Se sabe que el modelo esta instruido para conversacion en formato ChatML con soporte de definiciones de herramientas, y que no incluye bloque de razonamiento separado (etiquetas think declaradas como no soportadas). Los autores publican un informe tecnico en arXiv (2611.12311) con los detalles del entrenamiento original. La cuantizacion de esta version es post-entrenamiento: pesos int8 con una escala por canal de salida y activaciones en punto flotante (fp16 en GPU); en la variante NPU las activaciones se cuantizan a enteros de 16 bits, con rangos calibrados sobre 48 prompts (32 de GSM8K en formato 4-shot y 16 prompts de calibracion de litert-torch).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Soporte de tool calling / function calling mediante definiciones de herramientas en formato ChatML.
-- Capacidad para pipelines agenticos ligeros y extraccion de datos estructurados.
-- Inferencia en dispositivo sin conexion de red (on-device, edge).
-- Ejecucion en CPU, GPU y NPU segun la variante de fichero elegida.
-- No dispone de vision ni audio.
-- No dispone de modo thinking ni bloque de razonamiento separado (etiquetas think no declaradas).
-- No recomendado para matematicas avanzadas ni generacion de codigo de horizonte largo.
+- Generacion de texto conversacional en ingles y chino con formato ChatML.
+- Soporte de definiciones de herramientas (tool calling) en el formato de chat.
+- Pipelines agenticos ligeros de uno o varios pasos.
+- Extraccion de datos estructurados a partir de texto.
+- Ejecucion en CPU, GPU y NPU de dispositivos moviles mediante LiteRT-LM.
+- Sin modo de razonamiento (no se declaran etiquetas think; control "never").
+- Sin capacidades de vision ni audio.
+- Sin soporte de decodificacion especulativa documentado en esta conversion.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en aplicaciones moviles: el modelo gestiona dialogos multi-turno con hasta 2.048 o 4.096 tokens de contexto (prompt y respuesta juntos) sin salir del dispositivo, lo que preserva la privacidad del usuario y elimina la latencia de red.
-- Extraccion de datos estructurados en el telefono: a partir de texto libre (correos, mensajes, formularios) el modelo puede devolver campos en JSON mediante tool calling, aprovechando su formato ChatML con definiciones de herramientas.
-- Automatizacion de tareas del sistema operativo: como agente ligero que invoca funciones expuestas por la app (calendario, contactos, ajustes) mediante function calling, con respuestas rapidas gracias a la decodificacion por NPU.
-- Clasificacion y enrutado de intenciones en local: para decidir si una consulta debe resolverse con reglas, con el modelo local o derivarse a un modelo mayor en la nube, reduciendo costes de inferencia remota.
-- Asistencia en aplicaciones de productividad sin conexion: resumen de notas, reescritura de frases o generacion de borradores breves en escenarios sin cobertura, con contexto limitado a 2.048 tokens en la variante NPU.
-- Prototipado de pipelines agenticos en macOS: la variante int8 con backend GPU permite probar flujos de varios pasos en un Mac antes de desplegarlos en Android.
-- Demos y evaluaciones de LiteRT-LM: sirve como modelo de referencia para medir latencia y throughput en hardware movil con las distintas variantes (CPU, GPU, NPU).
+- Asistente on-device en movil: el modelo puede gestionar conversaciones multi-turno con hasta 4.096 tokens de contexto (prompt y respuesta combinados) en la variante `int8.litertlm`, con decodificacion de ~105 tokens/s en GPU y creacion de motor en 0,27 s, adecuado para asistentes integrados en aplicaciones Android.
+- Extraccion de datos estructurados en el dispositivo: con tool calling y formato ChatML, el modelo puede convertir texto libre en campos estructurados (por ejemplo, parsear direcciones o entidades) sin enviar datos a la nube, lo que reduce latencia y coste de privacidad.
+- Pipelines agenticos ligeros en edge: con definiciones de herramientas y respuestas cortas, puede orquestar llamadas a funciones locales (calendario, contactos, ajustes del sistema) en un telefono con NPU Snapdragon, donde la variante SM8850 alcanza ~158 tokens/s.
+- Clasificacion y enrutado de intenciones en aplicaciones moviles: su tamano de 0,3 B y su baja huella de memoria permiten mantenerlo residente en memoria en telefonos de gama alta (Pixel 11 Pro, Galaxy S26) para decidir a que modulo derivar una peticion del usuario.
+- Autocompletado y sugerencias de texto en teclados o formularios: la latencia de decodificacion (~105-158 tokens/s) y el contexto de 2.048-4.096 tokens son suficientes para sugerencias cortas en tiempo real sin salir del dispositivo.
+- Traduccion y resumen bilingue en/zh en el dispositivo: el vocabulario de 65.536 tokens cubre chino e ingles, por lo que puede resumir o traducir mensajes cortos en aplicaciones de mensajeria sin conexion.
+- Prototipado de agentes en macOS: la variante int8 con backend GPU para macOS permite probar flujos agenticos localmente antes de portarlos a Android.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de velocidad de inferencia del autor de la conversion, no resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.), que no se han publicado en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados son de velocidad de inferencia en hardware concreto:
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Decodificacion, fichero SM8850 (NPU AOT) | ~158 tokens/s | Galaxy S26, tras prefill de 1.024 tokens, 2026-11-07 |
-| Creacion del motor, fichero SM8850 | ~0,27 s | Galaxy S26 |
-| Decodificacion, fichero NPU generico | ~147 tokens/s | Galaxy S26, 2026-11-07 |
-| Decodificacion, fichero 4.096 (GPU) | ~105 tokens/s | 2026-11-18 |
-| Penalizacion del fichero 4.096 en CPU | 2 % (Galaxy S26) y 7 % (Pixel 11 Pro) mas lento | Respecto a la primera subida, en la misma serie de ejecuciones |
-| Memoria pico del fichero 4.096 | ~0,76 GB mas | Respecto al fichero de 2.048 tokens |
+| Metrica | Valor | Hardware | Fecha |
+|---|---|---|---|
+| Decodificacion (variante SM8850 NPU) | ~158 tokens/s tras prefill de 1.024 tokens | Galaxy S26 (Snapdragon SM8850) | 2026-11-07 |
+| Creacion de motor (variante SM8850 NPU) | ~0,27 s | Galaxy S26 (Snapdragon SM8850) | 2026-11-07 |
+| Decodificacion (variante NPU generica) | ~147 tokens/s | Galaxy S26 (Snapdragon SM8850) | 2026-11-07 |
+| Decodificacion (variante int8 4.096, GPU) | ~105 tokens/s | No especificado | 2026-11-18 |
+| Penalizacion de la variante 4.096 frente a la 2.048 (CPU) | 2 % (Galaxy S26) y 7 % (Pixel 11 Pro) mas lenta | CPU de movil | 2026-11 |
+| Memoria pico adicional de la variante 4.096 | ~0,76 GB | CPU de movil | 2026-11 |
 
 ## Requisitos de hardware
 
-- VRAM / memoria estimada: los ficheros int8 ocupan 320 MB y los NPU entre 374 y 380 MB; la cache KV adicional depende de la longitud de contexto (2.048 o 4.096 tokens).
-- GPU recomendadas: no aplica para servidor; en movil se recomienda GPU Adreno en Galaxy S26 (SM8850) y backend CPU en Pixel 11 Pro (PowerVR).
-- NPU: Qualcomm Snapdragon SM8850 (Galaxy S26); el fichero generico NPU requiere compilacion en el dispositivo al crear el motor, mientras que el fichero SM8850 ya viene compilado por adelantado.
-- macOS: backend GPU soportado para la variante int8.
-- Cabe en hardware de consumo: si, esta disenado para telefonos de gama alta y Mac; no requiere GPU de escritorio.
-- Opciones de despliegue: runtime LiteRT-LM 0.19.1 o superior; para otras plataformas existen builds int4 para MNN y ficheros GGUF en los repos del autor original.
-- Latencia y throughput: ver tabla de benchmarks (hasta ~158 tokens/s en NPU SM8850 y ~105 tokens/s en GPU con contexto de 4.096).
-- Nota: el backend CPU de LiteRT-LM 0.19.1 no abre el fichero NPU.
+- VRAM/RAM estimada para inferencia: los ficheros `.litertlm` ocupan entre 320 MB (int8 CPU/GPU) y 380 MB (NPU SM8850), por lo que la memoria de pesos es inferior a 0,4 GB; la variante de 4.096 tokens anade ~0,76 GB de memoria pico respecto a la de 2.048 en CPU de movil.
+- GPU recomendadas: no se especifican GPU de escritorio; el backend GPU esta validado en Android (Pixel 11 Pro con PowerVR y Galaxy S26 con Adreno SM8850) y en macOS.
+- NPU: variantes especificas para la NPU de Qualcomm Snapdragon SM8850 (Galaxy S26); la variante generica de NPU requiere compilacion en el dispositivo al crear el motor, mientras que la SM8850 viene compilada ahead-of-time con QAIRT 2.47.0.260601.
+- Cabe en GPU de consumo: si, dado que el modelo pesa ~0,3-0,4 GB en int8; no se documentan pruebas en RTX 4090 u otras GPU de escritorio.
+- Opciones de despliegue: LiteRT-LM 0.19.1 (runtime minimo) con backends CPU, GPU y NPU; el modelo base esta disponible tambien en MNN (int4) y en GGUF para llama.cpp/Ollama.
+- Latencia y throughput: ~158 tokens/s en NPU SM8850, ~147 tokens/s en NPU generica, ~105 tokens/s en GPU con la variante de 4.096 tokens; creacion de motor en ~0,27 s en SM8850.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MNN-Pocket-0.3B (esta ficha) | ~300M | 2.048-4.096 | en, zh | Apache 2.0 | LiteRT-LM, MNN int4, GGUF |
-| Qwen3 (variantes pequenas, familia base) | no disponible en la informacion | no disponible | multilingue | no disponible | safetensors, GGUF |
-| MNN-Pocket-0.3B-MNN (build int4) | ~300M | no disponible | en, zh | Apache 2.0 | MNN |
-| MNN-Pocket-0.3B-GGUF | ~300M | no disponible | en, zh | Apache 2.0 | GGUF |
+| MNN-Pocket-0.3B (esta conversion) | ~300 M | 2.048-4.096 | Apache 2.0 | LiteRT-LM, MNN, GGUF | En/zh, tool calling, sin thinking |
+| Qwen3-0.6B | ~600 M | no disponible en la informacion | Apache 2.0 | Hugging Face | Referencia de la familia Qwen3 en la que se inspira el tag |
+| Modelos edge de ~0,3-0,5 B (p. ej. Gemma 3 270M) | ~270 M | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento frente a alternativas de la misma categoria; la comparativa se limita a parametros, contexto, licencia y formatos de despliegue.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de 300M de parametros: no recomendado por el propio autor para razonamiento matematico avanzado ni generacion de codigo de horizonte largo.
-- Riesgo de alucinacion inherente a modelos pequenos; conviene validar salidas en produccion y no usarlo como fuente de verdad.
-- Cobertura linguistica limitada a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
-- Contexto maximo de 4.096 tokens en la mejor variante y de 2.048 en las variantes NPU y `ekv2048`; conversaciones largas requieren truncado o resumen.
-- Sin vision, audio ni modo thinking; no apto para tareas multimodales ni de razonamiento explicito por etapas.
-- El fichero SM8850 esta compilado solo para ese SoC; en otros Snapdragon debe usarse el fichero NPU generico, que compila en el dispositivo al crear el motor.
-- El backend CPU de LiteRT-LM 0.19.1 no puede abrir el fichero NPU.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de los pesos originales antes de redistribuir.
-- El estado `checked: []` en el manifiesto indica que las variantes no han pasado verificaciones adicionales declaradas; conviene validar en el dispositivo objetivo.
-- El modelo es una conversion de terceros (litert-community); los cambios de calidad o comportamiento respecto al original dependen del proceso de conversion y cuantizacion.
+- Los propios autores desaconsejan su uso para tareas intensivas en razonamiento, como matematicas avanzadas o generacion de codigo de largo alcance.
+- No dispone de modo de razonamiento (etiquetas think no declaradas, control "never"); no debe esperarse chain-of-thought explicito.
+- Sin capacidades de vision ni audio.
+- Solo soporta ingles y chino; no hay datos sobre otros idiomas.
+- La variante NPU generica no se abre con el backend CPU de LiteRT-LM 0.19.1 y requiere compilacion en el dispositivo al crear el motor; la variante SM8850 solo esta compilada para el chip Snapdragon SM8850.
+- La variante de 4.096 tokens consume ~0,76 GB mas de memoria pico y decodifica entre un 2 % y un 7 % mas lento en CPU de movil que la de 2.048.
+- Riesgo de alucinacion inherente a un modelo de 0,3 B; no se han publicado evaluaciones de fidelidad.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de los componentes de terceros (LiteRT-LM, QAIRT) empleados en la compilacion.
+- El modelo base puede tener sesgos derivados de sus datos de entrenamiento en ingles y chino; no se documentan analisis de sesgo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/MNN-Pocket-0.3B
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/MNN-Pocket-0.3B
 - Modelo base: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B
 - Build int4 para MNN: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B-MNN
 - Ficheros GGUF: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B-GGUF
-- Informe tecnico: https://arxiv.org/abs/2611.12311
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Informe tecnico (arXiv): https://arxiv.org/abs/2611.12311
+- LiteRT-LM (repositorio): https://github.com/google-ai-edge/LiteRT-LM

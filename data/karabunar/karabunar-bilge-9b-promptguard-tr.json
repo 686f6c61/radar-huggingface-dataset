@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "karabunar/karabunar-Bilge-9B-PromptGuard-TR",
+  "slug": "karabunar-karabunar-bilge-9b-promptguard-tr",
+  "author": "karabunar",
+  "url": "https://huggingface.co/karabunar/karabunar-Bilge-9B-PromptGuard-TR",
+  "created_at": "2026-12-14T11:51:33.000Z",
+  "updated_at": "2026-12-16T07:40:52.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "prompt-injection",
+    "guardrail",
+    "llm-security",
+    "turkish",
+    "lora",
+    "text-classification",
+    "tr",
+    "base_model:BILGEM-AI/Bilge-9B-base",
+    "base_model:adapter:BILGEM-AI/Bilge-9B-base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 188824852,
+  "storage_human": "189 MB",
+  "context_length": null,
+  "base_model": "BILGEM-AI/Bilge-9B-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

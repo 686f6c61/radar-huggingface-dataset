@@ -2,89 +2,87 @@
 
 ## Resumen
 
-OLMo-2-0325-32B-Instruct-DiM-heretic-GGUF es una cuantización en formato GGUF del modelo richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic, que a su vez deriva del OLMo 2 32B Instruct de AI2 (Allen Institute for AI). Se trata, por tanto, de una variante de la familia OLMo 2 —modelos abiertos de arquitectura transformer densa con 32.234.279.936 parámetros— sometida a un proceso de "abliteration" o "heretización" orientado a eliminar los mecanismos de rechazo y moderación del modelo original.
+`richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic-GGUF` es una cuantización en formato GGUF de un modelo derivado de OLMo 2 32B Instruct, la familia de modelos abiertos de AI2 (Allen Institute for AI). El autor del repositorio, richardyoung, aplica sobre el modelo base una técnica de "abliteration" (eliminación de la dirección de rechazo en el espacio de activaciones) combinada con un procedimiento denominado "DiM-heretic", orientado a reducir las negativas del modelo ante peticiones sensibles. El resultado es un modelo de 32.234.279.936 parámetros (~32,2 mil millones) con licencia Apache 2.0, pensado para investigación y para su despliegue en llama.cpp y Ollama.
 
-El modelo base intermedio incorpora además la técnica DiM (probablemente "Diff in the Middle" o similar, según la nomenclatura del autor), aunque no se dispone de documentación técnica detallada en la información proporcionada. El resultado es un modelo de 32B parámetros descensurado, publicado en formato GGUF para su uso con llama.cpp y Ollama, con licencia Apache 2.0 y acceso restringido (gated) en Hugging Face.
-
-La relevancia de esta ficha radica en que combina tres elementos de interés para investigadores: un modelo base abierto y reproducible (OLMo 2), una modificación de alineamiento controvertida (abliteration) y un formato de despliegue eficiente en hardware de consumo (GGUF con cuantizaciones e imatrix). El repositorio tiene 19,5 GB y, en el momento de la consulta, cero descargas y cero likes, lo que sugiere una publicación muy reciente o de nicho.
+La relevancia de esta ficha radica en que documenta una variante "uncensored" de un modelo abierto de gran tamaño, distribuida exclusivamente en GGUF con cuantizaciones generadas mediante imatrix (matriz de importancia). El repositorio está restringido (gated) en Hugging Face: es necesario aceptar las condiciones de acceso antes de descargar los pesos. No se dispone de información pública sobre benchmarks, datos de entrenamiento específicos de la variante ni detalles del procedimiento DiM-heretic más allá de las etiquetas del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de OLMo 2 32B Instruct de AI2) |
-| Parametros totales | 32.234.279.936 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el OLMo 2 32B original soporta contextos largos, pero no se confirma aqui) |
-| Tipos de cuantizacion | GGUF (multiples niveles de cuantizacion; el repo incluye imatrix). Niveles concretos no disponibles |
-| Idiomas soportados | Ingles (segun tag `en`) |
+| Arquitectura | Transformer decoder-only (heredada de OLMo 2 32B Instruct); detalles específicos de la variante no disponibles |
+| Parametros totales | 32.234.279.936 (~32,2 B) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con cuantizaciones generadas mediante imatrix (niveles concretos no disponibles) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp, Ollama) |
+| Formato de pesos | GGUF (llama.cpp / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del OLMo 2 32B Instruct de AI2: un transformer denso decoder-only con 32.234.279.936 parámetros. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de alineamiento (RLHF/DPO/SFT) del modelo original, más allá de que se trata de un modelo "Instruct" y, por tanto, ajustado para seguir instrucciones.
+La arquitectura subyacente corresponde a OLMo 2 32B Instruct de AI2, un transformer decoder-only de aproximadamente 32,2 mil millones de parámetros. La variante publicada por richardyoung aplica un proceso de abliteration —eliminación de la dirección de rechazo en las activaciones— y un procedimiento adicional denominado "DiM-heretic", cuyo funcionamiento exacto no está documentado en la información disponible. El resultado se distribuye únicamente como pesos GGUF cuantizados con imatrix, lo que sugiere que el autor generó las cuantizaciones a partir del modelo en precisión completa `richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic`.
 
-Sobre las modificaciones específicas de esta variante, la información disponible es escasa. El sufijo "DiM-heretic" indica una intervención del autor (richardyoung) orientada a la "heretización" o abliteration: una técnica que modifica los pesos para suprimir la dirección de activación asociada al rechazo de peticiones, reduciendo la tendencia del modelo a declinar tareas. El componente "DiM" no está documentado en los metadatos. La cuantización se ha realizado presumiblemente con imatrix (matriz de importancia) para preservar la calidad en niveles bajos de bits, aunque no se detallan los parámetros exactos del proceso.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones específicas en esta variante. Tampoco se documentan innovaciones técnicas propias más allá del procedimiento de abliteration y del uso de imatrix para las cuantizaciones. El repositorio referencia el paper arXiv:2611.17846, pero su contenido no está disponible en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con formato instruct (multi-turno).
-- Razonamiento y respuesta a instrucciones heredadas del OLMo 2 32B Instruct.
-- Generación de código y matemáticas (capacidades propias del modelo base, no verificadas específicamente en esta variante).
-- Comportamiento descensurado: reducción de rechazos ante peticiones que el modelo original declinaría, como consecuencia del proceso de abliteration.
-- Compatibilidad con llama.cpp y Ollama para inferencia local.
-- Soporte de endpoints compatibles (tag `endpoints_compatible`), lo que sugiere integración con APIs tipo OpenAI.
-- Capacidades de tool calling y agentes: no confirmadas en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según los tags; no se confirman otros idiomas.
+- Generación de texto conversacional en inglés, heredada del ajuste de instrucciones de OLMo 2 32B Instruct.
+- Razonamiento y resolución de problemas de complejidad media-alta, condicionado por el tamaño del modelo (32 B).
+- Generación de código y matemáticas, en la medida en que el modelo base las soporte; no hay benchmarks publicados para esta variante.
+- Comportamiento "uncensored": el proceso de abliteration reduce las negativas del modelo ante peticiones que el modelo original rechazaría.
+- Compatibilidad con llama.cpp y Ollama, lo que habilita su uso en entornos locales y con endpoints compatibles con la API de OpenAI (etiqueta `endpoints_compatible`).
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma del repositorio.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar el efecto de la abliteration sobre la tasa de rechazos, comparando respuestas con el OLMo 2 32B Instruct original en conjuntos de prompts sensibles. Es adecuado porque ofrece una contraparte "descensurada" del mismo modelo base.
-- Evaluación de cuantizaciones GGUF: al publicarse con imatrix, sirve para medir la degradación de calidad entre niveles de cuantización en un modelo de 32B, usando benchmarks de razonamiento y generación de código.
-- Despliegue local en estaciones de trabajo: con llama.cpp u Ollama, el modelo puede ejecutarse en GPUs de consumo con cuantizaciones de 4-5 bits, útil para prototipado offline sin dependencia de APIs.
-- Generación creativa sin restricciones: escritura de ficción, guiones o contenido narrativo donde el modelo original aplicaría filtros de contenido; el proceso heretic reduce esos bloqueos.
-- Experimentos de destilación y fine-tuning: al ser Apache 2.0 y estar en GGUF, puede servir como base para investigación de ajuste fino (aunque el formato GGUF no es ideal para entrenamiento; requeriría reconvertir a safetensors desde el modelo base).
-- Comparativas de robustez: estudiar cómo la abliteration afecta a la coherencia, la veracidad y la adherencia a instrucciones en tareas estándar (resumen, QA, código), midiendo la degradación respecto al modelo original.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la abliteration afecta a la tasa de rechazo, la calidad de las respuestas y los sesgos residuales, comparando directamente con OLMo 2 32B Instruct.
+- Evaluación de cuantizaciones GGUF con imatrix: útil para medir la degradación de calidad entre niveles de cuantización en un modelo de 32 B y calibrar qué nivel es aceptable para producción.
+- Despliegue local en estaciones de trabajo con GPU de consumo: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con 24 GB de VRAM usando cuantizaciones de 4 bits, sin depender de infraestructura en la nube.
+- Generación de texto creativo sin filtros editoriales: el comportamiento "uncensored" lo hace adecuado para experimentación con ficción, guiones o contenido que el modelo base rechazaría, siempre bajo responsabilidad del operador.
+- Prototipado de asistentes conversacionales en inglés: el formato GGUF y la compatibilidad con endpoints permiten integrarlo en prototipos rápidos con la API de OpenAI como interfaz.
+- Análisis de robustez frente a jailbreaks: al ser un modelo ya abliterated, sirve como referencia para comparar la eficacia de técnicas de ataque y defensa en modelos abiertos.
+- Reproducción de experimentos académicos: el paper referenciado (arXiv:2611.17846) y la disponibilidad de pesos permiten replicar resultados en entornos de investigación con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de 32B en GGUF requiere aproximadamente 18-20 GB en cuantización Q4_K_M, 22-24 GB en Q5_K_M y 26-30 GB en Q6_K/Q8_0 (estimaciones estándar para 32B; no confirmadas en la información proporcionada).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para FP16/BF16; RTX 4090 (24 GB) para cuantizaciones Q4/Q5; RTX 3090 (24 GB) en el mismo rango.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones de 4-5 bits; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con cuantizaciones muy agresivas (Q2/Q3) o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (p. ej., llama-cpp-python, text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa para este tamaño sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 32,2 B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 18-20 GB de VRAM, las de 5-6 bits entre 22 y 26 GB, y las de 8 bits alrededor de 34 GB. Estas cifras son estimaciones basadas en el tamaño del modelo, no datos publicados en el repositorio.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar buen rendimiento en A100 40/80 GB, H100 y RTX 4090 (24 GB) con cuantizaciones de 4 bits.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 4090 (24 GB) y RTX 3090 (24 GB) con cuantizaciones de 4 bits; en GPUs de 16 GB requeriría cuantizaciones más agresivas o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`). No se mencionan vLLM ni TGI, que habitualmente requieren pesos en safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OLMo-2-0325-32B-Instruct-DiM-heretic-GGUF (este) | 32,2B | No disponible | Apache 2.0 | GGUF | Variante abliterated, acceso gated |
-| OLMo 2 32B Instruct (AI2) | 32,2B | Contexto largo (no confirmado aquí) | Apache 2.0 | Safetensors | Modelo original alineado, sin abliteration |
-| Qwen2.5 32B Instruct | 32,5B | 128K (según documentación pública de Qwen) | Apache 2.0 | Safetensors, GGUF | Alternativa densa de tamaño similar, multilingüe |
-| Gemma 2 27B Instruct | 27B | 8K (según documentación pública de Google) | Gemma license | Safetensors, GGUF | Algo menor, licencia no Apache |
+| richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic-GGUF | 32,2 B | No disponible | Apache 2.0 | GGUF | Variante abliterated, acceso restringido |
+| OLMo 2 32B Instruct (AI2) | ~32 B | No disponible en esta ficha | Apache 2.0 | Safetensors | Modelo base oficial, sin abliteration |
+| richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic | 32,2 B | No disponible | Apache 2.0 | No disponible | Modelo del que deriva esta cuantización GGUF |
+| Otras variantes abliterated de 32 B (p. ej. derivadas de Qwen o Llama) | ~32 B | Variable | Variable | GGUF | No disponibles en la información proporcionada |
 
-La comparación con Qwen2.5 32B y Gemma 2 27B se ofrece como referencia de categoría; no se dispone de datos de rendimiento de este modelo concreto para comparar benchmarks.
+La comparativa se limita a los modelos mencionados en la información disponible; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La abliteration puede degradar la coherencia, la veracidad y la adherencia a instrucciones del modelo original; no se han publicado evaluaciones que cuantifiquen esta degradación.
-- Riesgo elevado de generar contenido dañino, ofensivo o inexacto al haberse suprimido los mecanismos de rechazo; no es adecuado para aplicaciones de cara al público sin filtros externos.
-- Riesgo de alucinación inherente a los modelos de 32B, potencialmente agravado por la modificación de pesos.
-- Soporte limitado al inglés según los metadatos; no se confirman capacidades multilingües.
-- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la distribución.
-- Aunque la licencia es Apache 2.0, el uso comercial de una variante descensurada conlleva riesgos reputacionales y legales según la jurisdicción y el contexto de aplicación.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta: no hay validación comunitaria ni informes de calidad independientes.
-- La información sobre el proceso DiM y los detalles exactos de la cuantización no está documentada en los metadatos disponibles.
+- La abliteration elimina la dirección de rechazo, pero no garantiza la ausencia de contenido dañino ni de sesgos; el modelo puede producir respuestas inapropiadas o incorrectas con mayor frecuencia que el modelo base.
+- Riesgo de alucinación inherente a un modelo de 32 B sin benchmarks publicados que lo caractericen.
+- Idioma limitado al inglés según la etiqueta del repositorio; el rendimiento en castellano no está garantizado.
+- La longitud de contexto no está documentada en la información disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar su uso en pipelines automatizados.
+- La licencia Apache 2.0 permite uso comercial, pero el operador asume la responsabilidad sobre el contenido generado por un modelo sin filtros de seguridad.
+- No se documentan niveles de cuantización concretos ni métricas de perplejidad para cada uno, por lo que la elección de cuantización debe validarse empíricamente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- El paper referenciado (arXiv:2611.17846) no está disponible en la información proporcionada; su contenido no puede verificarse.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic-GGUF
-- Modelo base intermedio: https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic
-- OLMo 2 32B Instruct de AI2 (referencia del modelo original): no disponible en la información proporcionada (se puede localizar en el hub de AI2 en Hugging Face)
-- Repositorio de llama.cpp: no disponible en la información proporcionada
-- Ollama: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic-GGUF
+- Modelo base de la cuantización: https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-DiM-heretic
+- Paper referenciado: https://arxiv.org/abs/2611.17846
+- OLMo 2 (AI2): no se proporciona enlace en la información disponible.

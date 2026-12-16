@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hyunlp-evateam3/20261026_static-grpo_lr1e-6_healthbench4500_qwen3-4b_s1_0to560",
+  "renamed_at": "2026-12-16T11:08:16.563Z",
   "benchmarks": [],
   "sources": []
 }

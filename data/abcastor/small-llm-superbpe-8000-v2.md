@@ -2,108 +2,99 @@
 
 ## Resumen
 
-El repositorio `abcastor/small-llm-superbpe-8000-v2` no contiene un modelo de lenguaje, sino un tokenizador: el denominado Kefir SuperBPE, un vocabulario de 8.000 entradas entrenado el 13 de septiembre de 2026 por Edoardo Avenia y Rocco Angelella a partir de una semilla de texto en inglés filtrada. Pese al nombre del repositorio, que incluye "small-llm", el artefacto publicado es exclusivamente el componente de tokenizacion utilizado para construir el corpus Kefir v1, no un modelo generativo con pesos entrenados.
+`abcastor/small-llm-superbpe-8000-v2` no es un modelo de lenguaje, sino un **tokenizador** SuperBPE de 8.000 identificadores para inglés, publicado por el usuario `abcastor` (Edoardo Avenia y Rocco Angelella) como un único fichero `tokenizer.json` de la librería `tokenizers` de Hugging Face. SuperBPE es una variante de BPE a nivel de byte aprendida en dos fases: primero aprende fusiones subword dentro de palabras delimitadas por espacios y después levanta esa restricción para permitir tokens que cruzan espacios y cubren cadenas multi-palabra frecuentes como ` of the`.
 
-El tokenizador emplea una variante de Byte Pair Encoding en dos etapas: primero se generan 7.192 entradas de subpalabra y despues se aplican 800 merges adicionales que pueden atravesar limites de palabra, lo que da lugar a tokens multi-palabra. Ocho tokens especiales completan el vocabulario hasta las 8.000 entradas, con el token de fin de documento en el ID 7992. La pretokenizacion agrupa digitos y los divide desde la derecha en grupos de tres, y aplica codificacion a nivel de byte sin regex de espacios en blanco, decision necesaria para que la segunda etapa pueda aprender tokens que cruzan palabras.
+El vocabulario resultante contiene 7.992 tokens de texto (alfabeto de bytes más fusiones aprendidas) y 8 identificadores reservados al final del rango (7992–7999) para fin de documento, inicio de mensaje de chat, fin de mensajes de sistema y usuario, y posiciones reservadas. Está pensado para modelos pequeños que quieran una tokenización más eficiente en inglés que el BPE estándar, y se usa, por ejemplo, en el modelo Kefir 1, que rellena la matriz de embeddings hasta 8.192 filas.
 
-Su relevancia es instrumental: sirve como pieza de infraestructura para quien quiera reproducir la codificacion exacta del corpus Kefir v1 o entrenar modelos pequenos sobre el mismo. La model card es explicita al senalar que la calidad del modelo aguas abajo atribuible a este tokenizador no se ha aislado, y que solo `tokenizer.json` garantiza paridad con el corpus, ya que los ficheros de modelo del lado del productor no segmentan de forma identica en todas las entradas.
+Su relevancia es acotada pero clara: para quien entrene o evalúe LLMs pequeños en inglés, un tokenizador SuperBPE de 8k reduce el número de tokens por frase frente a BPE clásico al capturar secuencias multi-palabra, a costa de un vocabulario algo mayor. El repositorio es de tamaño 0,0 GB, con 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador SuperBPE (Byte Pair Encoding en dos etapas), codificacion a nivel de byte |
-| Parametros totales | no aplicable (no es un modelo de lenguaje) |
-| Parametros activos | no aplicable |
-| Longitud de contexto | no aplicable (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no aplicable |
-| Idiomas soportados | ingles (`en`), segun los metadatos y la semilla de entrenamiento filtrada en ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `tokenizer.json` (libreria `tokenizers`); se incluyen tambien ficheros de modelo del productor |
-| Tamano del vocabulario | 8.000 entradas (7.192 de subpalabra + 800 merges + 8 tokens especiales) |
-| Token de fin de documento | ID 7992 |
-| Libreria | `tokenizers` |
-| Tamano del repositorio | 0,0 GB (declarado en Hugging Face) |
-| Fecha de creacion | 2026-09-23 |
-| Ultima actualizacion | 2026-09-23 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Tokenizador SuperBPE (byte-level BPE en dos fases) |
+| Parametros totales | No aplica (no es un modelo neuronal) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo que lo use) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | MIT |
+| Formato de pesos | `tokenizer.json` (librería `tokenizers`) |
+
+Datos adicionales del vocabulario:
+
+| Rango de IDs | Uso |
+|---|---|
+| 0–7991 | Texto ordinario (alfabeto de bytes más fusiones aprendidas) |
+| 7992 | Fin de documento; en el chat de Kefir, fin de turno del asistente |
+| 7993 | Inicio de mensaje de chat |
+| 7994 | Fin de mensajes de sistema y de usuario |
+| 7995–7999 | Reservados |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un tokenizador SuperBPE, una extension del BPE clasico que anade una segunda fase de merges sobre secuencias que pueden cruzar limites de palabra. El entrenamiento se realizo en dos etapas: una primera genero 7.192 entradas de subpalabra y una segunda aplico 800 merges adicionales capaces de atravesar fronteras de palabra, produciendo tokens multi-palabra. A ello se suman ocho tokens especiales, hasta completar las 8.000 entradas del vocabulario. La pretokenizacion agrupa los digitos y los parte desde la derecha en grupos de tres, y aplica codificacion a nivel de byte sin expresion regular de espacios en blanco, lo que habilita precisamente el aprendizaje de tokens que cruzan palabras en la segunda etapa.
+SuperBPE es un BPE a nivel de byte aprendido en dos etapas. La primera etapa aprende fusiones subword ordinarias dentro de palabras delimitadas por espacios; la segunda elimina esa restricción y añade fusiones que cruzan espacios, de modo que el vocabulario puede representar cadenas multi-palabra frecuentes con un solo token. En esta versión concreta, la etapa 1 aprendió 6.949 fusiones sobre 2,2 millones de documentos, y la etapa 2 añadió 800 fusiones cruzando espacios sobre un subconjunto del 20 % de los datos.
 
-El entrenamiento se llevo a cabo el 13 de septiembre de 2026 sobre una semilla de texto en ingles filtrada con criterios de prosa que, segun la model card, eran menos estrictos que los empleados posteriormente en el corpus de 100.000 millones de tokens (100B). No se documenta en la informacion disponible el numero exacto de documentos ni de tokens de esa semilla, ni el uso de tecnicas de RLHF, DPO o similares, que en cualquier caso no aplican a un tokenizador. El registro de entrenamiento se conserva en `evaluation.json`, donde se midieron el comportamiento de compresion y la integridad de ida y vuelta (round-trip); los valores concretos no se reproducen en la informacion proporcionada. El artefacto de referencia para reproducir la codificacion del corpus es `tokenizer.json`, con SHA-256 `068e20ef8a16b1bff2a2a1d161e5a6f1cfd0935befa7c0ae734c9ec376d373bb`; el codificador asigna IDs por debajo de 7992 y anade un token de fin de documento despues de cada documento.
+El corpus de entrenamiento son unos 6 GB de prosa en inglés procedente de NVIDIA Nemotron-ClimbMix (revisión `5eaa64b9`, licencia CC BY-NC 4.0), filtrado de forma independiente respecto al corpus de preentrenamiento de Kefir 1: se eliminaron código, matemáticas y marcado, se aplicó un filtro de idioma con fastText inglés con p ≥ 0,90, deduplicación exacta y eliminación de solapamiento con validación. El fichero `tokenizer.json` tiene SHA-256 `068e20ef8a16b1bff2a2a1d161e5a6f1cfd0935befa7c0ae734c9ec376d373bb`. El código del tokenizador está en la carpeta `tokenizer` del repositorio GitHub `ABCastor/kefir-1`.
 
 ## Capacidades
 
-- Codificacion y decodificacion de texto en ingles con un vocabulario de 8.000 entradas.
-- Segmentacion con tokens multi-palabra gracias a los 800 merges de la segunda etapa que cruzan limites de palabra.
-- Tratamiento especifico de digitos: agrupacion y division desde la derecha en bloques de tres.
-- Codificacion a nivel de byte sin regex de espacios en blanco, lo que preserva la informacion de espaciado.
-- Insercion de un token de fin de documento (ID 7992) despues de cada documento, apto para delimitar ejemplos en un corpus.
-- Paridad reproducible con el corpus Kefir v1 mediante `tokenizer.json` y su hash SHA-256 verificado.
-- Generacion de texto: no aplicable, no es un modelo generativo.
-- Tool calling / function calling: no aplicable.
-- Soporte de agentes o razonamiento multi-paso: no aplicable.
-- Capacidades multimodales (vision, audio): no aplicable.
-- Capacidades multilingues: no; el tokenizador esta entrenado sobre una semilla en ingles y los metadatos solo declaran `en`.
+- Tokenización y detokenización de texto en inglés a nivel de byte, sin tokens desconocidos (OOV) para texto UTF-8 válido.
+- Vocabulario de 8.000 IDs: 7.992 tokens de texto más 8 IDs reservados para control de documento y de chat.
+- Tokens que cruzan espacios, lo que permite comprimir secuencias multi-palabra frecuentes en inglés.
+- Soporte de tokens especiales de chat: inicio de mensaje, fin de mensajes de sistema y usuario, y fin de turno del asistente (en el wrapper de Kefir).
+- Integración con la librería `tokenizers` de Hugging Face mediante `Tokenizer.from_pretrained`.
+- No es un modelo generativo: no tiene capacidades de razonamiento, código, matemáticas, visión, tool calling ni agentes por sí mismo.
 
 ## Casos de uso
 
-- Codificacion del corpus Kefir v1: usar `tokenizer.json` para reproducir exactamente la segmentacion con la que se construyo el corpus de 100.000 millones de tokens, verificando la integridad mediante el SHA-256 documentado.
-- Entrenamiento de modelos de lenguaje pequenos: servir como capa de tokenizacion de un LLM de vocabulario reducido (8.000 entradas), lo que disminuye el tamano de la matriz de embeddings y de la capa de salida.
-- Preprocesamiento de pipelines de datos en ingles: integrar el tokenizador en flujos de limpieza y tokenizacion previos al entrenamiento, aprovechando la sustitucion de espacios y la agrupacion de digitos para normalizar cifras.
-- Delimitacion de documentos en datasets: utilizar el token de fin de documento (ID 7992) para separar ejemplos en un unico flujo de tokens, practica habitual en el entrenamiento sobre corpus concatenados.
-- Estudio de eficiencia de tokenizacion: comparar la compresion de este vocabulario de 8.000 entradas frente a tokenizadores de vocabulario mayor para analizar el equilibrio entre longitud de secuencia y tamano de vocabulario.
-- Investigacion sobre tokens multi-palabra: analizar el efecto de los 800 merges que cruzan palabras sobre tareas posteriores, aunque la propia model card advierte de que la calidad aguas abajo no se ha aislado.
-- Reproducibilidad de experimentos: fijar la version exacta del tokenizador en un experimento para garantizar que otras personas obtengan la misma segmentacion, dado que los ficheros del productor no coinciden en todas las entradas.
+- **Preentrenamiento de LLMs pequeños en inglés**: usar este tokenizador como capa de entrada de un modelo de menos de mil millones de parámetros, rellenando la matriz de embeddings hasta 8.192 filas, para reducir la longitud media de las secuencias frente a un BPE de 32k o 50k en inglés.
+- **Evaluación comparativa de tokenizadores**: medir tokens por frase y compresión de corpus en inglés frente a BPE estándar o SentencePiece, usando el `tokenizer.json` directamente con la librería `tokenizers` y el SHA-256 publicado para verificar integridad.
+- **Tokenización de corpus de prosa en inglés**: procesar grandes volúmenes de texto en inglés (artículos, documentación, libros) en pipelines de preprocesamiento, aprovechando que el vocabulario está filtrado para prosa sin código ni marcado.
+- **Formateo de conversaciones multi-turno**: emplear los IDs reservados 7992–7994 para delimitar turnos de sistema, usuario y asistente en un chat propio, siempre que se use el wrapper de Kefir para que el texto del usuario no pueda generar tokens de control.
+- **Prototipado de modelos de chat pequeños**: construir un asistente conversacional mínimo en inglés con un modelo que use este vocabulario, aprovechando los tokens de control ya definidos para el formato de mensajes.
+- **Reproducción de experimentos de SuperBPE**: replicar el setup de dos fases (fusiones intra-palabra y luego fusiones cruzando espacios) sobre Nemotron-ClimbMix u otro corpus en inglés, tomando este tokenizador como referencia de hiperparámetros (6.949 + 800 fusiones).
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card indica que se midieron el comportamiento de compresion y la integridad de ida y vuelta, y que el registro se conserva en `evaluation.json`, pero no se proporcionan cifras concretas. Tampoco se aislo la calidad del modelo aguas abajo atribuible a este tokenizador, por lo que no existen datos de MMLU, HumanEval, GSM8K ni equivalentes.
-
-| Metrica | Resultado |
-|---|---|
-| Compresion (tokens por caracter o similar) | no disponible (medida, valor no publicado) |
-| Round-trip (codificacion/decodificacion exacta) | no disponible (medido, valor no publicado) |
-| Calidad del modelo aguas abajo | no aislada |
-| MMLU / HumanEval / GSM8K | no aplicable |
-
 ## Requisitos de hardware
 
-- GPU: no necesaria. Un tokenizador de la libreria `tokenizers` se ejecuta en CPU.
-- VRAM para inferencia: no aplicable; el consumo de memoria en GPU es nulo.
-- Memoria en CPU: reducida. El repositorio declara 0,0 GB y un vocabulario de 8.000 entradas implica un `tokenizer.json` de tamano muy inferior a los tokenizadores de uso comun (la cifra exacta no se proporciona en la informacion disponible).
-- GPU recomendadas: no aplicable.
-- Compatibilidad con GPU de consumo: no aplicable, al no requerir aceleracion.
-- Opciones de despliegue: libreria `tokenizers` de Hugging Face (via `Tokenizer.from_pretrained`), e integracion en `transformers` y en pipelines de preprocesamiento de datos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Al no ser un modelo neuronal, el tokenizador no requiere GPU ni VRAM para su uso: la inferencia de tokenización se ejecuta en CPU.
+- El fichero `tokenizer.json` ocupa unos pocos cientos de kilobytes (el repositorio figura con tamaño 0,0 GB), por lo que cabe en cualquier máquina, incluidos entornos embebidos.
+- No aplica el despliegue con vLLM, llama.cpp, Ollama o TGI como modelo; se integra en el pipeline de tokenización del modelo que lo use (por ejemplo, Kefir 1) a través de la librería `tokenizers`.
+- Latencia y throughput de tokenización: no disponibles en la información proporcionada; dependen de la implementación (Rust de `tokenizers` frente a wrappers en Python) y del volumen de texto.
+- El coste real de hardware vendrá del modelo de lenguaje que consuma este tokenizador, no del tokenizador en sí.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye modelos comparables. Como referencia cualitativa, este tokenizador destaca por su vocabulario deliberadamente pequeno (8.000 entradas) frente a los tokenizadores de los LLM abiertos habituales, que suelen emplear vocabularios de decenas o cientos de miles de entradas. Esa eleccion reduce el coste de las matrices de embeddings, a cambio de generar secuencias mas largas para el mismo texto.
+| Tokenizador | Vocabulario | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| `abcastor/small-llm-superbpe-8000-v2` | 8.000 IDs (7.992 texto + 8 reservados) | Inglés | MIT | `tokenizer.json` | SuperBPE en dos fases, con fusiones cruzando espacios |
+| BPE estándar de Llama 3 | 128.256 tokens | Multilingüe | Licencia Llama 3 | `tokenizer.json` | Vocabulario mucho mayor, sin fusiones cruzando espacios por diseño |
+| GPT-2 / tiktoken `cl100k_base` | 100.277 tokens | Multilingüe | MIT (código) | BPE en tiktoken | Referencia habitual en inglés; vocabulario ~12 veces mayor |
+| SentencePiece BPE de 8k | 8.000 tokens | Configurable | Apache 2.0 (implementación) | `.model` | Alternativa clásica para modelos pequeños; sin la fase de fusiones cruzando espacios de SuperBPE |
 
-| Tokenizador | Tamano de vocabulario | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kefir SuperBPE 8000 v2 | 8.000 | en | Apache-2.0 | Hugging Face (`abcastor/small-llm-superbpe-8000-v2`) |
-| Tokenizadores de LLM abiertos de gran vocabulario | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
+La comparación con tokenizadores de modelos comerciales no es directa: este tokenizador está optimizado para inglés y para vocabularios pequeños (8k), mientras que los tokenizadores de Llama 3 o GPT-4 priorizan cobertura multilingüe con vocabularios de 100k o más.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no puede utilizarse para tareas de inferencia. Cualquier uso como "modelo" seria un error de interpretacion del nombre del repositorio.
-- Idioma unico: los metadatos y la semilla de entrenamiento corresponden unicamente al ingles; el comportamiento sobre otros idiomas no esta documentado.
-- Paridad de segmentacion: los ficheros de modelo del lado del productor no segmentan de forma identica en todas las entradas. Para reproducir la codificacion del corpus debe usarse `tokenizer.json`, cuya integridad conviene verificar con el SHA-256 `068e20ef8a16b1bff2a2a1d161e5a6f1cfd0935befa7c0ae734c9ec376d373bb`.
-- Vocabulario muy reducido: 8.000 entradas implica secuencias mas largas y mayor coste computacional en el modelo que lo utilice, en comparacion con tokenizadores de vocabulario amplio.
-- Dependencia del corpus: el tokenizador se entreno sobre una semilla filtrada con criterios de prosa que difieren de los del corpus posterior de 100B, por lo que su ajuste al corpus final no esta cuantificado en la informacion disponible.
-- Ausencia de validacion aguas abajo: no se ha aislado la contribucion del tokenizador a la calidad de un modelo entrenado con el.
-- Sesgos: no se documenta ningun analisis de sesgos del vocabulario ni de los datos de entrenamiento.
-- Adopcion practicamente nula: 0 descargas y 0 likes en el momento de la consulta, sin senales de uso en produccion por terceros.
-- Licencia Apache-2.0: permite uso comercial y modificacion con las obligaciones habituales de atribucion y conservacion del aviso de licencia; no se documentan restricciones adicionales.
-- Fechas de creacion y actualizacion (2026-09-23) posteriores a la fecha de consulta habitual, lo que conviene tener en cuenta al citar el artefacto.
+- Solo soporta inglés: el filtro fastText p ≥ 0,90 sobre el corpus de entrenamiento implica que el rendimiento en otros idiomas será pobre, con más tokens por palabra y peor compresión.
+- El corpus de entrenamiento (Nemotron-ClimbMix, CC BY-NC 4.0) es de uso no comercial; aunque la licencia del tokenizador es MIT, conviene revisar las implicaciones de la licencia de los datos de origen si se redistribuye o se usa en contextos comerciales.
+- El vocabulario está filtrado para prosa en inglés sin código, matemáticas ni marcado: la tokenización de código o de fórmulas será menos eficiente de lo esperado.
+- Los IDs reservados 7992–7999 no deben generarse desde texto ordinario; la model card advierte de que hay que usar el wrapper de Kefir para mantener la paridad de corpus y chat y evitar que el texto del usuario produzca tokens de control.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y el README menciona el nombre `abcastor/superbpe-8k-english` en el ejemplo de código, distinto del ID del repositorio (`abcastor/small-llm-superbpe-8000-v2`); conviene verificar el nombre correcto al cargarlo.
+- No es un modelo: no genera texto, no razona y no tiene capacidades de tool calling, agentes ni visión. Cualquier evaluación de "rendimiento" debe hacerse sobre el modelo que lo utilice.
+- La información sobre el modelo que lo usa (Kefir 1) y su corpus de preentrenamiento está fuera del alcance de esta ficha y no se ha verificado aquí.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/abcastor/small-llm-superbpe-8000-v2
-- Corpus Kefir v1 (bucket de Hugging Face): https://huggingface.co/buckets/abcastor/small-llm-corpus-100b-v2-dataset
+- Paper de SuperBPE: https://arxiv.org/abs/2503.13423
+- Repositorio GitHub de Kefir 1: https://github.com/ABCastor/kefir-1
+- Carpeta del tokenizador en GitHub: https://github.com/ABCastor/kefir-1/tree/7b9bf98c0ca8006d517dd0a3cb71e72060b66257/data/tokenizer
+- Modelo Kefir 1: https://huggingface.co/abcastor/kefir-1
+- Metadatos del corpus de preentrenamiento: https://huggingface.co/datasets/abcastor/kefir-1-pretraining-corpus-metadata
+- Issues del proyecto: https://github.com/ABCastor/kefir-1/issues
+- Web del autor: https://abcastor.com

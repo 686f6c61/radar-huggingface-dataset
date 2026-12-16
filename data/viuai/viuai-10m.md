@@ -2,85 +2,83 @@
 
 ## Resumen
 
-ViuAI-10M es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por ViuAI y publicado bajo licencia Apache 2.0. Se trata de un modelo construido desde cero ("from-scratch") con aproximadamente 8,96 millones de parámetros totales y unos 4,25 millones de parámetros activos por token, lo que supone una esparsidad computacional del 52,6%. Su rasgo más distintivo es la combinación de 32 bloques Transformer con mecanismos de atención Multi-Head Latent Attention (MLA) de estilo DeepSeek-V4 y un MoE de grano fino inspirado en Kimi.
+ViuAI-10M es un modelo de lenguaje de tipo Mixture of Experts (MoE) construido desde cero por ViuAI, con aproximadamente 8,96 millones de parametros totales y 4,25 millones de parametros activos por token. Se trata de un experimento de investigacion centrado en combinar tecnicas de arquitectura modernas de modelos frontera (MLA de DeepSeek-V4, MoE de grano fino al estilo Kimi y Hyper-Connections mHC) a una escala extremadamente reducida y con una profundidad inusualmente alta para su tamano: 32 capas.
 
-El modelo incorpora innovaciones técnicas poco habituales en esta escala: compresión conjunta de Query y KV mediante bajo rango (con reducción de la caché KV del 80-90%), conexiones residuales aprendibles denominadas Manifold-Constrained Hyper-Connections (mHC) y el optimizador Muon con ortogonalización de Newton-Schulz de quinto orden. Estas decisiones apuntan a un objetivo de investigación: explorar arquitecturas profundas y eficientes en parámetros más que a un uso comercial inmediato.
+La relevancia del modelo es fundamentalmente academica y experimental: sirve como banco de pruebas para estudiar el comportamiento de arquitecturas MoE profundas y dispersas con un coste de computo minimo (el peso en FP32 ocupa unos 34,20 MB). No es un modelo orientado a produccion ni a tareas reales de generacion de texto, sino una pieza de investigacion reproducible con licencia Apache 2.0.
 
-Su relevancia actual es fundamentalmente experimental. Con una ventana de contexto de 512 tokens, un vocabulario de 4.096 entradas y un tamaño de 10 millones de parámetros, ViuAI-10M no compite con modelos de producción, sino que sirve como banco de pruebas reproducible para investigar MoE, MLA y optimizadores de matriz en modelos pequeños. La model card no declara resultados de benchmarks.
+La ventana de contexto es de 512 tokens, el vocabulario de 4.096 tokens y los idiomas declarados son ingles e hindi, aunque el campo `language` de la metadata de Hugging Face solo lista ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE de 32 capas con MLA (DeepSeek-V4) y mHC |
-| Parametros totales | 8.964.736 (~8,96 M) |
-| Parametros activos | 4.246.144 (~4,25 M) por token (1 experto compartido + 2 enrutados) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer MoE con 32 capas, DeepSeek MLA (Multi-Head Latent Attention), MoE de grano fino (1 compartido + 8 enrutados, Top-2) y residuales mHC (Hyper-Connections) |
+| Parametros totales | 8.964.736 (~8,96M) |
+| Parametros activos | 4.246.144 (~4,25M); 1 experto compartido + 2 enrutados por capa |
+| Longitud de contexto | 512 tokens (soporta generacion con cache KV) |
+| Tipos de cuantizacion | No disponible (solo se indica huella en FP32 de ~34,20 MB) |
+| Idiomas soportados | Ingles e hindi (segun la model card); la metadata de Hugging Face solo declara ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (librería pytorch; no se especifica safetensors ni GGUF) |
+| Formato de pesos | Pesos PyTorch (libreria `pytorch`); no se especifica safetensors ni GGUF |
+
+Datos adicionales: dimension oculta (`d_model`) de 128, `q_lora=48`, `kv_lora=32`, vocabulario de 4.096 tokens con BPE que preserva mayusculas y weight tying, dispersidad de computo del 52,6 %.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer causal de 32 capas con dimensión oculta de 128. Cada capa combina atención Multi-Head Latent Attention con compresión de bajo rango en Query (rango 48) y en KV conjunta (rango 32), lo que reduce la caché KV entre un 80% y un 90%. El bloque MoE de cada capa consta de 1 experto compartido siempre activo y 8 expertos enrutados con enrutamiento Top-2; la dimensión FFN de cada experto es de 64 y usa activación SwiGLU. Las conexiones residuales emplean mHC con vectores de escala aprendibles por capa, y el embedding de entrada está atado a la cabeza LM (weight tying). El vocabulario es un BPE personalizado de 4.096 entradas.
+El modelo es un transformer autoregresivo de 32 capas con dimension oculta de 128. La atencion utiliza Multi-Head Latent Attention (MLA) al estilo DeepSeek-V4, con proyecciones latentes de 48 dimensiones para las queries y 32 para claves/valores, lo que reduce la huella de la cache KV. El bloque de mezcla de expertos sigue el diseno de grano fino de Kimi: 1 experto compartido y 8 expertos enrutados con seleccion Top-2 por token, junto con una perdida auxiliar de balanceo de carga. Las conexiones residuales emplean Hyper-Connections (mHC) con escalado aprendible.
 
-El entrenamiento utiliza una combinación de Muon (con ortogonalización de Newton-Schulz de quinto orden) y AdamW, con el objetivo declarado de acelerar la convergencia entre 1,5 y 2 veces. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan detalles sobre el preentrenamiento más allá de las decisiones arquitectónicas y del optimizador.
+El entrenamiento se realizo desde cero (`from-scratch`) con el optimizador Muon sobre los pesos bidimensionales ocultos (mediante iteraciones de Newton-Schulz) y AdamW para embeddings y parametros unidimensionales. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. El modelo se presenta explicitamente como material de investigacion.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés.
-- Razonamiento secuencial a través de 32 capas (equivalente en profundidad a modelos de 8B como Llama-3, según el autor).
-- Capacidad MoE con enrutamiento dinámico Top-2 sobre 8 expertos enrutados más 1 compartido por capa.
-- Atención con compresión KV de bajo rango (MLA), orientada a eficiencia de memoria en inferencia.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá de la profundidad de la red.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
-- Sin capacidades de visión, audio ni modo de pensamiento explícito.
+- Generacion de texto autoregresiva con contexto de hasta 512 tokens y cache KV.
+- Razonamiento en 32 pasos secuenciales por token (segun la propia model card, "32 Sequential Thinking Steps per Token").
+- Enrutamiento disperso de tokens por expertos con Top-2 y un experto compartido.
+- Capacidades multilingues limitadas a ingles e hindi segun la documentacion.
+- No se declara soporte de tool calling ni de function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso fuera del propio mecanismo de capas.
+- No se declara vision, audio ni modo de pensamiento explicito con etiquetas think.
+- Vocabulario reducido (4.096 tokens) con BPE que preserva mayusculas.
 
 ## Casos de uso
 
-- Investigación en arquitecturas MoE: el modelo permite reproducir y experimentar con enrutamiento Top-2, expertos compartidos y esparsidad computacional en un entorno de ~10M parámetros que cabe en cualquier GPU consumer.
-- Estudio de MLA y compresión KV: sirve para medir empíricamente el ahorro de memoria de la caché KV (80-90% declarado) y su impacto en la calidad de generación en secuencias de hasta 512 tokens.
-- Validación de optimizadores: al usar Muon junto con AdamW, es útil para comparar curvas de convergencia y estabilidad del entrenamiento frente a configuraciones estándar.
-- Prototipado educativo: modelo lo suficientemente pequeño (34,2 MB en FP32) para ejecutarse en CPU o en GPUs de gama baja, adecuado para docencia y demostraciones de arquitecturas Transformer modernas.
-- Pruebas de weight tying y vocabulario reducido: permite estudiar el efecto de compartir embedding y cabeza LM con un vocabulario BPE de 4.096 entradas.
-- Baseline para ablaciones: al estar construido desde cero con componentes identificables (MLA, mHC, MoE), funciona como referencia controlada en experimentos que aíslen cada innovación.
+- Investigacion academica sobre arquitecturas MoE dispersas: el modelo permite reproducir y experimentar con MLA, MoE de grano fino y Hyper-Connections en un entorno de ~34 MB en FP32, adecuado para laboratorios con recursos limitados.
+- Docencia y formacion en LLM: sirve para ilustrar el funcionamiento interno de un MoE real (enrutamiento Top-2, experto compartido, perdida de balanceo) con un coste de entrenamiento e inferencia muy bajo.
+- Prototipado rapido de pipelines de inferencia: al ser un checkpoint PyTorch pequeno, permite probar integraciones con frameworks de generacion y validar el flujo de cache KV antes de escalar a modelos mayores.
+- Experimentos de cuantizacion: su tamano reducido lo convierte en un candidato para comparar tecnicas de cuantizacion (aunque el autor no publica variantes cuantizadas) y medir el impacto en perplejidad.
+- Estudio de estrategias de optimizacion: permite analizar el efecto de Muon frente a AdamW en pesos 2D ocultos en un regimen de escala pequena y reproducible.
+- Evaluacion de tecnicas de atencion eficiente: la configuracion MLA con `q_lora=48` y `kv_lora=32` permite medir el ahorro de memoria en cache KV frente a atencion multi-cabeza estandar en contextos de hasta 512 tokens.
+- Generacion de texto muy basica en ingles o hindi dentro de dominios restringidos: con 8,96M de parametros y un vocabulario de 4.096 tokens, su utilidad practica en produccion es marginal y se limita a demos o pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model-index del autor declara una entrada para ViuAI-10M con la lista de resultados vacía.
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card declara una entrada para ViuAI-10M con una lista de resultados vacia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 34,2 MB en FP32 para los pesos; en la práctica, el consumo vendrá dominado por la caché KV y el framework (PyTorch), no por los pesos.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; también es viable en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en iGPU con memoria suficiente.
-- Opciones de despliegue: la model card solo documenta carga mediante PyTorch con las clases `ViuAIConfig` y `ViuAIForCausalLM` del paquete `viuai`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y no se ofrecen pesos en GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP32: aproximadamente 34,20 MB solo de pesos, mas la cache KV y las activaciones; en la practica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) o incluso CPU; no requiere aceleradores de datacenter como A100 o H100.
+- Cabe en GPU consumer: si, con amplio margen, dado su tamano inferior a 10 millones de parametros.
+- Opciones de despliegue: al ser pesos PyTorch con `library_name: pytorch`, la ruta natural es cargarlo con PyTorch/Transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificables de modelos directamente comparables en la información proporcionada. Por escala y enfoque experimental, podría situarse junto a otros modelos "from-scratch" de investigación de tamaño similar, pero no se aportan cifras que permitan una comparación rigurosa.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Benchmark |
-|---|---|---|---|---|---|
-| ViuAI-10M | ~8,96 M | ~4,25 M | 512 | Apache 2.0 | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han proporcionado modelos comparables de la misma categoria (MoE de investigacion de ~10M de parametros con MLA y Hyper-Connections) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Tamaño muy reducido (~10M parámetros): la calidad de generación y el conocimiento factual serán muy limitados en comparación con modelos de miles de millones de parámetros.
-- Ventana de contexto de solo 512 tokens, insuficiente para la mayoría de aplicaciones de producción con documentos largos o conversaciones extensas.
-- Vocabulario de 4.096 entradas: cobertura léxica reducida, con mayor fragmentación de tokens y posible degradación en textos especializados.
-- Solo inglés declarado; no hay evidencia de capacidades multilingües.
-- Riesgo elevado de alucinación y de incoherencia en generaciones largas, inherente a la escala del modelo.
-- No se documentan evaluaciones de sesgo, seguridad ni alineación (RLHF/DPO no mencionados).
-- Ausencia de benchmarks publicados: no es posible verificar empíricamente las afirmaciones de rendimiento de la model card.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no está pensado ni validado para producción.
-- No se especifican formatos de pesos estándar (safetensors, GGUF) ni integración con frameworks de inferencia habituales, lo que dificulta su despliegue fuera del código propio del autor.
+- Escala muy reducida: con 8,96M de parametros totales y 4,25M activos, la capacidad de conocimiento y la calidad de generacion son muy limitadas; no es apto para tareas de produccion.
+- Vocabulario de solo 4.096 tokens: restringe la cobertura lexica y la calidad en textos fuera de dominios simples.
+- Contexto de 512 tokens: insuficiente para conversaciones multi-turno largas, documentos o razonamiento extenso.
+- Idiomas: solo ingles e hindi segun la model card; no hay soporte declarado de castellano.
+- Riesgo de alucinacion: alto, como es esperable en un modelo de este tamano entrenado desde cero y sin datos publicados de alineamiento (RLHF/DPO no documentados).
+- Sesgos conocidos: no disponibles; no se publica informacion sobre la composicion del dataset de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se declara explicitamente como material de investigacion (`research`), por lo que su uso en produccion no esta respaldado por el autor.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento que permita compararlo con alternativas.
+- Sin variantes cuantizadas publicadas: no se documentan formatos GGUF ni safetensors.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ViuAI/ViuAI-10M
+- Hugging Face: https://huggingface.co/ViuAI/ViuAI-10M
 - Perfil del autor en Hugging Face: https://huggingface.co/ViuAI

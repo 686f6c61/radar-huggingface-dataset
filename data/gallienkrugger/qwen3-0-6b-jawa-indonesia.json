@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "gallienKrugger/qwen3-0.6b-jawa-indonesia",
+  "slug": "gallienkrugger-qwen3-0-6b-jawa-indonesia",
+  "author": "gallienKrugger",
+  "url": "https://huggingface.co/gallienKrugger/qwen3-0.6b-jawa-indonesia",
+  "created_at": "2026-12-11T15:40:05.000Z",
+  "updated_at": "2026-12-16T05:00:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 4818656794,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

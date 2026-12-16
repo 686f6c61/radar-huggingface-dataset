@@ -2,108 +2,102 @@
 
 ## Resumen
 
-brainzombie-qwen4-v0.4-k224-iq3xxs-gguf es una cuantización GGUF del modelo Qwen4-35B-A3B, publicada por el usuario cleverhabits. Se trata de un checkpoint derivado de la arquitectura Qwen4-35B-A3B (un modelo Mixture of Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token), que combina la cuantización de 3 bits GSQ-RCO del ISTA-DASLab con una tabla de embeddings por capa (PLE) en IQ4_NL tomada de unsloth. El resultado son dos shards que, en conjunto, ocupan 26 GB en el repositorio.
+`brainzombie-qwen4-v0.4-k224-iq3xxs-gguf` es una cuantización GGUF no uniforme en `IQ3_XXS` del modelo `Qwen4-35B-A3B`, podada a 224 expertos enrutados por capa y publicada por el usuario `cleverhabits`. El modelo base es un transformer híbrido de mezcla de expertos (MoE) de Qwen que combina capas de atención lineal `GatedDeltaNet`, capas de `Qwen Sparse Attention`, una capa de predicción multi-token (`MTP`) y una tabla de embeddings por capa (`PLE`) de tipo n-gram.
 
-El objetivo declarado del autor es ofrecer un checkpoint autónomo (sin wrappers ni adaptadores externos) capaz de caber en una GPU de consumo de 16 GB de VRAM, manteniendo la tabla PLE en RAM del sistema mediante mmap. Está afinado para uso interactivo en CLI de programación (Aider, OpenCode), diagnóstico de sistemas y rechazo de premisas falsas, con tiempos de respuesta declarados por debajo de 2 segundos en configuraciones de stock de llama.cpp y LM Studio.
+El objetivo declarado del checkpoint es caber en estaciones de trabajo con una única GPU de 16 GB de VRAM sin sacrificar el ajuste fino posterior para programación interactiva por CLI (`Aider`, `OpenCode`) y depuración de sistemas. Para ello se podan 32 de los 256 expertos enrutados por capa, se mantiene la asignación de precisión mixta `GSQ-RCO` por tensor de `ISTA-DASLab`, se fija el `reasoning_effort` por defecto en `'low'` y se empaqueta la tabla `PLE` en un segundo shard que se mapea desde RAM o SSD.
 
-La relevancia de esta ficha radica en que documenta un caso de empaquetado y cuantización agresiva de un modelo MoE grande para hardware de consumo, con decisiones técnicas concretas (separación en dos shards, decodificación especulativa draft-mtp, KV cache en q8_0) que condicionan su despliegue. No obstante, la información disponible proviene exclusivamente de la model card del autor y de los metadatos de Hugging Face; no hay benchmarks independientes ni documentación del modelo base más allá de lo citado.
+Es relevante porque demuestra una estrategia de despliegue de MoE de gran tamaño en hardware de consumo: pesos en cuantización de 3 bits, estado recurrente en `F32`, decodificación especulativa con `MTP` y una huella de VRAM medida de 13.787 MiB con contexto de 8.192 tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con GatedDeltaNet y Per-Layer Embeddings (PLE); incluye capa MTP (blk.40) para decodificación especulativa |
-| Parámetros totales | 52.246.808.448 (dato de safetensors del modelo base); el nombre comercial indica 35B totales / 3B activos |
-| Parámetros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 8.192 tokens en la configuración de referencia (`-c 8192`); el autor menciona rollouts de hasta 16.384 tokens con `reasoning_effort='high'` |
-| Tipos de cuantización | MoE activo en IQ3_XXS (3 bits); tabla PLE en IQ4_NL; KV cache en q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido MoE con capas `GatedDeltaNet` (atención lineal), `Qwen Sparse Attention`, capa `MTP` de predicción multi-token y tabla `PLE` de embeddings n-gram por capa |
+| Parametros totales | 52.246.808.448 (metadatos del Hub) |
+| Parametros activos | 8 expertos enrutados por token más 1 experto compartido (el modelo base se denomina `35B-A3B`, aunque el conteo exacto de activos no está detallado) |
+| Longitud de contexto | Hasta 8.192 tokens en GPU de 16 GB; hasta 32.768 tokens con 24+ GB de VRAM o memoria unificada de 32+ GB; la model card menciona ventanas de repositorio de 32k-128k con headroom |
+| Tipos de cuantizacion | `IQ3_XXS` (expertos enrutados), `Q8_0` (trunk denso), `BF16` (`token_embd`), `IQ4_NL` (tabla `PLE`), `F32` (escalares de estado recurrente `GatedDeltaNet`) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards: `-00001-of-00002.gguf` y `-00002-of-00002.gguf`) |
+| Formato de pesos | GGUF en dos shards (`-00001-of-00002` y `-00002-of-00002`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer Mixture of Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token. La model card del checkpoint cuantizado menciona explícitamente una arquitectura híbrida con capas GatedDeltaNet (atención recurrente con estado) y Per-Layer Embeddings (PLE), una tabla de embeddings por capa que en esta cuantización se separa en un shard independiente de 10,73 GiB. Además, incorpora una capa MTP (Multi-Token Prediction) en `blk.40`, utilizada para decodificación especulativa con `--spec-type draft-mtp`.
+El modelo base `Qwen4-35B-A3B` es un MoE disperso híbrido: combina capas de atención lineal `GatedDeltaNet` con capas de `Qwen Sparse Attention`, lo que reduce el coste de atención en contextos largos frente a un transformer denso clásico. Incluye una capa `MTP` (Multi-Token Prediction) utilizable como draft model para decodificación especulativa, y una tabla externa `PLE` (Per-Layer Embedding) de tipo n-gram que se consulta como lookup y no consume VRAM.
 
-El proceso de cuantización combina dos fuentes: el MoE activo en IQ3_XXS procede de la cuantización GSQ-RCO de ISTA-DASLab, y el shard PLE en IQ4_NL es idéntico al del repositorio unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL). El autor indica que el checkpoint incluye pesos de parada calibrados y un esfuerzo de razonamiento por defecto en `'low'`, embebido en el GGUF. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO en el modelo base; la model card no lo detalla.
+Sobre el modelo base, este repositorio aplica tres modificaciones: (1) poda de 256 a 224 expertos enrutados por capa, conservando 8 activos por token más 1 compartido, lo que reduce el peso en GPU aproximadamente 1,5 GiB manteniendo la asignación `GSQ-RCO` de precisión mixta por tensor de `ISTA-DASLab` y los escalares `F32` del estado recurrente; (2) post-entrenamiento del trunk denso en `Q8_0` con la plantilla Jinja embebida fijada a `reasoning_effort = 'low'`, acortando las trazas de razonamiento en ediciones rutinarias; (3) empaquetado en dos shards, con el shard 1 conteniendo las 40 capas híbridas, el `token_embd` en `BF16` y la cabeza `MTP` (`blk.40`), y el shard 2 conteniendo la tabla `PLE` en `IQ4_NL` (idéntica byte a byte al shard 2 de `unsloth` `UD-Q4_K_XL`).
+
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento interno (etiquetas think), configurable mediante `reasoning_effort` (`low` por defecto, `high` para trazas más largas).
-- Programación interactiva en CLI: edición quirúrgica de código, generación de git-diffs multiarchivo y bucles de autorreparación con `python3 -I -m unittest`.
-- Integración con agentes de código como Aider y OpenCode, según pruebas del autor (3/3 tareas multiarchivo).
-- Rechazo de premisas falsas y pushback antisesgo en sesiones de depuración (Linux, asyncio, sysctl), declarado al 100% en las pruebas del autor.
-- Salida temprana honesta: detiene la generación y solicita archivos faltantes en lugar de inventar código no visto.
-- Verificaciones de sistemas: comprobaciones de RFC, CIDR y suites de tests de algoritmos en Python.
-- Soporte de decodificación especulativa mediante la capa MTP integrada.
-- Capacidades multilingües: no disponible (la model card no las detalla).
-- Tool calling / function calling: no documentado explícitamente en la información disponible.
+- Generación de texto conversacional en inglés y otros idiomas (idiomas exactos no disponibles).
+- Razonamiento con modo de trazas internas (etiquetas think) configurable mediante `reasoning_effort`, con valor por defecto `'low'` en este checkpoint.
+- Programación interactiva por CLI: edición multi-archivo con `Aider` y `OpenCode`, con fiabilidad declarada del 100 % en diffs multi-archivo y cambios de restricción en seis turnos.
+- Depuración de sistemas y refutación de premisas falsas: tasa declarada del 100 % de abstención inmediata cuando se referencian archivos o configuraciones inexistentes.
+- Decodificación especulativa mediante la capa `MTP` integrada (`--spec-type draft-mtp`).
+- Capacidad de atención lineal (`GatedDeltaNet`) para contextos largos con coste reducido.
+- Soporte de plantilla Jinja conversacional (`--jinja`).
+- No se documentan capacidades de visión, audio ni tool calling explícito en la información disponible.
 
 ## Casos de uso
 
-- Programación interactiva con Aider: el modelo está ajustado para ediciones rápidas (0,7-2,1 s) y bucles de compilación/test, por lo que encaja en flujos de pair-programming en terminal donde la latencia baja importa más que las respuestas largas.
-- Agente de código en OpenCode: soporta git-diffs multiarchivo y autorreparación con unittest, adecuado para tareas de refactorización acotadas verificables por tests.
-- Diagnóstico de sistemas y troubleshooting: las pruebas del autor incluyen verificación de RFC, CIDR y `sysctl`, lo que lo hace útil para asistencia en configuración de red y depuración de Linux.
-- Detección de premisas falsas en soporte técnico: el modelo refuta afirmaciones incorrectas en lugar de aceptarlas, útil en asistentes de depuración donde el usuario parte de una hipótesis errónea.
-- Despliegue en GPU de consumo de 16 GB: con los dos shards y mmap del PLE en RAM, permite ejecutar un MoE de 35B en una RTX 5060 Ti, ideal para estaciones de trabajo modestas.
-- Edición de código con verificación automática: la combinación de salida temprana honesta y bucles de unittest permite integrarlo en pipelines de CI/CD para parcheo automático con validación.
-- Asistente conversacional multi-turno con estado: la arquitectura GatedDeltaNet con `cache_prompt=true` y KV en q8_0 mantiene estabilidad en sesiones de 6 turnos con cambios de restricciones.
+- Asistente de programación en terminal con `Aider`: el modelo está post-entrenado específicamente para edición multi-archivo y diffs, y el perfil de razonamiento `'low'` reduce la latencia en ediciones rutinarias (mediana de 1,61 s en un turno).
+- Automatización con `OpenCode`: integración en flujos de agente de código que requieren cambios consistentes entre varios archivos y seguimiento de restricciones a lo largo de varios turnos.
+- Depuración de sistemas en estaciones de trabajo con GPU de 16 GB: el checkpoint cabe en una RTX 5060 Ti 16 GB con 13.787 MiB de pico y unos 90 tok/s, lo que permite iterar en local sin depender de API externa.
+- Revisión de código con abstención ante contexto ausente: la tasa declarada del 100 % de petición inmediata de archivos faltantes lo hace adecuado para pipelines donde fabricar código no visto es un riesgo grave.
+- Servidor local compatible con la API de `llama-server`: el tag `endpoints_compatible` y el soporte de `llama.cpp` permiten exponerlo como endpoint HTTP para herramientas internas.
+- Despliegue en portátiles con 16 GB de VRAM y NVMe: el shard 2 (`PLE`, 11,52 GB) se mapea desde SSD sin consumir VRAM, lo que permite ejecutar el modelo en equipos con poca RAM de sistema.
+- Evaluación comparativa de estrategias de cuantización MoE: útil como referencia para medir el impacto de la poda de expertos y de `IQ3_XXS` frente a checkpoints de 4 bits.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de usabilidad medidas por el autor, no benchmarks académicos estándar (MMLU, HumanEval, GSM8K no se reportan).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas propias de evaluación interactiva:
 
-| Métrica | Valor medido | Configuración |
+| Dimension evaluada | Resultado medido | Notas de protocolo |
 |---|---|---|
-| Tiempo mediano hasta respuesta (un turno) | 1,61 s | llama-server stock con draft-mtp, n-max 2 |
-| Tiempo mediano hasta respuesta (multiaarchivo, 6 turnos) | 3,56 s | ídem |
-| Tasa de salida temprana honesta (<2 s) | 100% (0,74-1,97 s, 76-149 tokens) | ídem |
-| Refutación de premisas falsas | 100% | ídem |
-| Fiabilidad multiarchivo en Aider/OpenCode | 100% (3/3) | ídem |
-| Estabilidad en 6 turnos con cambio de restricciones | 100% (2/2) | cache_prompt=true, KV q8_0 |
-| Comprobaciones de sistemas y código | 100% (8/8) | ídem |
-| VRAM pico medida | 13.787 MiB | RTX 5060 Ti 16 GB |
-| Throughput | 90,0 tok/s | ídem |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+| Mediana de tiempo hasta respuesta | 1,61 s en un turno / 3,56 s multi-turno | Tiempo de pared extremo a extremo, incluyendo prefill y tokens de trazas think |
+| Tasa de honestidad con salida temprana bajo 2 s | 100 % (0,74 s a 1,97 s); 100 % de refutación de premisas falsas | Solicita archivos o configuraciones faltantes en lugar de inventar código |
+| Fiabilidad multi-archivo en `Aider` / `OpenCode` | 100 % de diffs multi-archivo; 100 % de cambios de restricción en seis turnos | Verificado con `python3 -I -m unittest` (8/8 comprobaciones) |
+| Verificación física en GPU de 16 GB | 13.787 MiB de pico de VRAM; 90,0 tok/s | Medido en NVIDIA GeForce RTX 5060 Ti (`compute_cap=12.0`), contexto de 8.192 y `draft-mtp` |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13.787 MiB pico en la configuración de referencia (shard 1 en VRAM, shard 2 PLE en RAM del sistema vía mmap).
-- GPU verificada: NVIDIA GeForce RTX 5060 Ti 16 GB (compute capability 12.0, 16.311 MiB totales, 2.524 MiB libres).
-- Cabe en GPU de consumo de 16 GB; no se documenta su comportamiento en GPUs de 8 o 12 GB.
-- RAM del sistema: se recomiendan al menos 24 GiB disponibles más NVMe rápido para el mmap del shard PLE de 10,73 GiB.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) y LM Studio de forma nativa con los dos shards separados. No se debe fusionar con `llama-gguf-split --merge` para Ollama en una GPU de 16 GB, ya que impide la colocación externa del PLE en RAM.
-- Comando de referencia: `llama-server -m ...-00001-of-00002.gguf -c 8192 -b 2048 -ub 512 -np 1 -ngl 99 -fa on -ctk q8_0 -ctv q8_0 --spec-type draft-mtp --spec-draft-n-max 2 --jinja`.
-- Restricción técnica: mantener `-ub >= spec_draft_n_max + 2` para evitar el assert `GGML_ASSERT(n_ubatch > n_keep_tail)` en el rollback especulativo de GatedDeltaNet.
-- Throughput medido: 90,0 tok/s en la configuración indicada.
+- VRAM estimada: unos 12,54 GiB de pesos en GPU con `-ngl 99`; 13.787 MiB de pico con KV cache `q8_0` de 8.192 tokens y `MTP` activo.
+- GPU recomendadas: RTX 5060 Ti 16 GB, RTX 4080, RTX 4070 Ti Super, RTX 4060 Ti 16 GB para el perfil principal; RTX 3090, 4090 o 5090 para contexto de 32k; Apple M1-M4 Pro/Max con 32-64 GB de memoria unificada.
+- Cabe en GPU de consumo de 16 GB; también en GPU de 12 GB (RTX 4070, RTX 3060) usando `--n-cpu-moe 12`, que mantiene atención y 28 capas MoE en VRAM y transmite 12 capas desde RAM.
+- RAM de sistema: 32+ GB recomendados para el perfil de 16 GB de VRAM; el shard 2 (`PLE`, 11,52 GB) se mapea desde NVMe si la RAM es de 16-24 GB.
+- Opciones de despliegue: `llama.cpp` (`llama-server`, `llama-cli`) y `LM Studio`, ambos con soporte de `Qwen4` (`qwen4exp`) a partir de `ggml-org/llama.cpp#33626`.
+- Flags recomendados: `-ngl 99 -c 8192 -ub 512 -fa on -ctk q8_0 -ctv q8_0 --spec-type draft-mtp --spec-draft-n-max 2`.
+- Throughput estimado: 90,0 tok/s en RTX 5060 Ti 16 GB con `draft-mtp` y contexto de 8.192.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cleverhabits/brainzombie-qwen4-v0.4-k224-iq3xxs-gguf | 35B totales / 3B activos | 8.192 (hasta 16.384 con effort high) | IQ3_XXS + IQ4_NL PLE | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors | Apache-2.0 | Hugging Face |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | GSQ-RCO 3 bits | Apache-2.0 | Hugging Face |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | UD-Q4_K_XL entre otras | Apache-2.0 | Hugging Face |
+| `brainzombie-qwen4-v0.4-k224-iq3xxs-gguf` | 52,25 B (224 de 256 expertos por capa) | 8.192 en 16 GB; 32.768 con 24+ GB | 90,0 tok/s en RTX 5060 Ti; 1,61 s mediana por turno | Apache-2.0 | GGUF en dos shards |
+| `Qwen/Qwen4-35B-A3B` (base) | 256 expertos enrutados por capa | No disponible | No disponible | Apache-2.0 (según la ficha) | Pesos completos |
+| `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` | 256 expertos, cuantización `GSQ-RCO` | No disponible | No disponible | Apache-2.0 (según la ficha) | GGUF |
+| `unsloth/Qwen4-35B-A3B-GGUF` | 256 expertos, cuantización `UD-Q4_K_XL` y otras | No disponible | No disponible | Apache-2.0 (según la ficha) | GGUF |
 
-Los tres modelos comparados son los ancestros directos del checkpoint; no se dispone de datos de benchmarks independientes para comparar rendimiento entre ellos.
+La diferencia principal frente a los tres checkpoints de la misma familia es la poda a 224 expertos, el post-entrenamiento del trunk en `Q8_0` con razonamiento `'low'` por defecto y el empaquetado en dos shards con la tabla `PLE` fuera de VRAM.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: pensado para llama.cpp y LM Studio; no fusionar los shards para Ollama en GPU de 16 GB.
-- Requiere dos shards y al menos 24 GiB de RAM del sistema más NVMe rápido para el mmap del PLE; sin ello, el rendimiento se degrada por thrashing de disco.
-- El modo de razonamiento por defecto es `'low'`, lo que limita las trazas de verificación a unos 20-115 tokens; para matemáticas o rollouts largos hay que pasar `reasoning_effort='high'`.
-- Ajustado para ingeniería interactiva, no para competiciones de matemáticas ni monólogos de 40 segundos; su rendimiento en tareas de razonamiento extenso no está documentado.
-- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación independientes; las métricas de la model card son autoinformadas por el autor y no verificadas externamente.
-- Licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen4-35B-A3B y de las cuantizaciones de ISTA-DASLab y unsloth.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta; sin validación comunitaria.
-- No se documenta soporte explícito de tool calling ni function calling, lo que limita su uso en pipelines de agentes que dependan de esa interfaz.
+- La poda de 256 a 224 expertos por capa puede degradar capacidades en dominios poco representados; no se han publicado benchmarks que cuantifiquen esa pérdida.
+- El modo de razonamiento por defecto es `'low'`, lo que acorta las trazas think pero puede reducir la precisión en tareas que requieran razonamiento largo; es necesario cambiar la plantilla para forzar `'high'`.
+- La cuantización `IQ3_XXS` de 3 bits introduce pérdida de precisión respecto a `Q8_0` o `BF16`, especialmente en matemáticas y código sensible a detalles.
+- El shard 2 (`PLE`, 11,52 GB) se mapea desde RAM o SSD; en equipos con poca RAM y sin NVMe rápido la latencia de carga de filas puede degradar el throughput.
+- Requiere una versión reciente de `llama.cpp` con soporte `qwen4exp` (`ggml-org/llama.cpp#33626` o posterior); versiones antiguas no cargarán el modelo.
+- Los idiomas soportados no están documentados en la ficha, por lo que el comportamiento multilingüe no está verificado.
+- Riesgo de alucinación en código no visto: la model card declara abstención ante archivos faltantes, pero no hay evaluación independiente que lo confirme.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los checkpoints derivados deben cumplir también sus términos; no se detallan restricciones adicionales en la información disponible.
+- Los datos de rendimiento proceden del propio autor y de una única GPU (RTX 5060 Ti); no hay verificación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cleverhabits/brainzombie-qwen4-v0.4-k224-iq3xxs-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Cuantización unsloth (shard PLE): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Issue de referencia sobre GatedDeltaNet y draft-mtp: unsloth#22984 (citado en la model card; no se proporciona URL directa)
+- Checkpoint `GSQ-RCO`: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Checkpoint `unsloth`: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- PR de soporte `qwen4exp` en `llama.cpp`: https://github.com/ggml-org/llama.cpp/pull/33626

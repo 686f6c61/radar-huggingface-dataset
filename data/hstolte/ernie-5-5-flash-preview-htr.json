@@ -5,7 +5,7 @@
   "author": "hstolte",
   "url": "https://huggingface.co/hstolte/ERNIE-5.5-Flash-Preview-HTR",
   "created_at": "2026-11-24T06:46:20.000Z",
-  "updated_at": "2026-12-11T07:01:14.000Z",
+  "updated_at": "2026-12-15T21:12:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,13 +37,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 2645,
   "trending_score": 0,
   "parameters": 27877613279,
   "parameters_human": "27.88B",
-  "storage_bytes": 352014158527,
-  "storage_human": "352.0 GB",
+  "storage_bytes": 352179625715,
+  "storage_human": "352.2 GB",
   "context_length": null,
   "base_model": "baidu/ERNIE-5.5-Flash-Preview-BF16",
   "formats": [
@@ -58,5 +58,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Introducing ERNIE 5.5 Flash Preview · ERNIE",
+      "url": "http://go/v1/AeWecLvdZS6UayJwIAHeJXkDaeipnLHRPq3VapGZgtEdcRKhtU268b0AC5hcqTtVyiSxXPALibseiVhJjjZW4dWfkBzWo1auINCHfVFGQb_XJETvacGPqaKh_mEPiUq_6KrYlTUF_U5VB1FXOCJC8CULpG6Nb4HHJi2ZvGPC-px4nBF3e2xh7BLGnPlzULPuZ_YV0PApk-s3PEv-5lxxR5kz1jMLskPxssAB",
+      "snippet": "ERNIE 5.5 Flash Preview has 280B total parameters, 14B active and a 1M-token context, with across-the-board improvements in coding, agentic tasks, knowledge work and deep…"
+    }
+  ]
 }

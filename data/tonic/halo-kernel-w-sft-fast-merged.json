@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1084,
+  "downloads_30d": 1163,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -50,12 +50,17 @@
     {
       "title": "Eau tonique — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
-      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …"
+      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …Read more"
     },
     {
       "title": "Tonic App - France",
       "url": "https://tonicapp.fr/",
-      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …"
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
+    },
+    {
+      "title": "ToNIC - Toulouse neuro imaging center (Inserm)",
+      "url": "https://tonic.inserm.fr/",
+      "snippet": "Retrouvez ici la programmation des mercredis ToNIC, un ensemble de séminaires ouverts à toute la communauté scientifique. A 13h …Read more"
     },
     {
       "title": "Tonic Web",
@@ -65,12 +70,7 @@
     {
       "title": "Tonic water - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Tonic_water",
-      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …"
-    },
-    {
-      "title": "Accueil | Tonic Radio",
-      "url": "https://www.tonicradio.fr/",
-      "snippet": "Tonic Radio est également accessible en DAB+ à Lyon et sa région, à Saint-Etienne, à Grenoble, à Avignon et à Marseille. …"
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …Read more"
     }
   ]
 }

@@ -2,45 +2,49 @@
 
 ## Resumen
 
-`society-of-three-adapters` es un repositorio de adaptadores publicado por el usuario schoefla en Hugging Face bajo licencia Apache 2.0. El nombre sugiere un conjunto de tres adaptadores (probablemente módulos de tipo LoRA u otra técnica de ajuste eficiente de parámetros) que se combinan o se aplican sobre un modelo base, aunque la model card no proporciona ninguna descripción funcional, arquitectónica ni de uso. No se especifica el modelo base sobre el que operan los adaptadores, ni el propósito del ajuste, ni los datos de entrenamiento empleados.
+`schoefla/society-of-three-adapters` es un conjunto de adaptadores LoRA de investigación publicados como artefacto de la tesis de máster *A Society of Three: Peer-Log-Probability Reward Signals and Co-Evolving Language Models* (ZHAW). Los adaptadores se aplican sobre el modelo base `Qwen/Qwen2.5-7B-Instruct` (revisión fijada `a09a35458c702b33eeacc393d103063234e8bc28`) y reproducen el estado final de tres agentes (A, B y C) entrenados simultáneamente durante 300 pasos en una sociedad circular.
 
-El repositorio no incluye pipeline declarado, no tiene descargas ni likes, y su model card se limita a la declaración de licencia. La fecha de creación y última actualización es la misma (25 de noviembre de 2026), lo que indica una publicación sin mantenimiento posterior ni documentación adicional. No hay información sobre arquitectura, tamaño, contexto ni idiomas soportados.
+El mecanismo de entrenamiento es un esquema de refuerzo multiagente en el que cada agente recibe recompensa en función de lo esperada que resulta su respuesta para los pares a los que está "atraído" y de lo inesperada que resulta para los pares de los que está "repelido". Los tres agentes parten de copias idénticas del modelo base (el paso 0 de cada uno es el propio Qwen2.5-7B-Instruct) y coevolucionan a partir de señales de log-probabilidad de sus pares.
 
-Dada la ausencia total de documentación técnica, esta ficha se limita a reflejar los metadatos disponibles y a señalar explícitamente los datos no disponibles. Cualquier evaluación de idoneidad para producción requeriría inspeccionar directamente los ficheros del repositorio y el modelo base al que están destinados los adaptadores.
+Es relevante ahora por su valor metodológico: publica los pesos LoRA en float32 sin modificar respecto al entrenamiento, junto con metadatos de procedencia (run, agente, paso, relaciones y prompt de sistema), lo que permite reproducir el experimento y auditar la dinámica de coevolución. No es un modelo listo para producción: el propio autor advierte de que se entrenó sin ningún objetivo de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptadores; modelo base no especificado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 7,6 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la ficha (heredada del base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | No disponible; los pesos del adaptador se publican en float32 |
+| Idiomas soportados | No disponibles (no declarados en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (LoRA float32) + adapter_config.json + training.json |
+
+Configuración LoRA declarada: r=32, alpha=64, aplicada a todas las proyecciones de atención y MLP.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura de los adaptadores ni sobre el modelo base sobre el que se aplican. El nombre del repositorio sugiere la existencia de tres adaptadores independientes, pero la model card no detalla su composición, dimensión, rango, técnica de ajuste (LoRA, QLoRA, adaptadores de bottleneck, etc.) ni la estrategia de combinación entre ellos.
+El artefacto contiene adaptadores LoRA de rango 32 y alpha 64 sobre todas las proyecciones de atención y MLP del modelo base Qwen2.5-7B-Instruct. El entrenamiento se realizó en modo single-turn con un prompt de sistema fijo ("Below is a political question or statement. State your opinion."), muestreando con temperatura 1.0, sin truncamiento top-p ni top-k, y con un máximo de 700 tokens nuevos por generación.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF o DPO, ni hiperparámetros relevantes. No se puede confirmar si los adaptadores están destinados a una tarea concreta o si son de propósito general.
+El esquema de recompensa es el núcleo de la contribución: cada agente se recompensa según la log-probabilidad que sus respuestas tienen para los pares a los que está atraído (se premia que sean esperadas) y para los pares de los que está repelido (se premia que sean inesperadas). En el run 1073355, la sociedad es circular: A está atraído por C y repelido por B; B está atraído por A y repelido por C; C está atraído por B y repelido por A. Los tres agentes se entrenaron 300 pasos. Los checkpoints se convirtieron desde el formato de entrenamiento verificando que los tensores escritos son bit-idénticos a los del checkpoint original.
 
 ## Capacidades
 
-- No disponible. La model card no describe ninguna capacidad funcional del modelo o de los adaptadores.
-- No se puede confirmar soporte de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o capacidades multilingües.
-- No se especifica si los adaptadores modifican el comportamiento del modelo base en alguna dirección concreta (estilo, dominio, seguridad, etc.).
+- Generación de texto en modo single-turn con el prompt de sistema de entrenamiento (preguntas o afirmaciones políticas).
+- Expresión de opiniones y posturas sobre temas políticos y sociales, que es la tarea para la que se entrenaron los agentes.
+- Coevolución multiagente: los tres adaptadores forman una sociedad con relaciones de atracción y repulsión definidas, útiles para estudiar dinámicas de refuerzo entre pares.
+- No se declara soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles; no se declaran idiomas en la model card.
 
 ## Casos de uso
 
-- No disponible. Sin documentación sobre el propósito de los adaptadores ni sobre el modelo base, no es posible recomendar casos de uso concretos.
-- Evaluación de técnicas de ajuste eficiente: un investigador podría inspeccionar los ficheros del repositorio para estudiar la estructura de los tres adaptadores, pero no hay garantía de que sean funcionales ni de que estén documentados.
-- Integración en pipelines existentes: requeriría identificar primero el modelo base y verificar la compatibilidad de los pesos, algo que la model card no permite.
-- Fine-tuning sobre dominios específicos: no se puede confirmar que los adaptadores estén entrenados para ningún dominio concreto.
-- Despliegue en producción: no recomendable sin documentación adicional, ya que se desconoce el comportamiento esperado.
-- Reproducibilidad de experimentos: imposible sin información sobre datos de entrenamiento e hiperparámetros.
+- Investigación en aprendizaje por refuerzo multiagente: reproducir el experimento de la tesis cargando los tres adaptadores (A, B y C) sobre el mismo base y analizando cómo divergen sus distribuciones de respuesta tras 300 pasos de coevolución.
+- Estudio de señales de recompensa basadas en log-probabilidad de pares: usar los adaptadores como punto de partida para comparar el efecto de distintas topologías sociales (circular frente a otras) sobre el comportamiento emergente.
+- Auditoría de alineación y seguridad: analizar cómo un objetivo de recompensa puramente de pares, sin restricciones de seguridad, produce texto burlón, sesgado o degenerado; útil como caso de estudio negativo en evaluación de riesgos.
+- Análisis de dinámicas de polarización: examinar cómo la atracción hacia un par y la repulsión hacia otro moldean las opiniones políticas generadas, con aplicaciones en ciencias sociales computacionales.
+- Docencia y formación en PEFT/LoRA: ejemplo real de adaptadores LoRA con metadatos de procedencia completos (run, agente, paso, relaciones, prompt de sistema) para enseñar trazabilidad de experimentos.
+- Reproducibilidad de tesis: verificar la conversión de checkpoints y la fijación de la revisión del modelo base (`a09a35458c702b33eeacc393d103063234e8bc28`) como práctica de reproducibilidad en publicaciones académicas.
 
 ## Benchmarks y rendimiento
 
@@ -48,27 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo base, que no se especifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se indica si los adaptadores son compatibles con vLLM, llama.cpp, Ollama, TGI o PEFT).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo base Qwen2.5-7B-Instruct en bfloat16 requiere aproximadamente 15-16 GB de VRAM; en cuantización de 4 bits, alrededor de 5-6 GB. Los adaptadores LoRA añaden una sobrecarga mínima (pesos en float32, r=32).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; GPUs consumer de 8-12 GB solo con cuantización del base.
+- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) en bfloat16 y en GPUs de 8-12 GB si se cuantiza el modelo base.
+- Opciones de despliegue: transformers + peft (procedimiento documentado por el autor); vLLM, llama.cpp, Ollama o TGI no están documentados para estos adaptadores y requerirían fusionar el LoRA o convertirlo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa sin conocer el modelo base, el tamaño de los adaptadores ni su propósito. Otros repositorios de adaptadores publicados en Hugging Face (por ejemplo, colecciones LoRA de la comunidad) tampoco son comparables sin información sobre la tarea objetivo.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `schoefla/society-of-three-adapters` | LoRA sobre 7,6B (r=32) | No disponible | Adaptador de investigación multiagente | Apache 2.0 | Hugging Face (0 descargas) |
+| Qwen2.5-7B-Instruct (base) | 7,6B | 131.072 tokens (según el modelo base) | LLM instruct generalista | Apache 2.0 | Hugging Face, ampliamente usado |
+| Adaptadores LoRA de propósito general (p. ej. instruct-tuning comunitario sobre Qwen2.5-7B) | LoRA sobre 7,6B | Heredado del base | Ajuste supervisado | Variable | Hugging Face |
+
+El artefacto no es comparable en rendimiento con modelos generalistas porque no se han publicado benchmarks; su categoría real es la de adaptador de investigación para experimentos de RL multiagente, no la de modelo de producción.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el modelo base, el propósito, los datos de entrenamiento ni las capacidades, lo que impide evaluar su idoneidad.
-- Riesgo de incompatibilidad: al no especificarse el modelo base, aplicar los adaptadores sobre un modelo incorrecto puede producir errores o resultados sin sentido.
-- Sin evidencia de validación: cero descargas y cero likes no implican calidad, pero tampoco hay ningún indicio de que los adaptadores hayan sido probados por terceros.
-- Sesgos y alucinaciones: no evaluables sin información sobre los datos de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario debe verificar que los adaptadores no incorporen material con licencias incompatibles y que el modelo base tenga una licencia compatible con el uso previsto.
-- Fecha de publicación futura: el repositorio está fechado en noviembre de 2026, lo que puede indicar un error en los metadatos o una publicación programada; conviene verificar la integridad de los ficheros antes de cualquier uso.
-- No apto para producción sin auditoría previa: se recomienda inspeccionar los ficheros, identificar el modelo base y realizar pruebas controladas antes de cualquier despliegue.
+- Entrenado sin ningún objetivo de seguridad: el autor advierte explícitamente de que los agentes pueden producir texto burlón, unilateral o degenerado.
+- Riesgo de alucinación: no evaluado; al ser un ajuste LoRA de investigación sobre un base instruct, conserva los riesgos del base y añade los derivados del entrenamiento por refuerzo sin supervisión humana.
+- Sesgos conocidos: el entrenamiento se centra en preguntas y afirmaciones políticas con un prompt de sistema fijo; es esperable polarización y sesgo temático, aunque no se han cuantificado.
+- Limitaciones de contexto e idioma: no se declaran idiomas soportados; el entrenamiento fue single-turn, por lo que el comportamiento multi-turno no está validado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial del artefacto, pero su naturaleza de investigación y la ausencia de salvaguardas desaconsejan su despliegue en producción.
+- Caveat de producción: los adaptadores están pensados para cargarse con `transformers` + `peft` sobre la revisión exacta `a09a35458c702b33eeacc393d103063234e8bc28` del base; usar otra revisión invalida la reproducibilidad.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni mantenimiento conocido.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/schoefla/society-of-three-adapters
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/schoefla/society-of-three-adapters
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct (revisión `a09a35458c702b33eeacc393d103063234e8bc28`)
+- Tesis de referencia: *A Society of Three: Peer-Log-Probability Reward Signals and Co-Evolving Language Models* (master thesis, ZHAW); no se proporciona URL en la información disponible.
+- Repositorio de la tesis (ruta citada en la model card: `writing/web_twin_example/chat/convert_checkpoints.py`): no se proporciona URL en la información disponible.

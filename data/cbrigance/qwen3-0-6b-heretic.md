@@ -2,96 +2,87 @@
 
 ## Resumen
 
-Qwen3-0.6B-heretic es un ajuste fino (finetune) del modelo Qwen3-0.6B de Alibaba Qwen, publicado por el usuario cbrigance en Hugging Face. Se trata de una variante "abliterated" generada con la herramienta Heretic, una técnica automática de ablación de direcciones de rechazo (refusal directions) en el espacio de activaciones que elimina o reduce los comportamientos de negativa del modelo base sin recurrir a un reentrenamiento completo. El resultado es un modelo de 596 millones de parámetros orientado a generación de texto conversacional sin las restricciones de seguridad habituales del modelo original.
+Qwen3-0.6B-heretic es un ajuste fino del modelo Qwen3-0.6B de Alibaba, publicado por el usuario cbrigance en Hugging Face. Se trata de una variante "abliterated", es decir, con las direcciones de rechazo del modelo base suprimidas o atenuadas mediante tecnicas de modificacion de pesos, lo que elimina o reduce significativamente los filtros de seguridad aprendidos durante el entrenamiento con RLHF. El resultado es un modelo que responde a practicamente cualquier peticion sin negativas, orientado a investigacion sobre seguridad y alineacion.
 
-El modelo hereda la arquitectura transformer densa de la familia Qwen3, con aproximadamente 0,6 mil millones de parámetros, y está pensado para ejecutarse en hardware muy modesto, incluyendo GPU de consumo e incluso CPU. Su relevancia radica en que ofrece una versión sin filtros de un modelo pequeño y de licencia Apache 2.0, útil para investigación sobre alineación, estudios de robustez de salvaguardas y experimentación con modelos ligeros en entornos controlados.
+Con 596 millones de parametros y un contexto heredado del Qwen3-0.6B base, el modelo esta pensado para entornos de investigacion, no para produccion en aplicaciones orientadas al usuario final. Su licencia Apache 2.0 permite uso comercial, pero la naturaleza del ajuste (etiquetado como `not-for-all-audiences`) y su acceso restringido en el Hub exigen precaucion.
 
-Es importante señalar que el repositorio está marcado como de acceso restringido (gated) y etiquetado como `not-for-all-audiences`, y que la información pública disponible sobre el proceso de entrenamiento, los datos utilizados y los benchmarks es muy limitada. La ficha se completa con los datos verificables del repositorio y las características conocidas del modelo base Qwen3-0.6B.
+La relevancia de este tipo de modelos radica en el estudio de la alineacion: permiten evaluar hasta que punto los filtros de seguridad de un LLM son robustos y como se pueden eludir, ademas de servir como punto de partida para investigaciones sobre red-teaming y comportamiento de modelos sin restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), decoder-only |
-| Parametros totales | 596.049.920 (~0,6 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen3-0.6B soporta hasta 32 768 tokens, segun la documentacion de Qwen) |
-| Tipos de cuantizacion | no disponible en el repositorio; al ser safetensors en bfloat16/float32 es convertible a GGUF, AWQ, GPTQ, etc. mediante herramientas estandar |
-| Idiomas soportados | en (segun la tarjeta del modelo); el base Qwen3 es multilingue, pero la tarjeta solo declara ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Tamano del repositorio | 1,2 GB |
-| Libreria | transformers |
-| Modelo base | Qwen/Qwen3-0.6B |
-| Etiquetas | abliterated, heretic, not-for-all-audiences, conversational, text-generation-inference, endpoints_compatible |
+| Arquitectura | Transformer (familia Qwen3, decoder-only) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-0.6B) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; admite cuantizacion estandar de la comunidad) |
+| Idiomas soportados | Ingles (segun metadatos del Hub) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen3-0.6B: un transformer decoder-only denso con atención por cabezas agrupadas (GQA), normalización RMSNorm y embeddings rotatorios (RoPE), tal como se describe en el paper técnico de Qwen3 (arXiv:2505.09388, referenciado indirectamente en la familia). El modelo base fue entrenado por Alibaba Qwen con un corpus multilingüe a gran escala y un pipeline de post-entrenamiento que incluye SFT y aprendizaje por refuerzo; sin embargo, los detalles exactos de tokens, composición del dataset y fases de RLHF del base no se reproducen en la información disponible.
+El modelo se basa en Qwen3-0.6B, un transformer decoder-only denso de 596 millones de parametros desarrollado por Alibaba. Sobre ese modelo base, el autor ha aplicado una tecnica de "abliteration", que consiste en identificar la direccion en el espacio de activaciones o pesos responsable de los comportamientos de rechazo (aprendidos durante el ajuste con RLHF) y proyectar los pesos ortogonalmente a esa direccion para eliminarla. El proceso no requiere reentrenamiento completo, sino modificaciones selectivas de pesos.
 
-El ajuste "heretic" consiste en una ablación de direcciones de rechazo: Heretic localiza en el espacio de activaciones (habitualmente en capas intermedias y en la dirección de los residuos) las componentes que correlacionan con respuestas de negativa y las proyecta fuera, aplicando una transformación ortogonal a los pesos o a las activaciones. Este proceso no requiere un corpus de entrenamiento nuevo ni un ciclo de RLHF, y suele preservar en gran medida las capacidades generales del modelo base, aunque puede degradar ligeramente la coherencia en tareas sensibles. No se dispone de información sobre hiperparámetros concretos, número de capas ablacionadas ni evaluación cuantitativa del proceso en este repositorio.
+No se dispone de informacion detallada sobre el dataset utilizado para el ajuste, el numero de tokens de entrenamiento ni si se aplico DPO o RLHF adicional. El resultado es un modelo que conserva las capacidades linguisticas y de generacion del Qwen3-0.6B original pero sin los mecanismos de rechazo tipicos, lo que lo convierte en una herramienta de investigacion sobre alineacion y seguridad. La etiqueta `abliterated` y el termino `heretic` en el identificador confirman el proposito del ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, heredada del modelo base Qwen3-0.6B.
-- Razonamiento básico y respuesta a preguntas de conocimiento general, limitado por el tamaño de 0,6 B de parámetros.
-- Generación de código y matemáticas elementales, con calidad inferior a modelos de mayor escala.
-- Reducción o eliminación de las negativas de seguridad del modelo original (comportamiento "abliterated"), lo que permite respuestas que el base rechazaría.
-- No se documenta soporte explícito de tool calling ni function calling en la tarjeta del modelo; el base Qwen3 lo soporta, pero no hay confirmación de que se conserve tras la ablación.
-- No se documenta modo "thinking" ni razonamiento extendido en esta variante.
-- Sin capacidades de visión ni audio (modelo puramente textual).
-- Idiomas: la tarjeta declara solo inglés; el multilingüismo del base puede estar parcialmente conservado pero no está garantizado.
+- Generacion de texto conversacional en ingles.
+- Razonamiento basico y respuesta a peticiones sin filtros de rechazo (caracteristica principal del ajuste).
+- Capacidad de seguir instrucciones heredada del modelo base Qwen3-0.6B.
+- Soporte de conversacion multi-turno segun la plantilla de chat de Qwen3.
+- Capacidades de generacion de codigo y matematicas basicas heredadas del modelo base (no verificadas en la informacion proporcionada).
+- No se confirma soporte de tool calling, function calling ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Capacidades multilingues limitadas al ingles segun los metadatos del Hub.
 
 ## Casos de uso
 
-- Investigación sobre alineación y salvaguardas: el modelo permite estudiar qué direcciones de activación codifican el rechazo y cómo varía el comportamiento al eliminarlas, comparando respuestas con el Qwen3-0.6B original en un entorno controlado.
-- Evaluación de robustez de filtros: útil para probar sistemas de moderación externos (clasificadores de toxicidad, guardrails) frente a un modelo que no se autocensura, midiendo la tasa de detección.
-- Experimentación educativa en interpretabilidad: al ser un modelo de 0,6 B, cabe en una GPU de consumo y permite reproducir experimentos de ablación en un portátil con 8 GB de VRAM en cuantización de 4 bits.
-- Generación de datos sintéticos para pruebas de red teaming: sirve para producir prompts y respuestas que alimenten pipelines de evaluación de seguridad de otros modelos.
-- Prototipado rápido de chatbots en inglés: su tamaño reducido permite desplegarlo en CPU o GPU modesta para demos internas donde no se requieran garantías de contenido.
-- Fine-tuning posterior para dominios específicos: al ser Apache 2.0 y safetensors, es una base ligera para ajustes con LoRA en tareas de generación de texto donde el filtrado de seguridad no sea un requisito.
-- Comparación de metodologías de ablación: sirve como referencia para contrastar Heretic con otras técnicas (por ejemplo, abliteration manual o DPO de rechazo) sobre el mismo modelo base.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como se comporta un LLM cuando se eliminan sus mecanismos de rechazo, comparando respuestas frente al Qwen3-0.6B original para medir la robustez de los filtros de seguridad.
+- Red-teaming y evaluacion de vulnerabilidades: util para generar respuestas que un modelo alineado rechazaria, permitiendo auditar sistemas de moderacion y construir datasets de ataques adversariales.
+- Analisis de sesgos y contenido sensible: investigadores pueden examinar que tipo de contenido produce el modelo sin restricciones para disenar mejores politicas de seguridad en otros sistemas.
+- Generacion de datos sinteticos para entrenamiento adversarial: el modelo puede producir ejemplos de respuestas no filtradas que sirvan para entrenar clasificadores de contenido o modelos de moderacion.
+- Prototipado de chatbots en entornos controlados: en laboratorios o sandboxes donde no hay usuarios finales, puede usarse para explorar conversaciones sin restricciones y estudiar el comportamiento del modelo.
+- Educacion y divulgacion tecnica: como ejemplo practico de como funciona la abliteration y que efectos tiene sobre el comportamiento de un LLM, en cursos o talleres de seguridad en IA.
+- Experimentos de destilacion o ajuste: puede servir como modelo profesor o base para estudios comparativos sobre transferencia de capacidades sin filtros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta del repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones de seguridad, y no hay datos verificables sobre la degradación de capacidades tras la ablación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en bfloat16/float16 (pesos de 0,6 B), alrededor de 0,6 GB en cuantización de 8 bits y unos 0,35-0,4 GB en 4 bits, más el overhead de la caché KV (que depende de la longitud de contexto).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobradamente suficientes. También funciona en CPU con llama.cpp u Ollama.
-- Cabe en GPU de consumo: sí, en prácticamente todas las GPU modernas, incluidas las integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), además de llama.cpp, Ollama y vLLM tras conversión a GGUF o formatos compatibles.
-- Latencia y throughput estimados: no disponibles; para un modelo de 0,6 B se esperan decenas de tokens por segundo en CPU moderna y cientos en GPU de consumo, pero no hay mediciones publicadas para esta variante.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en precision completa (fp16/bf16) segun el tamano del repo; en cuantizacion de 4 bits puede reducirse a unos 400-500 MB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con holgura. Tambien cabe en GPUs integradas o Apple Silicon.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: transformers (libreria indicada en el Hub), text-generation-inference (etiqueta `text-generation-inference` presente), vLLM, llama.cpp y Ollama mediante conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano (596M parametros), se espera baja latencia en GPU consumer, pero no hay datos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| cbrigance/Qwen3-0.6B-heretic | 0,6 B | no disponible (base: 32 768) | Apache 2.0 | Restringido (gated) | Variante abliterated, solo inglés declarado |
-| Qwen/Qwen3-0.6B | 0,6 B | 32 768 (segun documentacion de Qwen) | Apache 2.0 | Abierto | Modelo base con salvaguardas intactas |
-| Qwen/Qwen3-1.7B | 1,7 B | 32 768 (segun documentacion de Qwen) | Apache 2.0 | Abierto | Mayor capacidad, mismas salvaguardas |
-| Llama-3.2-1B | 1,2 B | 131 072 | Llama 3.2 Community License | Abierto (con condiciones) | Alternativa ligera multilingüe con restricciones de uso |
+| Qwen3-0.6B-heretic | 596M | No disponible | Apache 2.0 | Gated en Hugging Face | Abliterated, sin filtros de rechazo |
+| Qwen3-0.6B (base) | 596M | No disponible | Apache 2.0 | Publico | Modelo alineado original |
+| Otras variantes abliterated de Qwen3-0.6B | ~596M | No disponible | Apache 2.0 | Variable | Existen multiples ajustes comunitarios similares |
+| Modelos abliterated de la familia Llama 3.2 1B | ~1,2B | No disponible | Llama license | Variable | Tamano mayor, licencia mas restrictiva |
 
-La comparación directa con otras variantes "abliterated" de Qwen3-0.6B publicadas en Hugging Face no está disponible en la información proporcionada; existen múltiples repositorios comunitarios con el mismo enfoque, pero no se dispone de datos verificables de rendimiento para contrastarlos.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablación de rechazo elimina salvaguardas: el modelo puede generar contenido dañino, ofensivo o ilegal según el prompt, y no debe desplegarse en aplicaciones de cara al público sin moderación externa.
-- Riesgo elevado de alucinación: con 0,6 B de parámetros, la precisión factual es limitada y el modelo tiende a inventar datos en preguntas de conocimiento.
-- Capacidad de razonamiento y código muy limitada por el tamaño; no es adecuado para tareas complejas de matemáticas o programación en producción.
-- Contexto efectivo no verificado en esta variante; la ablación puede afectar al comportamiento en ventanas largas aunque el base soporte 32 768 tokens.
-- Idioma: la tarjeta declara solo inglés; el rendimiento en castellano no está garantizado y probablemente sea deficiente.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso es restringido (gated) y el etiquetado `not-for-all-audiences` implica responsabilidad del usuario sobre el contenido generado.
-- No hay evaluación publicada de sesgos; al derivar de un modelo entrenado con datos web a gran escala, es probable queherede sesgos de género, raza y cultura del corpus original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria ni auditoría independiente.
+- El modelo ha sido modificado para eliminar o reducir los filtros de seguridad, por lo que puede generar contenido sensible, ofensivo o potencialmente danino. Esta etiquetado como `not-for-all-audiences` y `abliterated`.
+- Riesgo elevado de alucinacion y de respuestas incorrectas o inseguras, especialmente porque el ajuste puede degradar ligeramente la calidad del modelo base.
+- Acceso restringido (gated) en Hugging Face: requiere aceptar condiciones antes de descargar, lo que implica responsabilidad del usuario.
+- Capacidades multilingues limitadas al ingles segun los metadatos, aunque el modelo base Qwen3 tiene soporte multilingue que podria conservarse parcialmente (no verificado).
+- No se recomienda su uso en produccion orientada a usuarios finales sin moderacion externa.
+- La licencia Apache 2.0 permite uso comercial, pero el uso responsable recae en el desarrollador; el autor no asume responsabilidad por el contenido generado.
+- No hay informacion sobre el proceso exacto de abliteration, lo que dificulta evaluar la magnitud de la modificacion y sus efectos secundarios.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cbrigance/Qwen3-0.6B-heretic
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper técnico de Qwen3: https://arxiv.org/abs/2505.09388
-- Referencia citada en los tags (arxiv:2406.11717): https://arxiv.org/abs/2406.11717
-- Repositorio de Heretic (herramienta de ablación): no disponible en la informacion proporcionada
-- Documentación de Qwen3: https://qwen.readthedocs.io/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Paper de referencia (arxiv:2406.11717): https://arxiv.org/abs/2406.11717

@@ -2,96 +2,90 @@
 
 ## Resumen
 
-HeOCR P-hist MEASURED es un modelo de reconocimiento óptico de caracteres (OCR) especializado en hebreo impreso histórico sin puntuación vocálica (unpointed). Lo desarrolla HeOCR y se distribuye como un ajuste fino (fine-tune) del modelo Tesseract Rivok Full, partiendo de `Rivok/tesseract-heb-rivok`. No es un modelo de lenguaje generativo ni un transformer: es un modelo de reconocimiento de texto basado en el motor Tesseract, empaquetado con sus propios datos de entrenamiento y evaluación.
+`HeOCR/heocr-p-hist-measured` (renombrado posteriormente como `heocr-tess-oldprint v1.2`) es un modelo de reconocimiento óptico de caracteres (OCR) basado en Tesseract, especializado en hebreo impreso histórico sin puntuación vocálica (unpointed historical printed Hebrew). Lo desarrolla HeOCR, un proyecto centrado en digitalización de textos hebreos antiguos, y deriva mediante fine-tuning de `Rivok/tesseract-heb-rivok` (Rivok Full), un modelo Tesseract en hebreo.
 
-El problema que aborda es concreto: el OCR estándar de Tesseract para hebreo rinde mal sobre tipografías antiguas, y este modelo busca reducir la tasa de error de caracteres (CER) en ese dominio específico. Según la model card, el ajuste se hizo con pares de líneas del corpus HeOCR P-hist v1, repetición (replay) de Rivok v2 y líneas sintéticas de imprenta, usando únicamente el conjunto TRAIN.
+El modelo resuelve un problema concreto: la transcripción automática de libros escaneados de dominio público en hebreo antiguo, donde los modelos OCR genéricos tienen un rendimiento pobre debido a la tipografía, el desgaste del papel y la ausencia de marcas vocálicas. Se distribuye como un único archivo de pesos `.traineddata` en cuantización int8, extraído del checkpoint de 40.000 pasos de entrenamiento, con licencia Apache-2.0.
 
-Su relevancia es acotada pero clara para proyectos de digitalización de patrimonio bibliográfico hebreo: la variante MEASURED reporta una CER del 14,71 % en un conjunto de evaluación abierto y congelado (C2 P-hist-open v0.1), frente al 16,59 % de Rivok Full y el 33,02 % del Tesseract `heb` estándar (tessdata_best). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere que los artefactos pueden no estar publicados o son de muy pequeño tamaño.
+La relevancia actual radica en su enfoque en reproducibilidad y decontaminación: el autor documenta la eliminación de líneas de entrenamiento procedentes de las páginas del benchmark Rivok, así como de un libro cuyo estatus de dominio público en Israel no pudo confirmarse. La evaluación held-out de esta versión está pendiente en el momento de publicar la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tesseract (motor OCR LSTM, no transformer); fine-tune int8 de Rivok Full |
+| Arquitectura | Tesseract (LSTM OCR, modelo int8) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo OCR por líneas, no generativo) |
-| Tipos de cuantizacion | int8 (entrenado como fine-tune int8) |
-| Idiomas soportados | hebreo (he), específicamente hebreo impreso histórico sin puntuación |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 0,0 GB; probablemente artefactos Tesseract `traineddata`, sin confirmar) |
+| Longitud de contexto | no aplica (modelo OCR por línea de imagen) |
+| Tipos de cuantizacion | int8 |
+| Idiomas soportados | hebreo (he) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Tesseract `.traineddata` (`heocr-tess-oldprint-v1.2.traineddata`, alias `phist_v2.traineddata`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en el motor de reconocimiento de Tesseract, que emplea una red LSTM para el reconocimiento de líneas de texto, no una arquitectura transformer. Se trata de un ajuste fino de Rivok Full (`Rivok/tesseract-heb-rivok`) en precisión int8. Los datos de entrenamiento declarados son: pares de líneas HeOCR P-hist v1, repetición del corpus Rivok v2 y líneas sintéticas de imprenta. El entrenamiento utilizó exclusivamente el split TRAIN.
+El modelo es un fine-tune de Tesseract sobre el modelo padre `Rivok/tesseract-heb-rivok` (Rivok Full), el mismo que la versión v1.1. Tesseract emplea una red LSTM para el reconocimiento de líneas de texto a partir de imágenes; el archivo distribuido está cuantizado a int8 y proviene del checkpoint en el paso 40.000 de entrenamiento.
 
-La model card distingue dos variantes de la misma receta: MEASURED (solo TRAIN) y FULL (TRAIN + DEV). Solo la variante MEASURED fue evaluada en el conjunto held-out; la FULL no fue medida y no hereda ninguna cifra de esa evaluación. El autor indica que la atribución y las licencias de los datos están documentadas en el fichero NOTICE del repositorio.
+Los datos de entrenamiento consisten en pares de líneas (imagen real + transcripción) procedentes del banco de entrenamiento depurado de HeOCR: imágenes reales de líneas de libros escaneados de dominio público (incluyendo escaneos de Commons transcritos en Wikisource, con etiquetas CC BY-SA), recortes de replay de Rivok v2 y líneas de impresión histórica renderizadas por HeOCR. Respecto a v1.1, se eliminaron todas las líneas de entrenamiento cortadas de las páginas escaneadas que componen el benchmark Rivok, así como las líneas de un libro cuyo estatus de dominio público en Israel no pudo confirmarse; las líneas eliminadas se sustituyeron por líneas de las mismas fuentes públicas y de la misma cohorte. Todos los conjuntos de entrenamiento pasaron la comprobación de decontaminación de HeOCR contra todos sus conjuntos de evaluación held-out, sin descartes: ninguna imagen de página de un conjunto held-out está en los datos de entrenamiento. Antes de la publicación, el archivo se comparó con v1.1 en un conjunto de desarrollo sin encontrar un rendimiento peor; las cifras de desarrollo son internas y no se publican.
 
 ## Capacidades
 
-- Reconocimiento OCR de texto hebreo impreso histórico sin puntuación vocálica, a nivel de línea y de página.
-- Manejo de tipografías premodernas y escaneos de dominio público, según el conjunto de evaluación descrito.
-- Salida de transcripción de texto con normalización `line_fold_v1` en la evaluación reportada.
-- No soporta tool calling ni function calling (no es un modelo generativo).
-- No soporta agentes ni razonamiento multi-step.
-- Capacidad multilingüe limitada al hebreo; no cubre otros idiomas.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá del OCR.
+- Reconocimiento OCR de texto hebreo impreso histórico sin puntuación vocálica (unpointed).
+- Procesamiento de líneas de imagen procedentes de libros escaneados de dominio público.
+- Salida de transcripción de texto hebreo por línea.
+- No dispone de generación de texto, razonamiento, código ni matemáticas: es un modelo OCR puro.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al hebreo (`he`).
+- No dispone de modo de pensamiento, visión general ni audio; la única entrada es imagen de línea de texto.
 
 ## Casos de uso
 
-- Digitalización de fondos hebreos antiguos en bibliotecas y archivos: el modelo está entrenado y evaluado sobre hebreo impreso premoderno sin puntuación, por lo que encaja en pipelines de conversión de escaneos a texto buscable en colecciones históricas.
-- Creación de corpus textuales para investigación en estudios judaicos: permite transcribir ediciones antiguas con una CER medida del 14,71 %, lo que reduce la corrección manual frente al Tesseract estándar (33,02 %).
-- Indexación y búsqueda full-text en repositorios digitales: la transcripción resultante puede alimentar motores de búsqueda sobre materiales que de otro modo solo serían imágenes.
-- Sustitución del OCR por defecto en herramientas de digitalización que ya usan Tesseract: al ser un modelo Tesseract, puede integrarse donde ya exista una cadena basada en `traineddata` para hebreo.
-- Procesamiento por lotes de páginas completas: el modelo se evalúa a nivel de página (page-level CER) sobre hojas completas, lo que lo hace adecuado para trabajos masivos no interactivos.
-- Investigación en OCR histórico: sirve como referencia reproducible en experimentos de ajuste fino sobre Tesseract, dado que la evaluación usa un conjunto congelado y un protocolo de bootstrap pareado documentado.
-- Evaluación comparativa de motores OCR: útil para contrastar alternativas (Rivok Full, Rivok Lite, tessdata_fast, PaddleOCR) sobre el mismo conjunto abierto.
+- Digitalización de archivos históricos en hebreo: el modelo transcribe líneas de libros escaneados de dominio público sin puntuación vocálica, un caso donde los OCR genéricos fallan por la tipografía antigua y el desgaste del papel.
+- Construcción de corpus de investigación: investigadores de estudios judaicos o lingüística histórica pueden procesar lotes de escaneos para obtener texto plano buscable y analizable.
+- Integración en pipelines de Tesseract: al ser un archivo `.traineddata` estándar, se puede cargar directamente en Tesseract con `-l` apuntando al modelo, sin infraestructura adicional de inferencia.
+- Proyectos de Wikisource y Commons: el modelo encaja en flujos de transcripción asistida de escaneos con etiquetas CC BY-SA, reduciendo el trabajo manual de corrección.
+- Preservación digital en bibliotecas: instituciones con fondos hebreos antiguos pueden aplicar el modelo a lotes de escaneos para generar metadatos y texto indexable.
+- Evaluación comparativa de OCR histórico: al estar documentada la decontaminación frente al benchmark Rivok, el modelo sirve como referencia reproducible en experimentos de evaluación de OCR en hebreo histórico.
+- Procesamiento en entornos con recursos limitados: la cuantización int8 y el formato Tesseract permiten ejecución en CPU sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out sobre C2 P-hist-open v0.1: 18 hojas de 18 familias de maquetación, 30 regiones, 973 líneas de referencia (45.131 caracteres). CER a nivel de página, normalización `line_fold_v1`; intervalos por bootstrap pareado sobre 18 familias de maquetación (2.000 remuestreos, semilla 0).
-
-| CER (%) | Este modelo | Rivok Full (`heb_rivok`) | Tesseract `heb` estándar (tessdata_best) |
-|---|---:|---:|---:|
-| Todas las líneas elegibles (875) | 14,71 | 16,59 | 33,02 |
-| Líneas filtradas (837) | 14,34 | 16,37 | 33,06 |
-
-Cambio relativo de CER frente a Rivok Full: −11,3 % (todas las líneas) y −12,4 % (filtradas); cotas superiores unilaterales del 97,5 % de −6,0 % y −6,5 %, respectivamente. Frente a Tesseract estándar: −55,4 % y −56,6 % (cotas superiores −48,6 % y −49,3 %). El autor indica que el modelo también supera a Rivok Lite, a Tesseract `heb` tessdata_fast y al modelo PaddleOCR de Rivok en el mismo conjunto, con cota superior por debajo de −3 %. En el subconjunto de 600 líneas donde las dos pasadas de transcripción de referencia coincidieron, el ranking no cambia.
+No se han publicado resultados de benchmarks en la informacion disponible. La evaluación held-out de esta versión (v1.2) está pendiente según la model card; las cifras de la versión v1.1 no son trasladables a este archivo. Las cifras de desarrollo son internas y no se reportan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo Tesseract int8, la inferencia es fundamentalmente CPU y de huella reducida, pero no se publican cifras.
-- GPU recomendadas: no disponible; Tesseract no requiere GPU por defecto.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta soporte GPU.
-- Opciones de despliegue: motor Tesseract (no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo). El autor menciona ejecución a través de `heocr 0.3.0a2`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica; Tesseract ejecuta en CPU y el modelo int8 es de tamaño reducido (el repositorio ocupa 0.0 GB según Hugging Face).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU.
+- Cabe en cualquier equipo consumer: sí, sin requisitos de GPU.
+- Opciones de despliegue: Tesseract (carga directa del archivo `.traineddata`); no aplica vLLM, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | CER en C2 P-hist-open v0.1 | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| HeOCR P-hist MEASURED | Tesseract int8 fine-tune | hebreo histórico | 14,71 % (todas) / 14,34 % (filtradas) | Apache 2.0 | Hugging Face |
-| Rivok Full (`heb_rivok`) | Tesseract | hebreo | 16,59 % / 16,37 % | no disponible en la información | Hugging Face |
-| Rivok Lite | Tesseract | hebreo | inferior a este modelo según el autor (sin cifra publicada) | no disponible en la información | Hugging Face |
-| Tesseract `heb` (tessdata_best) | Tesseract estándar | hebreo | 33,02 % / 33,06 % | no disponible en la información | tessdata |
-| Tesseract `heb` (tessdata_fast) | Tesseract estándar | hebreo | inferior a este modelo según el autor (sin cifra publicada) | no disponible en la información | tessdata |
-| PaddleOCR de Rivok | PaddleOCR | hebreo | inferior a este modelo según el autor (sin cifra publicada) | no disponible en la información | Hugging Face |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HeOCR/heocr-p-hist-measured (v1.2) | Tesseract int8, OCR histórico | he | no aplica | Apache-2.0 | Hugging Face |
+| Rivok/tesseract-heb-rivok (Rivok Full) | Tesseract, OCR hebreo | he | no aplica | no disponible | Hugging Face |
+| HeOCR/heocr-tess-oldprint v1.1 | Tesseract int8, OCR histórico | he | no aplica | Apache-2.0 | Hugging Face + Zenodo |
+| Tesseract hebreo estándar (tessdata) | Tesseract, OCR hebreo | he | no aplica | Apache-2.0 | Repositorio tessdata |
+
+El modelo se diferencia de Rivok Full por estar especializado en impresión histórica sin puntuación vocálica y cuantizado a int8; frente a v1.1, incorpora la eliminación de contaminación del benchmark Rivok y de un libro de estatus incierto. Frente al Tesseract hebreo estándar, está fine-tuneado específicamente para tipografía histórica.
 
 ## Limitaciones y advertencias
 
-- Es un fine-tune de Rivok Full; su rendimiento está ligado a la calidad del modelo base.
-- Las transcripciones de referencia provienen de dos pasadas de transcripción con IA y adjudicación, sin revisión humana; el autor lo advierte explícitamente.
-- El conjunto de evaluación tiene solo 18 hojas, lo que produce intervalos amplios y limita la generalización de las cifras.
-- El resultado cubre únicamente hebreo impreso antiguo sin puntuación; otros tipos de documento requieren su propia medición.
-- La variante FULL (TRAIN + DEV) no fue medida en este conjunto y no hereda ninguna de las cifras reportadas.
-- Solo soporta hebreo; no es multilingüe.
-- No se documentan sesgos específicos, pero al ser un modelo OCR entrenado con corpus concretos puede fallar sistemáticamente en tipografías no representadas.
-- Riesgo de alucinación en el sentido de errores de reconocimiento (sustituciones, omisiones e inserciones de caracteres), cuantificado por la CER del 14,71 %.
-- Licencia Apache 2.0 permite uso comercial, pero la atribución y las licencias de los datos de entrenamiento se remiten al fichero NOTICE, que debe revisarse antes de producción.
-- El repositorio muestra 0,0 GB y 0 descargas: conviene verificar la disponibilidad real de los artefactos antes de integrarlo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido de generación libre, pero el OCR puede producir transcripciones erróneas en líneas degradadas o tipografías no vistas.
+- Limitaciones de contexto o idioma: solo hebreo (`he`) y solo texto impreso histórico sin puntuación vocálica; no cubre hebreo manuscrito ni hebreo puntuado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card remite a un archivo NOTICE para atribución y licencias de los datos de entrenamiento (incluyendo etiquetas CC BY-SA de escaneos de Commons), que conviene revisar antes de uso en producción.
+- Caveat importante: la evaluación held-out de v1.2 está pendiente; las cifras de v1.1 no son válidas para este archivo. El modelo se renombró de `heocr-p-hist-measured` a `heocr-tess-oldprint v1.2`, lo que puede afectar a referencias antiguas.
+- El repositorio figura con 0 descargas y 0 likes, y tamaño 0.0 GB en Hugging Face, lo que sugiere que los pesos pueden no estar publicados en el repositorio principal en el momento de la consulta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HeOCR/heocr-p-hist-measured
-- Modelo base: https://huggingface.co/Rivok/tesseract-heb-rivok
-- NOTICE del repositorio: https://huggingface.co/HeOCR/heocr-p-hist-measured/blob/main/NOTICE
+- Hugging Face: https://huggingface.co/HeOCR/heocr-p-hist-measured
+- Versión v1.2 (árbol): https://huggingface.co/HeOCR/heocr-tess-oldprint/tree/v1.2
+- Versión v1.1 (árbol): https://huggingface.co/HeOCR/heocr-tess-oldprint/tree/v1.1
+- Versión v1.0 (árbol): https://huggingface.co/HeOCR/heocr-tess-oldprint/tree/v1.0
+- Modelo padre Rivok Full: https://huggingface.co/Rivok/tesseract-heb-rivok
+- Archivo Zenodo v1.1: https://doi.org/10.5281/zenodo.24581274
+- Archivo Zenodo v1.0: https://doi.org/10.5281/zenodo.24578440

@@ -2,90 +2,86 @@
 
 ## Resumen
 
-Whisper large-v3-turbo es el modelo de reconocimiento automatico del habla (ASR) de OpenAI, en su variante "turbo" optimizada para baja latencia. Esta ficha concreta, publicada por bonsaiai, no es el modelo original en formato transformers, sino una conversion cuantizada a 8 bits disenada para ejecutarse exclusivamente en unidades de procesamiento neuronal (NPU) de tres familias de hardware: AMD XDNA2 (Ryzen AI), Apple Neural Engine y Qualcomm Hexagon.
+`bonsaiai/whisper-large-v3-turbo` es una conversión cuantizada de `openai/whisper-large-v3-turbo`, el modelo de reconocimiento automático del habla (ASR) de OpenAI, empaquetada por el proyecto bonsaiai para ejecutarse directamente sobre unidades de procesamiento neuronal (NPU) en lugar de GPU o CPU. El repositorio no contiene pesos en formato transformers, GGUF estándar ni ONNX, sino exports específicos por acelerador: AMD XDNA2 (Ryzen AI), Apple Neural Engine vía Core AI, y Qualcomm Hexagon (QNN v73/v81 y ggml-hexagon).
 
-El repositorio contiene los artefactos de despliegue especificos de cada plataforma, no los pesos en formatos convencionales como safetensors de transformers, GGUF o ONNX. La libreria `bonsaiai` localiza el repositorio, descarga unicamente la carpeta correspondiente a la NPU de la maquina y ejecuta la inferencia sin necesidad de conversion previa por parte del usuario.
+El modelo base es un transformer encoder-decoder de ~809 millones de parámetros con capacidad de transcripción en 99 idiomas, marcas de tiempo y detección de idioma. Esta conversión mantiene esas capacidades en tablas de 8 bits, con un peso total en disco de 6,3 GB repartido entre los distintos formatos de exportación. Es relevante porque permite ejecutar ASR de alta calidad en portátiles con NPU integrada (Ryzen AI Strix Point, Snapdragon X/X2, Mac con Neural Engine) sin depender de GPU dedicada, con requisitos de memoria de 1,2 a 2,2 GB en ejecución.
 
-Es relevante porque traslada un modelo ASR de referencia (99 idiomas, marcas de tiempo) al terreno de la inferencia local en NPU de bajo consumo, con descargas de entre 0,97 y 1,11 GB y un uso de memoria en ejecucion de 1,2 a 2,2 GB segun plataforma. La licencia es MIT, heredada del modelo base.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), cuantizado a 8 bits para NPU |
-| Parametros totales | no disponible (el modelo base large-v3-turbo tiene 809 M; la conversion no declara recuento propio) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s inherente a Whisper; no se explicita en la ficha) |
-| Tipos de cuantizacion | 8 bits (tablas LUT8 en la exportacion Core AI; exportaciones especificas por NPU) |
-| Idiomas soportados | 99 idiomas (heredado del modelo base) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
+| Parámetros totales | 808.878.080 (~809 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (ventana de audio de 30 s en Whisper estándar) |
+| Tipos de cuantización | Tablas de 8 bits (lut8 en Core AI, 8-bit en ggml-hexagon y QNN) |
+| Idiomas soportados | 99 (según model card del autor) |
 | Licencia | MIT |
-| Formato de pesos | Artefactos propietarios de bonsaiai: IRON para AMD XDNA2, Core AI para Apple, paquetes QNN para Qualcomm Hexagon; tablas en safetensors (`any/tables.safetensors`) |
+| Formato de pesos | Exports propietarios bonsaiai por NPU: `amd-xdna2` (IRON), `coreai`/`coreai-<chip>`, `qnn-v73`, `qnn-v81`, `ggml-hexagon` (GGUF), más `any/tables.safetensors` y tokenizer |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper large-v3-turbo de OpenAI: un transformer encoder-decoder con atencion estandar, entrenado sobre pares audio-texto multilingues y ajustado con supervision para transcripcion y traduccion. La variante turbo reduce el numero de capas del decoder respecto a large-v3 para acelerar la decodificacion a costa de una ligera perdida de precision, manteniendo el encoder completo.
+El modelo base `openai/whisper-large-v3-turbo` es un transformer encoder-decoder derivado de Whisper large-v3, con el decoder reducido a 4 capas (frente a las 32 del large-v3 completo), lo que explica el tamaño de ~809 M de parámetros. Está entrenado por OpenAI sobre pares audio-texto multilingües y soporta transcripción, traducción y marcas de tiempo a nivel de segmento.
 
-Esta publicacion no reentrena ni modifica el comportamiento del modelo: aplica cuantizacion a 8 bits y compila los grafos para las NPU objetivo. La exportacion AMD usa IRON (formato de AMD para su NPU XDNA2); la de Apple usa Core AI con tablas LUT8 de 448 entradas (`whisper-r0.0.0-lut8-c448.coreai`); las de Qualcomm son contextos precompilados por el driver del HTP para las arquitecturas v73 (Snapdragon X) y v81 (Snapdragon X2). No se documentan datos de entrenamiento adicionales ni procesos de RLHF/DPO, ya que el autor remite a la model card original de OpenAI. No se mencionan innovaciones propias mas alla de la compilacion por plataforma y el empaquetado de tokenizer y tablas en la carpeta `any` para evitar descargar el checkpoint completo.
+Esta conversión no reentrena el modelo: cuantiza los pesos a 8 bits y los compila para cada backend de NPU. En el caso de `qnn-<arch>`, los contextos ya están compilados por el driver del HTP correspondiente, de modo que la máquina no necesita compilar nada en tiempo de ejecución. En `coreai`, la compilación se realiza en el Mac la primera vez (o se usa la carpeta `coreai-<chip>` precompilada para el Neural Engine concreto). En `ggml-hexagon` se emplea el backend Hexagon de ggml sobre un archivo GGUF. No se han publicado detalles sobre el proceso de cuantización (calibración, método exacto) en la información disponible.
 
 ## Capacidades
 
-- Transcripcion automatica del habla en 99 idiomas.
-- Generacion de marcas de tiempo (timestamps) en la salida.
-- Traduccion de audio a texto en ingles (capacidad heredada de Whisper).
-- Ejecucion local en NPU sin GPU dedicada: AMD XDNA2, Apple Neural Engine y Qualcomm Hexagon.
-- Descarga selectiva por plataforma: solo se obtiene la carpeta que la NPU de la maquina puede ejecutar.
-- Compilacion diferida en Apple: si no existe carpeta `coreai-<chip>` para el chip concreto, se compila `coreai` la primera vez.
-- No se documenta soporte de tool calling, function calling, agentes ni vision en esta publicacion.
+- Transcripción automática de voz en 99 idiomas con detección automática de idioma.
+- Generación de marcas de tiempo (timestamps) a nivel de segmento.
+- Traducción de audio a texto en inglés (capacidad heredada de Whisper).
+- Ejecución en NPU sin GPU dedicada: AMD XDNA2, Apple Neural Engine, Qualcomm Hexagon.
+- Inferencia en 8 bits con huella de memoria reducida (1,2–2,2 GB en ejecución).
+- No soporta tool calling, function calling ni modo agente: es un modelo ASR puro.
+- No tiene capacidades de visión, razonamiento multi-paso ni generación de texto libre más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en portatiles con NPU: en un portatil con Ryzen AI (Strix Point o posterior) o un Mac con Neural Engine, el modelo transcribe audio localmente con una descarga de 1,11 GB o 0,97 GB respectivamente y 1,2-2,2 GB de memoria en ejecucion, sin enviar audio a la nube.
-- Subtitulado automatico con marcas de tiempo: la salida incluye timestamps, lo que permite generar ficheros de subtitulos sincronizados para video bajo demanda en un flujo local.
-- Notas de voz multilingues en movilidad: en dispositivos Windows on Arm con Snapdragon X (qnn-v73) o X2 (qnn-v81), el paquete precompilado de 1,79 GB evita compilaciones en el dispositivo y permite transcribir en 99 idiomas.
-- Procesamiento por lotes de archivos de audio en estaciones de trabajo con NPU: al ejecutarse sobre la NPU, libera la CPU y la GPU para otras tareas del pipeline.
-- Transcripcion en entornos con requisitos de privacidad: al ser inferencia totalmente local y con licencia MIT, encaja en despliegues donde el audio no puede salir del dispositivo.
-- Prototipado de aplicaciones de voz en macOS: con Core AI y compilacion por chip (h13g a h17g y variantes c/s/d), se puede integrar la transcripcion en apps de escritorio sin dependencias de servidores.
+- Transcripción local en portátiles con NPU: en un Ryzen AI Strix Point o un Snapdragon X, el modelo transcribe audio en 8 bits usando 1,4–2,2 GB de memoria, sin GPU ni conexión a la nube, adecuado para aplicaciones de privacidad (reuniones, notas de voz).
+- Subtitulado y actas de reuniones: la salida con timestamps permite generar subtítulos sincronizados y actas segmentadas en herramientas de productividad que corren en Windows on Arm o macOS.
+- Dictado por voz en aplicaciones de escritorio: integración mediante el CLI `bonsaiai-audio transcribe -m whisper-large-v3-turbo` para convertir voz a texto en editores o asistentes locales.
+- Pipeline de transcripción multilingüe en servidores edge: con 99 idiomas y detección automática, se puede desplegar en dispositivos con NPU Qualcomm para transcripción de llamadas o atención al cliente sin enviar audio a terceros.
+- Accesibilidad: generación de transcripciones en tiempo casi real para personas con discapacidad auditiva en entornos donde no hay GPU disponible.
+- Procesamiento por lotes de archivos de audio en Mac: usando el export `coreai` compilado una vez, se pueden transcribir carpetas completas de audio aprovechando el Neural Engine con bajo consumo energético.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor remite explicitamente a la model card de `openai/whisper-large-v3-turbo` para conocer el rendimiento del modelo base; esta publicacion solo documenta aspectos de despliegue (tamanos, memoria y descargas por plataforma).
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la del modelo base (`openai/whisper-large-v3-turbo`) para evaluar calidad, pero no incluye métricas propias de la versión cuantizada.
 
 ## Requisitos de hardware
 
-- Memoria en ejecucion: 2,2 GB en AMD XDNA2 y Qualcomm Hexagon; 1,2 GB en Apple Neural Engine.
-- Memoria minima de maquina: 8 GB en las tres plataformas.
-- Descarga por plataforma: 1,11 GB (AMD XDNA2), 0,97 GB (Apple Core AI), 1,11 GB (Qualcomm, segun tabla de descargas); los paquetes QNN ocupan 1,79 GB en el repositorio.
-- AMD: NPU Ryzen AI XDNA2 (Strix Point y posteriores); Linux verificado, Windows mediante XRT aun no verificado.
-- Apple: cualquier Mac con Core AI, macOS 27 o posterior; carpetas por chip h13g (M1), h14g (M2), h15g (M3), h16g (M4), h17g (M5) y variantes c/s/d.
-- Qualcomm: NPU Hexagon qnn-v73 (Snapdragon X) y qnn-v81 (Snapdragon X2) sobre Windows on Arm.
-- Despliegue: exclusivamente mediante la herramienta `bonsaiai` (`bonsaiai-audio transcribe -m whisper-large-v3-turbo`); no es compatible con transformers, llama.cpp ni ONNX.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria en ejecución: 2,2 GB en AMD XDNA2, 1,2 GB en Apple Neural Engine, 1,4 GB en Qualcomm Hexagon (QNN y ggml).
+- Memoria mínima de máquina: 8 GB según la tabla del autor.
+- Descarga por plataforma: 1,11 GB (AMD XDNA2), 0,97 GB (Core AI), 0,88 GB (QNN y ggml-hexagon).
+- GPU recomendadas: no aplica; el modelo está diseñado exclusivamente para NPU. No se ejecuta con transformers, llama.cpp estándar ni ONNX Runtime.
+- Cabe en consumer: sí, en portátiles con Ryzen AI (Strix Point o posterior), Snapdragon X/X2 y Mac con Neural Engine (M1–M5 y variantes c/s/d).
+- Opciones de despliegue: únicamente el runtime `bonsaiai` (`bonsaiai-audio transcribe -m whisper-large-v3-turbo`), que descarga automáticamente la carpeta correspondiente a la NPU detectada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parámetros | Contexto audio | Licencia | Ejecución en NPU | Disponibilidad |
 |---|---|---|---|---|---|
-| bonsaiai/whisper-large-v3-turbo (esta ficha) | no disponible (base 809 M) | audio de 30 s (heredado) | MIT | Solo NPU via bonsaiai | Cuantizado 8 bits, artefactos por plataforma |
-| openai/whisper-large-v3-turbo | 809 M | audio de 30 s | MIT | transformers, ONNX, etc. | Modelo base sin cuantizar |
-| openai/whisper-large-v3 | 1,55 mil M | audio de 30 s | MIT | transformers, ONNX, etc. | Mayor precision, mas lento |
-| openai/whisper-small | 244 M | audio de 30 s | MIT | transformers, ONNX, etc. | Menor calidad, menor coste |
+| bonsaiai/whisper-large-v3-turbo | ~809 M | No disponible (Whisper estándar: 30 s) | MIT | Sí (AMD XDNA2, Apple ANE, Qualcomm Hexagon) | Hugging Face, runtime bonsaiai |
+| openai/whisper-large-v3-turbo | ~809 M | 30 s | MIT | No (requiere GPU/CPU con transformers o similar) | Hugging Face |
+| openai/whisper-large-v3 | ~1,55 B | 30 s | MIT | No | Hugging Face |
+| whisper-small | ~244 M | 30 s | MIT | Parcial vía ggml/whisper.cpp en CPU | Hugging Face |
 
-Los datos de parametros de whisper-large-v3 y whisper-small corresponden a las publicaciones originales de OpenAI; el rendimiento comparado no se ha publicado en la informacion disponible para esta conversion.
+La ventaja diferencial de esta conversión es la ejecución nativa en NPU con cuantización a 8 bits y empaquetado por acelerador; el modelo base ofrece la misma calidad sin cuantizar pero requiere GPU o CPU.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los ficheros solo funcionan con la libreria bonsaiai; no son cargables con transformers, llama.cpp ni ONNX, y el `config.json` no es un config de transformers.
-- Cobertura de plataformas limitada a las NPU listadas; no hay soporte documentado para GPU convencionales en esta publicacion.
-- En AMD, el soporte en Windows mediante XRT no esta verificado; solo Linux esta comprobado.
-- En Apple, un Mac sin carpeta precompilada para su chip debe compilar `coreai` la primera vez, lo que anade latencia inicial.
-- La cuantizacion a 8 bits puede degradar la precision respecto al modelo base, especialmente en audio ruidoso o acentos poco representados; no se publican metricas de esa degradacion.
-- Riesgo de alucinacion inherente a Whisper en silencios, musica o audio de baja calidad; no se documenta mitigacion especifica en esta conversion.
-- Sesgos del modelo base (dominio del ingles y de variedades de habla sobrerrepresentadas en el entrenamiento) se heredan sin cambios.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo cuantizado.
-- El repositorio tiene muy poca traccion (78 descargas, 0 likes) y fue creado en diciembre de 2026; no hay historial de mantenimiento a largo plazo.
+- Solo funciona con el runtime `bonsaiai`; no es compatible con transformers, llama.cpp ni ONNX, y `config.json` no es un config de transformers.
+- La cuantización a 8 bits puede degradar ligeramente la precisión de transcripción frente al modelo original en audio con ruido o acentos poco representados; no se han publicado métricas que lo cuantifiquen.
+- Riesgo de alucinación típico de Whisper en silencios, música o audio de baja calidad (repeticiones, texto inventado).
+- La cobertura de los 99 idiomas es desigual; el rendimiento en idiomas con pocos datos de entrenamiento es inferior.
+- Licencia MIT heredada del modelo base; permite uso comercial, pero conviene verificar los términos del runtime bonsaiai por separado.
+- La disponibilidad de carpetas por chip es limitada: un Mac sin carpeta `coreai-<chip>` debe compilar en el primer uso, lo que añade latencia inicial.
+- El soporte de Windows para AMD XDNA2 está marcado como "no comprobado todavía" en la model card.
+- Repositorio con muy poca tracción (110 descargas, 0 likes) y creado en diciembre de 2026; la madurez del ecosistema bonsaiai no está contrastada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/whisper-large-v3-turbo
+- Hugging Face: https://huggingface.co/bonsaiai/whisper-large-v3-turbo
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Repositorio de la libreria bonsaiai: https://github.com/shibukawa/bonsaiai
+- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai

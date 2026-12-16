@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-M4-Air-MSC es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario fazinahamed bajo el paradigma que el autor denomina "Mosaic" (MSC). No se trata de un modelo entrenado desde cero, sino de una edicion de pesos comprimidos pensada especificamente para ejecutarse en un MacBook Air con chip M4 y 16 GB de memoria unificada, usando llama.cpp con backend Metal. La innovacion del paquete es separar los pesos principales en cuantizacion muy agresiva (UD-IQ1_M, 10,83 GB) de una tabla de consulta de mayor precision almacenada en SSD (Q8_0, 21,76 GB), de modo que el runtime lee la tabla bajo demanda.
+Qwen4-35B-A3B-M4-Air-MSC es una cuantización GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario fazinahamed, diseñada específicamente para ejecutarse en un MacBook Air con chip M4 y 16 GB de memoria unificada. El modelo emplea una arquitectura Mixture of Experts (MoE) con 56.376.690.560 parámetros totales según los metadatos del Hub, de los cuales el modelo base activa aproximadamente 3.000 millones por token (denominación A3B).
 
-El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35B parametros nominales y aproximadamente 3B activos por token, segun la nomenclatura A3B del identificador. El repositorio declara un total de 56.376.690.560 parametros en safetensors, cifra que no coincide con los 35B del nombre y que conviene tratar con cautela. La ventana de contexto anunciada es de 131.072 tokens.
+La innovación principal de esta edición es la estrategia "Mosaic" (MSC): los pesos principales se cuantizan a UD-IQ1_M (10,83 GB) y se complementan con una tabla de búsqueda de mayor precisión en Q8_0 (21,76 GB) que se lee desde el SSD bajo demanda. Esto permite cargar el modelo en 16 GB de memoria unificada manteniendo una calidad cercana a la cuantización Q8_0 de referencia, con una ventana de contexto declarada de 131.072 tokens y un backend llama.cpp con Metal.
 
-Su relevancia es practica: demuestra una via para ejecutar un MoE de gran tamano en hardware de consumo con memoria unificada limitada, aceptando una perdida de calidad medible frente a Q8_0. La evaluacion publicada por el autor es una prueba corta de 20 preguntas de respuesta cerrada, no un conjunto de benchmarks estandar, y el propio autor reconoce que no mide recall de documentos largos ni razonamiento extendido.
+El modelo es relevante porque demuestra que es viable ejecutar un MoE de 56.000 millones de parámetros en hardware de consumo con memoria limitada, sacrificando velocidad de acceso a pesos (lecturas desde SSD) a cambio de mantener la precisión. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), segun nomenclatura A3B del modelo base |
-| Parametros totales | 56.376.690.560 (dato de safetensors del repo); el identificador indica 35B |
-| Parametros activos | aproximadamente 3B por token (inferido del sufijo A3B) |
+| Arquitectura | Mixture of Experts (MoE), transformer; modelo base Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub) |
+| Parametros activos | Aproximadamente 3.000 millones (denominación A3B del modelo base) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Pesos principales UD-IQ1_M (10,83 GB); tabla de consulta Q8_0 (21,76 GB); claves y valores Q4_0 en las pruebas |
+| Tipos de cuantizacion | Pesos principales UD-IQ1_M; tabla de búsqueda Q8_0; imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (runtime llama.cpp con Metal) |
+| Formato de pesos | GGUF (repo de 32,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con capas de mezcla de expertos, en el que solo una fraccion de los parametros se activa por token (aproximadamente 3B de 35B). Esta ficha no dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base; esos datos corresponden a la model card de Qwen y no se incluyen en la informacion proporcionada.
+El modelo es una cuantización del Qwen4-35B-A3B, un transformer con arquitectura Mixture of Experts de 56.376.690.560 parámetros totales y aproximadamente 3.000 millones activos por token. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base, ya que la model card de esta cuantización no los detalla.
 
-La contribucion de esta edicion es de compresion e inferencia, no de entrenamiento. El autor aplica una estrategia en dos niveles: los pesos principales se cuantizan a UD-IQ1_M (unos 1,5 bits efectivos por peso) y se complementan con una tabla de consulta Q8_0 que el runtime lee desde SSD cuando es necesario, lo que permite mantener una huella en memoria compatible con 16 GB. El paquete incluye un runtime Metal y scripts de verificacion (`run.sh check`). En las pruebas de calidad el autor emplea decodificacion greedy, sin modo thinking, semilla 1 y un limite de 24 tokens de respuesta.
+La innovación técnica de esta edición es el esquema Mosaic (MSC): en lugar de cuantizar todos los pesos a baja precisión, se separan los pesos principales en UD-IQ1_M (10,83 GB) y una tabla de búsqueda en Q8_0 (21,76 GB) que el runtime de llama.cpp con Metal lee desde el SSD cuando es necesario. El autor indica que esta configuración ahorra 862 MB respecto a la edición para RTX 3060 y que ambas variantes respondieron correctamente las mismas 17 de 20 preguntas de su test corto. Se menciona también el uso de imatrix para la cuantización y de decodificación especulativa con dos tokens de borrador en una prueba de recuperación a contexto largo.
 
 ## Capacidades
 
-- Generacion de texto conversacional de un solo usuario, que es el caso de uso declarado por el autor.
-- Aritmetica basica y de varios pasos: acerto 57x23, 7!, ecuacion lineal, conversion horaria y calendario en la prueba de 20 preguntas.
-- Conocimiento factual puntual: capitales, simbolos quimicos, traduccion de palabras sueltas.
-- Extraccion de campos en JSON y lectura de listas.
-- Expresiones cortas de Python: acerto `len(set(...))` y el valor decimal de un hexadecimal, pero fallo el operador XOR (`10 ^ 6`) y el slicing de cadenas.
-- Recuperacion de valores explicitos en contexto largo: el autor reporta 3 de 3 codigos de seis digitos recuperados en orden sobre 130.583 tokens de entrada en una prueba de una sola semilla ejecutada en una NVIDIA A10, no en el M4.
-- Soporte de tool calling, function calling, agentes y modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible; el pipeline declarado es text-generation.
+- Generación de texto conversacional en un único turno o multi-turno, con ventana de contexto de 131.072 tokens.
+- Razonamiento aritmético y resolución de problemas matemáticos sencillos (el autor reporta aciertos en operaciones como 57 × 23, factoriales, ecuaciones lineales y conversiones de unidades).
+- Extracción de información estructurada, como valores de campos en objetos JSON o elementos de listas.
+- Operaciones básicas de cadenas y evaluación de expresiones Python simples, aunque con errores documentados en inversión de cadenas y en el operador `^`.
+- Conocimiento factual de tipo enciclopédico y traducción de palabras aisladas.
+- Conversación con modo de pensamiento desactivable (el autor ejecuta las pruebas con thinking deshabilitado).
+- No se documentan capacidades de visión, audio, tool calling ni uso como agente en la información disponible.
 
 ## Casos de uso
 
-- Asistente personal offline en un MacBook Air M4 de 16 GB: el modelo cabe en memoria unificada gracias a la separacion entre pesos IQ1_M y tabla Q8_0 en SSD, lo que permite generar texto sin conexion y sin coste por token.
-- Prototipado y evaluacion de prompts en local: util para iterar sobre plantillas y formatos de salida antes de desplegar en un modelo mayor, asumiendo que la calidad es inferior a Q8_0.
-- Procesamiento de documentos largos con recuperacion de datos explicitos: la ventana de 131.072 tokens permite localizar identificadores, codigos o campos concretos en logs o informes extensos, si bien la prueba de recall disponible es limitada y de una sola semilla.
-- Extraccion estructurada de campos: la prueba de extraccion de JSON fue correcta, por lo que encaja en tareas de parsing de respuestas y normalizacion de datos en pipelines ligeros.
-- Educacion y demostraciones: sirve para mostrar en una charla o clase como funciona un MoE cuantizado y que compromisos de calidad introduce la cuantizacion extrema.
-- Base para experimentos de cuantizacion: investigadores pueden comparar IQ1_M con IQ2_XXS y Q8_0 usando el mismo arnes de evaluacion incluido en el repo.
-- Generacion de codigo en produccion: no recomendable como caso principal, dado que el modelo fallo el operador XOR y el slicing de cadenas en las pruebas publicadas.
+- Generación de texto en local en un MacBook Air M4 de 16 GB: el modelo está optimizado para este hardware concreto, leyendo la tabla de búsqueda desde SSD, lo que permite disponer de un MoE de 56.000 millones de parámetros sin GPU dedicada.
+- Asistente personal conversacional con contexto largo: la ventana de 131.072 tokens permite mantener conversaciones extensas o procesar documentos medianos, aunque el autor solo ha verificado recuperación de códigos explícitos en registros sintéticos, no comprensión global de documentos.
+- Extracción de campos en flujos de datos: el modelo resolvió correctamente tareas de extracción de valores de JSON y de listas, por lo que puede emplearse en pipelines ligeros de normalización de datos en local.
+- Prototipado y pruebas de concepto sin coste de API: al ser Apache 2.0 y ejecutarse en hardware de consumo, es adecuado para experimentar con un MoE grande antes de escalar a infraestructura.
+- Evaluación de técnicas de cuantización extrema: investigadores interesados en IQ1_M, tablas de búsqueda en Q8_0 y decodificación especulativa pueden reproducir los tests incluidos en el repositorio (`evaluation.json`, `runtime/quality_gpu.py`).
+- Tareas de preguntas y respuestas cortas con formato estricto: el test del autor exige respuestas solo con el valor, y el modelo cumple en 17 de 20 casos, lo que lo hace utilizable en escenarios de respuesta concisa.
+- No se recomienda para generación de código en producción ni para tareas que requieran inversión exacta de cadenas, dado que el autor documenta fallos en esos casos.
 
 ## Benchmarks y rendimiento
 
-El autor publica una prueba propia de 20 preguntas de respuesta cerrada, no benchmarks estandar. Los resultados son los siguientes:
+El autor publica un test propio de 20 preguntas de respuesta corta, comparando esta edición con la cuantización Q8_0 de referencia (Unsloth Q8_0) en CPU AVX2, con decodificación greedy, semilla 1, límite de 24 tokens y pensamiento desactivado.
 
-| Prueba corta | Correctas | Misma respuesta que Q8 |
+| Test corto (20 preguntas) | Correctas | Misma respuesta que Q8_0 |
 |---|---:|---:|
-| Q8_0 (referencia) | 18/20 | referencia |
-| M4 Air MSC (esta edicion) | 17/20 | 16/20 |
+| Q8_0 (referencia) | 18/20 | Referencia |
+| M4 Air MSC (esta edición) | 17/20 | 16/20 |
 | RTX 3060 MSC | 17/20 | 16/20 |
 | RTX 3060 MSC con MTP | 17/20 | 16/20 |
 
-En 16 de las 20 preguntas ambas variantes devolvieron exactamente la misma respuesta correcta. Las discrepancias fueron: en `Python 10 ^ 6` el modelo MSC devolvio `1000000` frente a `12` de Q8_0; en la inversion de la cadena `mosaic` ninguna de las dos acerto (`casaim` frente a `ciaosam`); en `print('lighthouse'[2:5])` MSC devolvio `gho` frente a `ght`; y en `7!` Q8_0 anadio explicacion pese a la instruccion de respuesta sola. El autor senala que el conjunto de 20 preguntas mueve la puntuacion en cinco puntos porcentuales por pregunta y no mide recall de documentos largos ni razonamiento extendido.
+Discrepancias documentadas: en `Python 10 ^ 6`, Q8_0 devuelve 12 (XOR) y MSC devuelve 1000000; en la inversión de `mosaic`, ambos fallan (`casaim` y `ciaosam`); en `print('lighthouse'[2:5])`, Q8_0 devuelve `ght` y MSC `gho`. En el factorial de 7, Q8_0 añade explicación y el scorer estricto lo rechaza. El autor señala que el test no mide recuperación en documentos largos, razonamiento extendido ni proyectos de código.
 
-Ademas, el autor reporta una recuperacion de 3 de 3 codigos de seis digitos en orden sobre 130.583 tokens de entrada, en una prueba de una sola semilla ejecutada en una NVIDIA A10 con tabla IQ4_NL y drafting de dos tokens. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+En una prueba previa con IQ1_M sobre 130.583 tokens de registros sintéticos, el modelo recuperó 3 de 3 códigos de seis dígitos situados al 4 %, 50 % y 96 % del texto, ejecutada en una NVIDIA A10 con tabla IQ4_NL y borrador de dos tokens. El autor advierte que esta prueba mide recuperación de valores explícitos y no comprensión global ni rendimiento en M4 MacBook Air.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el paquete completo ocupa 32,59 GB en disco (10,83 GB de pesos principales mas 21,76 GB de tabla Q8_0). El objetivo declarado es un MacBook Air M4 con 16 GB de memoria unificada, apoyandose en lectura de la tabla desde SSD.
-- GPU recomendadas: Apple M4 (backend Metal) para esta edicion; el autor publica una edicion paralela para RTX 3060.
-- GPU de consumo: si, en M4 con 16 GB mediante el esquema de dos niveles; en RTX 3060 existe una edicion especifica.
-- Opciones de despliegue: llama.cpp con backend Metal; el repo incluye runtime y script `run.sh check`. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponible. El autor no publica tokens por segundo ni latencias medidas en el M4.
+- Memoria: el modelo está diseñado para 16 GB de memoria unificada en un MacBook Air M4; el repo ocupa 32,6 GB en disco (10,83 GB de pesos principales y 21,76 GB de tabla de búsqueda).
+- GPU recomendadas: Apple M4 (MacBook Air de 16 GB) como objetivo principal; el autor publica una edición separada para RTX 3060.
+- Cabe en consumer GPU: sí, en el MacBook Air M4 de 16 GB mediante la estrategia Mosaic con lectura desde SSD; la edición RTX 3060 está pensada para GPUs de 12 GB.
+- Opciones de despliegue: llama.cpp con backend Metal (incluido en el repositorio, con `run.sh` y `run.sh check`); no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El diseño implica penalización por lecturas de la tabla Q8_0 desde SSD, pero el autor no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-M4-Air-MSC | 35B nominales, ~3B activos | 131.072 | UD-IQ1_M + tabla Q8_0 | Apache 2.0 | Hugging Face (este repo) |
-| Qwen4-35B-A3B-RTX3060-MSC | 35B nominales, ~3B activos | 131.072 | UD-IQ2_XXS (punto de partida) | Apache 2.0 | Hugging Face, edicion del mismo autor |
-| Qwen/Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | 131.072 | safetensors sin cuantizar | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-M4-Air-MSC (esta edición) | 56,38 B totales / ~3 B activos | 131.072 | Apache 2.0 | GGUF, 32,6 GB |
+| Qwen4-35B-A3B (modelo base) | 56,38 B totales / ~3 B activos | no disponible | Apache 2.0 | Pesos originales en el Hub de Qwen |
+| Qwen4-35B-A3B-RTX3060-MSC | 56,38 B totales / ~3 B activos | 131.072 | Apache 2.0 | GGUF, edición para RTX 3060 |
+| Qwen4-35B-A3B en Q8_0 (Unsloth) | 56,38 B totales / ~3 B activos | 131.072 | Apache 2.0 | GGUF de alta precisión, referencia del test |
 
-La comparativa se limita a variantes del mismo modelo base porque la informacion disponible no incluye datos de modelos competidores de la misma categoria. En la prueba corta del autor, las tres variantes cuantizadas obtienen 17/20 frente a 18/20 de Q8_0.
+La diferencia entre las tres cuantizaciones del mismo modelo base es la estrategia de precisión y el hardware objetivo: Q8_0 prioriza calidad, la edición RTX 3060 usa UD-IQ2_XXS como punto de partida y la edición M4 Air usa UD-IQ1_M con tabla Q8_0. No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La prueba de calidad es de 20 preguntas de respuesta cerrada; cada pregunta vale cinco puntos porcentuales y no cubre recall de documentos largos, razonamiento extendido ni proyectos de codigo.
-- El modelo fallo tareas elementales de Python (XOR y slicing) y la inversion de cadenas; no es fiable para generacion de codigo sin verificacion.
-- La cuantizacion UD-IQ1_M es muy agresiva; el autor solo ha medido la concordancia con Q8_0 en esta prueba corta, y la concordancia a nivel de libro para IQ1_M queda sin medir.
-- La prueba de recuperacion a 128K se hizo en una NVIDIA A10, con otra tabla (IQ4_NL) y una sola semilla; no valida el rendimiento en el M4 ni la comprension global del documento.
-- El rendimiento depende de la velocidad del SSD para leer la tabla Q8_0; no se publican latencias ni throughput.
-- El total de parametros declarado en safetensors (56,38B) no coincide con los 35B del identificador; conviene verificar la configuracion real antes de dimensionar el despliegue.
-- Idiomas soportados no disponibles; la prueba incluida solo cubre ingles y una traduccion de espanol a ingles.
-- Licencia Apache 2.0, que permite uso comercial, pero el autor no ofrece garantias sobre calidad en produccion.
-- Riesgo de alucinacion no medido en la informacion disponible; los sesgos conocidos no estan documentados.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
+- La cuantización UD-IQ1_M de los pesos principales introduce errores observables: el modelo falla al invertir la cadena `mosaic` y evalúa mal `10 ^ 6` en Python (devuelve 1000000 en lugar de 12).
+- El autor recomienda ejecutar los fragmentos de código antes de confiar en ellos, lo que indica riesgo de alucinación en tareas de programación.
+- El test de calidad publicado consta solo de 20 preguntas de respuesta corta; no mide recuperación en documentos largos, razonamiento extendido ni proyectos de código.
+- La prueba de recuperación a 128K se realizó con una sola semilla, en una NVIDIA A10 con tabla IQ4_NL, y no valida el rendimiento en M4 MacBook Air.
+- El rendimiento depende de lecturas desde SSD de la tabla Q8_0; en discos lentos o con poca memoria disponible la latencia puede degradarse, aunque no se publican cifras.
+- No se documentan los idiomas soportados por el modelo base en esta ficha.
+- El modelo está pensado para generación de texto de un solo usuario; no hay evidencia de soporte para cargas concurrentes ni para tool calling o uso como agente.
+- La licencia Apache 2.0 permite uso comercial, pero las limitaciones de calidad de la cuantización IQ1_M deben tenerse en cuenta antes de desplegarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fazinahamed/Qwen4-35B-A3B-M4-Air-MSC
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Edicion para RTX 3060: https://huggingface.co/fazinahamed/Qwen4-35B-A3B-RTX3060-MSC
-- Evaluacion completa del autor: ./evaluation.json (en el repositorio)
-- Script de puntuacion: ./runtime/quality_gpu.py (en el repositorio)
+- Edición para RTX 3060: https://huggingface.co/fazinahamed/Qwen4-35B-A3B-RTX3060-MSC
+- Resultados de evaluación del autor: `./evaluation.json` (en el repositorio del modelo)
+- Script de evaluación: `./runtime/quality_gpu.py` (en el repositorio del modelo)

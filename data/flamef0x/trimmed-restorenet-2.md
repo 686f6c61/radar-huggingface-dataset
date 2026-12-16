@@ -2,80 +2,102 @@
 
 ## Resumen
 
-Trimmed-RestoreNet-2 es un modelo publicado por el usuario FlameF0X en Hugging Face bajo licencia Apache 2.0. Por el identificador, la etiqueta `restore_net` y el reducido numero de parametros (5.616.067, es decir, unos 5,6 millones), se trata de una red neuronal pequena orientada a tareas de restauracion de imagen (por ejemplo, eliminacion de ruido, superresolucion o correccion de artefactos de compresion), aunque la model card no lo confirma explicitamente. El sufijo "Trimmed" sugiere que es una version recortada o podada de un modelo previo del mismo autor.
+Trimmed-RestoreNet-2 es un modelo de restauracion de imagen desarrollado por FlameF0X, derivado mediante ajuste fino (finetune) del modelo base FlameF0X/Nano-RestoreNet-2. Implementa una arquitectura de estilo Restormer con un mecanismo de incrustacion de tarea (task embedding) que permite abordar tres tareas distintas de restauracion: eliminacion de ruido (denoise), reescalado (upscale) y mejora (enhance). La entrada y la salida son imagenes RGB en el rango [0, 1].
 
-El modelo no incluye pipeline declarado, no especifica idiomas y no cuenta con descargas ni likes en el momento de la consulta. Su relevancia practica es limitada dentro del ecosistema actual: no es un modelo de lenguaje ni un modelo generativo de gran escala, sino un checkpoint de pesos en formato safetensors de tamano muy reducido (el repositorio ocupa 0,0 GB), lo que apunta a un experimento personal o a un componente auxiliar para procesamiento de imagen.
+El modelo cuenta con 5.616.067 parametros totales segun los metadatos del Hub, lo que lo situa en la categoria de modelos muy ligeros, adecuados para despliegue en entornos con recursos limitados. Se distribuye en formato safetensors bajo licencia Apache 2.0. El repositorio tiene un tamano de 0.0 GB segun los metadatos, lo que sugiere que los pesos pueden no estar completamente disponibles o que el calculo de almacenamiento no se ha actualizado.
 
-La informacion publica disponible es minima: la model card solo contiene la declaracion de licencia. Cualquier dato sobre arquitectura interna, datos de entrenamiento o rendimiento debe considerarse no disponible y no debe inferirse mas alla de lo que sugiere el nombre del repositorio.
+Su relevancia actual radica en que propone una solucion unificada y compacta para multiples tareas de restauracion de imagen, con resultados de PSNR y SSIM competitivos en la tarea de upscale frente a su modelo base, aunque con un rendimiento inferior en denoise y enhance. El modelo esta orientado a desarrolladores e investigadores que necesitan un modelo de restauracion ligero y de codigo abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta `restore_net` sugiere una red de restauracion de imagen; no confirmado) |
+| Arquitectura | Restormer-style con task embedding |
 | Parametros totales | 5.616.067 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | no disponible (modelo de imagen) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El nombre del repositorio y la etiqueta `restore_net` apuntan a una red convolucional o a un modelo de restauracion de imagen de proposito especifico, pero no hay confirmacion en la model card. El numero de parametros (5,6 millones) es coherente con arquitecturas ligeras tipo U-Net, ESRGAN reducido o similares, aunque esto es una hipotesis basada en el tamano y no un dato verificado.
+El modelo sigue una arquitectura de estilo Restormer (Restoration Transformer), un diseno de transformer orientado a tareas de restauracion de imagen que emplea mecanismos de atencion eficientes para procesar imagenes de alta resolucion. La innovacion principal de este modelo es la incorporacion de un task embedding, que permite condicionar el proceso de restauracion segun la tarea seleccionada (denoise, upscale o enhance) sin necesidad de mantener tres modelos separados.
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el numero de tokens o imagenes procesadas, ni sobre tecnicas de alineacion como RLHF o DPO. No se documenta ninguna innovacion tecnica destacable (atencion lineal, decodificacion especulativa, etc.). El termino "Trimmed" podria indicar poda o reduccion de un modelo anterior, pero no se especifica el procedimiento ni el modelo base.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, ya que estos conceptos no aplican directamente a modelos de restauracion de imagen. El modelo es un finetune de FlameF0X/Nano-RestoreNet-2, y los datos de benchmarks indican que el proceso de "trimming" (podado o recorte) ha afectado de forma desigual al rendimiento segun la tarea: mejora en upscale pero degrada en denoise y enhance respecto al modelo base.
 
 ## Capacidades
 
-- Restauracion de imagen: por el nombre y la etiqueta, se presume capacidad para tareas de restauracion (ruido, artefactos, posiblemente superresolucion), aunque no esta documentado.
-- Generacion de texto: no disponible; el modelo no parece ser un modelo de lenguaje.
-- Razonamiento y matematicas: no disponible.
-- Codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; la unica capacidad inferible es el procesamiento de imagen, sin confirmacion.
+- Restauracion de imagen en tres tareas: denoise (eliminacion de ruido), upscale (reescalado) y enhance (mejora).
+- Procesamiento de imagenes RGB con valores normalizados en el rango [0, 1].
+- Seleccion de tarea mediante un mecanismo de task embedding integrado en la arquitectura.
+- Modelo unificado que cubre multiples tareas de restauracion con un unico conjunto de pesos.
+- No soporta generacion de texto, codigo, matematicas ni razonamiento.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues (es un modelo de vision).
+- No dispone de modo de pensamiento (thinking mode), vision de alto nivel, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Restauracion de imagenes escaneadas: si el modelo cumple lo que sugiere su nombre, podria aplicarse a la limpieza de ruido y artefactos en digitalizaciones de documentos o fotografias antiguas, gracias a su tamano reducido que permite ejecucion en CPU.
-- Preprocesado en pipelines de vision por computador: como etapa previa a un modelo de deteccion o segmentacion, para normalizar la calidad de las imagenes de entrada.
-- Correccion de artefactos de compresion: posible uso en la mejora de imagenes JPEG con bloques visibles antes de su publicacion en web.
-- Prototipado e investigacion: el reducido numero de parametros (5,6 millones) lo hace adecuado como banco de pruebas para experimentos de restauracion en entornos con recursos limitados.
-- Integracion en aplicaciones moviles o embebidas: el tamano del checkpoint (menos de 0,1 GB) permitiria su despliegue en dispositivos con poca memoria, siempre que la arquitectura lo permita.
-- Educacion y reproduccion de experimentos: util para estudiar tecnicas de poda ("trimming") o de restauracion en cursos y talleres, dada la licencia permisiva Apache 2.0.
-
-Nota: estos casos son hipoteticos y se derivan del nombre y la etiqueta del modelo, no de documentacion verificada.
+- Eliminacion de ruido en fotografias: el modelo puede procesar imagenes RGB con ruido y devolver una version limpia, adecuado para pipelines de preprocesado en aplicaciones de fotografia o edicion.
+- Reescalado de imagenes: con un PSNR de 40.05 y SSIM de 0.9649 en la tarea de upscale, el modelo es adecuado para aumentar la resolucion de imagenes en flujos de trabajo donde se requiere mejorar la calidad sin un modelo pesado.
+- Mejora de imagenes de baja calidad: la tarea enhance permite mejorar imagenes con deficiencias de calidad, util en aplicaciones de recuperacion de archivos historicos o imagenes comprimidas.
+- Preprocesado en pipelines de vision por computador: al ser un modelo ligero (5.6M de parametros), puede integrarse como paso previo en pipelines de deteccion, segmentacion o clasificacion para mejorar la calidad de las imagenes de entrada.
+- Despliegue en entornos con recursos limitados: su reducido tamano permite ejecutarlo en dispositivos edge, Raspberry Pi o GPUs de gama baja, lo que lo hace adecuado para aplicaciones moviles o embebidas.
+- Prototipado e investigacion: al estar bajo licencia Apache 2.0 y en formato safetensors, es adecuado para experimentacion academica y desarrollo de nuevas tecnicas de restauracion de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Tarea | Metodo | PSNR↑ | SSIM↑ | LPIPS↓ |
+|---|---|---|---|---|
+| denoise | baseline (avg) | 20.80 | 0.3315 | 0.6248 |
+| denoise | Nano-RestoreNet-2 | 34.38 | 0.8853 | 0.2058 |
+| denoise | Nano-RestoreNet | 28.46 | 0.8144 | 0.1353 |
+| denoise | Trimmed-RestoreNet-2 (baseline) | 20.90 | 0.2157 | 0.8490 |
+| denoise | Trimmed-RestoreNet-2 | 32.48 | 0.8006 | 0.2945 |
+| upscale | baseline (avg) | 36.50 | 0.9207 | 0.1218 |
+| upscale | Nano-RestoreNet-2 | 43.26 | 0.9816 | 0.0416 |
+| upscale | Nano-RestoreNet | 27.77 | 0.8193 | 0.2270 |
+| upscale | Trimmed-RestoreNet-2 (baseline) | 44.81 | 0.9805 | 0.0450 |
+| upscale | Trimmed-RestoreNet-2 | 40.05 | 0.9649 | 0.0545 |
+| enhance | baseline (avg) | 29.95 | 0.8393 | 0.2387 |
+| enhance | Nano-RestoreNet-2 | 33.25 | 0.9243 | 0.1360 |
+| enhance | Nano-RestoreNet | 26.46 | 0.7821 | 0.3105 |
+| enhance | Trimmed-RestoreNet-2 (baseline) | 33.84 | 0.9088 | 0.1954 |
+| enhance | Trimmed-RestoreNet-2 | 24.02 | 0.8680 | 0.1600 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 5,6 millones de parametros, el modelo en precision FP32 ocuparia aproximadamente 22 MB, y en FP16 unos 11 MB. Cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100, H100 ni RTX 4090. Una GTX 1650 o incluso una GPU integrada podria ejecutarlo.
-- Cabe en consumer GPU: si, en practicamente todas.
-- Opciones de despliegue: no se documenta ninguna; al ser safetensors, requeriria cargar los pesos con PyTorch u otra libreria compatible. No hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI (estas herramientas estan orientadas a modelos de lenguaje y probablemente no apliquen).
+- VRAM estimada para inferencia: al tratarse de un modelo de 5.6M de parametros, la VRAM necesaria es muy reducida, del orden de cientos de MB para imagenes de resolucion moderada. No se dispone de cifras exactas en la informacion proporcionada.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente. Tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer, e incluso en dispositivos edge.
+- Opciones de despliegue: no se especifican en la informacion disponible. Al estar en formato safetensors, puede cargarse con PyTorch. No se confirma soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la informacion proporcionada, y el caracter experimental del repositorio (sin descargas ni documentacion) dificulta establecer una comparacion rigurosa con alternativas de restauracion de imagen como ESRGAN, Real-ESRGAN o SwinIR.
+| Modelo | Parametros | Contexto | Rendimiento (upscale PSNR) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Trimmed-RestoreNet-2 | 5.616.067 | no disponible | 40.05 | apache-2.0 | Hugging Face |
+| Nano-RestoreNet-2 | no disponible | no disponible | 43.26 | no disponible | Hugging Face |
+| Nano-RestoreNet | no disponible | no disponible | 27.77 | no disponible | Hugging Face |
+
+No se dispone de informacion sobre otros modelos comparables de la misma categoria fuera de la familia RestoreNet del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia, por lo que no se puede verificar que el modelo funcione como su nombre sugiere.
-- Sin pipeline declarado: no se especifica la tarea concreta ni el preprocesado esperado de las entradas.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de artefactos o resultados no fidedignos en restauracion de imagen si el modelo no esta bien entrenado.
-- Sesgos conocidos: no disponibles; en restauracion de imagen podrian existir sesgos hacia ciertos tipos de contenido o dominios de entrenamiento, pero no se documentan.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion; no obstante, al no haber documentacion, el usuario asume el riesgo de uso en produccion.
-- Caveat para produccion: sin benchmarks, sin ejemplos de uso y sin garantias del autor, no se recomienda su despliegue en entornos productivos sin una evaluacion previa exhaustiva.
+- El rendimiento en denoise (PSNR 32.48) y enhance (PSNR 24.02) es inferior al del modelo base Nano-RestoreNet-2 (34.38 y 33.25 respectivamente), lo que indica que el proceso de trimming ha degradado estas tareas.
+- En la tarea enhance, el PSNR de 24.02 es notablemente bajo en comparacion con el baseline (33.84), lo que sugiere una degradacion significativa.
+- El modelo esta especializado exclusivamente en restauracion de imagen; no es adecuado para tareas de texto, codigo o razonamiento.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion (concepto no aplicable directamente a modelos de restauracion) ni limitaciones de contexto o idioma.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base y del dataset de entrenamiento original.
+- El tamano del repositorio se reporta como 0.0 GB, lo que podria indicar que los pesos no estan completamente disponibles o que el calculo no se ha actualizado; se recomienda verificar la integridad de los archivos antes de su uso en produccion.
+- No se dispone de informacion sobre el pipeline de inferencia ni sobre los requisitos de preprocesado especificos mas alla de la normalizacion [0, 1].
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlameF0X/Trimmed-RestoreNet-2
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo base: https://huggingface.co/FlameF0X/Nano-RestoreNet-2
+- Modelo Nano-RestoreNet: https://huggingface.co/FlameF0X/Nano-RestoreNet

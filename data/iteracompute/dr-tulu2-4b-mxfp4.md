@@ -2,101 +2,98 @@
 
 ## Resumen
 
-DR-Tulu2-4B-MXFP4 es una cuantización de precisión mixta en formato OCP MXFP4 del modelo allenai/DR-Tulu2-4B, un agente de investigación profunda (deep research) de 4B parámetros desarrollado por Ai2 sobre la base de Qwen3.5-4B. El modelo original está entrenado con refuerzo (RL) para ejecutar trayectorias de búsqueda multi-turno, con soporte de hasta 150 llamadas a herramientas por rollout en dominios de web general, ciencia y finanzas. Esta versión, publicada por IteraCompute, reduce el peso de los safetensors de 8,46 GiB en BF16 a 3,58 GiB, un 57,7 % menos, manteniendo intactos en BF16 los tensores críticos de la arquitectura.
+DR-Tulu2-4B-MXFP4 es una cuantización en formato OCP MXFP4 del modelo allenai/DR-Tulu2-4B, un agente de deep research de 4B parámetros entrenado con RL por el Allen Institute for AI (Ai2) sobre la base Qwen3.5-4B. El modelo original está diseñado para ejecutar hasta 150 llamadas a herramientas por rollout en dominios de web general, ciencia y finanzas. Esta versión, publicada por IteraCompute, reduce el peso del checkpoint de 8,46 GiB en BF16 a 3,58 GiB (-57,7%) mediante cuantización de bloques de 32 elementos con escalas E8M0.
 
-La relevancia de esta build radica en que hace viable desplegar un agente de investigación con contexto largo de 128K en GPUs de consumo de 8-12 GB, algo imposible con el checkpoint BF16 original. Emplea el esquema `compressed-tensors` `mxfp4-pack-quantized` con `group_size=32` y escalas E8M0, lo que permite kernels nativos W4A4 en Blackwell, W4A16 Marlin en Ampere/Ada/Hopper y soporte en AMD ROCm. La licencia Apache 2.0 del modelo base se mantiene.
+La relevancia de esta build radica en que habilita la inferencia de un agente de búsqueda de contexto largo (hasta 128K tokens según la model card) en GPUs consumer de 8-12 GB, manteniendo kernels nativos W4A4 FP4 en Blackwell (SM100+), W4A16 Marlin en Ampere/Ada/Hopper y soporte ROCm en AMD Instinct. La cuantización preserva en BF16 nativo las 24 compuertas de estado recurrente Gated DeltaNet, los embeddings ligados de 248.320 tokens, las RMSNorms y los 297 tensores de visión.
 
-El modelo conserva una arquitectura híbrida con 24 capas Gated DeltaNet (estado recurrente) combinadas con atención, un vocabulario ligado de 248.320 tokens y 297 tensores visuales, todos ellos preservados byte a byte en BF16 durante la cuantización. Está pensado para entornos de agentes de búsqueda y uso de herramientas, no como modelo de chat generalista.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con 24 capas Gated DeltaNet (estado recurrente) + atención; base Qwen3.5-4B |
-| Parámetros totales | 4.539.265.536 (4,54B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128K (según la model card, contexto largo para rollouts de búsqueda) |
-| Tipos de cuantización | MXFP4 W4A16 (Marlin) / W4A4 nativo en Blackwell; grupo de 32, escalas E8M0; núcleo protegido en BF16 |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer híbrido con capas Gated DeltaNet (atención lineal recurrente) y atención estándar, más torre visual; base Qwen3.5-4B |
+| Parametros totales | 4B (según nombre del modelo base; recuento no verificado en el repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 128K tokens (mencionado en la model card para rollouts de deep research) |
+| Tipos de cuantizacion | MXFP4 (W4A4 nativo en Blackwell, W4A16 Marlin en Ampere/Ada/Hopper), group_size=32, escalas E8M0 uint8; esquema compressed-tensors `mxfp4-pack-quantized` |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors, `mxfp4-pack-quantized`) |
+| Formato de pesos | Safetensors (compressed-tensors), librería vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base allenai/DR-Tulu2-4B es un agente de investigación profunda entrenado con aprendizaje por refuerzo sobre Qwen3.5-4B, orientado a ejecutar trayectorias de búsqueda multi-turno con hasta 150 llamadas a herramientas por rollout. La arquitectura combina capas de atención con 24 capas Gated DeltaNet, un mecanismo de estado recurrente que reduce el coste de memoria frente a la atención completa en contextos largos. El vocabulario está ligado (tied embeddings) con 248.320 tokens, y el modelo incluye 297 tensores visuales (`model.visual.*`), lo que indica capacidades multimodales heredadas de la base.
+El modelo base allenai/DR-Tulu2-4B se construye sobre Qwen3.5-4B, una arquitectura híbrida que combina capas de atención estándar con capas Gated DeltaNet, un mecanismo de atención lineal con estado recurrente. La model card de esta cuantización menciona explícitamente 24 compuertas de estado recurrente Gated DeltaNet (`in_proj_a`, `in_proj_b`, `conv1d`, `A_log`, `dt_bias`, `norm`), un vocabulario ligado de 248.320 tokens y 297 tensores visuales, lo que confirma que el modelo incorpora capacidad multimodal de visión además del backbone de lenguaje.
 
-La cuantización de IteraCompute se aplicó sobre el commit fijado `bde87918a2252548660c1ed7cdb46bc87fc341d9` del modelo original. Se cuantizaron 200 matrices del backbone lingüístico con una búsqueda MSE de 3 candidatos por bloque de 32 elementos para elegir el exponente E8M0, alcanzando un SQNR medio de 18,974 dB (mínimo 18,64 dB) y un RMSE de reconstrucción de pesos de aproximadamente el 11,25 %. Se preservaron en BF16 el 100 % de las puertas de estado Gated DeltaNet (`in_proj_a`, `in_proj_b`, `conv1d`, `A_log`, `dt_bias`, `norm`), los embeddings ligados, las RMSNorm y los 297 tensores visuales, sumando 1,81 GiB de núcleo protegido. El artefacto incluye validación estructural (`scripts/validate_artifact.py`), `SHA256SUMS` y `quantization-run.json`. No se detallan en la información disponible los volúmenes de tokens de entrenamiento del modelo base ni la composición exacta del dataset de RL.
+El entrenamiento del modelo base consistió en RL sobre Qwen3.5-4B para convertirlo en un agente de deep research capaz de ejecutar hasta 150 llamadas a herramientas por rollout en dominios de web general, ciencia y finanzas. La cuantización MXFP4 aplicada por IteraCompute cubre 200 matrices del backbone de lenguaje con una búsqueda de 3 candidatos de exponente E8M0 por bloque de 32 elementos para minimizar el error cuadrático de reconstrucción, logrando un SQNR medio de 18,974 dB (mínimo 18,64 dB, RMSE ≈ 11,25%). Se preservan en BF16 nativo los embeddings, las normas, las compuertas recurrente y todos los tensores de visión.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso orientado a tareas de investigación.
-- Uso intensivo de herramientas (tool calling / function calling): soporta hasta 150 llamadas por rollout según el modelo base.
-- Agentes de búsqueda (search-agent) en dominios de web general, ciencia y finanzas.
-- Razonamiento de horizonte largo con contexto de hasta 128K tokens.
-- Capacidades multimodales: presencia de 297 tensores visuales en la arquitectura.
+- Generación de texto conversacional y razonamiento multi-paso orientado a investigación.
+- Tool calling y function calling nativo, con soporte para hasta 150 llamadas a herramientas por rollout.
+- Comportamiento de agente de búsqueda (search agent): planificación, consulta a herramientas externas, síntesis de resultados.
+- Deep research en dominios de web general, ciencia y finanzas.
+- Capacidad multimodal de visión (297 tensores visuales preservados en BF16).
+- Contexto largo de hasta 128K tokens para trayectorias de búsqueda multi-turno.
 - Multilingüe limitado a inglés y chino.
-- Modo de razonamiento con etiquetas think (heredado del modelo base, según la model card del upstream).
+- Modo de razonamiento con etiquetas think (heredado del modelo base Qwen3.5).
 
 ## Casos de uso
 
-- Investigación profunda automatizada: el modelo puede encadenar decenas de búsquedas y lecturas de fuentes en una sola trayectoria gracias a su ventana de 128K y a las 150 llamadas a herramientas por rollout, ideal para informes de mercado o revisiones bibliográficas.
-- Agente de búsqueda en atención al cliente técnica: con contexto largo puede mantener conversaciones multi-turno consultando bases de conocimiento y APIs internas sin perder el hilo.
-- Automatización de due diligence financiera: el modelo está entrenado para el dominio de finanzas y puede orquestar consultas a fuentes de datos estructuradas y no estructuradas.
-- Asistente de investigación científica: consulta de repositorios de papers, extracción de resultados y síntesis con citas, aprovechando el entrenamiento en dominio científico.
-- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 3,58 GiB de pesos, cabe en GPUs de 8-12 GB dejando espacio para caché KV en rollouts largos, lo que permite prototipar agentes en local.
-- Pipelines de CI/CD para agentes: integrable vía vLLM con kernels Marlin en Ampere/Ada/Hopper o W4A4 en Blackwell para servir múltiples agentes concurrentes con bajo coste de memoria.
-- Extracción y análisis de documentos con componente visual: los tensores visuales preservados permiten procesar capturas o figuras dentro de flujos de investigación.
+- Agente de investigación web automatizada: el modelo puede orquestar búsquedas, leer páginas y sintetizar informes con hasta 150 llamadas a herramientas por rollout y 128K tokens de contexto, lo que permite tareas de research multi-fuente sin truncar evidencia.
+- Asistente de análisis financiero: con soporte para tool calling y entrenamiento específico en dominio finance, puede consultar APIs de datos de mercado, calcular métricas y redactar resúmenes estructurados.
+- Búsqueda científica asistida: el entrenamiento en dominio science y el contexto largo permiten resumir literatura, cruzar referencias y generar hipótesis con trazabilidad de fuentes.
+- Despliegue en estaciones de trabajo con GPU consumer: al ocupar 3,58 GiB de pesos, cabe en RTX 4090, RTX 5090 y GPUs de 8-12 GB, habilitando agentes de búsqueda locales sin depender de la nube.
+- Integración en pipelines RAG con vLLM: el formato compressed-tensors es nativo de vLLM, por lo que se puede servir con kernels Marlin W4A16 en Ampere/Hopper o W4A4 en Blackwell sin conversión adicional.
+- Atención al cliente con acceso a herramientas: el soporte de function calling y contexto de 128K permite gestionar conversaciones multi-turno con consulta a bases de conocimiento y APIs internas.
+- Evaluación comparativa de cuantizaciones: al ser una build verificable con SHA256SUMS y `quantization-run.json`, sirve como referencia para medir el impacto de MXFP4 frente a NVFP4 y BF16 en tareas de agente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento publicados son métricas de fidelidad de cuantización:
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad de cuantización:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| SQNR medio (lineal) | 18,974 dB |
-| SQNR mínimo | 18,64 dB |
-| RMSE de reconstrucción de pesos | ≈ 11,25 % |
-| Tamaño de pesos BF16 (base) | 8,46 GiB |
-| Tamaño de pesos MXFP4 (esta build) | 3,58 GiB |
-| Reducción de VRAM | 57,7 % |
-| Matrices cuantizadas | 200 |
-| Tensores protegidos en BF16 | 1,81 GiB (24 puertas DeltaNet, embeddings, RMSNorm, 297 visuales) |
+| Mean Linear SQNR | 18,974 dB |
+| Min Linear SQNR | 18,64 dB |
+| RMSE de reconstrucción | ≈ 11,25% |
+| Tamaño de pesos (safetensors) | 3,58 GiB (3,84 GB) |
+| Reducción vs BF16 | -57,7% |
+| Bloques cuantizados | 200 matrices del backbone de lenguaje, group_size=32 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos: 3,58 GiB en MXFP4; el checkpoint BF16 equivalente requiere 8,46 GiB.
-- GPU recomendadas: NVIDIA Blackwell (RTX 50-series, B200) para kernels W4A4 nativos; Ampere/Ada/Hopper (RTX 3090, RTX 4090, A100, L40S, H100) con kernels Marlin W4A16; AMD Instinct con ROCm.
-- Cabe en GPU de consumo: sí, en tarjetas de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090), dejando margen para caché KV en contextos largos.
-- Opciones de despliegue: vLLM (librería declarada), con soporte de `compressed-tensors`; no se confirma soporte de llama.cpp, Ollama o TGI en la información disponible.
+- VRAM para pesos: 3,58 GiB en MXFP4 (frente a 8,46 GiB en BF16). El repo ocupa 3,9 GB en disco.
+- GPU con soporte W4A4 nativo FP4: NVIDIA Blackwell (SM100+, RTX 50-series, B200).
+- GPU con soporte W4A16 Marlin: Ampere, Ada y Hopper (RTX 3090, RTX 4090, A100, L40S, H100).
+- GPU AMD: soporte ROCm en Instinct.
+- Cabe en GPU consumer de 8-12 GB para los pesos; para contexto de 128K hay que añadir la KV cache, por lo que 16-24 GB es el rango recomendado para trayectorias largas concurrentes.
+- Despliegue: vLLM (librería declarada en el repo, formato compressed-tensors nativo). No se menciona soporte de llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| IteraCompute/DR-Tulu2-4B-MXFP4 | 4,54B | 128K | MXFP4 W4A16/W4A4, 3,58 GiB | Apache 2.0 | Hugging Face (vLLM) |
-| allenai/DR-Tulu2-4B (BF16) | 4,54B | 128K | BF16, 8,46 GiB | Apache 2.0 | Hugging Face |
-| IteraCompute/DR-Tulu2-4B-NVFP4 | 4,54B | 128K | NVFP4 grupo 16, solo Blackwell | Apache 2.0 | Hugging Face |
-
-La diferencia clave entre las dos builds de IteraCompute es el ecosistema de GPU: NVFP4 ofrece mayor SQNR pero solo en Blackwell, mientras que MXFP4 cubre también Ampere, Hopper y ROCm. No se dispone de datos de benchmarks que permitan comparar el rendimiento de tareas frente a otros agentes de investigación de tamaño similar.
+| allenai/DR-Tulu2-4B (BF16) | 4B | 128K | Safetensors BF16 | Apache 2.0 | Referencia; 8,46 GiB de pesos |
+| IteraCompute/DR-Tulu2-4B-NVFP4 | 4B | 128K | NVFP4 (compressed-tensors) | Apache 2.0 | 3,68 GiB; SQNR 20,455 dB; solo Blackwell |
+| IteraCompute/DR-Tulu2-4B-MXFP4 (este) | 4B | 128K | MXFP4 (compressed-tensors) | Apache 2.0 | 3,58 GiB; SQNR 18,974 dB; Blackwell + Marlin + ROCm |
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce un RMSE de reconstrucción de pesos de aproximadamente el 11,25 %; puede degradar ligeramente la precisión en tareas sensibles frente al BF16 original.
-- Solo soporta inglés y chino; no hay soporte declarado de castellano.
-- Es un modelo especializado en agentes de búsqueda e investigación; su rendimiento como chat generalista puede ser inferior al de modelos no especializados.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en la síntesis de fuentes consultadas por herramientas.
-- El contexto de 128K con muchas llamadas a herramientas puede agotar la caché KV en GPUs de 8 GB; conviene monitorizar la memoria en producción.
-- Los kernels W4A4 nativos solo están disponibles en Blackwell; en otras arquitecturas se usan kernels Marlin W4A16, con posible diferencia de latencia.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base allenai/DR-Tulu2-4B y de Qwen3.5-4B subyacente.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha: poca validación comunitaria de la build.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La cuantización MXFP4 introduce un RMSE de reconstrucción de pesos de aproximadamente el 11,25%, con un SQNR medio de 18,974 dB; el impacto en tareas de agente (tool calling multi-paso) no está medido en benchmarks publicados.
+- Los tensores protegidos en BF16 (embeddings, normas, compuertas DeltaNet, visión) no se cuantizan, pero el backbone de lenguaje sí, lo que puede degradar el razonamiento en dominios sensibles a precisión.
+- Riesgo de alucinación inherente a modelos de 4B y a agentes de búsqueda que sintetizan fuentes externas; se recomienda verificación de citas en producción.
+- El contexto de 128K requiere KV cache considerable; en GPUs de 8-12 GB el contexto efectivo será mucho menor que el máximo nominal.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Ai2 y la build de cuantización es de IteraCompute; conviene revisar las condiciones de ambos repositorios.
+- El soporte de kernels depende del backend: W4A4 solo en Blackwell, W4A16 Marlin en Ampere/Ada/Hopper, ROCm en AMD Instinct; no hay soporte documentado para CPU ni para llama.cpp.
+- El recuento de parámetros de 4B proviene del nombre del modelo base y no está verificado en el repo.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/IteraCompute/DR-Tulu2-4B-MXFP4
+- Repositorio Hugging Face: https://huggingface.co/IteraCompute/DR-Tulu2-4B-MXFP4
 - Modelo base: https://huggingface.co/allenai/DR-Tulu2-4B
 - Build hermana NVFP4: https://huggingface.co/IteraCompute/DR-Tulu2-4B-NVFP4
 - Colección NVFP4 y MXFP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Repositorio de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Repositorio de herramientas de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
 - Página de modelos de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

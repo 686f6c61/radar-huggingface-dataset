@@ -2,107 +2,107 @@
 
 ## Resumen
 
-M5-Ultra-256-CVQ-DeepSeek-V4.1-Flash es una cuantización del modelo DeepSeek-V4.1-Flash publicada por el usuario ciruai bajo el formato propietario CVQ-v2 (Ciru Vector Quantization), un esquema de cuantización Trellis de 2,58 bits por peso (bpw) diseñado específicamente para ejecutar el modelo completo con contexto de 1 millón de tokens en un único Apple M5 Ultra de 256 GiB. No se trata de un modelo nuevo entrenado desde cero, sino de una copia cuantizada del checkpoint base de DeepSeek, con un total de 570.384.606.930 parámetros según los safetensors publicados.
+M5-Ultra-256-CVQ-DeepSeek-V4.1-Flash es una cuantizacion de DeepSeek-V4.1-Flash-1214 (modelo base de DeepSeek, arquitectura mixture-of-experts) realizada por ciruai mediante el formato propietario CVQ-v2.3 (Ciru Vector Quantization). El objetivo es reducir el peso en memoria de los expertos MoE a 2,58 bits por peso efectivos (2,9805 bpw en banda activa) para que el modelo quepa en un unico Apple M5 Ultra de 256 GiB de memoria unificada, con hasta 512K-1M de contexto, o en dos equipos de 256 GiB mediante Thunderbolt 5 RDMA con tensor parallelism (TP=2).
 
-El problema que resuelve es de despliegue: los pesos nativos en MXFP4 del modelo base ocupan 285,83 GiB y no caben en una máquina de 256 GiB, mientras que esta versión reduce los pesos fijados en memoria a 180,1 GiB (un 37% menos), permitiendo inferencia local en hardware de Apple Silicon con memoria unificada. La relevancia es acotada: el formato solo carga en el motor Ciru RCS sobre Metal 4.1, y no es compatible con Transformers, MLX ni llama.cpp, lo que limita su uso a ese ecosistema concreto.
-
-La ficha se basa exclusivamente en la información publicada en la model card y en los metadatos de Hugging Face. Muchos datos técnicos del modelo base (idiomas, datos de entrenamiento, benchmarks estándar) no están disponibles en la información proporcionada.
+La relevancia de esta ficha es acotada y muy especifica: el artefacto solo carga en el motor Ciru RCS sobre Apple Silicon (Metal 4.1). No es compatible con Transformers, MLX ni llama.cpp, por lo que no es un checkpoint utilizable en infraestructura GPU convencional. La cuantizacion combina trellis Hadamard (Slab-128, H=1024), LUT int8 empirica de 256 entradas, tasas mixtas por slab R en {4,5,6,7,8} con suelo R>=6 en bordes, lm_head W8 sin perdida, FP8 nativo en densas/atencion/indexer, MXFP4 nativo en las tres capas MTP y Engram mapeado desde disco (mmap).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), según el modelo base DeepSeek-V4.1-Flash; incluye MTP de 3 capas, shard de visión y Engram mapeado en memoria |
-| Parametros totales | 570.384.606.930 (dato de safetensors) |
+| Arquitectura | Mixture-of-experts (base DeepSeek-V4.1-Flash-1214); cuantizacion CVQ-v2.3 con trellis Hadamard Slab-128, H=1024 y LUT int8 empirica |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; no se infiere tamano a partir de los pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 tokens (contexto completo del modelo base, soportado hasta 1M en esta cuantización) |
-| Tipos de cuantizacion | CVQ-v2 Trellis de 2,58 bpw efectivos (2,9528 bpw activos, R entre 4 y 7); W8 sin pérdida en lm_head; FP8 nativo en densas, atención e indexer; MXFP4 nativo en MTP; LUT int8 empírica de 256B |
+| Longitud de contexto | Hasta 512K en un M5 Ultra de 256 GiB; 1M mediante SwaWinPool; validado en RULER hasta 250K |
+| Tipos de cuantizacion | CVQ-v2.3 a 2,5800 bpw efectivos en expertos (2,9805 bpw en banda activa), tasas mixtas R en {4,5,6,7,8}, lm_head W8 sin perdida, FP8 nativo, MXFP4 nativo en MTP |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (48 shards, formato `ciru_cvq_v2`; solo carga en Ciru RCS sobre Metal 4.1) |
+| Formato de pesos | safetensors en 48 shards (formato interno ciru_cvq_v23); 4.208 tensores; 369,35 GiB de descarga total |
 
 ## Arquitectura y entrenamiento
 
-Esta publicación no entrena un modelo nuevo: es una cuantización del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1017@08c8657f`. La arquitectura subyacente es la del modelo base, descrita en la model card como una mezcla de expertos (MoE) con capas densas y de atención en FP8 nativo, un módulo MTP (multi-token prediction) de 3 capas en MXFP4 nativo, un shard de visión nativo y un componente Engram de 189,13 GiB que permanece mapeado en memoria (mmap) sin ocupar RAM fijada.
+El modelo base es DeepSeek-V4.1-Flash-1214 (commit 8108c1f4), un transformer MoE de DeepSeek. Sobre el se aplica una cuantizacion vectorial propia: los pesos de los 40 bloques MoE se codifican con trellis Hadamard (Slab-128, H=1024), una LUT int8 empirica de 256 bytes (max_sigma=3,222) y tasas mixtas por slab entre 4 y 8 bits, con suelo de 6 bits en los bordes. Las capas densas, de atencion y el indexer permanecen en FP8 nativo; las tres capas MTP (multi-token prediction) se mantienen en MXFP4 nativo; el lm_head se guarda en W8 sin perdida. El modulo Engram (189,13 GiB) se deja en disco y se accede por mmap, de modo que no consume RAM cableada.
 
-La innovación técnica está en el esquema de cuantización CVQ-v2: un trellis 1MAD con constante `0x9E3779B1u` y V=2, L=15, una tabla de búsqueda int8 empírica de 256 bytes, y una asignación de precisión por unidad mediante knapsack global ponderado por velocidad (λ=0,30) sobre 30.720 unidades. Las capas de borde (L0, L1, L14, L39) tienen un suelo de R ≥ 5. El resultado son 2,58 bpw reales en expertos, con `lm_head` en W8 sin pérdida. No hay información sobre el dataset de entrenamiento, número de tokens, RLHF o DPO del modelo base en la documentación proporcionada.
+No se dispone de datos de entrenamiento del modelo base en la informacion proporcionada (tokens, composicion del dataset, RLHF/DPO). La informacion disponible se centra en la cualificacion de la cuantizacion: KL media de 0,0662 frente al MXFP4 nativo (0,0371 en decodificacion M=1; 0,00187-0,00344 en contexto largo de 8K-128K), variacion de perplejidad de -0,62% global (-3,08% en codigo, -3,27% en matematicas, -1,00% en chat/tool), 93,45% Top-1 y 99,80% Top-10 sobre 65.472 tokens retenidos.
 
 ## Capacidades
 
-- Generación de texto conversacional y continuaciones de contexto largo, hasta 1M tokens según la model card.
-- Razonamiento multi-paso y matemáticas: la model card reporta tareas ejecutables de matemáticas multi-paso y tareas de lógica estricta con paridad funcional respecto al modelo nativo.
-- Generación de código Python ejecutable y corrección de bugs: 12/12 tareas ejecutables superadas, con paridad exacta frente a MXFP4 nativo.
-- Salida JSON estricta y tareas de lógica formal, según las mismas pruebas de la model card.
-- Capacidades multimodales: incluye shard de visión nativo con carga diferida (lazy vision) en Metal 4.1; la model card etiqueta el repo como multimodal.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, aunque el modelo base y el contexto de 1M lo permiten en principio.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido (thinking mode): no disponible en la información proporcionada.
+- Generacion de texto conversacional y razonamiento en modo texto (pipeline text-generation).
+- Codigo y matematicas: la model card reporta tareas ejecutables con paridad 1,00 (16/16) y velocidad de edicion de codigo de 219,7 tok/s.
+- Tool calling / function calling: llamadas paralelas DSML verificadas 7/7 sin fugas.
+- Recuperacion en contexto largo: 12/12 en RULER multi-needle a 16K, 64K, 128K y 250K (rep16 = 0,0000).
+- Vision: shard de vision nativo con carga perezosa en Metal 4.1 (etiqueta multimodal en el repo).
+- Prediccion multi-token (MTP) nativa en MXFP4.
+- Cache de prefijos persistente en NVMe.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de contexto largo en Apple Silicon: ejecutar el modelo completo con hasta 1M tokens en un único M5 Ultra de 256 GiB, útil para análisis de documentos extensos, bases de código completas o historiales de conversación largos sin depender de la nube.
-- Generación y corrección de código en local: la model card reporta 12/12 en tareas ejecutables de coding y bugfix, con velocidades de 113,6–134 tok/s en coding y matemáticas, adecuado para asistentes de programación en estación de trabajo.
-- Procesamiento de documentos con visión: el shard de visión nativo con carga diferida (925,6 MiB en 106 ms) permite tareas de extracción y comprensión de imágenes y PDF escaneados junto al texto.
-- Razonamiento matemático y lógica estricta: útil para validación de pipelines que requieren salidas JSON estrictas y resolución de problemas multi-paso, con paridad funcional verificada frente al modelo nativo.
-- Servicio de chat con caché de prefijo: la caché NVMe de prefijo (recarga de 256K en 128 ms a 6,51 GiB/s) permite reutilizar contextos largos en conversaciones multi-turno con baja latencia.
-- Prototipado e investigación en cuantización: el repo incluye sumas SHA256 y un informe de edición (CIRU_RCS_EDITION.md) que sirve como referencia para estudiar esquemas Trellis y asignación de precisión por unidad.
-- Despliegue por lotes moderados: con B=4 y B=8 híbridos agregados de 119,41 y 159,98 tok/s, puede atender varios usuarios concurrentes en una sola máquina.
+- Inferencia local de un MoE grande en un unico Mac: el modelo cabe en 172,2 GiB de pesos cableados y 196,6 GiB de RSS a 256K de contexto en un M5 Ultra de 256 GiB, lo que permite ejecutar el modelo sin GPU dedicada ni overrides de sysctl.
+- Asistentes de codigo en estacion de trabajo: con 130,9-132,8 tok/s en tareas de codigo y 219,7 tok/s en edicion, es adecuado para autocompletado y refactorizacion interactiva en local.
+- Agentes con tool calling: las llamadas paralelas DSML (7/7 sin fugas) y los 142,4-144,0 tok/s en JSON de herramientas lo hacen apto para orquestacion de agentes multi-paso.
+- Analisis de documentos largos: 512K de contexto con 57,8 GiB de margen y recuperacion 12/12 en RULER hasta 250K permiten resumir y consultar repositorios o expedientes extensos.
+- Servicio por lotes en dos Macs: con TP=2 sobre Thunderbolt 5 RDMA alcanza 1.269 tok/s a B=128 y 2.749 tok/s a B=768, util para procesamiento batch de generacion o evaluacion.
+- Procesamiento multimodal local: el shard de vision nativo con carga perezosa permite describir imagenes o extraer informacion de capturas dentro del mismo motor.
+- Cache de prefijos en disco: el cache persistente en NVMe acelera consultas repetidas sobre el mismo contexto, util en sistemas de preguntas y respuestas sobre documentacion fija.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles comparan la cuantización CVQ-v2 con los pesos nativos MXFP4 del modelo base en un Apple M5 Ultra. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
-
-| Métrica | MXFP4 nativo | CVQ-v2 (2,58 bpw) | Delta |
+| Metrica | MXFP4 nativo 1214 | CVQ-v2.3 (2,58 bpw) | Delta |
 |---|---:|---:|---:|
-| Pesos fijados texto/MoE/MTP | 285,83 GiB | 180,1 GiB | −105,7 GiB (−37,0%) |
-| RAM Metal cableada @ 256K / 1M ctx | 297,44 GiB (OOM en 256) | 191,70 / 207,27 GiB | Cabe en 256 GiB |
-| Tiempo de carga (caliente / frío) | 36,8 s | 5,5 s / 15,7 s | ~6,7× más rápido |
-| Decodificación M=1 simple | 52,90 tok/s | 55,89 tok/s | +5,6% |
-| Media híbrida de 12 tareas | 96,8 tok/s | 102,4 tok/s | +5,8% (hasta 113,6–134 en coding/math) |
-| Agregado híbrido B=4 / B=8 | 122,90 / 176,98 tok/s | 119,41 / 159,98 tok/s | 90–97% de MXFP4 |
-| Prefill 4K / 16K / 64K (INT8-NAX) | 5.175 / 6.433 / 6.586 | 4.790 / 5.785 / 5.925 | 90–93% de MXFP4 |
-| Coding / Math / Logic ejecutables (12 tareas) | 12/12 | 12/12 | Paridad exacta |
-| PPL sobre 65.472 tokens (ref. 3,792) | 3,792 | 3,817 (+0,64%) | Code −0,49%, Math −1,57%, Chat −0,14% |
-| Top-1 / top-10 / KL mediana | no disponible | 93,02% / 99,80% / 0,00250 | no disponible |
+| Pesos cableados texto/MoE/MTP | 285,83 GiB | 172,2 GiB | -39,8% |
+| RSS a 256K / 512K en M5 Ultra 256 GiB | OOM en 512K | 196,6 / 198,2 GiB | Cabe en stock |
+| Tiempo de carga (caliente / fria) | 80,5 s / 153,7 s | 8,1 s / 15,3 s | 5,2x-9,8x mas rapido |
+| Decodificacion M=1 temp=0 | 58,38 tok/s | 58,56 tok/s | +0,3% |
+| Media hibrida M=1 (temp=0 / temp=1) | 134,21 / 129,37 tok/s | 134,51 / 130,58 tok/s | +0,2% / +0,9% |
+| Batch B=128 agregado (TP=1) | 740,2 tok/s | 753,2-805,0 tok/s | +5,3% |
+| Prefill frio 16K / 64K / 128K | 6.059 / 6.187 / 6.186 tok/s | 5.964 / 6.105 / 6.083 tok/s | 98,5% |
+| KL media vs oraculo | - | 0,0662 | - |
+| Perplejidad global | - | -0,62% | - |
+| RULER multi-needle | - | 12/12 | - |
+| Tool calling DSML paralelo | - | 7/7 | - |
+
+Escalado TP=2 sobre Thunderbolt 5 RDMA: 9.672 tok/s de prefill frio a 16K (1,60x frente a TP=1, TTFT de 1,69 s), 158,6 tok/s en matematicas, 265,8 tok/s en copia de contexto (1,36x) y 1,56x-1,70x en escalado por lotes. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada: 180,1 GiB de pesos fijados con MTP activado (172,4 GiB sin MTP); 191,70 GiB cableados a 256K de contexto y 207,27 GiB a 1M de contexto.
-- Hardware mínimo: un único Apple M5 Ultra de 256 GiB en configuración de fábrica, con macOS 27.2 o superior. No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en A100/H100 de 80 GB por tamaño de pesos.
-- GPU recomendadas: exclusivamente Apple M5 o M6 Silicon con Metal 4.1; no hay soporte para CUDA ni ROCm documentado.
-- Opciones de despliegue: solo el motor Ciru RCS. No carga en Transformers, MLX ni llama.cpp, según la model card.
-- Latencia y throughput: 55,89 tok/s en decodificación simple; 102,4 tok/s de media híbrida; 113,6–134 tok/s en coding y matemáticas; prefill de 4.790 a 5.925 tok/s entre 4K y 64K; carga caliente de 5,5 s y fría de 15,7 s.
-- Almacenamiento: descarga total de 369,50 GiB en 48 shards, de los cuales 189,13 GiB corresponden al Engram mapeado en memoria (no ocupa RAM fijada).
+- Memoria: minimo un Apple M5 Ultra con 256 GiB de memoria unificada (TP=1); alternativa de dos Macs de 128-256 GiB con Thunderbolt 5 y macOS 27.2 o superior (TP=2, 97,33 / 92,52 GiB fijados por rango).
+- Huella: 172,2 GiB de pesos cableados; 183,49 GiB fijados (196,64 GiB RSS) a 256K de contexto; 198,24 GiB RSS a 512K; 1M mediante SwaWinPool.
+- Almacenamiento: 369,35 GiB de descarga en 48 shards; el Engram de 189,13 GiB permanece en SSD via mmap y requiere disco rapido.
+- GPU: no aplica; el formato solo carga en Ciru RCS sobre Apple Silicon (Metal 4.1). No es compatible con CUDA, Transformers, MLX ni llama.cpp.
+- Despliegue: exclusivamente Ciru RCS; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 58,56 tok/s en decodificacion M=1; 134,51 tok/s de media hibrida; hasta 805 tok/s a B=128 en TP=1; 1.269 tok/s a B=128 y 2.749 tok/s a B=768 en TP=2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
+| Modelo | Formato / precision | Peso en memoria | Contexto | Licencia | Compatibilidad |
 |---|---|---|---|---|---|
-| M5-Ultra-256-CVQ-DeepSeek-V4.1-Flash | 570,4 B (totales) | 1M | CVQ-v2 2,58 bpw, solo Ciru RCS | MIT | Hugging Face (0 descargas) |
-| DeepSeek-V4.1-Flash (base) | no disponible en la información | 1M | MXFP4 nativo, 285,83 GiB | MIT (según esta ficha) | Hugging Face |
-| M5-Ultra-256-CVQ-GLM-5.3-Flash | no disponible | no disponible | CVQ-v2, Ciru RCS | no disponible | Hugging Face (mismo autor) |
-| M5-Ultra-256-CVQ-Inkling-2-Mini | no disponible | no disponible | CVQ-v2, Ciru RCS | no disponible | Hugging Face (mismo autor) |
+| DeepSeek-V4.1-Flash-1214 (MXFP4 nativo) | MXFP4 nativo | 285,83 GiB | Hasta 512K-1M | no disponible | Motor nativo de DeepSeek |
+| M5-Ultra-256-CVQ-DeepSeek-V4.1-Flash (este) | CVQ-v2.3, 2,58 bpw | 172,2 GiB | 512K-1M | MIT | Solo Ciru RCS en Apple Silicon |
+| M5-Ultra-256-CVQ-GLM-5.3-Flash | CVQ | no disponible | no disponible | no disponible | Solo Ciru RCS en Apple Silicon |
+| M5-Ultra-256-CVQ-Inkling-2-Small | CVQ | no disponible | no disponible | no disponible | Solo Ciru RCS en Apple Silicon |
 
-No se dispone de datos de benchmarks estándar para comparar con modelos de la misma categoría fuera del ecosistema CVQ. La comparación más directa es con los pesos MXFP4 nativos del propio modelo base, recogida en la tabla de benchmarks.
+No hay datos de benchmarks estandar para comparar el rendimiento de tareas frente a modelos de la misma categoria; la unica comparativa disponible es la cualificacion frente al MXFP4 nativo del modelo base.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los pesos solo cargan en Ciru RCS sobre Apple M5/M6 con Metal 4.1; no funcionan en Transformers, MLX ni llama.cpp, lo que impide su uso en infraestructura CUDA convencional.
-- Requisito de hardware muy específico: exige un M5 Ultra de 256 GiB con macOS 27.2 o superior; no es viable en GPUs de consumo ni en servidores estándar.
-- Licencia: MIT según la model card, pero al ser una copia cuantizada de DeepSeek-V4.1-Flash conviene verificar los términos del modelo base antes de uso comercial.
-- Riesgo de alucinación: inherente al modelo base; la cuantización introduce una degradación de perplejidad del +0,64% y una caída de top-1 al 93,02%, por lo que en tareas sensibles a la fidelidad exacta puede haber divergencias frente al modelo nativo.
-- Idiomas soportados no documentados: la model card no especifica cobertura lingüística, lo que impide garantizar calidad multilingüe.
-- Métricas de benchmarks estándar ausentes: no hay resultados de MMLU, HumanEval o GSM8K, solo pruebas internas de 12 tareas y perplejidad.
-- Madurez del ecosistema: el repo tiene 0 descargas y 0 likes en el momento de la consulta, y el motor Ciru RCS es propietario del autor; el soporte y la continuidad no están garantizados.
-- Verificación de integridad: la model card indica que todos los shards están en `SHA256SUMS`; se recomienda ejecutar `shasum -a 256 -c SHA256SUMS` antes de cargar los pesos.
+- Compatibilidad restringida: los pesos solo cargan en Ciru RCS sobre Apple M5/M6 con Metal 4.1; no funcionan en Transformers, MLX ni llama.cpp, lo que descarta su uso en infraestructura GPU o en pipelines estandar.
+- Requisito de hardware muy especifico: minimo 256 GiB de memoria unificada en Apple Silicon; no cabe en GPUs de consumo.
+- Dependencia de un motor y formato propietarios de ciruai, con riesgo de soporte y de continuidad del proyecto.
+- El Engram (189,13 GiB) se lee desde disco via mmap: el rendimiento depende de la velocidad y la latencia del SSD.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; son inherentes al modelo base y no se han medido en esta cuantizacion.
+- Idiomas soportados: no disponible.
+- Licencia MIT declarada en el repo; conviene verificar las condiciones de la licencia del modelo base DeepSeek-V4.1-Flash-1214 antes de uso comercial.
+- El recuento de parametros no esta verificado y no debe inferirse a partir del tamano de los pesos.
+- Metricas de fidelidad de la cuantizacion (KL, perplejidad) son del autor; no hay evaluaciones independientes publicadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-DeepSeek-V4.1-Flash
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Página de lanzamiento de CVQ: https://downloads.ciru.ai/cvq
-- Guía y descargas de Ciru RCS: https://downloads.ciru.ai/share/c562af68d9434b33e3139f2950ce0dc0/guide.html
+- Hugging Face: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-DeepSeek-V4.1-Flash
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Pagina de lanzamiento de CVQ: https://downloads.ciru.ai/cvq
+- Guia de Ciru RCS: https://downloads.ciru.ai/share/c562af68d9434b33e3139f2950ce0dc0/guide.html
 - Checkpoint hermano M5 Ultra 512 - CVQ-v2.3 - Amazon Ergo 1.1T: https://huggingface.co/ciruai/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T
+- Checkpoint hermano M5 Ultra 256 - CVQ-v2.3 - Inkling-2-Small: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-Inkling-2-Small
 - Checkpoint hermano M5 Ultra 256 - CVQ - GLM-5.3-Flash: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-GLM-5.3-Flash
 - Checkpoint hermano M5 Ultra 256 - CVQ - Inkling 2 Mini: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-Inkling-2-Mini

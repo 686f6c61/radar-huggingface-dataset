@@ -2,53 +2,48 @@
 
 ## Resumen
 
-MOSS-SoundEffect-v2.0 es un modelo de generacion de efectos de sonido a partir de texto (text-to-audio) desarrollado originalmente por OpenMOSS-Team. Genera hasta 30 segundos de audio mono a 48 kHz a partir de una descripcion textual, con licencia Apache-2.0. La arquitectura combina un transformer de difusion (DiT) de 1.300 millones de parametros como generador, un codificador de texto Qwen3-1.7B en fp16 y un VAE DAC para la decodificacion al dominio de la onda.
+MOSS-SoundEffect-v2.0 es un modelo de generacion de efectos de sonido a partir de texto (text-to-audio) desarrollado originalmente por OpenMOSS-Team. Genera hasta 30 segundos de audio mono a 48 kHz a partir de una descripcion textual, combinando un DiT (diffusion transformer) de 1.3B parametros, un codificador de texto Qwen3-1.7B en fp16 y un VAE DAC. La version aqui descrita es una conversion cuantizada realizada por bonsaiai para ejecutarse en unidades de procesamiento neuronal (NPU) de distintos fabricantes.
 
-El repositorio `bonsaiai/MOSS-SoundEffect-v2.0` no contiene el modelo original en formato transformers, sino una conversion cuantizada del mismo para ejecutarse en unidades de procesamiento neuronal (NPU) mediante la herramienta bonsaiai. Incluye exportaciones especificas para AMD XDNA2 (Ryzen AI), Apple Neural Engine (Core AI) y Qualcomm Hexagon (QNN v73 y v81), ademas de tablas y tokenizador compartidos.
+El modelo original se distribuye bajo licencia Apache-2.0. Esta conversion mantiene la misma licencia y anade soporte especifico para AMD Ryzen AI NPU (XDNA2), Apple Neural Engine (Core AI), Qualcomm Hexagon NPU (QNN v73 y v81) y ggml sobre Hexagon. Es relevante porque permite ejecutar generacion de audio por difusion en hardware de consumo con NPU integrada, sin GPU dedicada, reduciendo el peso de descarga a entre 5 y 6.9 GB segun la plataforma.
 
-Es relevante para desarrolladores que quieran ejecutar generacion de audio en hardware de consumo con NPU integrada, sin necesidad de GPU dedicada ni de realizar la conversion manualmente. El repositorio pesa 24,3 GB en total, aunque cada maquina descarga solo la carpeta correspondiente a su NPU (entre 5,1 y 6,91 GB segun plataforma).
+Los pesos completos del modelo suman aproximadamente 2.800 millones de parametros, con un repositorio de 27.3 GB que incluye multiples exportaciones por plataforma. La inferencia no se realiza con transformers, llama.cpp ni ONNX, sino exclusivamente con la libreria bonsaiai.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) de 1,3B + codificador de texto Qwen3-1.7B (fp16) + VAE DAC |
-| Parametros totales | 1,3B (generador DiT) + 1,7B (codificador de texto) |
+| Arquitectura | DiT (diffusion transformer) de 1.3B + codificador de texto Qwen3-1.7B (fp16) + VAE DAC |
+| Parametros totales | 2.802.747.520 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | LUT8 (DiT), fp16 (codificador de texto y DAC) |
+| Longitud de contexto | no disponible (entrada textual; salida de hasta 30 s de audio) |
+| Tipos de cuantizacion | Exportaciones cuantizadas por plataforma: IRON (AMD XDNA2), Core AI (Apple), QNN (Qualcomm), ggml (Hexagon); LUT8 en el DiT para Core AI |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors; exportaciones propietarias IRON (AMD), Core AI (Apple), QNN (Qualcomm) |
-| Duracion de audio generado | hasta 30 s |
-| Frecuencia de muestreo | 48 kHz mono |
-| Tamano del repositorio | 24,3 GB |
+| Formato de pesos | safetensors, GGUF, paquetes nativos por NPU (IRON, Core AI, QNN) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original emplea una arquitectura de difusion con un transformer (DiT) de 1.300 millones de parametros como red generativa, condicionada por un codificador de texto Qwen3-1.7B en fp16 que procesa la descripcion textual. La salida latente se decodifica al dominio de la onda mediante un VAE DAC. Esta combinacion permite sintetizar efectos de sonido de hasta 30 segundos a 48 kHz en mono.
+El modelo sigue un esquema de difusion para generacion de audio: un DiT de 1.3B parametros actua como red generativa, condicionada por embeddings de texto producidos por un codificador Qwen3-1.7B en fp16, y un VAE DAC convierte las representaciones latentes en audio mono a 48 kHz. La salida puede alcanzar hasta 30 segundos de duracion.
 
-El repositorio de bonsaiai no documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO); esa informacion corresponde a la model card de OpenMOSS-Team, no incluida aqui. La innovacion de esta conversion es la exportacion del modelo a formatos nativos de NPU: IRON para AMD XDNA2, Core AI para Apple Neural Engine (con compilacion anticipada por chip: h13g M1, h14g M2, h15g M3, h16g M4, h17g M5) y contextos QNN compilados para Hexagon v73 y v81. El DiT se cuantiza a LUT8, mientras que el codificador de texto y el DAC permanecen en fp16.
+La version de bonsaiai no reentrena el modelo: convierte los pesos originales de OpenMOSS-Team (commit `e35df4d82fbe87fcd5d14e5d100e349c0c3c076d`) a formatos ejecutables en NPU. Para Apple Core AI, el DiT se exporta con cuantizacion LUT8 (1.43 GB) y el codificador de texto en fp16 (2.82 GB); para AMD XDNA2 se usa IRON (6.83 GB); para Qualcomm se generan contextos precompilados QNN v73 (6.87 GB) y v81 (6.91 GB), ademas de una variante ggml para Hexagon (2.98 GB). No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de efectos de sonido a partir de descripcion textual, hasta 30 segundos de duracion.
-- Salida de audio mono a 48 kHz.
-- Ejecucion en NPU sin GPU dedicada: AMD XDNA2 (Ryzen AI, Strix Point y posteriores), Apple Neural Engine (cualquier Mac con Core AI) y Qualcomm Hexagon (Snapdragon X y X2).
-- Descarga selectiva: la herramienta bonsaiai descarga solo la carpeta correspondiente a la NPU de la maquina.
-- No soporta tool calling ni function calling (es un modelo text-to-audio, no un LLM conversacional).
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: compilacion anticipada por chip en Apple (carpetas `coreai-<chip>`); contextos QNN precompilados para evitar compilacion en el dispositivo.
+- Generacion de efectos de sonido a partir de descripciones textuales, hasta 30 segundos por muestra.
+- Audio de salida mono a 48 kHz.
+- Condicionamiento por texto mediante codificador Qwen3-1.7B.
+- Ejecucion en NPU sin GPU dedicada: AMD Ryzen AI (XDNA2), Apple Neural Engine, Qualcomm Hexagon (QNN y ggml).
+- Descarga selectiva por plataforma: bonsaiai descarga solo los ficheros que la NPU de la maquina necesita.
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Diseno de sonido para videojuegos en equipos sin GPU: un desarrollador puede generar efectos de sonido (pasos, impactos, ambientes) directamente en un portatil con Ryzen AI o Apple Silicon, integrando el modelo en el pipeline de assets mediante `bonsaiai-audio generate`.
-- Prototipado rapido de audio para produccion audiovisual: con hasta 30 segundos por generacion y 48 kHz, sirve para previsualizar efectos antes de grabarlos o sintetizarlos con herramientas de estudio.
-- Generacion de efectos en aplicaciones de escritorio para macOS: la exportacion Core AI permite distribuir una app que sintetiza sonidos en el Neural Engine sin depender de servicios en la nube.
-- Aplicaciones Windows on Arm: los paquetes QNN v73/v81 permiten ejecutar el modelo en dispositivos Snapdragon X sin compilar nada, util para herramientas de accesibilidad que generen avisos sonoros.
-- Investigacion en sintesis de audio en el borde: permite experimentar con modelos de difusion de audio en hardware de consumo, comparando latencia y calidad entre NPUs.
-- Generacion de sonidos bajo demanda en instalaciones interactivas: al ejecutarse localmente y sin conexion, es adecuado para entornos donde la privacidad o la latencia impiden usar APIs en la nube.
+- Diseno de sonido para videojuegos en equipos sin GPU: generar efectos (explosiones, pasos, ambientes) en portatiles con NPU Ryzen AI o Apple Silicon, descargando solo el paquete de 5-6.8 GB correspondiente.
+- Prototipado de bibliotecas de SFX para produccion audiovisual: crear variantes de un efecto a partir de prompts de texto y seleccionar las mejores, con audio a 48 kHz listo para mezcla.
+- Aplicaciones de accesibilidad en macOS: sintetizar avisos sonoros o ambientes bajo demanda en Macs con Neural Engine, sin depender de servicios en la nube.
+- Herramientas de edicion en Windows on Arm: integrar generacion de efectos en aplicaciones nativas ARM64 aprovechando los contextos QNN precompilados para Snapdragon X y X2.
+- Generacion local con privacidad: producir efectos de sonido en el dispositivo sin enviar prompts a APIs externas, util en entornos sanitarios o industriales.
+- Investigacion en modelos de difusion de audio: usar las exportaciones cuantizadas (LUT8, IRON, QNN) como referencia para estudiar el impacto de la cuantizacion en la calidad del audio generado.
 
 ## Benchmarks y rendimiento
 
@@ -56,40 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria de maquina minima: 16 GB en todas las plataformas soportadas.
-- Memoria en ejecucion: 5 GB en AMD XDNA2 y Qualcomm Hexagon; 3 GB en Apple Neural Engine.
-- Descarga por plataforma: 6,83 GB en AMD XDNA2, 5,1 GB en Apple Core AI, 6,83 GB en QNN v73 y 6,91 GB en QNN v81.
-- AMD: Ryzen AI con NPU XDNA2 (Strix Point y posteriores); Linux verificado, Windows via XRT no verificado.
-- Apple: cualquier Mac con Core AI (macOS 27 o posterior); carpetas precompiladas para M1 a M5 y variantes c/s/d.
-- Qualcomm: Snapdragon X (qnn-v73) y Snapdragon X2 (qnn-v81) bajo Windows on Arm.
-- No requiere GPU dedicada; esta disenado exclusivamente para NPU.
-- Despliegue mediante la herramienta bonsaiai (`bonsaiai-audio generate -m MOSS-SoundEffect-v2.0`); no es compatible con transformers, llama.cpp ni ONNX.
-- Latencia y throughput: no disponible.
+- Memoria minima de maquina: 16 GB en todas las plataformas soportadas.
+- Memoria en ejecucion: 3 GB en Apple Neural Engine; 5 GB en AMD XDNA2 y Qualcomm Hexagon.
+- Descarga por plataforma: 5.1 GB (Core AI), 6.83 GB (AMD XDNA2), 6.91 GB (QNN v73/v81 y ggml Hexagon).
+- NPUs soportadas: AMD Ryzen AI XDNA2 (Strix Point y posteriores), Apple Neural Engine (M1 a M5 y variantes c/s/d con Core AI), Qualcomm Hexagon qnn-v73 (Snapdragon X) y qnn-v81 (Snapdragon X2).
+- Sistemas operativos: Linux verificado en AMD; Windows mediante XRT no verificado; macOS 27 o superior para Core AI; Windows on Arm para Qualcomm.
+- Despliegue: exclusivamente mediante la libreria bonsaiai (`bonsaiai-audio generate -m MOSS-SoundEffect-v2.0`). No es compatible con transformers, llama.cpp ni ONNX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Duracion de audio | Licencia | Ejecucion en NPU |
+| Modelo | Parametros | Contexto/salida | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MOSS-SoundEffect-v2.0 (bonsaiai) | 1,3B DiT + 1,7B texto | hasta 30 s, 48 kHz | Apache-2.0 | Si (AMD, Apple, Qualcomm) |
-| OpenMOSS-Team/MOSS-SoundEffect-v2.0 | 1,3B DiT + 1,7B texto | hasta 30 s, 48 kHz | Apache-2.0 | No (formato original) |
-| Alternativas text-to-audio de proposito general | no disponible | no disponible | no disponible | no disponible |
+| MOSS-SoundEffect-v2.0 (bonsaiai, NPU) | 2.8B totales (DiT 1.3B + Qwen3-1.7B + VAE) | Hasta 30 s de audio, 48 kHz mono | Apache-2.0 | Hugging Face, solo via bonsaiai en NPU |
+| MOSS-SoundEffect-v2.0 (OpenMOSS-Team, original) | 2.8B totales | Hasta 30 s de audio, 48 kHz mono | Apache-2.0 | Hugging Face, pesos originales |
+| Alternativas de text-to-audio de codigo abierto | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con otros modelos text-to-audio no esta disponible en la informacion proporcionada. La diferencia principal frente al modelo base de OpenMOSS-Team es la conversion a formatos de NPU y la cuantizacion del DiT a LUT8.
+La unica comparativa directa disponible es con el modelo original de OpenMOSS-Team, del que esta version deriva por cuantizacion. No se dispone de datos de benchmarks para comparar el rendimiento frente a otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo funciona con la herramienta bonsaiai; no es compatible con transformers, llama.cpp ni ONNX, y el `config.json` no es un config de transformers.
-- La cuantizacion LUT8 del DiT puede degradar la calidad del audio respecto al modelo original en fp16; no se documenta la magnitud de esa perdida.
-- Solo genera audio mono a 48 kHz; no soporta estereo ni otras frecuencias de muestreo segun la informacion disponible.
-- Limite de 30 segundos por generacion.
-- No se documentan sesgos ni riesgos de alucinacion para este modelo de audio; como modelo generativo, puede producir sonidos que no correspondan fielmente a la descripcion.
-- Idiomas soportados no disponibles: se desconoce si las descripciones textuales deben estar en ingles u otro idioma.
-- La licencia Apache-2.0 permite uso comercial, pero la conversion deriva de los pesos originales y queda sujeta a la misma licencia.
-- El soporte de Windows via XRT en AMD no esta verificado; solo Linux esta comprobado.
-- La compilacion en Apple para chips sin carpeta precompilada ocurre en el primer uso, lo que anade latencia inicial.
+- Ejecucion restringida: los ficheros solo funcionan con la libreria bonsaiai; no son compatibles con transformers, llama.cpp ni ONNX, y el `config.json` no es un config de transformers.
+- Dependencia de plataforma: cada exportacion esta ligada a una NPU concreta (XDNA2, Core AI, QNN v73/v81, ggml Hexagon); no hay ruta de ejecucion en GPU generica documentada.
+- Soporte de Windows en AMD mediante XRT marcado como no verificado.
+- La cuantizacion (LUT8 en DiT para Core AI, exportaciones IRON/QNN/ggml) puede degradar la fidelidad del audio respecto al modelo original; no se publican metricas comparativas.
+- No hay informacion sobre sesgos, idiomas de los prompts soportados ni Riesgo de alucinacion en la generacion de audio.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de las herramientas de exportacion de cada fabricante (IRON, Core AI, QNN).
+- El repositorio ocupa 27.3 GB en total; el uso en produccion requiere seleccionar solo la carpeta de la plataforma destino.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bonsaiai/MOSS-SoundEffect-v2.0
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0
-- Herramienta bonsaiai: https://github.com/shibukawa/bonsaiai
+- Repositorio Hugging Face (conversion NPU): https://huggingface.co/bonsaiai/MOSS-SoundEffect-v2.0
+- Modelo base original: https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0
+- Libreria de ejecucion bonsaiai: https://github.com/shibukawa/bonsaiai

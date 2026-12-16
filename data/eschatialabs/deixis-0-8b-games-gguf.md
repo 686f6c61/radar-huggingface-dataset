@@ -1,98 +1,91 @@
 # eschatialabs/Deixis-0.8B-Games-GGUF
 
 ## Resumen
+Deixis-0.8B-Games-GGUF es la version cuantizada en formato GGUF de Deixis-0.8B-Games, un modelo multimodal de ~752 millones de parametros desarrollado por Eschatia Labs, especializado en "grounding" visual: localizar elementos concretos sobre imagenes de interfaz (GUI) y tableros de juegos, devolviendo coordenadas o cajas delimitadoras en JSON. El modelo es la variante "Games" de la familia Deixis, que anade a las capacidades de apuntado sobre pantallas la localizacion de celdas, fichas, columnas y casillas en tableros de juegos.
 
-Deixis-0.8B-Games-GGUF es la distribucion en formato GGUF del modelo vision-lenguaje Deixis-0.8B-Games, desarrollado por Eschatia Labs. Se trata de un modelo especializado en GUI grounding: recibe una captura de pantalla y una instruccion en lenguaje natural, y devuelve coordenadas de clic, cajas delimitadoras o acciones de arrastre sobre el elemento objetivo. Ademas de interfaces de aplicaciones, el modelo esta afinado para senalar casillas, fichas, columnas y cuadrados en tableros de juegos de mesa digitales.
+Su relevancia practica radica en que permite ejecutar agentes de interfaz grafica (GUI agents) y agentes de juegos de forma totalmente local y en dispositivos de borde, sin depender de APIs en la nube: el modelo pesa menos de un giga de parametros y se distribuye en cuantizaciones desde Q2_K hasta F16, con proyectores de vision F16 y Q8_0. Soporta seis idiomas (ingles, turco, aleman, japones, coreano y chino simplificado) y se integra con llama.cpp, Ollama, LM Studio y Docker Hub.
 
-El modelo base cuenta con 752.393.024 parametros (aproximadamente 0,8B) y un pipeline image-text-to-text. Esta version GGUF esta pensada para su ejecucion con llama.cpp, lo que permite desplegarlo en dispositivos de borde y equipos de consumo sin GPU dedicada de gran tamano. Soporta seis idiomas: ingles, turco, aleman, japones, coreano y chino simplificado.
-
-Su relevancia actual radica en la combinacion de tres factores: un tamano muy reducido, capacidad de grounding visual multilingue y una licencia Apache-2.0 permisiva. Esto lo hace adecuado para agentes de automatizacion de interfaz, pruebas automatizadas de UI y asistentes locales que necesitan localizar elementos en pantalla con baja latencia y sin depender de la nube.
+La ficha describe la build GGUF publicada en el Hub (ID eschatialabs/Deixis-0.8B-Games-GGUF), no el modelo base sin cuantizar, y se basa exclusivamente en la informacion disponible en la model card y los metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 752.393.024 (aprox. 0,8B) |
+| Arquitectura | Modelo multimodal image-text-to-text (transformer con proyector de vision; detalles internos no disponibles) |
+| Parametros totales | 752.393.024 (~0,75B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K; proyectores de vision en F16 y Q8_0 |
-| Idiomas soportados | Ingles, turco, aleman, japones, coreano, chino simplificado |
-| Licencia | Apache-2.0 (modelo de texto) |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K; proyectores de vision F16 y Q8_0 |
+| Idiomas soportados | Ingles (en), turco (tr), aleman (de), japones (ja), coreano (ko), chino simplificado (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); proyectores mmproj-*.gguf |
 
 ## Arquitectura y entrenamiento
+La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion ni tamano del encoder de vision). Lo que si se documenta es que se trata de un modelo multimodal image-text-to-text con un proyector de vision separado en formato mmproj (F16 y Q8_0), necesario para todas las builds de texto. El pipeline declarado en el Hub es `image-text-to-text`, y la libreria asociada es `gguf`.
 
-La informacion disponible no detalla la arquitectura interna del modelo base (composicion del encoder de vision, del decoder de lenguaje ni el numero de capas). Se sabe que es un modelo image-text-to-text de aproximadamente 0,8B de parametros, disenado especificamente para tareas de grounding: localizacion de elementos en imagenes de interfaz mediante coordenadas o cajas delimitadoras, y respuesta explicita de no encontrado cuando el objetivo no esta visible.
-
-El modelo esta afinado para dos dominios: tableros de juegos (casillas, fichas, columnas, cuadrados) y pantallas de aplicaciones (botones, controles, sliders). No se han publicado en la informacion proporcionada datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el modelo pertenece a la familia Deixis, usada en el proyecto localdive (alternativa local y open source a OpenAI Skydive), y que la variante Games conserva las habilidades de apuntado sobre pantalla de Deixis-0.8B y anade el apuntado sobre tableros de juegos. Tampoco se han publicado resultados de benchmarks de cuantizacion para estas builds Games.
 
 ## Capacidades
-
-- GUI grounding: localizacion de elementos en capturas de pantalla mediante coordenadas de clic (x, y) en formato JSON.
-- Dibujo de cajas delimitadoras sobre elementos de interfaz.
-- Acciones de arrastre sobre controles, como sliders en paneles de configuracion.
-- Deteccion de objetivos ausentes: devuelve `{"not_found": true}` cuando el elemento solicitado no esta en pantalla.
-- Grounding en tableros de juegos: senala casillas, fichas, columnas y cuadrados.
-- Soporte multilingue en seis idiomas: ingles, turco, aleman, japones, coreano y chino simplificado.
-- Salida estructurada en JSON compatible con esquemas anyOf (coordenadas o not_found).
-- Integracion con llama.cpp, Ollama, LM Studio y Docker.
-- No se documenta soporte de tool calling generico, razonamiento multi-paso ni modo de pensamiento explicito (las etiquetas think se desactivan en los ejemplos con `"think": False`).
+- Localizacion de elementos sobre imagenes GUI ("gui-grounding"): devuelve coordenadas (x, y) o cajas delimitadoras de botones, campos, pestanas y otros controles.
+- Localizacion sobre tableros de juegos: apunta a celdas, fichas, columnas y casillas.
+- Acciones de interfaz: apuntar (point), encuadrar (box), arrastrar (drag) y rechazar (devuelve `not_found` cuando el objetivo no esta visible).
+- Salida estructurada en JSON con esquema estricto (`x`/`y` o `not_found`), adecuada para pipelines automatizados.
+- Capacidades multilingues en ingles, turco, aleman, japones, coreano y chino simplificado.
+- Soporte de conversacion multi-turno (etiqueta `conversational`).
+- Modo de razonamiento desactivable: la model card muestra `"think": False` en la llamada a Ollama, lo que indica la existencia de etiquetas think en el modelo.
+- Integracion con `llama-mtmd-cli`, `llama-server`, Ollama, LM Studio y Docker Hub; endpoint OpenAI-compatible `/v1/chat/completions`.
+- No se documentan capacidades de generacion de codigo, matematicas avanzadas ni tool calling generico fuera del esquema JSON de grounding.
 
 ## Casos de uso
-
-- Automatizacion de pruebas de interfaz: el modelo localiza botones y controles en capturas de pantalla para que un framework de testing genere clics y validaciones sin selectores fragiles de DOM.
-- Agentes de computer-use locales: un agente que opera aplicaciones de escritorio puede delegar la localizacion de elementos a este modelo de 0,8B, manteniendo la latencia baja y la ejecucion en el dispositivo.
-- Asistentes de accesibilidad: localizacion de controles en pantalla a partir de instrucciones en lenguaje natural para usuarios que navegan por voz o con lectores de pantalla.
-- Automatizacion de juegos de mesa digitales: bots que interpretan el tablero desde capturas y seleccionan casillas o fichas, como demuestra el ejemplo de Fourfall en la model card.
-- Rellenado de formularios y flujos web: deteccion de campos, botones de guardado y sliders en paneles de configuracion multilingues (el ejemplo de la model card incluye un slider en aleman y una hoja de calculo en japones).
-- Despliegue en dispositivos de borde: al caber en cuantizaciones Q4_K_M o inferiores, puede ejecutarse en portatiles y equipos sin GPU dedicada para tareas de grounding en tiempo real.
-- Verificacion de presencia de elementos: uso del modo `not_found` para validar que un control esperado aparece en pantalla antes de continuar un flujo automatizado.
+- Agentes de automatizacion de GUI en local: el modelo recibe una captura de pantalla y una instruccion ("el boton Save") y devuelve coordenadas para que un script de automatizacion ejecute el clic. Es adecuado porque su tamano (~0,75B) permite ejecucion en CPU o GPU de borde sin salida a la nube.
+- Agentes de juegos de tablero automatizados: localiza celdas, fichas y columnas para que un bot de juegos (por ejemplo, Fourfall, mostrado en la card) planifique y ejecute jugadas sobre la imagen del tablero.
+- Automatizacion de hojas de calculo: la card muestra ejemplos de encuadrar un valor en una hoja en ingles y arrastrar la pestana Budget sobre Income, casos utiles para RPA de escritorio.
+- Deteccion de ausencia de elementos: el modelo devuelve `not_found` cuando el objetivo no aparece en pantalla, lo que permite validar estados de interfaz (por ejemplo, confirmar que un boton no esta disponible) sin falsos positivos.
+- RPA multilingue en entornos corporativos: al soportar seis idiomas, puede operar sobre interfaces localizadas en turco, aleman, japones, coreano o chino simplificado sin reentrenamiento.
+- Asistente de accesibilidad sobre escritorio: integrado en un bucle que captura pantalla y traduce instrucciones en lenguaje natural a coordenadas, puede ayudar a usuarios con movilidad reducida a operar aplicaciones.
+- Evaluacion y benchmarking de agentes GUI: la familia dispone de DeixisBench, un dataset publico de grounding que permite medir el rendimiento de pipelines propios frente a la referencia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de estas builds GGUF en la informacion disponible. La model card indica explicitamente que no se ha ejecutado ningun benchmark de cuantizacion para las builds Games y que las puntuaciones por cuantizacion no estan disponibles todavia. Existe un dataset de evaluacion, DeixisBench, enlazado desde la model card, pero no se incluyen cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha ejecutado ningun benchmark de cuantizacion para estas builds Games y que las puntuaciones por cuantizacion no estan disponibles. Existe un dataset de evaluacion publico (DeixisBench), pero los resultados numericos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada: al tratarse de un modelo de aproximadamente 0,8B de parametros, las cuantizaciones Q4_K_M e inferiores ocupan del orden de cientos de MB; la F16 se situa en torno a 1,5 GB. La VRAM adicional depende del proyector de vision (mmproj) y del contexto.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer actuales, e incluso en CPU y dispositivos de borde.
-- Opciones de despliegue: llama.cpp (`llama-mtmd-cli`, `llama-server`), Ollama (`mertkayacs/deixis-0.8b-games`), LM Studio, Docker Hub y ModelScope.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota de integracion: cada build de texto requiere un fichero proyector de vision (`mmproj-*.gguf`); el repositorio incluye versiones F16 y Q8_0.
+- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamano de pesos (~752M parametros), los pesos en Q4_K_M rondan los 0,5 GB y en F16 alrededor de 1,5 GB, a lo que hay que sumar el proyector de vision (mmproj F16 o Q8_0) y el overhead de contexto; las cifras exactas no estan publicadas.
+- GPU recomendadas: no se especifican. Por tamano, el modelo cabe en GPUs consumer de gama media y baja (por ejemplo, RTX 3060, RTX 4060 o superiores) y en aceleradores de borde; no requiere A100 ni H100.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM libre segun cuantizacion, aunque el dato no esta confirmado en la card.
+- Opciones de despliegue: llama.cpp (`llama-mtmd-cli` y `llama-server`), Ollama (`ollama pull mertkayacs/deixis-0.8b-games`), LM Studio, Docker Hub y ModelScope; endpoint OpenAI-compatible `/v1/chat/completions`.
+- Latencia y throughput estimados: no disponibles.
+- Nota de uso importante: en Ollama, la imagen debe enviarse en su propio mensaje antes del prompt, porque `/api/chat` coloca el texto antes de la imagen dentro de un mismo mensaje y eso degrada el grounding. En `/v1/chat/completions`, la parte `image_url` debe preceder a la parte de texto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Deixis-0.8B-Games-GGUF | 752.393.024 | No disponible | GUI grounding y juegos, 6 idiomas | Apache-2.0 | GGUF, Ollama, LM Studio, Docker |
-| Deixis-4B-Games | No disponible | No disponible | GUI grounding y juegos, 6 idiomas | No disponible | Hugging Face, Ollama |
-| Deixis-4B | No disponible | No disponible | Grounding de capturas en 6 idiomas | No disponible | Hugging Face, Ollama |
-| Tholos-2B | No disponible | No disponible | Tool calling estructurado para agentes locales | No disponible | Hugging Face, Ollama |
+| Deixis-0.8B-Games-GGUF | ~752M | No disponible | Grounding GUI y juegos, multimodal | Apache-2.0 | HF, Ollama, LM Studio, Docker Hub, ModelScope |
+| Deixis-0.8B | No disponible | No disponible | Grounding de pantalla (base de la familia) | Apache-2.0 (segun familia) | HF |
+| Deixis-4B | ~4B (segun nombre) | No disponible | Grounding de pantalla, modelo de vision mayor | No disponible en la informacion | HF |
 
-Las alternativas de la misma familia (Deixis-4B y Deixis-4B-Games) ofrecen presumiblemente mayor capacidad a costa de mas recursos, pero no se dispone de cifras de rendimiento comparativas en la informacion proporcionada. Tholos-2B cubre una tarea distinta (tool calling) dentro del mismo ecosistema de Eschatia Labs.
+La comparativa se limita a los modelos de la propia familia Deixis mencionados en la model card. No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas externas en la informacion proporcionada, por lo que no se incluyen comparaciones con modelos de otros autores.
 
 ## Limitaciones y advertencias
-
-- No se han publicado benchmarks de cuantizacion para estas builds; el rendimiento real de cada nivel de cuantizacion es desconocido.
-- El modelo esta especializado en grounding; no es un modelo de proposito general para generacion de texto, razonamiento o codigo.
-- Riesgo de alucinacion de coordenadas: puede devolver posiciones plausibles para elementos que no estan en pantalla si el prompt no esta bien construido; el modo `not_found` mitiga parcialmente este riesgo.
-- El orden de los elementos en el prompt importa: en Ollama, la imagen debe enviarse en su propio mensaje antes del texto, ya que el orden inverso degrada el grounding.
-- Idiomas limitados a seis; no se documenta soporte de castellano.
 - Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache-2.0 para el modelo de texto, permisiva para uso comercial; conviene verificar las condiciones de los ficheros de vision y de los assets asociados.
-- Al ser un modelo de 0,8B, su precision en interfaces densas o con elementos muy pequenos puede ser inferior a la de modelos mayores de la misma familia.
+- Riesgo de alucinacion: el modelo puede devolver coordenadas para elementos inexistentes; la card incluye el mecanismo `not_found` precisamente para mitigarlo, pero no hay datos publicados sobre su tasa de falsos positivos.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; los idiomas soportados son solo seis (en, tr, de, ja, ko, zh) y no se garantiza el rendimiento en otros.
+- Restricciones de licencia: el modelo de texto se publica bajo Apache-2.0, lo que permite uso comercial; la card no detalla la licencia del proyector de vision ni de los assets asociados.
+- Caveats de produccion: no hay benchmarks de cuantizacion para estas builds, por lo que la perdida de precision de Q4/Q3/Q2 frente a F16 no esta cuantificada. El orden de imagen y texto en la peticion afecta al rendimiento del grounding (especialmente en Ollama). El modelo esta disenado para grounding y no como asistente general: no se documentan capacidades de generacion de codigo, matematicas o tool calling generico.
+- El modelo base es `eschatialabs/Deixis-0.8B-Games`; esta ficha describe unicamente la build GGUF y sus proyectores.
 
 ## Enlaces
-
-- Hugging Face (GGUF): https://huggingface.co/eschatialabs/Deixis-0.8B-Games-GGUF
+- Repositorio GGUF: https://huggingface.co/eschatialabs/Deixis-0.8B-Games-GGUF
 - Modelo base: https://huggingface.co/eschatialabs/Deixis-0.8B-Games
+- Deixis-0.8B (familia): https://huggingface.co/eschatialabs/Deixis-0.8B
+- Coleccion Deixis: https://huggingface.co/collections/eschatialabs/deixis-6b179a00cb06ec3bde1181fc
+- Dataset de evaluacion DeixisBench: https://huggingface.co/datasets/eschatialabs/DeixisBench
+- Codigo: https://github.com/EschatiaLabs/Deixis
+- Proyecto localdive: https://github.com/EschatiaLabs/localdive
+- Sitio de localdive: https://localdive.mertkayacs.com
+- Sitio de Deixis: https://deixisai.com
 - Ollama: https://ollama.com/mertkayacs/deixis-0.8b-games
 - LM Studio: https://lmstudio.ai/mertkayaai/deixis-0.8b-games
 - Docker Hub: https://hub.docker.com/r/mertkayacs/deixis-0.8b-games
 - ModelScope: https://www.modelscope.ai/models/mertkayaai/Deixis-0.8B-Games-GGUF
-- Sitio web: https://deixisai.com
-- Codigo: https://github.com/EschatiaLabs/Deixis
-- Benchmark DeixisBench: https://huggingface.co/datasets/eschatialabs/DeixisBench
-- Coleccion de modelos: https://huggingface.co/collections/eschatialabs/deixis-6b179a00cb06ec3bde1181fc
+- Contacto de patrocinio: founders@eschatialabs.com

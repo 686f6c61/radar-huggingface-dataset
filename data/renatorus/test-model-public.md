@@ -2,82 +2,88 @@
 
 ## Resumen
 
-`renatorus/test-model-public` es un repositorio alojado en Hugging Face por el usuario `renatorus`. La informacion disponible publicamente es minima: se trata de un repositorio con cero descargas, un unico "like", sin pipeline declarado, sin licencia especificada y sin idiomas documentados. El nombre ("test-model-public") sugiere que se trata de un artefacto de prueba o de un modelo publicado con fines de validacion tecnica, mas que de un modelo destinado a uso en produccion.
+`renatorus/test-model-public` es un modelo de clasificación de texto en inglés obtenido mediante fine-tuning de `distilbert/distilbert-base-uncased`, publicado por el usuario `renatorus` en Hugging Face. Según la model card, su propósito declarado es servir como clasificador de sentimiento de prueba para validar el plugin de Hugging Face de Inbuzz, no como un modelo de producción.
 
-No se ha publicado informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, el proceso de entrenamiento ni los datos utilizados. Tampoco existen resultados de benchmarks, demos, papers asociados ni documentacion tecnica enlazada desde la ficha del repositorio.
-
-Dado que la unica informacion verificable es la existencia del repositorio y sus metadatos basicos (fecha de creacion y actualizacion, ambas el 24 de noviembre de 2026), esta ficha recoge exclusivamente esos datos y marca de forma explicita como "no disponible" cualquier especificacion tecnica que no haya sido publicada. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria acceso al contenido del repositorio y a su model card, que no esta disponible en la informacion proporcionada.
+El modelo se distribuye con licencia MIT, está etiquetado con el pipeline `text-classification` y la librería `transformers`, y reporta métricas de accuracy de 0,912 y F1 de 0,897 sobre el dataset `renatorus/test-dataset-public`. No dispone de descargas registradas ni de documentación técnica sobre datos de entrenamiento, hiperparámetros o procedimiento de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | DistilBERT (transformer encoder destilado de BERT-base) |
+| Parametros totales | no disponible (el modelo base DistilBERT-base-uncased tiene aproximadamente 66 millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT-base-uncased admite hasta 512 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | MIT |
+| Formato de pesos | no disponible (se distribuye como modelo de `transformers`; presumiblemente safetensors o bin, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas asociadas.
+El modelo deriva de `distilbert/distilbert-base-uncased`, un transformer encoder de tipo BERT destilado que reduce el número de capas respecto a BERT-base manteniendo la mayor parte de su rendimiento. Sobre esa base se ha realizado un fine-tuning para clasificación de texto, según indica la etiqueta `base_model:finetune:distilbert/distilbert-base-uncased`.
 
-El repositorio no incluye una model card con detalles de entrenamiento en la informacion disponible. La fecha de creacion y la de ultima actualizacion coinciden (24 de noviembre de 2026), lo que es compatible con una publicacion unica sin iteraciones posteriores documentadas.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset `renatorus/test-dataset-public`, el número de épocas, la tasa de aprendizaje, el uso de técnicas de regularización ni si se aplicó algún procedimiento de ajuste adicional. Tampoco se documenta el número de clases del clasificador ni el esquema de etiquetas de sentimiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas del modelo en la informacion disponible.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de soporte para agentes o razonamiento multi-paso.
-- No se ha documentado soporte multilingue.
-- No se han documentado capacidades especiales (modo thinking, vision, audio, etc.).
+- Clasificación de texto en inglés, orientada a análisis de sentimiento según las etiquetas de la model card.
+- Salida de etiquetas de clasificación con puntuaciones asociadas a través del pipeline `text-classification` de `transformers`.
+- Compatible con los endpoints de Hugging Face (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de razonamiento extendido.
+- Capacidad multilingüe no disponible: el modelo está etiquetado únicamente para inglés.
 
 ## Casos de uso
 
-- Validacion de infraestructura de despliegue: dado que el repositorio parece un artefacto de prueba, podria emplearse para verificar pipelines de descarga, carga y servido de pesos en entornos de CI, siempre que se confirme el contenido real del repositorio.
-- Pruebas de integracion con librerias de inferencia: util para comprobar el comportamiento de herramientas como transformers, vLLM o llama.cpp frente a un repositorio concreto, sin garantias sobre la calidad del modelo subyacente.
-- Verificacion de flujos de autenticacion y permisos en Hugging Face: sirve para testear el acceso a repositorios y la gestion de tokens en organizaciones.
-- Experimentacion academica con artefactos de prueba: adecuado para estudiar como se comportan los metadatos incompletos en la catalogacion automatica de modelos.
-- Test de sistemas de evaluacion automatizada: permite comprobar como reaccionan los pipelines de evaluacion ante un modelo sin model card ni benchmarks publicados.
-- Demostracion de mecanismos de publicacion en Hugging Face: util para formar a equipos en el proceso de subida de modelos y gestion de repositorios.
-
-En todos los casos, el uso en produccion no esta justificado con la informacion disponible, ya que se desconocen licencia, capacidades y rendimiento.
+- Validación de integraciones con Hugging Face: el propósito declarado del modelo es probar el plugin de Inbuzz, por lo que encaja en pruebas de extremo a extremo de pipelines de descarga, carga e inferencia.
+- Prototipado de clasificación de sentimiento en inglés: permite montar rápidamente un pipeline `text-classification` con `transformers` para validar flujos de análisis de opiniones antes de sustituirlo por un modelo entrenado con datos reales.
+- Pruebas de integración continua: al ser un modelo pequeño basado en DistilBERT, puede usarse en tests automatizados que verifiquen que el código de carga, tokenización e inferencia funciona correctamente.
+- Ejemplo docente de fine-tuning: sirve como referencia mínima de cómo se documenta un modelo derivado de DistilBERT con `model-index`, métricas y dataset asociado.
+- Evaluación de infraestructura de serving: útil para comprobar el despliegue de un endpoint de clasificación en entornos de staging sin coste computacional elevado.
+- Benchmark interno de latencia: al tratarse de un encoder pequeño, puede emplearse como línea base para medir tiempos de respuesta de un stack de inferencia antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+
+| Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| Text Classification | `renatorus/test-dataset-public` | Accuracy | 0,912 | No |
+| Text Classification | `renatorus/test-dataset-public` | F1 | 0,897 | No |
+
+No se han publicado resultados de benchmarks adicionales (GLUE, SST-2, MMLU u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no verificadas para este repositorio.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa para un encoder de aproximadamente 66 millones de parámetros; aproximadamente 250-350 MB en cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, aunque estas últimas son innecesarias.
+- Cabe en GPU consumer y también en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: `transformers` (librería declarada), y por compatibilidad con el formato estándar de DistilBERT, potencialmente `vLLM`, `TGI`, `llama.cpp` u `Ollama` si los pesos se convierten a los formatos soportados; no confirmado en la documentación.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable: se desconoce la categoria del modelo (tamano, tarea, modalidad) y no hay datos de rendimiento publicados. Cualquier comparacion con alternativas seria especulativa.
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `renatorus/test-model-public` | ~66 M (base DistilBERT) | no disponible (hasta 512 en base) | Accuracy 0,912 / F1 0,897 en dataset propio | MIT | Hugging Face |
+| `distilbert/distilbert-base-uncased` | ~66 M | 512 tokens | No aplica (modelo base sin cabeza de clasificación) | Apache 2.0 | Hugging Face |
+| `distilbert-base-uncased-finetuned-sst-2-english` | ~66 M | 512 tokens | Resultados publicados en SST-2 (no incluidos aquí) | Apache 2.0 | Hugging Face |
+| `cardiffnlp/twitter-roberta-base-sentiment-latest` | ~125 M | 512 tokens | Resultados publicados en Twitter (no incluidos aquí) | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicados |
-|---|---|---|---|---|
-| renatorus/test-model-public | no disponible | no disponible | no disponible | minimos (solo metadatos) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparación se limita a modelos de la misma familia y tarea; no se dispone de datos suficientes para comparar métricas en un benchmark común.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion desconocido: sin benchmarks ni evaluaciones publicadas no puede estimarse.
-- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribucion; tratar como no apto para produccion hasta verificacion.
-- Idiomas no documentados: se desconoce la cobertura linguistica real.
-- Cero descargas y un unico "like": no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Posible artefacto de prueba: el nombre del repositorio sugiere que no esta pensado para uso real; conviene verificar el contenido antes de cualquier integracion.
-- Sin enlaces a papers, demos ni repositorios de codigo asociados en la informacion disponible.
+- Modelo de prueba: la propia model card indica que se usa para testear el plugin de Inbuzz, por lo que no debe emplearse en producción sin una validación exhaustiva.
+- Métricas no verificadas: accuracy y F1 proceden del `model-index` del autor y no han sido contrastadas de forma independiente.
+- Sesgos conocidos: no disponibles; al derivar de DistilBERT-base-uncased hereda los sesgos del corpus inglés de entrenamiento original, pero no se documentan análisis específicos.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas en dominios alejados de los datos de entrenamiento.
+- Limitaciones de contexto e idioma: solo inglés; la longitud máxima efectiva no está documentada, aunque el modelo base admite hasta 512 tokens.
+- Restricciones de licencia: MIT permite uso comercial, pero al derivar de un modelo con licencia Apache 2.0 conviene revisar las obligaciones de atribución del modelo base.
+- Caveats para producción: sin información sobre el dataset de entrenamiento, el número de clases ni el procedimiento de evaluación, no es posible garantizar su comportamiento fuera del caso de prueba para el que fue creado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/renatorus/test-model-public
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/renatorus/test-model-public
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset asociado: https://huggingface.co/datasets/renatorus/test-dataset-public

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Thimmareddy/qwen25coder-text2sql-qlora es un adaptador LoRA alojado en Hugging Face que especializa el modelo base unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit para la tarea de text-to-SQL, es decir, la traduccion de lenguaje natural a consultas SQL. El adaptador se ha entrenado mediante SFT (supervised fine-tuning) con las librerias PEFT 0.22.0, TRL y Unsloth, y se distribuye como pesos de adaptador (no como modelo completo), por lo que requiere cargar el modelo base cuantizado en 4 bits para su uso.
+`Thimmareddy/qwen25coder-text2sql-qlora` es un adaptador LoRA entrenado con QLoRA de 4 bits sobre el modelo base `Qwen/Qwen2.5-Coder-1.5B-Instruct`. Su proposito es especializar un modelo de codigo pequeno en la tarea text-to-SQL: dado un esquema de base de datos expresado con sentencias `CREATE TABLE` o `CREATE VIEW` y una pregunta en lenguaje natural, generar una unica consulta SQL.
 
-El modelo base pertenece a la familia Qwen2.5-Coder de Alibaba, en su variante Instruct de 1.500 millones de parametros. Se trata de un transformer decoder-only optimizado para generacion de codigo, lo que lo convierte en un punto de partida razonable para tareas de generacion de SQL. El adaptador anade una capa de especializacion sobre ese conocimiento general de codigo.
+El adaptador se entreno con Unsloth y TRL sobre un subconjunto de 20.000 filas del dataset `gretelai/synthetic_text_to_sql`, con un maximo de 2048 tokens de secuencia, un learning rate de 2e-4, una epoca y enmascaramiento de perdida solo en la respuesta. El adaptador tiene 18.464.768 parametros entrenables, un 1,18% de los 1.562.179.072 parametros del modelo base, lo que da un artefacto muy ligero (el repositorio ocupa 0,1 GB).
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card sustantiva (todos los campos estan marcados como "More Information Needed"), no tiene descargas ni likes, y no se han publicado datos de entrenamiento, hiperparametros ni evaluacion. Debe considerarse un experimento personal de fine-tuning mas que un artefacto listo para produccion.
+Es relevante porque demuestra que un fine-tuning QLoRA de bajo coste (27,5 minutos en una Tesla T4 gratuita de Colab, con 9,9 GB de memoria GPU pico) mejora de forma medible la precision de ejecucion de un modelo de 1,5B en text-to-SQL, especialmente en dominios no vistos. No obstante, el propio autor lo restringe a prototipado y demostracion, no a bases de datos en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (modelo base); tamano del adaptador no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder-1.5B-Instruct soporta 32.768 tokens, dato no confirmado para este adaptador) |
-| Tipos de cuantizacion | Modelo base en 4 bits (bnb-4bit); el adaptador se distribuye en precision de entrenamiento PEFT |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | Adaptador PEFT (safetensors); requiere el modelo base unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) con adaptador LoRA (PEFT) |
+| Parametros totales | 1.562.179.072 en el modelo base; 18.464.768 entrenables en el adaptador (1,18%) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens durante el entrenamiento; la ventana nativa del modelo base no se indica en la informacion disponible |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 para el entrenamiento del adaptador; el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | Ingles (`en` segun la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base `Qwen/Qwen2.5-Coder-1.5B-Instruct` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only con atencion causal estandar. El modelo base fue cuantizado a 4 bits con bitsandbytes por Unsloth antes del entrenamiento, de modo que el fine-tuning se realizo sobre pesos cuantizados con adaptadores LoRA de bajo rango. La libreria declarada es PEFT 0.22.0, con tags que indican LoRA, SFT, TRL y Unsloth como stack de entrenamiento.
+El adaptador se aplica sobre `Qwen/Qwen2.5-Coder-1.5B-Instruct`, un transformer decoder-only de 1,5B parametros. La configuracion LoRA usa rango `r=16`, `lora_alpha=16`, `lora_dropout=0` y modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizo con QLoRA de 4 bits (base en NF4) mediante Unsloth y TRL.
 
-No se dispone de informacion sobre el dataset de entrenamiento (composicion, numero de ejemplos, origen de los pares pregunta-SQL), ni sobre hiperparametros (rango del LoRA, alpha, learning rate, epochs), ni sobre si se aplico RLHF o DPO. La model card no aporta ningun detalle tecnico mas alla de los metadatos automaticos de Hugging Face. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
+Los hiperparametros documentados son: `N_TRAIN = 20.000` filas (excluyendo 5 dominios reservados), `MAX_SEQ = 2048`, `lr = 2e-4`, optimizador `adamw_8bit`, batch efectivo de 16 (`4 x 4`, `packing=False`), 1 epoca, enmascaramiento de perdida solo en la respuesta y semilla 3407. El entrenamiento se reanudo en el paso 275 de 1.250 desde un checkpoint previo de 3k. El dataset fuente es `gretelai/synthetic_text_to_sql` (Apache-2.0), del que se tomo un subconjunto de 20.000 filas con comprobacion de fugas (leak-checked). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de consultas SQL a partir de descripciones en lenguaje natural (text-to-SQL), presumiblemente el objetivo del fine-tuning segun el nombre del repositorio.
-- Generacion de codigo general heredada del modelo base Qwen2.5-Coder-1.5B-Instruct.
-- Razonamiento basico y respuesta conversacional, heredados del modelo base Instruct.
-- Soporte de tool calling: no confirmado para este adaptador (el modelo base Qwen2.5-Coder-Instruct lo soporta, pero el fine-tuning puede haber alterado este comportamiento).
-- Capacidades de agente y razonamiento multi-paso: no confirmadas ni documentadas.
-- Capacidades multilingues: no documentadas; el modelo base Qwen2.5 soporta varios idiomas, pero no hay confirmacion para este adaptador.
-- Modo thinking, vision o audio: no disponibles.
+- Generacion de consultas SQL unicas a partir de un esquema (`CREATE TABLE` / `CREATE VIEW`) y una pregunta en lenguaje natural.
+- Razonamiento sobre esquemas pequenos y generacion de SQL para distintos dialectos, aunque el autor advierte de posibles funciones especificas de dialecto erroneas.
+- Capacidad de seguir instrucciones mediante plantilla de chat (system/user) heredada del modelo base Instruct.
+- Generacion de texto y codigo general como capacidades residuales del modelo base Qwen2.5-Coder-1.5B-Instruct.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente interno de consultas a bases de datos: el adaptador puede recibir una pregunta en lenguaje natural ("cuantos pedidos se cancelaron el mes pasado") y devolver una consulta SQL que el equipo de datos revise antes de ejecutar. Adecuado por su especializacion declarada, aunque requiere validacion humana por la ausencia de evaluacion publicada.
-- Generacion de borradores de SQL en herramientas de BI: integrado como sugerencia en un editor SQL, el modelo propone consultas que el analista ajusta. Su tamano de 1.5B permite desplegarlo en infraestructura modesta.
-- Prototipado rapido de pipelines text-to-SQL: util para equipos que quieran experimentar con la tecnica antes de invertir en modelos mayores, dado que el adaptador es ligero y se carga sobre un base cuantizado en 4 bits.
-- Educacion y formacion en SQL: el modelo puede explicar o generar consultas de ejemplo a partir de enunciados, como apoyo en cursos o tutoriales interactivos.
-- Automatizacion de tareas de migracion de esquemas: traducir descripciones de transformaciones a sentencias DDL o DML para revision posterior.
-- Fine-tuning adicional sobre dominios especificos: al ser un adaptador LoRA, puede servir como punto de partida para nuevos ajustes sobre esquemas de bases de datos concretos, combinando adaptadores o reentrenando.
-- Generacion de codigo auxiliar en scripts de ETL: el modelo base aporta capacidad de codigo general que puede complementar la generacion de SQL en pipelines de datos.
+- Prototipado de asistentes text-to-SQL: el modelo puede recibir un esquema y una pregunta y devolver una consulta SQL para validacion manual, gracias a su entrenamiento especifico con enmascaramiento de perdida en la respuesta.
+- Demostracion y benchmarking de pipelines QLoRA: sirve como caso de referencia para medir mejoras de precision de ejecucion con adaptadores de bajo coste (68,7% in-distribution y 77,0% en dominios no vistos segun la evaluacion del autor).
+- Generacion de consultas sobre esquemas pequenos en entornos de analisis exploratorio: adecuado para tablas y vistas sencillas en prototipos internos, con revision humana obligatoria.
+- Educacion y formacion en SQL: puede usarse como asistente de ejemplo para mostrar como traducir preguntas a SQL, siempre con supervision.
+- Evaluacion comparativa de adaptadores: el repositorio incluye `sql_eval.py` y resultados con intervalos de confianza, util para reproducir experimentos de text-to-SQL.
+- Integracion en notebooks de investigacion: al ser un adaptador ligero (0,1 GB) sobre un base de 1,5B, se puede cargar en entornos con recursos limitados para experimentos rapidos.
+- No es adecuado para ejecucion automatica sobre bases de datos reales: el autor lo restringe explicitamente a `SELECT` de solo lectura sobre datos de muestra.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluacion sobre Spider, BIRD, WikiSQL ni ningun otro conjunto de text-to-SQL, ni metricas de ejecucion exacta, ni comparaciones con el modelo base.
+Evaluacion con precision de ejecucion (execution accuracy) y decodificacion greedy, `max_new_tokens=200`, comparacion multiconjunto de filas (redondeo de floats a 4 decimales). DuckDB para los conjuntos Gretel (se omitieron 54/300 ID y 39/300 OOD por incompatibilidades de contexto/gold sintetico) y SQLite para el conjunto ETL de 50 preguntas (0/50 omitidas).
+
+| Sistema | In-distribution (n=246) | Dominios no vistos (n=261) | Validacion ETL (n=50) |
+|---|---|---|---|
+| Base, zero-shot | 56,5% (IC 50,3-62,6%; validos 84,1%) | 64,8% (IC 58,8-70,3%; validos 91,2%) | 70,0% (IC 56,3-80,9%; validos 90,0%) |
+| Base, 3-shot | 64,6% (IC 58,5-70,3%; validos 86,6%) | 63,6% (IC 57,6-69,2%; validos 86,2%) | 66,0% (IC 52,2-77,6%; validos 92,0%) |
+| Fine-tuned (QLoRA) | 68,7% (IC 62,7-74,2%; validos 91,1%) | 77,0% (IC 71,5-81,7%; validos 96,9%) | 68,0% (IC 54,2-79,2%; validos 90,0%) |
+
+Pruebas de signos emparejadas (fine-tuned frente a baselines): in-distribution frente a zero-shot +44/-14 (188 empates, p=0,0001) y frente a 3-shot +32/-22 (192 empates, p=0,2203); dominios no vistos frente a zero-shot +37/-5 (219 empates, p=0,0) y frente a 3-shot +42/-7 (212 empates, p=0,0); validacion ETL frente a zero-shot +3/-4 (43 empates, p=1,0) y frente a 3-shot +5/-4 (41 empates, p=1,0).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base cuantizado en 4 bits ocupa aproximadamente 1 GB de pesos; con el adaptador y el overhead de activaciones y cache KV, se estima un uso de 2-4 GB de VRAM dependiendo de la longitud de contexto (estimacion, no dato publicado).
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) deberia ser suficiente; para mayor throughput, A100 o H100 no son necesarias dado el tamano del modelo.
-- Cabe en GPU consumer: si, con practicamente cualquier GPU moderna de 6 GB o mas.
-- Opciones de despliegue: transformers + PEFT (carga del adaptador sobre el base), vLLM (previa fusion del adaptador en el modelo base), llama.cpp/Ollama (requiere convertir el modelo fusionado a GGUF), TGI (previa fusion). El adaptador no se puede servir directamente sin el modelo base.
-- Latencia y throughput estimados: no disponibles. Por el tamano del modelo, se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: el adaptador ocupa 0,1 GB; el modelo base de 1,5B en float32 requiere aproximadamente 6 GB, y en cuantizacion de 4 bits alrededor de 1-2 GB (estimacion orientativa, no documentada por el autor).
+- GPU recomendadas: el propio autor entreno en una Tesla T4 de 15,6 GB (9,9 GB pico). Para inferencia basta una GPU consumer con 4-8 GB de VRAM.
+- Cabe en GPU consumer: si, por ejemplo RTX 3060, RTX 4060 o superiores, cargando el base en cuantizacion o float16.
+- Opciones de despliegue: el ejemplo usa `transformers` + `peft` (`PeftModel.from_pretrained`). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador LoRA sobre un base Qwen2.5-Coder, seria posible fusionarlo y exportarlo a GGUF, pero no esta verificado en la informacion disponible.
+- Latencia y throughput: no disponibles. El entrenamiento completo duro 27,5 minutos en una T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento text-to-SQL | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thimmareddy/qwen25coder-text2sql-qlora | 1.5B (base) + adaptador | no disponible | text-to-SQL | no disponible | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | 32.768 tokens (segun documentacion de Qwen) | codigo general | Apache 2.0 (segun Qwen) | Hugging Face, ampliamente usado |
-| Modelos text-to-SQL especializados de mayor tamano (p. ej. variantes de CodeLlama o Qwen2.5-Coder-7B ajustadas) | 7B o mas | variable | text-to-SQL | variable | variable |
+| Thimmareddy/qwen25coder-text2sql-qlora | 1,5B base + adaptador LoRA | 2048 (entrenamiento) | 68,7% ID / 77,0% OOD (evaluacion del autor) | Apache-2.0 | Hugging Face (34 descargas) |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | no disponible en esta ficha | 56,5% ID / 64,8% OOD zero-shot; 64,6% ID 3-shot | Apache-2.0 | Hugging Face |
+| Alternativas text-to-SQL de mayor tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa es dificil porque no hay datos de rendimiento del adaptador. Frente al modelo base, la unica diferencia documentada es el fine-tuning SFT para text-to-SQL, sin evidencia publicada de mejora. Frente a alternativas de mayor tamano, este adaptador ofrece un coste de despliegue mucho menor a cambio de una capacidad presumiblemente inferior.
+No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada, salvo el propio modelo base utilizado en la evaluacion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no especifica datos de entrenamiento, hiperparametros, evaluacion ni limitaciones, lo que impide validar su calidad.
-- Sin benchmarks: no hay evidencia de que el fine-tuning mejore al modelo base en text-to-SQL; podria incluso degradar capacidades generales.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Ademas, la licencia del adaptador no exime de cumplir la licencia del modelo base (Qwen2.5-Coder, presumiblemente Apache 2.0, pero no confirmado en este repositorio).
-- Riesgo de alucinacion de esquemas: como cualquier modelo text-to-SQL, puede inventar tablas, columnas o funciones SQL no existentes en la base de datos objetivo; requiere validacion contra el esquema real.
-- Idiomas no documentados: no se sabe si el adaptador mantiene el multilingusimo del base o se ha especializado en un idioma concreto.
-- Sesgos: no documentados; se heredan los del modelo base y los del dataset de fine-tuning, desconocido.
-- Repositorio sin traccion: 0 descargas y 0 likes, creado y actualizado el mismo dia, sin mantenimiento ni soporte del autor.
-- Dependencia del modelo base cuantizado: el adaptador solo funciona con la version bnb-4bit de Unsloth del modelo base, lo que limita su portabilidad a otros formatos sin fusion previa.
+- El autor indica explicitamente que no es apto para bases de datos en produccion.
+- Riesgo de alucinacion: el modelo puede inventar tablas, columnas o funciones especificas de dialecto (`YEAR()`, `DATE_FORMAT()`).
+- No es inmune a prompt injection ni a inyeccion SQL; hay que revisar siempre el SQL generado y restringir la ejecucion a `SELECT` de solo lectura sobre datos de muestra.
+- Entrenado solo en ingles; no se documenta soporte multilingue.
+- Evaluado sobre esquemas pequenos (`CREATE TABLE` / `CREATE VIEW`); su comportamiento en esquemas grandes o complejos no esta documentado.
+- En el conjunto de validacion ETL el fine-tuning no mejoro al base zero-shot (68,0% frente a 70,0%), y las pruebas de signos no alcanzaron significacion estadistica en ese conjunto.
+- La evaluacion omite parte de los conjuntos Gretel (54/300 ID y 39/300 OOD) por incompatibilidades de contexto/gold sintetico, lo que puede afectar a la comparabilidad.
+- Licencia Apache-2.0 heredada del base y del dataset; permite uso comercial, pero las advertencias de seguridad del autor siguen aplicando.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Thimmareddy/qwen25coder-text2sql-qlora
-- Modelo base (Unsloth, 4 bits): https://huggingface.co/unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit
-- Modelo original Qwen2.5-Coder-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- PEFT (libreria de adaptadores): https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth
-- TRL: https://github.com/huggingface/trl
-- Paper de referencia sobre impacto ambiental (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/Thimmareddy/qwen25coder-text2sql-qlora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Dataset: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql

@@ -2,132 +2,135 @@
 
 ## Resumen
 
-Inkling-2-Mini-speculator.dflash2 es un modelo borrador (draft model) de decodificacion especulativa disenado para acelerar la inferencia del modelo verificador thinkingmachines/Inkling-2-Mini. Lo desarrolla RedHatAI y se ha entrenado con la libreria Speculators del proyecto vLLM. No es un modelo generativo autonomo: su funcion es proponer tokens candidatos que el modelo base verifica en paralelo, reduciendo la latencia por token generado sin alterar la distribucion de salida del verificador.
+Inkling-2-Mini-speculator.dflash2 es un modelo borrador (draft model) de decodificacion especulativa entrenado por RedHatAI para acelerar la inferencia del modelo verificador thinkingmachines/Inkling-2-Mini. No es un modelo generativo autonomo: su funcion es proponer bloques de tokens candidatos que el verificador valida en paralelo, reduciendo el numero de pasos de decodificacion secuencial y aumentando el throughput sin alterar la distribucion de salida del modelo base.
 
-Tecnicamente es un transformer denso muy pequeno, de 3 capas y 385,8 millones de parametros en BF16, con atencion de 24 cabezas de consulta y 8 cabezas KV (GQA), dimension de cabeza 128 y tamano oculto 2.304. Emplea un esquema DFlash2 con bloques de borrador de tamano 8, muestreo de ancla y un selector de candidatos de rango 256 con los 16 mejores candidatos, sobre un vocabulario de 201.024 entradas.
+El checkpoint emplea la tecnica DFlash2, implementada en la libreria Speculators del proyecto vLLM, y se sirve mediante el metodo `dflash` de decodificacion especulativa de vLLM. Consta de 3 capas decoder densas con 385,8 millones de parametros en BF16, atencion con 24 cabezas de consulta y 8 cabezas KV (dimension 128), hidden size de 2.304 y FFN de 9.216, sobre un vocabulario de 201.024 entradas.
 
-Su relevancia practica esta en el ahorro de latencia en despliegues de vLLM: la model card reporta longitudes de aceptacion medias de 4,85 en GSM8K, 4,22 en HumanEval y 4,16 en Math500, y una aceptacion agregada del 27,83 % sobre SPEED-Bench. El checkpoint corresponde al paso 377.658 tras cinco epocas de entrenamiento.
+Su relevancia practica es directa: con bloques de borrador de tamano 8 y seleccion de candidatos de rango 256 con top 16, el modelo alcanza longitudes de aceptacion de entre 3,37 y 5,43 tokens por paso de verificacion segun el benchmark, lo que se traduce en ganancias de throughput significativas en despliegues de vLLM con el verificador Inkling-2-Mini.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo borrador para decodificacion especulativa DFlash2) |
-| Parametros totales | 385.819.392 (385,8 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible para el borrador; el verificador se sirve con `--max-model-len 32768` en el ejemplo y se reportan pruebas hasta 1.196.481 tokens con un limite experimental de 1.204.224 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (heredados del verificador Inkling-2-Mini) |
+| Arquitectura | Transformer decoder denso (modelo borrador de decodificacion especulativa, DFlash2) |
+| Parametros totales | 385.819.392 (385,8 M) en BF16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma independiente; hereda la del verificador (hasta 1.048.576 tokens publicados, con pruebas experimentales hasta 1.204.224) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (con `custom_code` y configuracion propia de DFlash2) |
+| Formato de pesos | safetensors (custom_code) |
+
+Especificaciones internas del borrador:
+
+| Componente | Valor |
+|---|---|
+| Capas | 3 capas decoder densas |
+| Atencion | 24 cabezas de consulta, 8 cabezas KV, dimension de cabeza 128 |
+| Hidden size / FFN | 2.304 / 9.216 |
+| IDs de captura del verificador | [0, 41, 42, 47, 48] |
+| Tamano de bloque de borrador | 8, con muestreo de ancla activado |
+| Selector de candidatos | Rango 256, top 16 candidatos |
+| Vocabulario | 201.024 entradas, token de mascara ID 200058 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decodificador denso de 3 capas con 24 cabezas de consulta y 8 cabezas KV, dimension de cabeza 128, tamano oculto 2.304 y FFN de 9.216. Consume las capturas del verificador identificadas por los IDs `[0, 41, 42, 47, 48]` y genera bloques de borrador de tamano 8 con muestreo de ancla activado. Un selector de candidatos de rango 256 filtra los 16 mejores candidatos antes de la propuesta, y el vocabulario de 201.024 entradas incluye el token de mascara con ID 200058.
+El modelo es un borrador ligero de 3 capas densas que consume los IDs de captura del verificador `[0, 41, 42, 47, 48]` y produce propuestas de tokens en bloques de 8 posiciones. La atencion usa 24 cabezas de consulta agrupadas sobre 8 cabezas KV con dimension 128, y la red feed-forward tiene 9.216 unidades internas sobre un hidden size de 2.304. El mecanismo DFlash2 incorpora muestreo de ancla y un selector de candidatos de rango 256 con top 16, disenado para mejorar la tasa de aceptacion en las posiciones mas profundas del bloque.
 
-El entrenamiento se realizo con la libreria Speculators de vLLM y el checkpoint final corresponde al paso 377.658 tras cinco epocas. La decodificacion especulativa se integra en vLLM mediante el metodo `dflash`, con muestreo del borrador probabilistico, rechazo estandar y verificacion adaptativa opcional; el numero de tokens especulativos se configura a 8 (o 7 para la configuracion de throughput de siete propuestas). La innovacion principal es el esquema DFlash2 de propuesta por bloques con seleccion de candidatos, que mantiene alta la tasa de aceptacion en las primeras posiciones del bloque.
+El entrenamiento se realizo con la libreria Speculators del proyecto vLLM, orientada a producir borradores compatibles con el motor de inferencia vLLM. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El checkpoint se sirve con el metodo `dflash` de vLLM, con parametros de muestreo probabilistico del borrador y rechazo estandar, y soporta verificacion adaptativa (desactivada en la configuracion de ejemplo).
 
 ## Capacidades
 
-- Generacion de propuestas de tokens para decodificacion especulativa sobre Inkling-2-Mini; no genera texto de forma autonoma.
-- Aceleracion de inferencia en vLLM con el metodo `dflash` y verificacion adaptativa.
-- Aceptacion alta en tareas de matematicas y codigo: 4,85 de longitud de aceptacion en GSM8K y 4,22 en HumanEval.
-- Rendimiento mantenido en contexto largo: longitud de aceptacion agregada de 4,481 en MRCR 8-needle sobre 800 peticiones.
-- Soporte de razonamiento del verificador mediante el parser `inkling` en el servidor vLLM.
-- Capacidades multilingues heredadas del verificador; la categoria Multilingual de SPEED-Bench registra 3,24 de aceptacion.
-- No dispone de tool calling, vision ni audio propios: esas capacidades dependen exclusivamente del modelo verificador.
+- Generacion de propuestas de tokens para decodificacion especulativa sobre el verificador Inkling-2-Mini.
+- Aceptacion de bloques de hasta 8 tokens por paso de verificacion, con tasas de aceptacion dependientes de la tarea.
+- Funcionamiento con muestreo probabilistico del borrador (`draft_sample_method: probabilistic`) y rechazo estandar (`rejection_sample_method: standard`).
+- Compatibilidad con el parser de razonamiento `inkling` del verificador.
+- Soporte de contexto largo: evaluado en MRCR 8-needle con prompts de hasta 1.196.481 tokens y aceptacion estable (longitud de aceptacion agrupada de 4,558 en 800 peticiones).
+- No es un modelo de proposito general: no genera respuestas finales, no soporta tool calling ni agentes por si mismo, y no tiene capacidades multilingues propias mas alla de las que hereda del verificador.
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia: desplegar Inkling-2-Mini con este borrador en vLLM reduce el tiempo por token en conversaciones multi-turno, con una aceptacion del 28,29 % en MT-Bench y longitud media de 3,26.
-- Generacion de codigo en produccion: con 4,22 de aceptacion en HumanEval y 4,20 en MBPP, el borrador acelera pipelines de autocompletado y generacion de tests sin modificar las salidas del verificador.
-- Razonamiento matematico interactivo: en GSM8K y Math500 la aceptacion supera el 39 %, lo que resulta adecuado para asistentes de resolucion de problemas con requisitos de latencia estrictos.
-- Recuperacion aumentada (RAG): la categoria RAG de SPEED-Bench muestra 3,71 de aceptacion, util para sistemas de pregunta-respuesta sobre documentacion con contexto largo.
-- Procesamiento de documentos extensos: las pruebas de contexto largo mantienen aceptacion de 4,48 de media hasta mas de 1M de tokens, adecuado para resumen y analisis de expedientes largos.
-- Resumen y redaccion asistida: las categorias Summarization (3,80) y Writing (2,88) permiten acelerar herramientas editoriales manteniendo la calidad del verificador.
-- Despliegue con tensor parallelism: la configuracion de referencia usa `--tensor-parallel-size 1` y las pruebas de contexto largo usaron TP=4 sobre H100, lo que facilita escalar el servicio segun carga.
+- Aceleracion de inferencia en produccion con vLLM: desplegar Inkling-2-Mini con `--speculative-config` apuntando a este checkpoint y `num_speculative_tokens` entre 7 y 8 para reducir la latencia por token generado en cargas de alta concurrencia (hasta 128 secuencias concurrentes en la configuracion de ejemplo).
+- Servicio de razonamiento matematico: en GSM8K y Math500 la longitud de aceptacion alcanza 5,43 y 4,44 tokens por paso respectivamente, lo que hace al borrador especialmente rentable en pipelines de resolucion de problemas numericos.
+- Generacion de codigo asistida: en HumanEval y MBPP la aceptacion se situa en 4,36 y 4,44 tokens por paso, adecuado para asistentes de codigo con muchos turnos cortos donde el coste de verificacion domina.
+- Procesamiento de documentos largos (RAG y summarization): con aceptacion de 3,96 y 3,92 tokens por paso en SPEED-Bench, y aceptacion sostenida por encima de 4,5 en prompts de 64K a 1M tokens, es util en pipelines de recuperacion aumentada y resumen de documentacion extensa.
+- Chat multi-turno y atencion al cliente: con 3,37 tokens de aceptacion en MT-Bench y 3,50 en razonamiento, permite servir conversaciones con `--max-model-len 32768` y `--max-num-seqs 128` manteniendo el throughput.
+- Evaluacion comparativa de decodificacion especulativa: el checkpoint incluye metricas por posicion y por categoria (SPEED-Bench, MRCR) que permiten reproducir experimentos de aceptacion y calibrar `num_speculative_tokens` en funcion del perfil de carga.
+- Reduccion de coste en clusters H100: con tensor parallel size 4 en H100, el borrador mantiene longitudes de aceptacion de 4,16 a 4,95 en prompts de 4K a 512K tokens, lo que amortiza el coste de verificacion en despliegues de gran escala.
 
 ## Benchmarks y rendimiento
 
-Resultados de aceptacion publicados en la model card (posiciones 1 a 8 del bloque de borrador):
+Aceptacion por posicion en benchmarks publicos (80 conversaciones por benchmark; MT-Bench con dos turnos por conversacion, 160 peticiones):
 
-| Benchmark | Peticiones | Longitud de aceptacion | Aceptacion del borrador |
-|---|---:|---:|---:|
-| GSM8K | 80 | 4,8453 | 48,07 % |
-| HumanEval | 80 | 4,2151 | 40,19 % |
-| Math500 | 80 | 4,1592 | 39,49 % |
-| MBPP | 80 | 4,2027 | 40,03 % |
-| MT-Bench | 160 | 3,2635 | 28,29 % |
+| Benchmark | Peticiones | Longitud de aceptacion | Aceptacion del borrador | Pos 1 | Pos 2 | Pos 3 | Pos 4 | Pos 5 | Pos 6 | Pos 7 | Pos 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| GSM8K | 80 | 5,4254 | 55,32% | 87,96% | 76,13% | 65,83% | 56,38% | 48,16% | 41,43% | 35,92% | 30,73% |
+| HumanEval | 80 | 4,3609 | 42,01% | 81,91% | 64,58% | 50,43% | 39,79% | 32,13% | 26,41% | 22,13% | 18,70% |
+| Math500 | 80 | 4,4385 | 42,98% | 82,26% | 65,45% | 52,25% | 42,18% | 34,01% | 27,82% | 22,22% | 17,65% |
+| MBPP | 80 | 4,4364 | 42,95% | 83,17% | 66,36% | 52,63% | 41,78% | 33,39% | 26,80% | 21,76% | 17,74% |
+| MT-Bench | 160 | 3,3689 | 29,61% | 75,04% | 52,90% | 36,33% | 25,19% | 18,02% | 12,96% | 9,43% | 7,02% |
 
-Resultados agregados de SPEED-Bench (limite de salida de 4.096 tokens):
+Aceptacion en SPEED-Bench (limite de salida de 4.096 tokens; las peticiones cuentan llamadas al modelo, incluyendo turnos en conversaciones multi-turno):
 
 | Categoria | Peticiones | Longitud de aceptacion | Aceptacion del borrador |
 |---|---:|---:|---:|
-| Coding | 89 | 3,9592 | 36,99 % |
-| Math | 36 | 5,1444 | 51,80 % |
-| RAG | 105 | 3,7100 | 33,88 % |
-| Summarization | 80 | 3,8049 | 35,06 % |
-| Reasoning | 190 | 3,2913 | 28,64 % |
-| Multilingual | 80 | 3,2435 | 28,04 % |
-| QA | 80 | 3,1458 | 26,82 % |
-| STEM | 12 | 2,9215 | 24,02 % |
-| Writing | 84 | 2,8817 | 23,52 % |
-| Roleplay | 158 | 2,6903 | 21,13 % |
-| Humanities | 16 | 2,6824 | 21,03 % |
-| Pooled | 930 | 3,2261 | 27,83 % |
+| Coding | 89 | 4,1102 | 38,88% |
+| Humanities | 16 | 2,8209 | 22,76% |
+| Math | 36 | 5,1151 | 51,44% |
+| Multilingual | 80 | 3,3982 | 29,98% |
+| QA | 80 | 3,3672 | 29,59% |
+| RAG | 105 | 3,9570 | 36,96% |
+| Reasoning | 190 | 3,5043 | 31,30% |
+| Roleplay | 158 | 2,8309 | 22,89% |
+| STEM | 12 | 2,9936 | 24,92% |
+| Summarization | 80 | 3,9225 | 36,53% |
+| Writing | 84 | 2,9841 | 24,80% |
+| Pooled | 930 | 3,3879 | 29,85% |
 
-Contexto largo (MRCR 8-needle, 800 peticiones, TP=4 en H100):
+Aceptacion en contexto largo (MRCR 8-needle, 800 peticiones, 8 propuestas de borrador, temperatura 1,0, esfuerzo de razonamiento maximo, limite de salida de 4.096 tokens, tensor parallel size 4 en H100):
 
-| Longitud de prompt | Peticiones | Longitud de aceptacion |
+| Longitud de prompt | Peticiones unicas | Longitud de aceptacion agrupada |
 |---|---:|---:|
-| 4K-8K | 89 | 4,225 |
-| 8K-16K | 89 | 4,225 |
-| 16K-32K | 101 | 4,279 |
-| 32K-64K | 97 | 4,475 |
-| 64K-128K | 109 | 4,671 |
-| 128K-256K | 98 | 4,748 |
-| 256K-512K | 98 | 4,558 |
-| 512K-1M | 92 | 4,530 |
-| Mas de 1M | 27 | 4,520 |
-| Total | 800 | 4,481 |
+| 4K-8K | 89 | 4,165 |
+| 8K-16K | 89 | 4,259 |
+| 16K-32K | 101 | 4,356 |
+| 32K-64K | 97 | 4,517 |
+| 64K-128K | 109 | 4,756 |
+| 128K-256K | 98 | 4,954 |
+| 256K-512K | 98 | 4,724 |
+| 512K-1M | 92 | 4,516 |
+| Mas de 1M | 27 | 4,810 |
+| Overall | 800 | 4,558 |
 
-No se han publicado resultados de benchmarks de calidad del verificador (MMLU, HumanEval del modelo base) en la informacion disponible.
+El prompt mas largo evaluado fue de 1.196.481 tokens, servido con un limite de contexto experimental de 1.204.224 tokens. Con 4.096 tokens de salida, 772 peticiones encajan en el limite publicado del verificador de 1.048.576 tokens, con una longitud de aceptacion agrupada de 4,547.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: unos 0,8 GB en BF16 (385,8 M de parametros); el repo ocupa 0,8 GB.
-- VRAM total: dominada por el verificador Inkling-2-Mini, no por el borrador; el ejemplo de vLLM reserva memoria con `--gpu-memory-utilization 0.88`.
-- GPU recomendadas: H100 para las pruebas de contexto largo con tensor parallel 4; A100 o RTX 4090 pueden servir para despliegues de menor contexto si el verificador cabe en memoria.
-- Cabe en GPU de consumo: el borrador si; el verificador depende de su tamano, no disponible en la informacion.
-- Despliegue: vLLM con soporte de Inkling-2-Mini y DFlash2; el metodo se selecciona con `--speculative-config '{"method":"dflash", ...}'`. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Configuracion de referencia: `--max-num-seqs 64`, `--max-num-batched-tokens 8192`, `num_speculative_tokens` 8 (o 7 para throughput), `enable_adaptive_verification` activado.
-- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; solo longitudes de aceptacion.
+- El borrador pesa 385,8 M de parametros en BF16, aproximadamente 0,8 GB de checkpoint, por lo que la VRAM adicional para el borrador es inferior a 1 GB en BF16.
+- La VRAM dominante la determina el verificador Inkling-2-Mini, no el borrador. La configuracion de ejemplo usa `--gpu-memory-utilization 0.88`.
+- GPU de referencia en las pruebas publicadas: H100 con tensor parallel size 4 para evaluacion de contexto largo.
+- La configuracion de servicio de ejemplo usa `--tensor-parallel-size 1`, por lo que el borrador puede convivir con el verificador en una sola GPU siempre que el verificador quepa.
+- Opciones de despliegue: vLLM con soporte de Inkling-2-Mini y DFlash2 (metodo `dflash`). No se documentan en la informacion disponible opciones con llama.cpp, Ollama o TGI.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; las metricas disponibles son longitudes de aceptacion y tasas de aceptacion por posicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-speculator.dflash2 | 385,8 M | Depende del verificador (probado hasta 1,2M) | Borrador DFlash2 para vLLM | no disponible | Hugging Face (RedHatAI) |
-| Modelos EAGLE-3 para Llama | no disponible | Depende del verificador | Borrador de decodificacion especulativa | no disponible | Comunidad |
-| Medusa heads | no disponible | Depende del verificador | Cabezas de prediccion multiple | no disponible | Comunidad |
-| Lookahead decoding (investigacion) | no disponible | Depende del verificador | Decodificacion sin modelo borrador | no disponible | Implementaciones de investigacion |
-
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
+No se dispone en la informacion proporcionada de resultados comparativos frente a otros borradores de decodificacion especulativa (por ejemplo, borradores EAGLE, Medusa o draft models de otros modelos base). La comparativa directa con alternativas de la misma categoria no esta disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el verificador thinkingmachines/Inkling-2-Mini y una build de vLLM con soporte de DFlash2; no funciona con llama.cpp, Ollama ni TGI.
-- La licencia no esta declarada, por lo que el uso comercial queda sin garantia juridica hasta confirmacion del autor.
-- La aceptacion cae rapidamente dentro del bloque: la posicion 1 acepta el 83,48 % en GSM8K, pero la posicion 8 solo el 23,92 %; en MT-Bench la posicion 8 baja al 6,76 %.
-- El rendimiento es sensible al dominio: Math (51,80 %) y Coding (36,99 %) superan claramente a Roleplay (21,13 %) y Humanities (21,03 %).
-- La configuracion de contexto largo es experimental: el limite de 1.204.224 tokens en vLLM no debe asumirse estable en produccion.
-- El ejemplo de servicio desactiva el cache de prefijos (`--no-enable-prefix-caching`), lo que puede afectar al throughput en cargas con prompts repetidos.
-- Los resultados publicados usan 80 conversaciones por benchmark y 930 peticiones en SPEED-Bench; muestras pequenas en categorias como STEM (12) y Humanities (16) limitan la fiabilidad de esas cifras.
-- No se documentan sesgos, riesgos de alucinacion ni cobertura idiomatica propios; dependen del verificador.
+- Es un modelo borrador, no un modelo generativo autonomo: no debe desplegarse como modelo de chat ni de generacion de texto.
+- La licencia no esta disponible en la informacion proporcionada, lo que impide confirmar si el uso comercial esta permitido; conviene verificar la licencia del repositorio y la del modelo base thinkingmachines/Inkling-2-Mini antes de usarlo en produccion.
+- La aceptacion depende fuertemente de la tarea: en Roleplay (22,89%) y Humanities (22,76%) la longitud de aceptacion cae por debajo de 3 tokens por paso, por lo que la ganancia de throughput es menor en esos dominios.
+- Las tasas de aceptacion por posicion decaen con la profundidad del bloque (por ejemplo, en MT-Bench se pasa del 75,04% en la posicion 1 al 7,02% en la posicion 8), lo que limita el beneficio de aumentar `num_speculative_tokens` por encima de 8.
+- Requiere una build de vLLM con soporte de Inkling-2-Mini y DFlash2 y `custom_code`, lo que restringe la portabilidad a otros motores de inferencia.
+- La configuracion de ejemplo desactiva el prefix caching (`--no-enable-prefix-caching`) y la verificacion adaptativa (`enable_adaptive_verification: false`); alterar estos ajustes puede cambiar las metricas de aceptacion.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion del borrador; estos dependen del verificador Inkling-2-Mini.
+- El checkpoint fue creado en diciembre de 2026 y actualizado el 16 de diciembre de 2026; conviene revisar revisiones posteriores antes de fijar una version en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Libreria Speculators de vLLM: https://github.com/vllm-project/speculators
-- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Proyecto vLLM: https://github.com/vllm-project/vllm

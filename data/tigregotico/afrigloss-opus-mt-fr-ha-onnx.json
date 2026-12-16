@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Linguonnx/afrigloss-opus-mt-fr-ha-onnx",
-  "renamed_at": "2026-12-02T06:42:48.383Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/afrigloss-opus-mt-fr-ha-onnx",
+  "renamed_at": "2026-12-16T07:02:00.479Z",
   "benchmarks": [],
   "sources": []
 }

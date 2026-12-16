@@ -5,7 +5,7 @@
   "author": "MrPickle191",
   "url": "https://huggingface.co/MrPickle191/vimind",
   "created_at": "2026-12-13T16:53:31.000Z",
-  "updated_at": "2026-12-13T16:55:57.000Z",
+  "updated_at": "2026-12-16T03:43:40.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
   "tags": [
     "safetensors",
     "llama",
+    "en",
     "license:mit",
     "region:us"
   ],
@@ -22,8 +23,8 @@
   "trending_score": 0,
   "parameters": 176272128,
   "parameters_human": "176.3M",
-  "storage_bytes": 352578656,
-  "storage_human": "353 MB",
+  "storage_bytes": 705157312,
+  "storage_human": "705 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

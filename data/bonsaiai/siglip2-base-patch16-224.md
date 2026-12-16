@@ -2,89 +2,85 @@
 
 ## Resumen
 
-SigLIP 2 Base (patch16-224) es un modelo de visión-lenguaje desarrollado originalmente por Google, publicado bajo licencia Apache 2.0. Combina un codificador de imágenes y un codificador de texto que proyectan ambos modalidades a un espacio compartido, lo que permite realizar clasificación de imágenes zero-shot, recuperación imagen-texto y generación de embeddings multimodales. Esta ficha cubre la conversión publicada por bonsaiai, que adapta los pesos originales para ejecutarse en unidades de procesamiento neuronal (NPU) de AMD, Apple y Qualcomm.
+`bonsaiai/siglip2-base-patch16-224` es una conversión cuantizada del modelo SigLIP 2 Base de Google (`google/siglip2-base-patch16-224`), publicada por el usuario bonsaiai para ejecutarse exclusivamente en unidades de procesamiento neuronal (NPU) mediante el runtime `bonsaiai`. No es un modelo de transformers, llama.cpp ni ONNX: los pesos están exportados en formatos específicos para AMD XDNA2 (Ryzen AI), Apple Neural Engine (Core AI), Qualcomm Hexagon (QNN v73/v81) y ggml-hexagon.
 
-El repositorio de bonsaiai no contiene los pesos en formato transformers, GGUF ni ONNX, sino exportaciones específicas para las NPU soportadas: AMD XDNA2 (Ryzen AI, Strix Point y posteriores), Apple Neural Engine (vía Core AI) y Qualcomm Hexagon (qnn-v73 y qnn-v81, para Snapdragon X y X2). Esto lo hace relevante para despliegues en el borde (edge) donde se busca inferencia de bajo consumo sin depender de GPU dedicada.
+El modelo original resuelve tareas de clasificación de imágenes zero-shot y generación de embeddings conjuntos de imagen (224 x 224) y texto en un mismo espacio semántico, con etiquetas en cualquier idioma. La relevancia de esta ficha radica en que demuestra un patrón de despliegue en NPU de bajo consumo (0,5-1 GB de memoria en ejecución) para modelos de visión-lenguaje, algo poco habitual en el ecosistema open source.
 
-El modelo base es un transformer de tipo dual-encoder con parches de 16x16 píxeles y resolución de entrada de 224x224. La conversión cuantizada ocupa entre 0,5 y 0,8 GB según la plataforma, y requiere un mínimo de 8 GB de memoria en la máquina destino. No se trata de un modelo generativo de texto: su función principal es la clasificación zero-shot y la obtención de embeddings.
+Los pesos completos del modelo base suman 374.597.376 parámetros y el repositorio ocupa 2,7 GB, aunque cada máquina descarga solo la carpeta correspondiente a su NPU (entre 0,43 GB y 0,8 GB).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-encoder (ViT para imagen + transformer de texto), SigLIP 2 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificación, no generativo) |
-| Tipos de cuantización | Cuantización para NPU (exportaciones IRON, Core AI, QNN); no se especifica el esquema exacto |
-| Idiomas soportados | no disponible (el modelo base soporta etiquetas zero-shot en cualquier idioma) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Exportaciones propietarias de bonsaiai: `amd-xdna2` (IRON), `coreai` (Core AI), `qnn-v73` y `qnn-v81` (Qualcomm Hexagon); no es safetensors, GGUF ni ONNX |
+| Arquitectura | Vision-Language encoder dual (SigLIP 2), ViT patch16 con resolución 224 x 224 |
+| Parametros totales | 374.597.376 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Exportaciones cuantizadas para NPU (AMD IRON, Core AI, QNN, ggml-hexagon); no se detallan bits por carpeta |
+| Idiomas soportados | No disponible (el modelo base admite etiquetas zero-shot en cualquier idioma según la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Formatos propietarios de NPU: `amd-xdna2` (IRON), `coreai`, `qnn-v73`/`qnn-v81`, `ggml-hexagon` (GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/siglip2-base-patch16-224 es un dual-encoder de la familia SigLIP 2. El codificador de imagen es un Vision Transformer con parches de 16x16 y resolución de 224x224; el codificador de texto procesa las etiquetas o descripciones. Ambos se proyectan a un espacio latente común mediante una función de pérdida sigmoidea (de ahí "SigLIP"), lo que permite calcular similitudes imagen-texto de forma eficiente. La conversión de bonsaiai no reentrena el modelo: parte del commit `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2` del repositorio original y genera exportaciones cuantizadas para cada NPU.
+SigLIP 2 Base es un modelo de visión-lenguaje de arquitectura dual encoder: un Vision Transformer con parches de 16 x 16 a 224 x 224 de resolución y un encoder de texto, entrenados con la función de pérdida sigmoidea de SigLIP para alinear embeddings de imagen y texto en un espacio común. El modelo base fue desarrollado por Google y publicado bajo licencia Apache-2.0.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la model card de bonsaiai remite a la card original de Google para esos detalles. La innovación técnica de esta conversión es la compilación ahead-of-time para cada arquitectura de NPU: los paquetes QNN incluyen los contextos compilados por el driver del HTP, las tablas y el tokenizador, de modo que la máquina destino no necesita compilar ni descargar el checkpoint original. En Apple, el export `coreai` se compila en el Mac la primera vez, mientras que los folders `coreai-<chip>` están precompilados para cada Neural Engine (M1 a M5 y variantes).
+Esta ficha no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La conversión de bonsaiai no reentrena el modelo: exporta los pesos cuantizados del checkpoint `google/siglip2-base-patch16-224` (commit `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2`) a formatos que el runtime `bonsaiai` ejecuta directamente sobre NPU, sin compilación previa en el caso de QNN y con compilación en el primer arranque para Core AI en Mac.
 
 ## Capacidades
 
-- Clasificación de imágenes zero-shot: asigna etiquetas arbitrarias a una imagen sin entrenamiento específico.
-- Generación de embeddings de imagen y de texto en un espacio compartido, útiles para búsqueda y recuperación multimodal.
-- Etiquetado zero-shot en cualquier idioma (según la card del modelo base).
-- Similitud imagen-texto para filtrado y ranking.
-- No es un modelo generativo: no produce texto libre, código ni razonamiento multi-paso.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-step.
-- No dispone de modo thinking, visión generativa, audio ni otras capacidades generativas.
-- Ejecución exclusiva mediante la librería bonsaiai; no funciona con transformers, llama.cpp ni ONNX Runtime.
+- Clasificación de imágenes zero-shot con etiquetas arbitrarias, potencialmente en cualquier idioma.
+- Generación de embeddings de imagen (224 x 224) y de texto en un espacio compartido, útil para búsqueda y recuperación multimodal.
+- Ejecución en NPU sin conversión previa por parte del usuario: el runtime selecciona la carpeta adecuada según el hardware.
+- Soporte de múltiples backends de NPU: AMD XDNA2 (Ryzen AI Strix Point y posteriores), Apple Neural Engine (Core AI en macOS 27+), Qualcomm Hexagon QNN v73/v81 y ggml-hexagon (GGUF).
+- No se documentan capacidades de generación de texto, tool calling, razonamiento multi-paso ni agentes: el pipeline es exclusivamente de clasificación zero-shot y embeddings.
+- No se documentan capacidades de audio ni de visión más allá de la codificación de imágenes a 224 x 224.
 
 ## Casos de uso
 
-- Etiquetado automático de imágenes en el borde: el modelo permite clasificar fotos con etiquetas definidas por el usuario directamente en la NPU de un portátil o dispositivo Snapdragon, sin enviar datos a la nube. Es adecuado por su bajo consumo y su tamaño reducido (0,5-0,8 GB).
-- Búsqueda visual en aplicaciones de escritorio: generar embeddings de imágenes y de consultas de texto para recuperar fotos por descripción semántica, aprovechando el espacio compartido imagen-texto.
-- Moderación de contenido en dispositivos: clasificar imágenes entrantes contra un conjunto de etiquetas predefinidas (por ejemplo, categorías de riesgo) en tiempo real sobre la NPU local.
-- Organización de bibliotecas fotográficas: agrupar y filtrar imágenes por categorías zero-shot sin necesidad de un modelo específico entrenado para cada taxonomía.
-- Accesibilidad: describir o clasificar el contenido de imágenes para aplicaciones de asistencia en dispositivos con NPU, con latencia baja y sin conexión.
-- Filtrado en pipelines de datos: preetiquetar grandes lotes de imágenes en máquinas con Ryzen AI o Apple Silicon para reducir el coste de anotación manual antes de un entrenamiento supervisado.
-- Verificación de identidad visual o control de calidad industrial: comparar imágenes de productos contra descripciones textuales mediante similitud de embeddings en entornos de fabricación con hardware Snapdragon.
+- Clasificación automática de imágenes en dispositivos locales: el modelo permite etiquetar fotos con categorías definidas por el usuario sin conexión a la nube, aprovechando la NPU para minimizar consumo energético en portátiles Ryzen AI o Mac.
+- Búsqueda semántica multimodal en aplicaciones de escritorio: los embeddings conjuntos de imagen y texto permiten indexar una biblioteca de imágenes y recuperarlas mediante consultas en lenguaje natural, ejecutando la inferencia en la NPU del equipo.
+- Moderación de contenido en el borde: clasificación zero-shot de imágenes subidas por usuarios en aplicaciones de escritorio o dispositivos Windows on Arm, con etiquetas configurables según la política de cada producto.
+- Organización de archivos y galerías personales: etiquetado automático de fotografías por temas, objetos o escenas usando etiquetas en el idioma del usuario, sin enviar datos a servidores externos.
+- Filtrado previo en pipelines de visión: primera etapa de clasificación rápida en NPU para descartar o enrutar imágenes antes de pasarlas a modelos más grandes en GPU o CPU.
+- Prototipado de aplicaciones de visión en Mac y Windows on Arm: validar ideas de producto con un modelo de 374 M de parámetros que cabe en 0,5-1 GB de memoria y se ejecuta en hardware de consumo, antes de invertir en infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de bonsaiai remite explícitamente a la card del modelo original de Google para conocer su rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha del modelo base `google/siglip2-base-patch16-224` para consultar métricas de rendimiento; esta ficha no reproduce dichos datos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 0,5 GB en Apple Neural Engine; 0,8 GB en AMD XDNA2 y Qualcomm Hexagon (en ejecución). El mínimo de memoria de la máquina es de 8 GB en todas las plataformas.
-- GPU recomendadas: no aplica; el modelo está diseñado para NPU, no para GPU. Las plataformas soportadas son AMD Ryzen AI (XDNA2, Strix Point y posteriores), Apple Neural Engine (cualquier Mac con Core AI, macOS 27 o posterior) y Qualcomm Hexagon (qnn-v73 en Snapdragon X, qnn-v81 en Snapdragon X2, Windows on Arm).
-- ¿Cabe en GPU de consumo? No es su objetivo; requiere NPU compatible. No se ejecuta en RTX 4090 ni similares a través de esta conversión.
-- Opciones de despliegue: exclusivamente la librería bonsaiai (comando `bonsaiai-image label -m siglip2-base-patch16-224`). No compatible con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria en ejecución según la model card: 0,5 GB en Apple Neural Engine (Core AI), 0,8 GB en AMD XDNA2 y 1 GB en Qualcomm Hexagon (QNN y ggml-hexagon).
+- Máquina mínima indicada: 8 GB de memoria en todos los casos.
+- Hardware objetivo: NPUs integradas, no GPUs. AMD Ryzen AI con XDNA2 (Strix Point y posteriores), Apple Neural Engine en Mac con Core AI (macOS 27 o superior), Qualcomm Hexagon en Snapdragon X (qnn-v73) y Snapdragon X2 (qnn-v81) bajo Windows on Arm.
+- No se indica compatibilidad con GPUs de consumo (RTX 4090, etc.) ni con GPU de datacenter (A100, H100): el runtime `bonsaiai` está orientado a NPU.
+- Opciones de despliegue: únicamente el runtime `bonsaiai` (repositorio en GitHub). No es compatible con vLLM, llama.cpp, Ollama ni TGI según la propia model card.
+- Descarga por máquina: 0,43 GB en ggml-hexagon, 0,77 GB en Core AI, 0,78 GB en QNN y 0,8 GB en AMD XDNA2.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Destino | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bonsaiai/siglip2-base-patch16-224 | no disponible | no aplica | Clasificación zero-shot en NPU | Apache 2.0 | Hugging Face (bonsaiai) |
-| google/siglip2-base-patch16-224 | no disponible | no aplica | Clasificación zero-shot (transformers) | Apache 2.0 | Hugging Face (Google) |
-| CLIP ViT-B/16 (OpenAI) | ~150 M (estimado, no confirmado en esta ficha) | no aplica | Clasificación zero-shot | MIT (según versión) | Hugging Face |
+| bonsaiai/siglip2-base-patch16-224 | 374,6 M | No disponible | NPU (AMD, Apple, Qualcomm) | Apache-2.0 | Hugging Face, runtime bonsaiai |
+| google/siglip2-base-patch16-224 | 374,6 M | No disponible | GPU/CPU (transformers) | Apache-2.0 | Hugging Face |
+| Otros modelos SigLIP 2 (variantes de Google) | No disponible en esta ficha | No disponible | GPU/CPU | Apache-2.0 | Hugging Face |
 
-La comparación directa con CLIP u otros modelos de la misma categoría no está respaldada por datos de rendimiento en la información disponible. La diferencia principal de la versión de bonsaiai frente al modelo original de Google es el formato: exportaciones cuantizadas para NPU en lugar de pesos transformers, lo que limita su portabilidad pero elimina la necesidad de conversión previa en hardware compatible.
+La comparativa se limita al modelo base del que deriva esta conversión, ya que la información proporcionada no incluye datos de alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona con la librería bonsaiai; no es un modelo transformers, llama.cpp ni ONNX, y su `config.json` no es un config de transformers.
-- No es un modelo generativo: no produce texto, código ni respuestas conversacionales.
-- Riesgo de alucinación en el sentido de etiquetas incorrectas o similitudes engañosas, especialmente con etiquetas ambiguas o imágenes fuera de la distribución de entrenamiento.
-- Sesgos conocidos del modelo base (SigLIP 2) no documentados en esta conversión; se remite a la card original de Google.
-- Idiomas soportados no especificados en la información disponible; la card del modelo base afirma etiquetas zero-shot en cualquier idioma, pero no se detalla la cobertura real.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la conversión deriva de los pesos originales y queda sujeta a la misma licencia; conviene revisar la card de Google para condiciones adicionales.
-- La cuantización para NPU puede degradar ligeramente la precisión respecto al modelo original en fp32/fp16; no se han publicado métricas de esa degradación.
-- Compatibilidad limitada: AMD XDNA2 verificado en Linux (Windows vía XRT no verificado); Apple requiere macOS 27 o posterior; Qualcomm requiere Windows on Arm con los drivers HTP correspondientes.
-- El repositorio ocupa 2,3 GB, pero la descarga efectiva por máquina es de 0,77-0,8 GB según la plataforma.
+- Los archivos solo funcionan con el runtime `bonsaiai`; no son cargables con transformers, llama.cpp ni ONNX, y el `config.json` del repositorio no es una configuración de transformers.
+- El soporte de Windows mediante XRT para AMD XDNA2 está marcado como "not checked yet" en la model card.
+- Core AI requiere macOS 27 o superior; en Mac sin carpeta específica de chip, la primera ejecución compila el modelo.
+- La cuantización introduce pérdida de precisión respecto al modelo base; no se documenta el impacto exacto en métricas de clasificación.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones de idioma específicas en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero debe respetarse la atribución al modelo base de Google.
+- El número de descargas (91) y likes (0) sugiere un proyecto reciente y poco adoptado; conviene validar el runtime en producción antes de depender de él.
 
 ## Enlaces
 
-- Hugging Face (conversión bonsaiai): https://huggingface.co/bonsaiai/siglip2-base-patch16-224
-- Modelo base en Hugging Face: https://huggingface.co/google/siglip2-base-patch16-224
-- Repositorio de la librería bonsaiai: https://github.com/shibukawa/bonsaiai
+- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/siglip2-base-patch16-224
+- Modelo base: https://huggingface.co/google/siglip2-base-patch16-224
+- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai

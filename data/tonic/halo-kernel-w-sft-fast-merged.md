@@ -2,95 +2,112 @@
 
 ## Resumen
 
-halo-kernel-w-sft-fast-merged es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario Tonic para la competicion White Circle Halo Competition (pista ft-hf). Se trata de un modelo de generacion de texto de 4.022 millones de parametros que incorpora un adaptador LoRA entrenado sobre trayectorias verificadas de escritura de kernels (dataset Tonic/halo-kernel-traj-v2), fusionado directamente en los pesos base. El resultado es un artefacto completo listo para inferencia con transformers.
+`halo-kernel-w-sft-fast-merged` es un ajuste fino (SFT) del modelo Qwen3-4B-Instruct-2507 desarrollado por el usuario Tonic en el contexto de la competición Halo (track ft-hf, weight-space). El modelo incorpora, mediante la fusión de un adaptador LoRA denominado W (kernel-writer), la capacidad de generar kernels CUDA para primitivas GPU (softmax, activaciones GELU, LayerNorm, matmul tiled, reducciones) que compilan y pasan un benchmark reservado. Según la model card, el adaptador W obtiene pass@1 de 1.000 (24/24) frente al 0.375 (9/24) del modelo base, con una aceleración media de 3.21x en los kernels que pasan.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-4B-Instruct-2507 y su ventana de contexto, pero su especializacion es muy concreta: la generacion y asistencia en tareas de escritura de kernels (codigo de bajo nivel para GPU/aceleradores). No se trata de un modelo de proposito general mejorado, sino de una variante orientada a una competicion especifica con metricas de evaluacion acotadas (perplejidad y un examen tipo MMLU sobre el conjunto halo).
+El interés del modelo es doble: por un lado, demuestra que un ajuste fino de bajo rango sobre un modelo de 4.000 millones de parámetros puede especializarse en una tarea de generación de código de sistemas (kernels CUDA) sin cambiar la arquitectura; por otro, forma parte de una línea de trabajo más amplia (EuskalQuant / Halo weight-space) que explora la materialización de pesos no determinista mediante modelos escritores de bits. El coste de esta especialización es una caída de 0.090 puntos en MMLU (de 0.413 a 0.323, n=300), lo que refleja un compromiso claro entre capacidad general y rendimiento en la tarea objetivo.
 
-Es relevante ahora por dos motivos: primero, porque demuestra un flujo de trabajo reproducible de ajuste fino con LoRA sobre un modelo base abierto y su fusion posterior; segundo, porque sus resultados publicados en la model card muestran una degradacion en la tarea de QA (MMLU) respecto al ancestro, lo que lo convierte en un caso interesante para estudiar el coste del ajuste fino especializado. La licencia Apache 2.0 facilita su reutilizacion, aunque su rendimiento medido aconseja precaucion en usos generales.
+El modelo se distribuye en formato safetensors con la librería transformers, tiene 4.022.468.096 parámetros (aproximadamente 4.02B), un tamaño de repositorio de 8.1 GB y licencia Apache 2.0. La longitud de contexto y los idiomas soportados no están documentados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only (Qwen3), 36 capas x 2560 de dimensión oculta |
+| Parametros totales | 4.022.468.096 (~4.02B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ/GPTQ no documentadas) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parametros. Sobre esa base se entreno un adaptador LoRA (identificado como Tonic/halo-kernel-w-sft-fast, subcarpeta checkpoint-596) utilizando el framework Halo y el dataset Tonic/halo-kernel-traj-v2, compuesto por trayectorias verificadas de escritura de kernels. Posteriormente, el adaptador se fusiono en los pesos base mediante el script competition/daytona_materialize.py (merge) ejecutado en Daytona, dando lugar a este artefacto completo.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 36 capas y dimensión oculta 2560. Sobre esa base se entrenaron dos adaptadores LoRA con Halo SFT sobre trayectorias generadas: el adaptador W (kernel-writer), entrenado con pares (prompt, kernel de referencia + benchmark) para emitir kernels CUDA de primitivas GPU, y el adaptador F (weight-bit-writer), orientado a emitir los bits crudos de bloques de pesos a partir de coordenadas y estadísticas. Este repositorio contiene únicamente la fusión del adaptador W sobre el modelo base, por lo que el checkpoint resultante conserva la forma y el tamaño exactos del original (8.045 GB, 36 capas x 2560).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO adicionales. La innovacion tecnica destacable es el propio pipeline de ajuste fino con LoRA sobre trayectorias verificadas y su fusion limpia en el modelo base, un patron reproducible para especializacion de modelos abiertos. No se mencionan tecnicas como decodificacion especulativa o atencion lineal en la informacion disponible.
+La evaluación del adaptador W se realizó sobre un conjunto reservado de kernels (24 casos, 6 semillas), compilando y cronometrando en GPU. El resultado es pass@1 de 1.000 con una aceleración media de 3.21x, frente a pass@1 de 0.375 y 0.99x del modelo base. Por familia, los mayores incrementos se observan en softmax_rows (5.73x de aceleración con pass@1 1.00, frente a 0.00/6.10x del base que falla corrección) y gelu_activation (1.00x con pass@1 1.00, frente a 0.00/0.43x del base). En el lado de texto, la perplejidad se mantiene (ratio 1.0000, 1.1080 frente a 1.1078) pero MMLU cae 0.090 (0.323 frente a 0.413). La model card indica que emparejar este modelo con F (halo-wf-materialized-v2) recupera +0.040 de MMLU.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Escritura y asistencia en la generacion de kernels (codigo de bajo nivel para aceleradores), que es la especializacion principal del ajuste fino.
-- Razonamiento y codigo general, en la medida en que el modelo base los conserva tras el ajuste.
-- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
+- Generación de kernels CUDA para primitivas GPU: softmax por filas, atención por cabeza, activación GELU, LayerNorm, matmul tiled y reducciones 2D.
+- Generación de texto conversacional (hereda la naturaleza Instruct del modelo base Qwen3-4B-Instruct-2507).
+- Razonamiento y código general, aunque degradado respecto al modelo base (MMLU -0.090).
+- Soporte de tool calling / function calling: no documentado explícitamente en la información disponible; heredado potencialmente del modelo base.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
+- Capacidades multilingües: no documentadas en la información disponible.
+- Capacidad especial: especialización en generación de kernels CUDA con corrección verificada en benchmark reservado.
 
 ## Casos de uso
 
-- Asistencia en escritura de kernels para GPU: el modelo puede generar y completar fragmentos de codigo de bajo nivel (por ejemplo, kernels CUDA o similares) a partir de descripciones, aprovechando su entrenamiento sobre trayectorias verificadas de escritura de kernels.
-- Prototipado rapido en entornos de investigacion de compiladores: util para generar esqueletos de kernels que luego se validan y optimizan manualmente, reduciendo el tiempo inicial de desarrollo.
-- Generacion de codigo en pipelines de CI/CD: puede integrarse como paso de sugerencia de codigo en repositorios de codigo de bajo nivel, siempre con revision humana dado el riesgo de alucinacion.
-- Educacion y formacion tecnica: sirve como herramienta de explicacion y generacion de ejemplos de kernels para materiales docentes sobre programacion de aceleradores.
-- Experimentacion con ajuste fino especializado: como artefacto de referencia para estudiar el efecto de LoRA sobre un modelo base abierto y comparar la degradacion en tareas generales (ver benchmarks).
-- Evaluacion comparativa en competiciones: util como linea base en la pista ft-hf de la White Circle Halo Competition para medir perplejidad y QA frente a otros participantes.
-- Chat conversacional de proposito general: aunque posible, no es recomendable por la degradacion observada en QA respecto al ancestro.
+- Generación automática de kernels CUDA para operaciones de deep learning: el modelo puede recibir la descripción de una primitiva (por ejemplo, softmax por filas) y emitir un kernel CUDA compilable y correcto, con aceleraciones medidas de hasta 5.73x en softmax_rows. Es adecuado porque el adaptador W fue entrenado específicamente sobre pares prompt-kernel con benchmark.
+- Optimización de kernels existentes en pipelines de entrenamiento: en lugar de escribir a mano variantes de GELU o LayerNorm, se consulta al modelo para obtener implementaciones que pasan corrección (pass@1 1.00 en gelu_activation y layernorm) y se comparan tiempos en GPU.
+- Prototipado rápido de operadores GPU en investigación: investigadores que necesitan una implementación funcional de una reducción 2D o un matmul tiled pueden obtenerla en una sola generación y validarla con el harness de benchmark incluido en el repositorio de datos.
+- Evaluación de técnicas de fusión de LoRA en modelos de código: el checkpoint sirve como caso de estudio reproducible para medir el compromiso entre especialización (kernels) y capacidad general (MMLU -0.090) al fusionar adaptadores.
+- Materialización de variantes de modelo en el espacio de pesos: combinado con el adaptador F y el Space EuskalQuant, permite generar checkpoints alternativos a partir de bloques de pesos emitidos por el modelo, con coste estimado de 60-90 USD por modelo de 1B en 8x RTX 4090.
+- Docencia y divulgación sobre ajuste fino eficiente: el modelo ilustra cómo un LoRA de bajo rango sobre un modelo de 4B puede cambiar drásticamente el rendimiento en una tarea concreta (pass@1 de 0.375 a 1.000) sin alterar la arquitectura ni el tamaño del checkpoint.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son los de la competicion, medidos sobre las ejecuciones de esta submission:
-
-| Metrica | Producido | Ancestro (Qwen3-4B-Instruct-2507) | Diferencia |
+| Benchmark | Este modelo (W fusionado) | Modelo base (Qwen3-4B-Instruct-2507) | Delta |
 |---|---|---|---|
-| Perplejidad (head-to-head) | 1,1079 | 1,1079 | ratio 1,0000 |
-| MMLU QA (halo exam_qa, n=300) | 0,3230 (acc) | 0,4130 (acc) | -0,0900 |
+| Kernel holdout pass@1 (24 casos, 6 semillas) | 1.000 (24/24) | 0.375 (9/24) | +0.625 |
+| Aceleración media en kernels que pasan | 3.21x | 0.99x | +2.22x |
+| Perplejidad (texto) | 1.1080 | 1.1078 | ratio 1.0000 |
+| MMLU val QA (n=300) | 0.323 | 0.413 | -0.090 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores corresponden a la evaluacion interna de la competicion y no deben interpretarse como rendimiento general del modelo.
+Desglose por familia de kernel (adaptador W frente a base):
+
+| Familia | W pass@1 / speedup | Base pass@1 / speedup |
+|---|---|---|
+| softmax_rows | 1.00 / 5.73x | 0.00 / 6.10x (falla corrección) |
+| attention_head | 1.00 / 1.31x | 1.00 / 0.99x |
+| gelu_activation | 1.00 / 1.00x | 0.00 / 0.43x (falla corrección) |
+| layernorm | 1.00 / 1.00x | 1.00 / 1.00x |
+| matmul_tiled | 1.00 / 1.00x | 1.00 / 1.00x |
+| sum_reduce_2d | 1.00 / 0.99x | 1.00 / 1.00x |
+
+Fuente: `ab-eval-w-fast.json` en Tonic/halo-kernel-mt-data y JSON en Tonic/halo-demo-v1. Condiciones: mismo harness, mismo conjunto de semillas, comparación head-to-head frente al ancestro por familia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4.022 millones de parametros en precision completa (fp16/bf16) se requieren aproximadamente 8 GB solo para los pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria los 4-5 GB y en 4 bits los 2,5-3 GB (estimaciones orientativas, no confirmadas en la informacion proporcionada).
-- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con contexto largo; RTX 4090 o RTX 3090 para inferencia en fp16 en una sola GPU.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion, o 16 GB o mas en fp16 (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090).
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), y potencialmente vLLM, llama.cpp u Ollama si se generan pesos GGUF (no confirmado en la informacion proporcionada).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8-9 GB para los 4.02B parámetros más overhead de activaciones y KV cache. En cuantización de 8 bits, en torno a 4-5 GB; en 4 bits, en torno a 2.5-3 GB (estimaciones basadas en el tamaño de parámetros, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en producción; RTX 4090 (24 GB) para inferencia en fp16 sin problemas; RTX 3090 (24 GB) igualmente viable.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) en fp16 con margen, y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: transformers (código de ejemplo en la model card con `AutoModelForCausalLM` y `device_map="auto"`), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`). vLLM, llama.cpp y Ollama no están documentados explícitamente, aunque al ser un Qwen3 estándar en safetensors deberían ser compatibles con las herramientas habituales.
+- Latencia y throughput: no disponibles en la información proporcionada. La model card menciona que la materialización de un modelo de 1B completo tardó unas 12 horas en 8 pods de RTX 4090 (coste estimado de 60-90 USD), pero no se reportan cifras de inferencia para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halo-kernel-w-sft-fast-merged | 4.022 M | no disponible | MMLU QA 0,3230 (halo) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 (ancestro) | ~4.000 M | no disponible | MMLU QA 0,4130 (halo) | Apache 2.0 | Hugging Face |
-| Alternativas de 4B especializadas en codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| halo-kernel-w-sft-fast-merged (este) | 4.02B | no disponible | Kernel holdout pass@1 1.000, 3.21x; MMLU 0.323 | Apache 2.0 | Hugging Face (Tonic) |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4.02B | no disponible en esta ficha | Kernel holdout pass@1 0.375, 0.99x; MMLU 0.413 | Apache 2.0 | Hugging Face (Qwen) |
+| Tonic/halo-wf-materialized-v2 (F, materializado) | no disponible | no disponible | Recupera +0.040 de MMLU al emparejarse con W | no disponible | Hugging Face (Tonic) |
+| Tonic/halo-full-luciole1b | ~1B | no disponible | Primer modelo materializado de forma no determinista (1.282 bloques de pesos) | no disponible | Hugging Face (Tonic) |
 
-La comparativa se limita al modelo base, ya que no se dispone de datos de otros modelos comparables en la informacion proporcionada. El ancestro supera a este ajuste en la metrica de QA publicada, mientras que la perplejidad es identica.
+La comparativa se limita al ecosistema Halo/EuskalQuant porque no se dispone de datos de benchmarks de otros modelos de generación de kernels CUDA de tamaño comparable en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradacion en tareas generales: el MMLU QA cae de 0,4130 a 0,3230 (delta -0,0900) respecto al modelo base, lo que indica perdida de capacidad en conocimiento general tras el ajuste fino.
-- Especializacion estrecha: el ajuste esta orientado a escritura de kernels; su uso como modelo conversacional general no esta respaldado por los datos publicados.
-- Riesgo de alucinacion: como todo modelo de generacion de codigo, puede producir kernels sintacticamente plausibles pero incorrectos o no compilables; requiere validacion automatica y revision humana.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base Qwen3-4B-Instruct-2507.
-- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del dataset de entrenamiento.
-- Caveat para produccion: el modelo fue creado para una competicion con fecha de corte (10 de diciembre de 2026); su mantenimiento y soporte no estan garantizados.
+- La especialización en kernels CUDA degrada la capacidad general: MMLU cae 0.090 puntos (de 0.413 a 0.323, n=300) respecto al modelo base. No es recomendable como modelo de propósito general sin compensar con el adaptador F o con el modelo original.
+- El benchmark de kernels es reducido (24 casos, 6 semillas) y cubre seis familias de primitivas; el rendimiento en operaciones fuera de ese conjunto no está garantizado.
+- Riesgo de alucinación en código: aunque el pass@1 reportado es 1.000 en el conjunto reservado, los kernels generados deben compilarse y validarse en el entorno de destino antes de usarse en producción, ya que el modelo puede emitir código sintácticamente plausible pero incorrecto fuera de la distribución de entrenamiento.
+- Sesgos conocidos: no documentados en la información disponible. Al heredar el modelo base Qwen3-4B-Instruct-2507, arrastra los sesgos de dicho modelo, no evaluados en esta ficha.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados; no se puede asumir un contexto largo ni multilingüismo sin verificación empírica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que debe respetarse al redistribuir derivados.
+- Caveat de producción: el modelo se distribuye como checkpoint fusionado (no como adaptador LoRA separado); para reproducir el proceso de materialización o generar variantes propias se requiere el Space EuskalQuant y el código del repositorio halo-1.
+- La model card indica que los resultados de MMLU y perplejidad provienen de evaluaciones con n=300 y harness propio; no son directamente comparables con cifras publicadas por otros autores en condiciones distintas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tonic/halo-kernel-w-sft-fast-merged
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Adaptador LoRA de origen: https://huggingface.co/Tonic/halo-kernel-w-sft-fast
-- Dataset de trayectorias: https://huggingface.co/datasets/Tonic/halo-kernel-traj-v2
-- Resultados de la competicion (repo de demo): https://huggingface.co/Tonic/halo-demo-v1
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos, demos) en la busqueda web proporcionada.
+- Dataset de evaluación de kernels: https://huggingface.co/datasets/Tonic/halo-kernel-mt-data
+- Dataset de demos y JSON de evaluación: https://huggingface.co/datasets/Tonic/halo-demo-v1
+- Space EuskalQuant: https://huggingface.co/spaces/Tonic/euskalquant
+- Space explicativo de weight-space: https://huggingface.co/spaces/Tonic/halo-weightspace
+- Colección EuskalQuant: https://huggingface.co/collections/Tonic/euskalquant-halo-weight-space-assets
+- Código y explainer: https://github.com/Josephrp/halo-1/tree/submission
+- Explicación narrativa completa: https://github.com/Josephrp/halo-1/tree/submission/EXPLAINER.md
+- Modelo relacionado (F materializado): Tonic/halo-wf-materialized-v2 (referenciado en la model card, sin URL directa en la información disponible)
+- Modelo relacionado (primer materializado): Tonic/halo-full-luciole1b (referenciado en la model card, sin URL directa en la información disponible)

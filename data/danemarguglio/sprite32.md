@@ -2,113 +2,103 @@
 
 ## Resumen
 
-sprite32 1.0 es un modelo de difusión texto-a-imagen especializado en la generación de sprites de 32x32 píxeles en formato RGBA premultiplicado. Lo desarrolla danemarguglio y se distribuye con licencia Apache-2.0 a través de Hugging Face. A diferencia de los modelos de imagen de propósito general, está entrenado desde cero exclusivamente para producir pixel art, iconos, imágenes estilo emoji y texto corto renderizado a muy baja resolución.
+sprite32 es un modelo de difusion text-to-image especializado en generar sprites de 32x32 pixeles en formato RGBA premultiplicado: pixel art, iconos, imagenes estilo emoji y texto corto renderizado. Lo desarrolla danemarguglio y se entrena desde cero, sin partir de un modelo base de difusion preentrenado. El repositorio de Hugging Face contiene tres variantes: sprite32 1.1 (la actual), sprite32 1.0 (primera release) y sprite32 1.0 fast (destilada de 1.0).
 
-El modelo se compone de un UNet2DConditionModel de tres niveles (128/256/512 canales, dos bloques por nivel, self- y cross-attention en cada nivel con QK-norm) de 143,5 millones de parámetros, incluyendo el adaptador de texto. El codificador de texto principal es Qwen3-4B congelado (capa penúltima, hasta 63 tokens) que pasa por un adaptador de dos bloques hacia la cross-attention, complementado con el estado pooled de CLIP ViT-B/32. Se entrenó sobre 653.980 imágenes durante 500.000 pasos en una única RTX 5090 en 20,3 horas.
+La arquitectura es un `UNet2DConditionModel` de diffusers con tres niveles (128/256/512 canales, dos bloques por nivel, self-attention y cross-attention en todos los niveles, atencion con QK-norm), con precondicionamiento EDM y ponderacion de incertidumbre aprendida. El lado de texto usa estados de tokens de Qwen3-4B (hasta 63 tokens) que pasan por un adaptador de dos bloques hacia la cross-attention, mas el estado pooled de CLIP ViT-B/32. El UNet con adaptador de texto tiene 160,4M parametros en 1.1 y 143,5M en 1.0.
 
-Existe una variante "1.0 fast" destilada que sustituye el codificador Qwen3-4B por un Qwen3-0.6B afinado y reduce las pasadas del UNet de 70 a 12 por imagen, con una guía fija de 3. La relevancia actual del modelo radica en su nicho muy concreto: generación rápida de assets de pixel art a 32x32 con coherencia de conjuntos (matching sets) y bajo coste computacional (2,6 GiB de VRAM en la versión fast).
+Es relevante porque resuelve un nicho muy concreto (sprites de baja resolucion con canal alfa y texto legible) con un coste de inferencia muy bajo: 1,0 s por sprite en una RTX 5090 en la version 1.1 y 0,16 s en la version fast, con un pico de memoria de 2,6 GiB en fast y unos 8,7-9,1 GiB en 1.0/1.1. La version 1.1 incorpora tokens por caracter para mejorar el deletreo de cadenas cortas y datos sinteticos generados por IA (1.391.483 sprites, el 11,5% de los sorteos de entrenamiento).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | UNet2DConditionModel (diffusers), 3 niveles, 2 bloques por nivel, self- y cross-attention, QK-norm; precondicionamiento EDM |
-| Parámetros totales | 143,5 M (UNet + adaptador de texto) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 63 tokens de texto (Qwen3-4B, capa penúltima) |
-| Tipos de cuantización | no disponible (pesos en fp32 para el UNet; fp16 para el Qwen3-0.6B de la versión fast) |
-| Idiomas soportados | no disponible (el modelo genera texto corto renderizado en imagen; no se especifican idiomas) |
-| Licencia | Apache-2.0 (los codificadores de texto se descargan aparte bajo sus propias licencias) |
-| Formato de pesos | safetensors (unet_ema0.9999/, scheduler/, run_config.json) |
+| Arquitectura | UNet2DConditionModel (diffusers) con 3 niveles (128/256/512 canales), 2 bloques por nivel, self- y cross-attention con QK-norm; precondicionamiento EDM y learned uncertainty weighting |
+| Parametros totales | 160,4M (UNet + adaptador de texto en 1.1); 143,5M (UNet + adaptador en 1.0 y 1.0 fast) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (hasta 63 tokens de texto de Qwen3-4B, mas hasta 16 tokens de caracter en 1.1) |
+| Tipos de cuantizacion | no disponible (pesos en fp32 en el repo) |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos; texto renderizado en cadenas cortas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (carpeta `unet_ema0.9999/`, fp32, 612 MB en 1.1 y 548 MB en 1.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un UNet de difusión de tres niveles con 128, 256 y 512 canales, dos bloques por nivel y self- y cross-attention en todos ellos con QK-norm. Trabaja sobre imágenes de 32x32 en RGBA premultiplicado y se entrena con precondicionamiento EDM y ponderación de incertidumbre aprendida. La parte de texto combina los estados de tokens de Qwen3-4B (capa penúltima, hasta 63 tokens) procesados por un adaptador de dos bloques hacia la cross-attention, más el estado pooled de CLIP ViT-B/32 añadido al flujo de embedding. Ambos codificadores están congelados. Se usaron etiquetas de calidad y categoría durante el entrenamiento; en muestreo se emplea calidad 5 y sin categoría.
+El modelo de imagen es un UNet de diffusers que opera sobre 32x32 RGBA premultiplicado. Los estados de tokens de Qwen3-4B (hasta 63 tokens) pasan por un adaptador de dos bloques hacia la cross-attention; el estado pooled de `openai/clip-vit-base-patch32` se suma al flujo de embeddings. Ambos encoders de texto estan congelados y se descargan de sus propios repositorios bajo sus propias licencias (en 1.1 y 1.0 no se incluyen en el repo). La version 1.0 usa la penultima capa de Qwen3-4B; la 1.1 usa la media de todas sus capas, escalada a RMS unitaria por token. Se usaron etiquetas de calidad y categoria en entrenamiento; en muestreo se usa calidad 5 y sin categoria.
 
-El entrenamiento consistió en 500.000 pasos con batch 128 en una RTX 5090 (20,3 horas), en bf16, con learning rate 1e-4, warmup de 4.000 pasos y cola coseno desde el paso 375.000 hasta el 10%. El dataset contiene 653.980 imágenes de entrenamiento y 6.605 de validación, cada una con una caption corta y una larga (se elige una al azar y se descartan captions el 10% del tiempo para guidance). Las fuentes se muestrean con peso (tamaño de fuente)^0,7, con un tope de 150 extracciones esperadas por imagen y 200 por clúster de casi-duplicados; los iconos negros planos se dibujan en otro color la mitad de las veces cambiando la palabra de color en la caption. La variante fast añade dos destilaciones: un Qwen3-0.6B afinado durante 30.000 pasos para imitar la salida del Qwen3-4B, y una copia del UNet entrenada 40.000 pasos para obtener el resultado guiado en una sola pasada por paso.
+En 1.1 el UNet es el mismo que en 1.0 y los cambios estan en el lado de texto y en los datos. Se anaden tokens por caracter: la cadena que el prompt pide escribir se extrae del prompt (primera cadena entre comillas, o las palabras tras "says", "that reads", "labelled", "the word", etc., en `hf_chars.py`) y se entrega al adaptador como hasta 16 tokens extra, uno por caracter; la misma regla se aplico a las captions de entrenamiento y el 10% de las captions se entrenaron sin caracteres. Tambien se corrige el caso de prompts de un solo token ("sword"), que 1.1 ignoraba: se transforman en "a sword" o "an apple" antes de codificar (`llm_short_fix`), pasando de 0,438 a 0,967 en el benchmark de prompts de una a tres palabras sin estilo. El conjunto de entrenamiento de 1.1 tiene 2.603.774 imagenes: 594.449 de las fuentes hechas a mano de 1.0 (57,5% de los sorteos), 86.169 de 27 fuentes nuevas hechas a mano (9,5%), 1.391.483 sprites 16x16 generados por IA del dataset `Angais/pixel-art-atlas-1.4m` (11,5%), 148.445 composiciones generadas por script (9,5%) y 343.639 imagenes de texto renderizado con fuentes bitmap (9,1%). 1.0 se entreno con 660k imagenes, ninguna generada por otro modelo de imagen. 1.0 fast se destila de 1.0 con un text encoder mucho mas pequeno (Qwen3-0.6B afinado, incluido) y 12 pasos de UNet por imagen en lugar de 70.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen de 32x32 píxeles en RGBA premultiplicado.
-- Pixel art, iconos, imágenes estilo emoji y texto corto renderizado.
-- Conjuntos coherentes (matching sets): `scripts/consistent.py` genera series de sprites que solo difieren en la parte rellenada de una plantilla, partiendo del mismo ruido y promediando la guía en los pasos iniciales.
-- Etiquetas de calidad y categoría disponibles en entrenamiento (calidad 5 en muestreo).
-- Variante fast con guía integrada (guidance fija en 3, no modificable al muestrear).
-- No se documentan tool calling, function calling, capacidades de agente, razonamiento multi-paso ni modalidades de audio o vídeo.
+- Generacion text-to-image de sprites de 32x32 en RGBA premultiplicado: pixel art, iconos, imagenes estilo emoji.
+- Renderizado de texto corto legible dentro de la imagen; en 1.1 se deletrean cadenas cortas con mucha mas frecuencia que en 1.0 y se ponen menos letras no deseadas en carteles y botones.
+- Seguimiento de recuentos y posiciones ("three coins", "a key to the left of a chest") en 1.1.
+- Prompts de una a tres palabras sin estilo: corregido en 1.1 con `llm_short_fix` (0,967 frente a 0,898 en 1.0 en el benchmark citado).
+- Control de calidad y categoria mediante etiquetas durante el entrenamiento (en muestreo, calidad 5 y sin categoria).
+- Generacion por lotes con semillas: los ejemplos usan 16 semillas por prompt y seleccion manual.
+- No dispone de tool calling, function calling, agentes, vision de entrada ni modo thinking: es un modelo de difusion text-to-image puro.
+- Capacidades multilingues: no disponibles (los ejemplos y el benchmark citados estan en ingles).
 
 ## Casos de uso
 
-- Generación de assets para videojuegos 2D: producción rápida de sprites de 32x32 para prototipos y juegos indie, con 0,88 s por sprite en RTX 5090 o 0,16 s en la versión fast.
-- Creación de iconos y emoji personalizados: el modelo genera iconos y estilo emoji a 32x32, adecuado para interfaces de baja resolución y sets de iconografía coherentes.
-- Conjuntos de sprites coherentes para variantes: mediante `consistent.py` se generan series (por ejemplo, señales con distintas letras) que comparten marco y estilo, útil para juegos de cartas, insignias o menús.
-- Generación de texto corto renderizado: el modelo escribe cadenas cortas en imagen (41,1% de acierto exacto en 60 cadenas de prueba), útil para etiquetas, botones y carteles en pixel art.
-- Prototipado rápido en CPU: la versión fast genera un sprite en 0,70 s en una CPU de 16 núcleos con 2,6 GiB de memoria pico, lo que permite iterar sin GPU.
-- Automatización de pipelines de assets: integrable vía diffusers y el repositorio del autor para generar lotes de sprites con semillas controladas y selección automática por coherencia.
-- Generación de iconos planos recolorables: el entrenamiento con iconos negros recoloreados la mitad de las veces permite pedir variantes de color mediante la caption.
+- Generacion de assets para videojuegos 2D: el modelo produce sprites de 32x32 con canal alfa listos para usar en motores como Godot o Unity, con prompts como "pixel art cow, side view" y 8 variantes por semilla para elegir.
+- Creacion de iconos y emojis para interfaces: 32x32 RGBA es el tamano tipico de iconos de barra de herramientas y favicons; la version fast (0,16 s por sprite en RTX 5090) permite generar lotes grandes en diseno iterativo.
+- Carteles y rotulos dentro de escenas pixel art: en 1.1 se puede pedir `a wooden sign that says "SHOP"` y el modelo lee la cadena entre comillas y la recibe caracter a caracter, lo que reduce errores de deletreo.
+- Composicion de escenas con recuentos y posiciones: prompts como "three coins" o "a key to the left of a chest" permiten generar elementos colocados de forma relativa, util para prototipado de niveles y tilesets.
+- Prototipado rapido de interfaces retro: con 12 pasos y 2,6 GiB de pico en la version fast, se puede ejecutar en una GPU consumer o incluso en CPU (0,70 s por sprite en un CPU de 16 nucleos) para generar variantes en un pipeline de diseno.
+- Generacion de datasets sinteticos de pixel art: el modelo puede producir lotes controlados por semilla y prompt para aumentar conjuntos de entrenamiento de clasificadores o detectores de sprites.
+- Demos web y herramientas interactivas: el autor ofrece una demo en sprite32.com; la version fast, con 2,3 GB de descarga incluyendo el text encoder, es la candidata para despliegue en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un conjunto held-out de 5.000 imágenes no vistas, con 10.000 muestras por modelo y sus propios ajustes de muestreo (una sola ejecución por modelo):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card cita dos cifras internas: FID contra el conjunto held-out (1.0 puntua mejor que 1.1, sin cifras concretas) y un benchmark de prompts de una a tres palabras sin estilo donde 1.0 obtiene 0,898, 1.1 sin la correccion 0,438 y 1.1 con `llm_short_fix` 0,967.
 
-| Medida | 1.0 | 1.0 fast |
-|---|---:|---:|
-| FID, captions largas | 6,61 | 6,88 |
-| FID, captions cortas | 7,31 | 7,52 |
-| CLIP score, largas / cortas | 27,03 / 26,52 | 27,00 / 26,42 |
-| Cadenas held-out escritas exactamente (60 cadenas, 1.376 muestras) | 41,1% | 39,5% |
-| Cadenas escritas exactamente en al menos una muestra | 85% | 80% |
-| Pares de semillas casi idénticos (50 prompts, 8 semillas) | 3,6% | 0,9% |
-| Muestras dentro de RMSE 10 de un objetivo | dato truncado en la model card | dato truncado en la model card |
+Datos de rendimiento medidos por el autor:
 
-Rendimiento de muestreo declarado por el autor:
-
-| Métrica | 1.0 | 1.0 fast |
-|---|---:|---:|
-| Un sprite en RTX 5090 | 0,88 s | 0,16 s |
-| Un sprite en CPU de 16 núcleos | 4,0 s | 0,70 s |
-| Memoria GPU pico | 9,1 GiB | 2,6 GiB |
-| Descarga con codificadores de texto | ~8,7 GB | ~2,3 GB |
-| Pasos de muestreo | 35 (DPM-Solver++ 2M, guidance 3) | 12 (DPM-Solver++ 2M, guidance integrada) |
-
-Con Qwen3-4B como codificador, 12 pasos puntúan aproximadamente igual que 35 (FID 6,83/7,39 frente a 7,02/7,64); 8 pasos empeoran visiblemente (11,28/10,65).
+| Metrica | 1.1 | 1.0 | 1.0 fast |
+|---|---:|---:|---:|
+| Un sprite en RTX 5090 | 1,0 s | 0,88 s | 0,16 s |
+| Un sprite en CPU de 16 nucleos | no medido | 4,0 s | 0,70 s |
+| Pico de memoria GPU | ~8,7 GiB | 9,1 GiB | 2,6 GiB |
+| Descarga con text encoders | ~8,8 GB | ~8,7 GB | ~2,3 GB |
+| Pasos de muestreo | 35 (DPM-Solver++ 2M, guidance 3) | 35 (DPM-Solver++ 2M, guidance 3) | 12 (DPM-Solver++ 2M, guidance integrado) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 9,1 GiB pico para la versión 1.0; 2,6 GiB pico para la versión 1.0 fast.
-- GPU recomendadas: RTX 5090 para el rendimiento declarado; cualquier GPU con al menos ~10 GiB para la versión completa y ~3 GiB para la fast.
-- Cabe en GPU de consumo: sí, ambas versiones; la fast con margen amplio en tarjetas de 4-6 GiB.
-- CPU: la versión fast genera un sprite en 0,70 s en 16 núcleos, lo que permite inferencia sin GPU.
-- Opciones de despliegue: diffusers (pipeline text-to-image) y el script `hf_sample.py` del repositorio del autor; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de imagen).
-- Latencia y throughput: 0,88 s/sprites (1.0) y 0,16 s/sprites (fast) en RTX 5090; 4,0 s y 0,70 s respectivamente en CPU de 16 núcleos.
+- VRAM estimada para inferencia: ~8,7 GiB en 1.1, 9,1 GiB en 1.0 y 2,6 GiB en 1.0 fast (pico medido por el autor).
+- GPU recomendadas: RTX 5090 para los tiempos citados (1,0 s en 1.1, 0,88 s en 1.0, 0,16 s en fast). No se han publicado tiempos para A100, H100 ni otras GPU.
+- Cabe en GPU consumer: la version fast (2,6 GiB) cabe en practicamente cualquier GPU consumer moderna; 1.0 y 1.1 (~9 GiB) caben en GPU con 12 GB o mas, como RTX 3060 12GB, RTX 4070 o RTX 4090.
+- Opciones de despliegue: el repositorio oficial (github.com/danemarguglio/sprite32) con `hf_sample.py`; el pipeline es de diffusers (`UNet2DConditionModel`) y los pesos son safetensors, por lo que es compatible con el ecosistema diffusers. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen).
+- Latencia y throughput: 1,0 s por sprite en RTX 5090 (1.1), 0,88 s (1.0) y 0,16 s (fast); en CPU de 16 nucleos, 4,0 s (1.0) y 0,70 s (fast). No se han publicado cifras de throughput por lotes.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de pixel art o de difusión de imagen en la información proporcionada. Se indica "no disponible" para los campos de rendimiento frente a alternativas; la model card solo compara internamente las versiones 1.0 y 1.0 fast.
+No se han publicado comparativas con modelos similares en la informacion disponible. La model card solo compara las tres variantes del propio modelo:
 
-| Modelo | Parámetros | Contexto de texto | Resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sprite32 1.0 | 143,5 M (UNet + adaptador) | 63 tokens | 32x32 RGBA | Apache-2.0 | Hugging Face |
-| sprite32 1.0 fast | 143,5 M + Qwen3-0.6B (596 M) | 63 tokens | 32x32 RGBA | Apache-2.0 | Hugging Face |
-| Alternativas de pixel art | no disponible | no disponible | no disponible | no disponible | no disponible |
+| | 1.1 | 1.0 | 1.0 fast |
+|---|---:|---:|---:|
+| Text encoder | Qwen3-4B congelado, no incluido | Qwen3-4B congelado, no incluido | Qwen3-0.6B afinado, incluido |
+| Pasos de muestreo | 35 | 35 | 12 |
+| Parametros (UNet + adaptador) | 160,4M | 143,5M | 143,5M |
+| Imagenes generadas por IA en entrenamiento | 1.391.483 de 2.603.774 | ninguna | ninguna (destilada de 1.0) |
+| Pico de VRAM | ~8,7 GiB | 9,1 GiB | 2,6 GiB |
+| Descarga | ~8,8 GB | ~8,7 GB | ~2,3 GB |
+| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: solo genera imágenes de 32x32 píxeles; no sirve para resoluciones mayores ni para imágenes fotorrealistas.
-- El texto renderizado no es fiable: solo el 41,1% de las cadenas de prueba se escriben exactamente (85% en al menos una muestra de varias), por lo que requiere selección por muestreo.
-- Los conjuntos coherentes funcionan mejor con letras y colores; los objetos que difieren en forma comparten menos y pueden salir mal (el autor cita una llave que salió como otra cosa).
-- El codificador de texto de la versión fast solo vio las captions de entrenamiento, por lo que prompts muy distintos están menos cubiertos; el autor indica que esto no se ha medido.
-- La guía de la versión fast está fija en 3 y no puede cambiarse al muestrear.
-- Los codificadores de texto (Qwen3-4B, CLIP ViT-B/32) se descargan aparte bajo sus propias licencias y no están incluidos en el repositorio del modelo completo.
-- Riesgo de alucinación y sesgos: no se documentan análisis específicos de sesgos en la model card; el dataset proviene de fuentes muestreadas con ponderación, sin análisis de composición publicado más allá del datasheet.
-- Los resultados de benchmarks provienen de una sola ejecución por modelo, por lo que diferencias pequeñas entre columnas pueden ser ruido.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación comunitaria inexistentes.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los codificadores de texto externos.
+- Sesgos conocidos: no disponibles; el autor no documenta sesgos especificos.
+- Riesgo de alucinacion: en texto renderizado, 1.0 escribia cadenas held-out con un caracter de error aproximadamente con la misma frecuencia con que acertaba; 1.1 mejora el deletreo pero sigue siendo un modelo de difusion de 32x32, por lo que las cadenas largas o complejas son propensas a errores.
+- Limitaciones de contexto o idioma: el modelo trabaja con hasta 63 tokens de Qwen3-4B mas hasta 16 tokens de caracter en 1.1; los prompts de un solo token se ignoraban en 1.1 sin la correccion `llm_short_fix` (activada en la carpeta distribuida). No hay datos de soporte multilingue.
+- Restricciones de licencia: el modelo se distribuye bajo Apache 2.0, pero los text encoders (Qwen3-4B y CLIP ViT-B/32) se descargan de sus propios repositorios bajo sus propias licencias; en 1.1 y 1.0 no se incluyen en el repo. Revisar ambas licencias antes de uso comercial.
+- Caveats para produccion: 1.1 incluye 1.391.483 sprites generados por IA en su entrenamiento (11,5% de los sorteos), lo que puede tener implicaciones de licencia segun el dataset de origen (`Angais/pixel-art-atlas-1.4m`); 1.0 no tiene imagenes generadas por IA. 1.0 puntua mejor que 1.1 en FID contra el conjunto held-out. No existe version fast de 1.1. No se han publicado resultados de benchmarks externos ni comparativas con otros modelos.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, lo que indica un proyecto de nicho con poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/danemarguglio/sprite32
-- Repositorio de código: https://github.com/danemarguglio/sprite32
-- Codificador de texto principal: https://huggingface.co/Qwen/Qwen3-4B
-- Codificador de texto de la versión fast: https://huggingface.co/Qwen/Qwen3-0.6B
-- Codificador CLIP: https://huggingface.co/openai/clip-vit-base-patch32
-- Documentación interna citada en la model card: `DATASHEET.md`, `BENCHMARK.md`, `samples.md` (en el repositorio de código)
+- Codigo: https://github.com/danemarguglio/sprite32
+- Demo online: https://sprite32.com
+- Dataset citado en el entrenamiento de 1.1: https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m
+- Text encoder 1.1 y 1.0: https://huggingface.co/Qwen/Qwen3-4B
+- Text encoder 1.0 fast: https://huggingface.co/Qwen/Qwen3-0.6B
+- Encoder de imagen pooled: https://huggingface.co/openai/clip-vit-base-patch32

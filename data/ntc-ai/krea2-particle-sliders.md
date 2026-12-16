@@ -2,116 +2,86 @@
 
 ## Resumen
 
-Krea2 Particle Sliders es una colección de adaptadores LoRA de atención para el modelo de difusión de texto a imagen Krea 2, publicada por el usuario ntc-ai sobre el checkpoint comunitario jimmycarter/krea2-turbo-bbox. No es un modelo de lenguaje ni un modelo base: es un aditivo que se carga sobre un transformer de difusión existente y modifica su comportamiento estético y de composición sin reentrenar los pesos principales. El repositorio ocupa 0,7 GB e incluye dos familias de efecto, Final Boss y Eldritch, cada una en dos variantes: un LoRA original de rango 16 y un distill comprimido de rango 8.
+Krea2 Particle Sliders es un conjunto de adaptadores LoRA para el modelo de difusion text-to-image Krea2, desarrollado por el usuario ntc-ai sobre el checkpoint base jimmycarter/krea2-turbo-bbox. Se trata de adaptadores de atencion ordinarios (attention LoRAs) que aplican estilos o transformaciones visuales calibradas ("Final Boss" y "Eldritch") sobre las imagenes generadas por el modelo base, funcionando como "sliders" o deslizadores visuales que se activan con strength 1.
 
-El interés del proyecto es metodológico: en lugar de un único LoRA monolítico, se publican pares "original / distill" con el mismo prompt, la misma semilla y el mismo sampler, de modo que la degradación introducida por la compresión de rango pueda evaluarse de forma controlada. Los ejemplos de la model card se generan a 768 × 768 píxeles, con 8 pasos, guidance 0 y mu = 1,15, y la fuerza calibrada de los adaptadores es 1.
+El repositorio incluye versiones originales de rango 16 y destilaciones comprimidas de rango 8, disenadas para ofrecer el mismo efecto calibrado con menor huella de parametros. Las LoRAs se entrenaron directamente como adaptadores lineales y las versiones destiladas comprimen esos adaptadores. El conjunto esta orientado a ComfyUI y a la libreria diffusers, con pesos en formato safetensors y un tamano de repositorio de 0,7 GB.
 
-La relevancia práctica es acotada pero clara para quien trabaje con Krea 2: permite aplicar variaciones estéticas reproducibles (mecanización de sujetos, transformación hacia una estética eldritch) en pipelines de generación por lotes, manteniendo la misma semilla y el mismo prompt para poder comparar resultados. El modelo se distribuye bajo la Krea 2 Community License, que no es una licencia de código abierto estándar y debe revisarse antes de cualquier uso comercial.
+Su relevancia radica en que permite modificar atributos visuales concretos (por ejemplo, anadir armadura angular y paneles desgastados a un robot, o reforzar una estetica "eldritch") manteniendo fijos el prompt, la semilla y el sampler, lo que facilita comparaciones reproducibles y control granular del resultado generado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de atención (adaptadores lineales de bajo rango) sobre el transformer de difusión del modelo base Krea 2 |
-| Parametros totales | no disponible; el repositorio completo ocupa 0,7 GB y contiene varios adaptadores (rango 16 originales y rango 8 distills), sin desglose de tamano por archivo |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica; es un modelo de texto a imagen, no dispone de ventana de contexto de tokens de longitud declarada |
-| Tipos de cuantizacion | no disponible; se distribuyen pesos en safetensors sin variantes cuantizadas publicadas (no hay GGUF ni FP8 en el repositorio) |
-| Idiomas soportados | en (inglés), segun el campo language de la model card |
-| Licencia | krea-2-community-license (license: other), con PDF en el repositorio |
-| Formato de pesos | safetensors, empaquetado para la libreria diffusers |
-| Modelo base | jimmycarter/krea2-turbo-bbox (relacion: adapter) |
-| Pipeline declarado | text-to-image |
-| Fuerza calibrada | 1 (tanto para originales como para distills) |
-| Fecha de publicacion | 23 de septiembre de 2026 (creacion y ultima actualizacion) |
+| Arquitectura | LoRA (adaptadores de atencion) sobre un modelo de difusion text-to-image Krea2 |
+| Parametros totales | No disponible (rango 16 en las LoRAs originales, rango 8 en las destiladas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | krea-2-community-license (licencia "other") |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores son LoRA de atención convencionales, no módulos nuevos ni capas de mezcla. Según la model card, los originales se entrenaron directamente como LoRA de rango 16 y los distills son compresiones de rango 8 de esos mismos adaptadores lineales. El entrenamiento se realizó sobre el transformer del checkpoint jimmycarter/krea2-turbo-bbox, concretamente sobre la revisión epoch-14-step-73184/transformer, lo que sitúa el punto de partida en un modelo turbo ya destilado para pocos pasos de muestreo.
+El modelo consiste en LoRAs de atencion de rango 16 entrenadas directamente como adaptadores lineales sobre el transformer del checkpoint base jimmycarter/krea2-turbo-bbox (concretamente la ruta epoch-14-step-73184/transformer). Las versiones destiladas comprimen esos adaptadores lineales a rango 8, manteniendo el efecto calibrado con strength 1. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, ya que se trata de un adaptador de difusion y no de un modelo de lenguaje.
 
-No se especifican en la información disponible el número de imágenes de entrenamiento, la composición del dataset, la resolución de entrenamiento ni si se aplicaron etapas de ajuste por preferencias humanas. Tampoco se documenta el método exacto de destilación empleado para pasar de rango 16 a rango 8, más allá de la descripción de que se comprimen los adaptadores lineales. La innovación destacable del repositorio no está en la arquitectura, sino en el protocolo de publicación: cada comparación mantiene fijo el prompt, la semilla y el sampler entre las versiones Off, Original y Distill, lo que permite atribuir las diferencias visuales al adaptador y no al azar del muestreo.
+La innovacion tecnica destacable es el enfoque de "particle sliders": adaptadores que actuan como deslizadores visuales calibrados, comparados con la misma semilla, prompt y sampler entre las variantes Off, On (Original) y Distill. Las imagenes de muestra se generaron a 768 x 768, con 8 pasos, guidance 0 y mu=1.15, sin multiplicador alpha externo, lo que indica que el efecto esta calibrado en el propio adaptador.
 
 ## Capacidades
 
-- Aplicación de estilos de transformación sobre generaciones de Krea 2: la familia Final Boss añade armadura angular, paneles desgastados y extremidades mecánicas más pesadas a sujetos robóticos, manteniendo la escena original.
-- Segunda familia estética, Eldritch, orientada a transformaciones de tono orgánico o cósmico (el detalle de sus ejemplos no está desarrollado en la información disponible).
-- Composición por regiones: los prompts de ejemplo usan sintaxis de caja delimitadora del modelo base, como o[230,80,770,950] para un objeto y pe:1[220,80,780,950] para un sujeto, lo que permite confinar el efecto del adaptador a una zona concreta del lienzo.
-- Modificadores de estilo en el prompt: los ejemplos incorporan prefijos como @35mm documentary photography o ~A quiet factory yard, que el modelo base interpreta como control de estilo y de escenario.
-- Reproducibilidad por semilla: los ejemplos publicados fijan semillas concretas (31415, 42) y las mantienen entre comparaciones.
-- Compatibilidad declarada con ComfyUI y con la librería diffusers.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión como entrada, audio ni modo de pensamiento; son capacidades ajenas a un adaptador de difusión de texto a imagen.
-- Capacidad multilingüe: no disponible; el campo de idioma declarado es únicamente inglés.
+- Generacion de imagenes text-to-image mediante el modelo base Krea2 con las LoRAs aplicadas.
+- Modificacion controlada de atributos visuales: la LoRA "Final Boss" anade armadura angular, paneles desgastados y refuerzo mecanico; la LoRA "Eldritch" aplica una estetica de terror cosmico.
+- Aplicacion como "slider" visual con strength 1 para el efecto calibrado.
+- Compatibilidad con ComfyUI y con la libreria diffusers.
+- Soporte de prompts estructurados con regiones delimitadas (bounding boxes, como o[230,80,770,950] o pe:1[220,80,780,950]) gracias al modelo base turbo-bbox.
+- Reproducibilidad: mismo prompt, semilla y sampler entre las variantes Off, On y Distill.
+- No dispone de capacidades de texto, codigo, matematicas, tool calling, agentes ni vision en el sentido de un modelo de lenguaje; es exclusivamente un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-- Exploración de variantes estéticas en un pipeline de difusión: cargar el adaptador Final Boss con strength 1 y la misma semilla que la generación base permite producir pares comparables sin reescribir el prompt, útil para elegir una dirección visual antes de escalar a producción.
-- Ilustración de conceptos para videojuegos: la transformación de un robot de servicio plano en una unidad blindada con hombreras angulares y paneles desgastados encaja en tareas de generación de variantes de personaje a partir de un diseño base ya aprobado.
-- Generación de arte conceptual para entornos de fantasía: el ejemplo Heldout Bridge, con un guerrero adulto con armadura de acero y espada sobre un puente de piedra y río de lava, muestra el uso del adaptador combinado con delimitadores de región para controlar la posición del sujeto.
-- Control fino de composición en escenas con varios elementos: al usar las cajas o[...] y pe:1[...] sobre el modelo base, se puede confinar el efecto del LoRA a un sujeto concreto y dejar el fondo intacto, lo que resulta útil en encargos donde solo un elemento debe cambiar.
-- Ajuste de estilo en producción con ComfyUI: al estar etiquetado para ComfyUI y diffusers, el adaptador se integra en flujos de nodos existentes y permite alternar entre el original de rango 16 y el distill de rango 8 segun el presupuesto de memoria o de disco.
-- Auditoría de compresión de modelos: el par original/distill con semilla y prompt fijos sirve como banco de pruebas casero para medir cuánta fidelidad se pierde al reducir el rango de un LoRA, un procedimiento reutilizable para otros adaptadores.
-- Prototipado rápido en equipos con hardware limitado: el rango 8 y las 8 pasos de muestreo con guidance 0 reducen el coste de generación, lo que permite iterar sobre direcciones artísticas sin acceso a GPU de gama alta.
+- Diseno conceptual de personajes y robots: aplicar la LoRA "Final Boss" sobre un prompt de robot de servicio para obtener variantes con armadura y paneles desgastados, manteniendo fija la composicion y la semilla para iterar sobre el diseno.
+- Ilustracion de fantasia y videojuegos: usar la LoRA sobre prompts de guerreros o escenarios para reforzar una estetica dramatica con iluminacion y detalle de arte de juego.
+- Exploracion de estilos en produccion creativa: comparar variantes Off, On y Distill con la misma semilla para elegir la version que mejor equilibra calidad y coste de inferencia (rango 16 frente a rango 8).
+- Integracion en pipelines de ComfyUI: encadenar la LoRA en flujos de trabajo de generacion por lotes para producir series coherentes de imagenes con un atributo visual comun.
+- Prototipado rapido con diffusers: cargar el adaptador en scripts de Python para generar imagenes a 768 x 768 en 8 pasos con guidance 0, adecuado para pruebas de concepto de bajo coste.
+- Control regional con bounding boxes: combinar la LoRA con prompts que delimitan regiones (o[...] y pe:1[...]) para aplicar el efecto solo a un sujeto concreto dentro de la escena.
+- Investigacion sobre adaptadores de difusion: estudiar la compresion de LoRAs de rango 16 a rango 8 y evaluar la fidelidad del efecto destilado frente al original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay puntuaciones de FID, CLIP score, ImageReward ni de ningún otro conjunto estándar de evaluación de generación de imagen, ni comparaciones numéricas contra otros adaptadores.
-
-La única información cuantitativa del repositorio es el protocolo de los ejemplos publicados, que se reproduce a continuación como referencia de reproducibilidad:
-
-| Parametro de muestreo | Valor |
-|---|---|
-| Resolucion de los ejemplos | 768 x 768 |
-| Pasos de muestreo | 8 |
-| Guidance | 0 |
-| Mu | 1,15 |
-| Fuerza del LoRA (original y distill) | 1 |
-| Semillas de ejemplo | 31415 (robot en patio lluvioso), 42 (puente de lava) |
-| Multiplicador alpha externo | ninguno |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye comparaciones visuales cualitativas (Off / On / Distill) con semillas fijas, sin metricas numericas como FID, CLIP score o evaluaciones humanas cuantificadas.
 
 ## Requisitos de hardware
 
-- El repositorio de adaptadores ocupa 0,7 GB en disco; el consumo de VRAM en inferencia lo determina el modelo base Krea 2 y no los LoRA.
-- VRAM estimada para el adaptador en solitario: menos de 1 GB adicional en FP16, dado el tamano del repositorio.
-- VRAM estimada para el conjunto base más adaptador: no disponible en la informacion proporcionada; depende de la precision y del backend.
-- Cabe en GPU de consumo: no confirmado por el autor. Una publicacion de terceros en Patreon describe la ejecucion de Krea 2 en Stable Forge UI Neo con 6 GB de VRAM, pero ese dato corresponde al modelo base en un frontend concreto y no esta verificado para este adaptador.
-- GPUs recomendadas: no disponibles; no se documenta ninguna referencia de NVIDIA A100, H100, RTX 4090 ni similares.
-- Opciones de despliegue: diffusers (libreria declarada), ComfyUI (etiqueta del repositorio) y frontends compatibles con Krea 2 como Stable Forge UI Neo.
-- Latencia y throughput: no disponibles. El uso de 8 pasos y guidance 0 en los ejemplos sugiere un regimen de muestreo rapido, pero no se publican tiempos por imagen ni imagenes por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,7 GB y las LoRAs se anaden al modelo base, por lo que la VRAM depende principalmente del checkpoint Krea2 completo y de la resolucion (las muestras son de 768 x 768).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base Krea2, no especificado en la ficha.
+- Opciones de despliegue: ComfyUI y diffusers (libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
+- Latencia y throughput estimados: no disponible; las muestras se generaron en 8 pasos con guidance 0, lo que sugiere inferencia rapida, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este adaptador, por lo que la comparacion se limita a caracteristicas declaradas. Se incluyen como alternativas el modelo base y otro adaptador del mismo ecosistema Krea 2.
-
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| ntc-ai/krea2-particle-sliders | LoRA sobre Krea 2 (rango 16 y rango 8) | no disponible (repo de 0,7 GB) | no aplica | sin benchmarks publicados | krea-2-community-license | Hugging Face, diffusers y ComfyUI |
-| jimmycarter/krea2-turbo-bbox | Modelo base de difusion texto a imagen | no disponible | no aplica | sin datos en la informacion disponible | no disponible | Hugging Face |
-| Krea 2 Detail Slider (Civitai, v1.0) | LoRA sobre Krea 2 | no disponible | no aplica | sin datos en la informacion disponible | no disponible | Civitai |
-| YuE2 Particle Sliders | Adaptadores de composicion por particulas para el modelo de audio m-a-p/YuE2-3B | no disponible | no aplica | sin datos en la informacion disponible | no disponible | GitHub y Hugging Face |
+| ntc-ai/krea2-particle-sliders | LoRA sobre Krea2 (text-to-image) | Rango 16 / rango 8 (destilado) | No aplica | Comparaciones visuales cualitativas | krea-2-community-license | Hugging Face (0 descargas, 1 like) |
+| jimmycarter/krea2-turbo-bbox | Modelo base Krea2 (text-to-image) | No disponible | No aplica | No disponible | No disponible | Hugging Face |
+| Otras LoRAs para Krea2 | Adaptadores de difusion | No disponible | No aplica | No disponible | Variable | No disponible |
+
+No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoria; la informacion proporcionada solo identifica el modelo base jimmycarter/krea2-turbo-bbox como referencia directa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el checkpoint jimmycarter/krea2-turbo-bbox para funcionar. Los pesos del repositorio son solo adaptadores.
-- La licencia es krea-2-community-license (license: other). No es una licencia de codigo abierto convencional y las condiciones de uso comercial no se detallan en el texto disponible; hay que leer el PDF de licencia del repositorio antes de cualquier despliegue productivo.
-- Idioma: solo ingles declarado. No hay evidencia de soporte para prompts en castellano.
-- Riesgo de sobreestilizacion: la fuerza calibrada es 1; valores distintos no estan validados y pueden degradar la coherencia de la imagen o romper la estetica prevista.
-- Los distills de rango 8 son compresiones de los originales de rango 16. La model card no cuantifica la perdida de fidelidad, solo la muestra visualmente.
-- Sesgos conocidos: no documentados. La model card no incluye ninguna seccion de sesgos, limitaciones de contenido ni analisis de representacion.
-- Riesgo de alucinacion visual: inherente a cualquier modelo de difusion. No hay evaluacion publicada de coherencia estructural ni de fidelidad al prompt para este adaptador.
-- Dependencia de convenciones de prompt del modelo base: los ejemplos usan sintaxis especifica (o[...], pe:1[...], @, ~). Fuera de esas convenciones el adaptador puede comportarse de forma impredecible.
-- Ajustes de muestreo no estandar: 8 pasos, guidance 0 y mu = 1,15. No se documenta como se comporta el adaptador con otros valores de guidance o con mas pasos.
-- Sin validacion comunitaria: el repositorio registra 0 descargas y 0 likes en los datos disponibles, por lo que no hay evidencia externa de calidad ni de reproducibilidad mas alla de los ejemplos del autor.
-- El repositorio se creo y actualizo el mismo dia, sin historial posterior de mantenimiento ni correcciones.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un adaptador de difusion, hereda los sesgos del modelo base Krea2.
+- Riesgo de alucinacion: no aplica en el sentido de un modelo de lenguaje, pero la generacion de imagen puede producir artefactos o detalles inconsistentes, especialmente con strength distinto de 1.
+- Limitaciones de contexto o idioma: solo soporta ingles (en); los prompts en otros idiomas no estan garantizados.
+- Restricciones de licencia: la licencia krea-2-community-license ("other") puede imponer condiciones para uso comercial; es necesario consultar el PDF de licencia antes de desplegar en produccion.
+- Caveats para produccion: el efecto esta calibrado para strength 1; valores distintos pueden degradar el resultado. Las versiones destiladas de rango 8 pueden diferir ligeramente del original de rango 16. El repositorio tiene 0 descargas y 1 like, lo que indica un modelo muy reciente y sin validacion comunitaria amplia.
+- Dependencia del modelo base: el adaptador requiere el checkpoint jimmycarter/krea2-turbo-bbox (epoch-14-step-73184/transformer) para funcionar correctamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ntc-ai/krea2-particle-sliders
-- Archivos del repositorio: https://huggingface.co/ntc-ai/krea2-particle-sliders/tree/main
-- Model card (README): https://huggingface.co/ntc-ai/krea2-particle-sliders/blob/main/README.md
-- Licencia Krea 2 Community License (PDF): https://huggingface.co/ntc-ai/krea2-particle-sliders/resolve/main/KREA2-LICENSE.pdf
+- Hugging Face: https://huggingface.co/ntc-ai/krea2-particle-sliders
 - Modelo base: https://huggingface.co/jimmycarter/krea2-turbo-bbox
-- Ejemplo comparativo Final Boss, robot en patio lluvioso (semilla 31415): https://huggingface.co/ntc-ai/krea2-particle-sliders/resolve/main/assets/final-boss-photo-rainy-yard-robot-seed-31415.jpg
-- Ejemplo comparativo Final Boss, puente de lava (semilla 42): https://huggingface.co/ntc-ai/krea2-particle-sliders/resolve/main/assets/final-boss-heldout-bridge.jpg
-- Proyecto relacionado YuE2 Particle Sliders (GitHub): https://github.com/HyperGAN/yue2-particle-sliders
-- Adaptador Krea 2 Detail Slider en Civitai: https://civitai.com/models/2729908/krea-2-detail-slider
-- Publicacion de terceros sobre Krea 2 en Stable Forge UI Neo (6 GB de VRAM): https://www.patreon.com/TheLocalLab/posts/krea-2-image-in-162660487
+- Licencia (PDF): https://huggingface.co/ntc-ai/krea2-particle-sliders/resolve/main/KREA2-LICENSE.pdf
+- Muestra comparativa (Final Boss, robot en patio lluvioso): https://huggingface.co/ntc-ai/krea2-particle-sliders/resolve/main/assets/final-boss-photo-rainy-yard-robot-seed-31415.jpg
+- Muestra comparativa (Final Boss, puente volcanico): https://huggingface.co/ntc-ai/krea2-particle-sliders/resolve/main/assets/final-boss-heldout-bridge.jpg

@@ -2,86 +2,83 @@
 
 ## Resumen
 
-Raon-1-nano-Tenstorrent-Tensix es una version cuantizada del modelo Raon-1-nano de KRAFTON, adaptada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent (arquitecturas Wormhole y Blackhole) mediante el stack tt-metal y la libreria ttnn. El modelo original es un transformer de tipo Mixture of Experts (MoE) con atencion latente multi-cabeza (MLA) y capas de atencion con delta, orientado a generacion de texto en coreano e ingles.
+Raon-1-nano-Tenstorrent-Tensix es una cuantizacion en formato block-floating-point (bfloat8_b) del modelo base KRAFTON/Raon-1-nano, publicada por Xylolabs y empaquetada especificamente para aceleradores Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo conserva la arquitectura del original (MLP, delta-attention y gated MLA) pero sustituye los pesos de esas capas por tensores bfloat8_b almacenados como tiles de Tensix, listos para cargarse con el runtime tensix-runner o desempaquetarse a bf16 para su uso con Transformers.
 
-La relevancia de esta publicacion radica en que traslada un modelo MoE de pesos abiertos al ecosistema de hardware de Tenstorrent, un fabricante de aceleradores de IA alternativo a NVIDIA y AMD. Para ello, Xylolabs aplica una cuantizacion en bloque de coma flotante (block floating point, BFP) con formato bfloat8_b sobre determinadas partes del modelo, manteniendo el resto en bf16, con una divergencia media de KL de 0,0019 frente a la referencia en BF16.
-
-El repositorio ocupa 7,1 GB e incluye unicamente los pesos cuantizados en el subdirectorio `bfp8/`. No se distribuye la capa de prediccion multi-token del modelo base. La licencia es Apache 2.0, heredada del modelo original.
+La relevancia de esta ficha radica en que es una de las pocas cuantizaciones publicas orientadas al ecosistema TT-Metal/TT-NN en lugar de CUDA, con una perdida de calidad medida de 0.0019 de KL medio frente al checkpoint BF16. El repositorio ocupa 5.7 GB y solo incluye la carpeta `bfp8-packed/`, lo que lo hace directamente desplegable en hardware Tenstorrent sin conversiones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion latente multi-cabeza (MLA) y delta-attention |
+| Arquitectura | Transformer con MLP, delta-attention y gated MLA (multi-head latent attention con compuerta) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP8 (bfloat8_b en bloque) para MLP, delta-attention, gated MLA excepto `kv_b_proj`, entrada por capa y LM head; resto en bf16 |
+| Tipos de cuantizacion | Block-floating-point bfloat8_b (MLP, delta-attention, gated MLA excepto `kv_b_proj`, per-layer-input y LM head); resto en bf16 |
 | Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (subdirectorio `bfp8/`) |
+| Formato de pesos | Tiles Tensix empaquetados (`tensix_pack.json`, `quant4.json`); desempaquetable a bf16 safetensors para Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Raon-1-nano de KRAFTON es un transformer con mezcla de expertos (MoE) que incorpora atencion latente multi-cabeza (MLA), un mecanismo popularizado por DeepSeek que comprime las claves y valores en una representacion latente para reducir el coste de memoria del KV cache. Ademas, emplea capas de atencion con delta, una variante que resta una componente lineal a la atencion estandar. El modelo base incluye una capa de prediccion multi-token que no se ha incluido en esta distribucion cuantizada.
+El modelo hereda la arquitectura de KRAFTON/Raon-1-nano (revision `fcf2d1d`), que combina capas MLP, delta-attention y gated MLA. La cuantizacion de Xylolabs aplica bfloat8_b (block-floating-point de 8 bits) a las matrices de MLP, delta-attention, gated MLA (salvo `kv_b_proj`), per-layer-input y LM head, manteniendo el resto de pesos en bf16. Los pesos cuantizados se almacenan como bytes de tile Tensix, con metadatos en `tensix_pack.json` y `quant4.json`. La capa de multi-token-prediction del modelo base no se incluye en esta distribucion.
 
-El proceso de adaptacion llevado a cabo por Xylolabs no reentrena el modelo, sino que aplica una cuantizacion post-entrenamiento en formato block floating point de 8 bits (bfloat8_b) sobre los pesos de las capas MLP, la delta-attention, la gated MLA (excepto la proyeccion `kv_b_proj`), la entrada por capa y la cabeza LM. El resto de pesos permanece en bf16. La herramienta utilizada es tensix-bfp-gptq, publicada por el mismo autor en GitHub. La calidad de la cuantizacion se mide con una divergencia media de KL de 0,0019 respecto al modelo en BF16, lo que indica una degradacion muy contenida. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo fases de RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base fue entrenado con RLHF o DPO. La unica metrica publicada por el autor es la divergencia KL media frente al checkpoint BF16: 0.0019, lo que indica una degradacion muy baja por la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en coreano e ingles.
-- Razonamiento y respuesta a preguntas conversacionales (el ejemplo de la model card usa el template de chat).
-- Soporte de plantilla de chat (`apply_chat_template`) para conversaciones multi-turno.
-- Inferencia determinista con `do_sample=False` y generacion con muestreo.
-- Ejecucion sobre aceleradores Tenstorrent Wormhole y Blackhole mediante tt-metal y ttnn.
-- Compatibilidad con Transformers 5.22.1 o superior (requiere `trust_remote_code=True`).
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
+- Generacion de texto en coreano e ingles.
+- Razonamiento y comprension de lenguaje natural (capacidades heredadas del modelo base).
+- Atencion con arquitectura MLA y delta-attention, orientada a contextos eficientes.
+- Compatible con el runtime tensix-runner para ejecucion nativa en hardware Tenstorrent.
+- Desempaquetado a bf16 para uso con Transformers 5.22.1 o superior (requiere `trust_remote_code=True`).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Despliegue en infraestructura Tenstorrent: el modelo esta pensado para ejecutarse en aceleradores Wormhole y Blackhole, lo que permite integrar generacion de texto en entornos que ya usan hardware de Tenstorrent sin depender de GPUs NVIDIA.
-- Asistentes conversacionales en coreano e ingles: el template de chat y el soporte bilingue permiten construir bots de atencion al cliente o asistentes internos para mercados coreano y angloparlante.
-- Prototipado de bajo coste en laboratorio: al ser una version cuantizada de 7,1 GB, reduce los requisitos de memoria frente al modelo base y facilita experimentos en estaciones de trabajo con aceleradores Tenstorrent.
-- Evaluacion de pipelines de cuantizacion BFP: sirve como referencia practica para investigadores que quieran medir el impacto de bfloat8_b en modelos MoE con MLA, usando la metrica de divergencia KL publicada.
-- Generacion de texto por lotes en servidores de inferencia: la reduccion de huella de memoria permite aumentar el tamano de lote en despliegues con memoria limitada.
-- Investigacion sobre portabilidad de modelos abiertos: util para estudiar como se comportan arquitecturas MoE modernas en stacks de hardware alternativos y comparar su fidelidad frente a la version BF16.
+- Inferencia en hardware Tenstorrent: el modelo esta empaquetado como tiles Tensix y se carga directamente con tensix-runner sobre Wormhole o Blackhole, sin necesidad de conversion previa.
+- Prototipado y validacion de cuantizacion BFP8: util para evaluar el impacto de bfloat8_b en la calidad de un modelo real midiendo KL frente a BF16.
+- Despliegue en entornos con restricciones de memoria: el empaquetado ocupa 5.66 GB, lo que reduce el footprint frente al checkpoint BF16 original.
+- Aplicaciones de generacion de texto en coreano e ingles: chatbots, resumen y generacion de contenido en esos dos idiomas.
+- Investigacion en compilacion de modelos para aceleradores: sirve como referencia para pipelines TT-Metal/TT-NN.
+- Integracion en pipelines de Transformers: tras desempaquetar a bf16, puede usarse con la API estandar de Hugging Face para evaluacion offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de calidad reportado es la divergencia media de KL frente a BF16, que es de 0,0019 para el formato BFP8.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la divergencia KL media frente al checkpoint BF16: 0.0019.
 
 ## Requisitos de hardware
 
-- Aceleradores objetivo: Tenstorrent Wormhole y Blackhole (arquitectura Tensix).
-- VRAM estimada: no disponible de forma directa; el repositorio empaquetado ocupa 7,1 GB, por lo que se requiere al menos esa cantidad de memoria en el acelerador, mas overhead de ejecucion.
-- GPU consumer: no aplica como objetivo principal; el modelo esta pensado para hardware Tenstorrent, aunque los pesos son safetensors y podrian cargarse en GPUs mediante Transformers con `trust_remote_code=True`.
-- Software de despliegue: tt-metal y ttnn para Tenstorrent; Transformers 5.22.1 o superior para carga en Python.
+- VRAM/tamano en disco: 5.66 GB para la carpeta `bfp8-packed/` (pesos empaquetados); el repo completo ocupa 5.7 GB.
+- Hardware objetivo: aceleradores Tenstorrent Wormhole y Blackhole (tiles Tensix).
+- No esta disenado para GPU NVIDIA/AMD; para uso en GPU seria necesario desempaquetar a bf16 y usar Transformers.
+- Despliegue: tensix-runner (commit `e4361257` o posterior) para ejecucion nativa; Transformers 5.22.1+ tras desempaquetar con `tensix_bfp.packed` de tensix-bfp-gptq.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Notas |
+| Modelo | Parametros | Contexto | Formato | Hardware objetivo | Licencia |
 |---|---|---|---|---|---|
-| Xylolabs/Raon-1-nano-Tenstorrent-Tensix | no disponible (MoE) | no disponible | Apache 2.0 | Tenstorrent Wormhole/Blackhole | Cuantizado BFP8, KL 0,0019 vs BF16 |
-| KRAFTON/Raon-1-nano | no disponible (MoE) | no disponible | Apache 2.0 | GPU generica | Modelo base en BF16, incluye capa MTP |
-| Alternativas MoE abiertas de tamano nano | no disponible | no disponible | variable | GPU generica | No se dispone de datos comparativos en la informacion proporcionada |
+| Xylolabs/Raon-1-nano-Tenstorrent-Tensix | no disponible | no disponible | Tiles Tensix BFP8 | Tenstorrent Wormhole/Blackhole | Apache 2.0 |
+| KRAFTON/Raon-1-nano (base) | no disponible | no disponible | BF16 safetensors | GPU/CPU | Apache 2.0 |
+| Otras cuantizaciones BFP8 de modelos nano | no disponible | no disponible | GGUF/AWQ/GPTQ | GPU NVIDIA | variable |
+
+No se dispone de datos suficientes para una comparativa numerica con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo cubre coreano e ingles; el rendimiento en otros idiomas no esta garantizado.
-- La cuantizacion BFP8 introduce una divergencia de 0,0019 en KL frente a BF16; en tareas de alta precision puede haber degradacion adicional no medida.
-- No incluye la capa de prediccion multi-token del modelo base, por lo que no se puede usar para decodificacion especulativa nativa.
-- Requiere `trust_remote_code=True`, lo que ejecuta codigo de modelado del autor; conviene revisarlo antes de usarlo en produccion.
-- Depende de Transformers 5.22.1 o superior; versiones anteriores pueden no cargar el modelo correctamente.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de cambios en `NOTICE` y citar el modelo base de KRAFTON.
-- El soporte esta limitado al ecosistema Tenstorrent; fuera de ese hardware el rendimiento puede no ser el esperado.
+- Solo soporta coreano e ingles; no hay soporte documentado para otros idiomas.
+- La cuantizacion bfloat8_b introduce una degradacion medible (KL 0.0019) frente a BF16, aceptable pero no nula.
+- Requiere hardware Tenstorrent para ejecucion nativa; no es directamente ejecutable en GPU sin desempaquetado.
+- El uso con Transformers exige `trust_remote_code=True`, lo que implica ejecutar codigo del modelo base; se recomienda revisar el modeling file antes.
+- La capa de multi-token-prediction del modelo base no esta incluida, por lo que no se dispone de esa capacidad.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.
+- No se documentan capacidades de tool calling, agentes ni vision.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Repositorio de codigo tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Licencia: https://huggingface.co/Xylolabs/Raon-1-nano-Tenstorrent-Tensix/blob/main/LICENSE
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Herramienta tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

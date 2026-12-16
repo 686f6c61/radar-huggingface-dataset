@@ -2,101 +2,94 @@
 
 ## Resumen
 
-Falcon-OCR v1.5 CPU es un paquete de pesos preformateados del modelo `tiiuae/Falcon-OCR` v1.5, publicado por el usuario amazingvince para su uso con un runner de CPU escrito en Rust (falcon-ocr-cpu). No se trata de un checkpoint compatible con `transformers`, sino de una distribucion optimizada para inferencia en CPU sin GPU, con los tensores ya dispuestos en el layout que esperan los kernels del runner y mapeados en memoria para reducir el tiempo de carga a 10-20 ms.
+Falcon-OCR v1.5 CPU es un paquete de pesos preempaquetados del modelo tiiuae/Falcon-OCR v1.5 (revision `fe757d59`), preparados por el usuario amazingvince para su ejecucion en CPU mediante el runner en Rust `falcon-ocr-cpu`. No se trata de un checkpoint compatible con `transformers`, sino de ficheros safetensors con los tensores dispuestos en el layout exacto que esperan los kernels del runner, de modo que pueden mapearse en memoria directamente y cargarse en 10-20 ms, frente a los aproximadamente 2 s que requeriria cuantizar el checkpoint FP32 original al arranque.
 
-El modelo resuelve el problema de ejecutar OCR de documentos (imagen a texto) en hardware sin acelerador grafico, ofreciendo cuatro modos de precision (FP32, INT16, INT8 GPTQ e INT4 QAT) con distintas relaciones entre fidelidad y velocidad. Incluye ademas cabezas de borrador EAGLE-3 entrenadas para decodificacion especulativa, que aceleran la generacion sin alterar los tokens de salida.
+El paquete incluye cuatro variantes de pesos del cuerpo del modelo (FP32, INT16 con escala por grupo de 64, INT8 GPTQ con grupos de 64 y un modo experimental W4 QAT mixto con grupos de 32) y varios cabezales draft EAGLE-3 entrenados para decodificacion especulativa, que aceleran la generacion sin alterar los tokens de salida. El modelo resuelve OCR de imagenes a texto (pipeline `image-to-text`) y esta pensado para despliegue en CPU en entornos sin GPU, con licencia Apache 2.0.
 
-La relevancia actual radica en la posibilidad de desplegar un OCR de calidad en servidores sin GPU, portatiles o entornos embebidos x86-64 (AVX2/AVX-512) y aarch64 (NEON), con licencia Apache 2.0. El repositorio ocupa 6,8 GB e incluye pesos en varios formatos, tokenizador y configuracion. El modelo base es `tiiuae/Falcon-OCR`, revision `fe757d59`.
+El repositorio ocupa 6,9 GB y acumula 145 descargas y 0 likes en el momento de la consulta. La informacion disponible no detalla el numero de parametros del modelo base ni la longitud de contexto, aunque el modo W4 menciona un vocabulo de 16.384 tokens y ventanas deslizantes de 1.024 tokens en el cabezal draft.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal imagen-a-texto (Falcon-OCR), con atencion con "attention sinks" y ventana deslizante en las cabezas de borrador; no disponible el detalle completo del backbone |
+| Arquitectura | no disponible (modelo base tiiuae/Falcon-OCR; el runner menciona atencion con attention sinks y projector, compatible con vision) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (las cabezas de borrador usan ventana deslizante W=1024 sobre tokens) |
-| Tipos de cuantizacion | FP32, INT16 (escalas por grupo de 64), INT8 GPTQ (act-order, grupos de 64), INT4 QAT mixta (W4G32-Asym con W8G64 en capas puente 5-8), cache KV en FP32/INT16/INT8/INT4 Q4Rot con Q8 selectivo |
-| Idiomas soportados | no disponible (la evaluacion mencionada usa paginas en ingles de OmniDocBench) |
+| Longitud de contexto | no disponible (el cabezal draft W4 usa ventana deslizante de 1.024 tokens en capas 0-4) |
+| Tipos de cuantizacion | FP32, INT16 (escala por grupo de 64), INT8 GPTQ (act-order, grupos de 64), INT4 QAT mixto (W4G32-Asym con W8G64 en capas bridge 5-8); KV cache en FP32, INT16, INT8 y Q4Rot con Q8 selectivo en capas 13, 14 y 16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layouts propios `falcon-ocr-kernel-fp32-v1`, `falcon-ocr-kernel-v1`, `falcon-ocr-kernel-w4-v1`; cabezas `falcon-ocr-draft-head-w4g32-v1` y `-v2`) |
+| Formato de pesos | safetensors con layout propio de kernel (`falcon-ocr-kernel-fp32-v1`, `falcon-ocr-kernel-v1`, `falcon-ocr-kernel-w4-v1`); no compatible con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El paquete deriva del modelo `tiiuae/Falcon-OCR` v1.5, un modelo imagen-a-texto orientado a OCR de documentos. Los pesos se han reorganizado para que cada tensor quede en el layout que leen los kernels del runner Rust, con embeddings, cabeza de vocabulario, normas, proyector y "attention sinks" incluidos en cada fichero. La cuantizacion INT4 emplea QAT (quantization-aware training) sobre el modelo base, con pesos mixtos W4G32 asimetricos y W8G64 en las capas puente 5-8, embeddings y cabeza de vocabulario en BF16 sin copia, y cache KV rotada Q4Rot con Q8 selectivo en las capas 13, 14 y 16.
+La informacion disponible no describe la arquitectura interna del modelo base `tiiuae/Falcon-OCR` (numero de capas, dimensiones, mecanismo de atencion ni proceso de entrenamiento). Los metadatos del paquete indican que es un modelo de imagen a texto con componentes de vision (embeddings, projector y attention sinks), y que el modo W4 QAT aplica cuantizacion consciente del entrenamiento con un esquema mixto de 4 bits con grupos de 32 y capas bridge en 8 bits con grupos de 64. El cabezal draft EAGLE-3 es una red de 3 o 4 capas (indices 2, 11, 19 y opcionalmente 21) entrenada para decodificacion especulativa.
 
-La innovacion principal es la inclusion de cabezas de borrador EAGLE-3 (3 capas en indices 2, 11, 19 y variante de 4 capas en 2, 11, 19, 21) entrenadas para decodificacion especulativa, con ventana deslizante de 1024 tokens anclada a attention sinks y vocabulario refrescado de 16.384 tokens. Ademas, todos los ficheros incorporan un filtro exacto INT8 de Cauchy-Schwarz sobre la cabeza de vocabulario para seleccionar el mismo token greedy que la proyeccion completa. Los metadatos de safetensors registran el hash del checkpoint de origen, la receta y un digest SHA-256 por tensor, verificable con `--verify-model-file`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El paquete no incluye informacion sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable del empaquetado es el uso de un cribado exacto INT8 de Cauchy-Schwarz sobre el cabezal de vocabulario para seleccionar el mismo token greedy que la proyeccion completa, junto con la decodificacion especulativa mediante cabezales EAGLE-3 que, segun el autor, no cambian los tokens de salida.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) de imagenes de documentos y paginas, con salida de texto.
-- Procesamiento por lotes de paginas mediante listas (`--list pages.txt`) y salida en JSONL.
-- Modos de precision seleccionables: `exact` (FP32), `near-exact` (INT16, por defecto), `fast` (INT8 GPTQ) y `w4` (INT4 QAT, experimental).
-- Decodificacion especulativa con cabezas EAGLE-3 para acelerar la generacion manteniendo los tokens de salida.
-- Pipeline adaptativo agnostico a la CPU (`--adaptive`) y escalado por lotes en dos niveles (`--escalate`).
-- Poda de parches (`--prune-patches safe`) y recorte de margenes (`--crop-margins`) para preprocesado.
-- Herramienta de diagnostico (`doctor`) para inspeccionar el plan de ejecucion y el tiempo de carga.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision general, audio ni modo de razonamiento extendido.
+- Reconocimiento optico de caracteres (OCR) de imagenes a texto, con soporte de paginas de documentos.
+- Procesamiento por lotes de paginas mediante listas (`--list pages.txt`), con opciones de poda de parches (`--prune-patches safe`), recorte de margenes (`--crop-margins`) y salida en JSONL.
+- Pipeline adaptativo agnóstico de CPU (`--adaptive`) con escalado por lotes opcional (`--escalate`).
+- Decodificacion especulativa con cabezales draft EAGLE-3 para acelerar la inferencia sin modificar los tokens generados.
+- Ejecucion en CPU con objetivos x86-64 (AVX2, AVX-512), aarch64 (NEON) y fallback escalar.
+- Verificacion de integridad de pesos mediante SHA-256 por tensor (`--verify-model-file`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues.
 
 ## Casos de uso
 
-- Digitalizacion de archivos en servidores sin GPU: el modo `near-exact` procesa una pagina de revista de 6.544 tokens de imagen en 21,5 s en un Ryzen 9 7950X, adecuado para pipelines de conversion masiva por lotes con `--list`.
-- Extraccion de texto de facturas y formularios en entornos de escritorio o portatiles: el modo `fast` reduce el coste a 12,6 s por pagina y 8,5 ms por token, viable en equipos consumer x86-64 con AVX2.
-- Procesamiento por lotes de corpus documentales: la salida JSONL y el pipeline adaptativo permiten integrar el runner en scripts de ingesta y normalizacion de texto.
-- Despliegue en arquitecturas ARM (aarch64 con NEON): el runner soporta este objetivo con fallback escalar, util para dispositivos edge o servidores ARM sin acelerador.
-- Verificacion de integridad en produccion: el digest SHA-256 por tensor y `--verify-model-file` permiten auditar que los pesos desplegados coinciden con la receta publicada.
-- Aceleracion de OCR interactivo: el modo `w4` (323 MB) con cabeza de borrador reduce el uso de memoria y acelera la decodificacion, adecuado para entornos con RAM limitada.
-- Evaluacion comparativa de cuantizaciones: los cuatro modos permiten medir el compromiso entre fidelidad (KL por token) y velocidad en el hardware objetivo antes de fijar la configuracion de produccion.
+- Digitalizacion masiva de archivos en servidores sin GPU: el modo `near-exact` (806 MB) o `fast` (638 MB) permite procesar lotes de paginas escaneadas en CPU con un consumo de memoria moderado y una fidelidad practicamente identica al modelo FP32.
+- Extraccion de texto en entornos air-gapped: al ser un binario Rust con pesos locales y sin dependencias de servicios en la nube, resulta adecuado para organismos que no pueden enviar documentos a APIs externas.
+- Procesamiento de documentos legales o administrativos de gran volumen: el pipeline por lotes con salida JSONL y progreso (`--progress`) facilita la integracion en colas de trabajo batch.
+- Digitalizacion de publicaciones cientificas y libros: la evaluacion sobre OmniDocBench (118 paginas en ingles) sugiere un buen comportamiento en paginas con figuras y tablas, con una tasa de error de caracteres ligeramente inferior en modo `fast` que en FP32.
+- Despliegue en equipos de escritorio o portatiles: el modo `w4` (323 MB) permite ejecutar OCR en hardware consumer con poca RAM, usando el cabezal draft W4 para mantener velocidad de decodificacion.
+- Verificacion y auditoria de pipelines OCR: la comparacion token a token entre modos (near-exact coincide con FP32 en las 118 paginas evaluadas) permite validar que la cuantizacion no degrada la salida antes de pasar a produccion.
+- Integracion en aplicaciones Rust: al exponerse como binario con CLI y runner propio, puede invocarse desde servicios backend o scripts de automatizacion documental.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente al modelo FP32, evaluacion teacher-forced sobre 55 paginas de calibracion (24.262 tokens):
+Fidelidad frente al modelo FP32, evaluada con teacher forcing sobre 55 paginas de calibracion (24.262 tokens):
 
 | Modo | KL medio por token | Tokens con eleccion greedy distinta |
 |---|---:|---:|
 | exact (FP32) | 0 | 0 |
 | near-exact | 9e-8 | 1 |
-| fast | 2,7e-4 | 63 |
+| fast | 2.7e-4 | 63 |
 
-Sobre 118 paginas nuevas en ingles de OmniDocBench (con las figuras que la verdad de referencia omite enmascaradas en todos los sistemas), `near-exact` produjo exactamente los tokens de FP32 en todas las paginas; `fast` coincidio token a token en 93 paginas y su tasa de error de caracteres fue 0,11 puntos inferior a la de FP32, sin bucles de repeticion.
+En 118 paginas nuevas en ingles de OmniDocBench, `near-exact` produjo exactamente los mismos tokens que FP32 en todas las paginas; `fast` coincidio token a token en 93 paginas y su tasa de error de caracteres fue 0,11 puntos inferior a la de FP32, sin bucles de repeticion.
 
-Velocidad en Ryzen 9 7950X (16 nucleos, DDR5), Windows 11, flags por defecto y sin cabeza de borrador:
-
-| Modo | Pagina de revista (6.544 tokens de imagen) | Decodificacion por token |
-|---|---:|---:|
-| exact (FP32) | 38 s | 29 ms |
-| near-exact | 21,5 s | 15 ms |
-| fast | 12,6 s | 8,5 ms |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni cifras de velocidad con la cabeza de borrador activa.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) ni cifras completas de velocidad, ya que la tabla de rendimiento del model card aparece truncada tras el encabezado de la pagina de periodico (6.544 tokens de imagen) en Ryzen 9 7950X con 16 nucleos y DDR5 bajo Windows 11.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para inferencia en CPU. El consumo de RAM depende del fichero: 1.133 MB (FP32), 806 MB (INT16), 638 MB (INT8) y 323 MB (INT4), mas las cabezas de borrador (14,8-94 MB) y el overhead del runner.
-- GPU recomendadas: no aplica; el runner es exclusivamente de CPU.
-- CPU compatibles: x86-64 con AVX2 o AVX-512 y aarch64 con NEON, con fallback escalar. El balanceo de etapas es consciente de la topologia, sin numero de hilos fijado.
-- Cabe en hardware consumer: si, en cualquier equipo de escritorio o portatil moderno; el modo `w4` (323 MB) es especialmente adecuado para equipos con poca RAM.
-- Opciones de despliegue: runner `falcon-ocr-cpu` (Rust 1.94.0, compilador C/C++, CMake y NASM en x86). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos no son checkpoints de `transformers`.
-- Latencia y throughput: 38 s / 21,5 s / 12,6 s por pagina de 6.544 tokens de imagen en FP32 / INT16 / INT8 respectivamente; 29 / 15 / 8,5 ms por token de decodificacion. Carga del modelo en 10-20 ms gracias al mapeo en memoria.
+- Memoria en disco y RAM: 1.133 MB para el fichero FP32, 806 MB para INT16, 638 MB para INT8 y 323 MB para W4, mas 14,8-15,2 MB de cabezales draft W4 (o 94 MB para el draft FP32).
+- Carga en memoria: 10-20 ms mediante mapeo en memoria, frente a unos 2 s de cuantizacion al arranque del checkpoint original.
+- CPU: x86-64 con AVX2 o AVX-512, aarch64 con NEON, o fallback escalar; el runner realiza balanceo de etapas segun la topologia sin fijar hilos.
+- GPU: no requerida; el paquete esta disenado especificamente para ejecucion en CPU.
+- Despliegue: runner Rust `falcon-ocr-cpu` (compilacion con `cargo build --release --locked`, requisitos Rust 1.94.0, compilador C/C++, CMake y NASM en x86); no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles (la tabla de velocidad del model card esta truncada en la informacion proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| Falcon-OCR v1.5 CPU (este) | no disponible | no disponible | Apache 2.0 | Runner Rust en CPU | Cuatro modos de cuantizacion, decodificacion especulativa EAGLE-3, sin GPU |
-| tiiuae/Falcon-OCR v1.5 (original) | no disponible | no disponible | Apache 2.0 | `transformers` | Checkpoint FP32 de referencia; requiere cuantizacion al arrancar (~2 s) |
-| Alternativas OCR de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+No se dispone de datos de parametros, contexto ni benchmarks de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de OCR.
+
+| Modelo | Parametros | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|
+| Falcon-OCR v1.5 CPU (este paquete) | no disponible | no disponible | Apache 2.0 | Runner Rust en CPU |
+| tiiuae/Falcon-OCR (modelo base) | no disponible | no disponible | no disponible en esta ficha | `transformers` |
+| Alternativas OCR | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los pesos no son checkpoints de `transformers`: solo funcionan con el runner `falcon-ocr-cpu`; no se pueden cargar directamente en vLLM, llama.cpp, Ollama o TGI.
-- El modo `w4` es experimental (PR #21+) y su fidelidad frente a FP32 no se cuantifica en la informacion disponible con las mismas metricas que `near-exact` y `fast`.
-- La evaluacion de calidad documentada se limita a paginas en ingles de OmniDocBench; no hay datos sobre otros idiomas ni sobre dominios distintos al documental.
-- El modo `fast` difiere del FP32 en 63 tokens de 24.262 en la calibracion; aunque su CER global fue ligeramente mejor, la divergencia token a token puede importar en tareas que exijan reproducibilidad exacta.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; debe asumirse el comportamiento del modelo base `tiiuae/Falcon-OCR`, no evaluado aqui.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales.
-- Requiere toolchain de compilacion especifico (Rust 1.94.0, CMake, NASM en x86); el soporte de plataformas esta limitado a x86-64 y aarch64.
-- El rendimiento medido corresponde a un Ryzen 9 7950X; en CPUs con menos nucleos o menor ancho de banda de memoria las latencias seran mayores.
+- Los ficheros no son checkpoints de `transformers`: solo funcionan con el runner `falcon-ocr-cpu` y sus layouts de kernel especificos.
+- El modo `w4` es experimental (etiquetado como PR #21+ y V5.2) y puede presentar diferencias de salida frente a FP32.
+- El modo `fast` difiere de FP32 en 63 tokens de 24.262 en la calibracion, por lo que no es estrictamente lossless.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma; la evaluacion de calidad se limita a 118 paginas en ingles de OmniDocBench.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base `tiiuae/Falcon-OCR`, no detallada en esta informacion.
+- El repositorio tiene 0 likes y 145 descargas, lo que indica una adopcion muy limitada y poca validacion externa.
+- La documentacion de velocidad esta incompleta en la informacion disponible, por lo que no pueden estimarse cifras de throughput en produccion.
+- El entrenamiento del cabezal draft asume un vocabulario de 16.384 tokens y ventanas de 1.024 tokens; su comportamiento fuera de esas condiciones no esta documentado.
 
 ## Enlaces
 
@@ -104,4 +97,4 @@ No se han publicado en la informacion disponible resultados de benchmarks estand
 - Modelo base: https://huggingface.co/tiiuae/Falcon-OCR
 - Runner Rust: https://github.com/amazingvince/falcon-ocr-cpu
 - Documentacion de modos: https://github.com/amazingvince/falcon-ocr-cpu/blob/main/docs/MODES.md
-- Paper referenciado (arXiv:2603.27365): https://arxiv.org/abs/2603.27365
+- Paper referenciado en tags: arxiv:2603.27365 (no verificado en la informacion disponible)

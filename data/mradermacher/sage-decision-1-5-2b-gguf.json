@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Sage-Decision-1.5-2B-GGUF",
+  "slug": "mradermacher-sage-decision-1-5-2b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Sage-Decision-1.5-2B-GGUF",
+  "created_at": "2026-12-16T11:20:12.000Z",
+  "updated_at": "2026-12-16T11:27:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "decision-making",
+    "multimodal",
+    "structured-prediction",
+    "en",
+    "base_model:internlm/Sage-Decision-1.5-2B",
+    "base_model:quantized:internlm/Sage-Decision-1.5-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 19199239168,
+  "storage_human": "19.2 GB",
+  "context_length": 262144,
+  "base_model": "internlm/Sage-Decision-1.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

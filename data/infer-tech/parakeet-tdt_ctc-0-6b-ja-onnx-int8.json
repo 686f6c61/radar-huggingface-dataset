@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "infer-tech/parakeet-tdt_ctc-0.6b-ja-onnx-int8",
+  "slug": "infer-tech-parakeet-tdt_ctc-0-6b-ja-onnx-int8",
+  "author": "infer-tech",
+  "url": "https://huggingface.co/infer-tech/parakeet-tdt_ctc-0.6b-ja-onnx-int8",
+  "created_at": "2026-12-16T09:40:44.000Z",
+  "updated_at": "2026-12-16T09:41:44.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "sherpa-onnx",
+    "parakeet",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:nvidia/parakeet-tdt_ctc-0.6b-ja",
+    "base_model:quantized:nvidia/parakeet-tdt_ctc-0.6b-ja",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 664094163,
+  "storage_human": "664 MB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt_ctc-0.6b-ja",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

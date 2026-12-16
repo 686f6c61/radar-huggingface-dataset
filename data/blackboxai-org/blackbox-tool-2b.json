@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 77,
+  "downloads_30d": 84,
   "trending_score": 0,
   "parameters": 2274069824,
   "parameters_human": "2.27B",
@@ -53,5 +53,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Best Tools for Cross Chain Swaps in 2025 | Baltex Exchange",
+      "url": "https://baltex.io/blog/ecosystem/best-tools-for-cross-chain-swaps",
+      "snippet": "Oct 23, 2025 · Cons: Additional complexity. Aggregators add another layer on top of the DEX environment, which can be confusing …Read more"
+    }
+  ]
 }

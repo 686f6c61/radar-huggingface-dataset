@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": 8767123696,
   "parameters_human": "8.77B",
@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ray Parent’s Post - LinkedIn",
-      "url": "https://www.linkedin.com/posts/ray-parent-81555272_viredup-visucceed-forgenerationstocome-activity-6497922659773407232-m8--",
-      "snippet": "Finally settled in after a great week in Germany. I have always worked for small family companies my whole life and it was very …"
-    }
-  ]
+  "sources": []
 }

@@ -2,97 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) disperso desarrollado por Alibaba Qwen, con 35.000 millones de parametros totales de los que solo 3.000 millones se activan por token, ademas de una tabla de embeddings n-gram de 20.000 millones de parametros. Este repositorio concreto, publicado por SolsticeAI, es un espejo byte a byte de las cuantizaciones GGUF producidas por el laboratorio ISTA-DASLab (Institute of Science and Technology Austria) mediante sus metodos GSQ y RCO.
+Qwen4-35B-A3B-GSQ-RCO-GGUF es un espejo no oficial de las cuantizaciones GGUF de precisión mixta publicadas por el laboratorio ISTA-DASLab (Institute of Science and Technology Austria) para el modelo Qwen4-35B-A3B de Qwen. El modelo base es un transformer de mezcla de expertos (MoE) dispersa con 35B parámetros totales, 3B activos por token y una ventana de contexto de 1M de tokens, al que se añade una tabla de embeddings n-gram de 20B parámetros.
 
-El interes de esta publicacion no reside en el modelo base sino en la tecnica de cuantizacion: frente a la cuantizacion uniforme, cada tensor recibe un tipo de cuantizacion distinto asignado por una busqueda basada en gradientes que reparte precision segun la sensibilidad de cada tensor bajo una restriccion de tamano total. El resultado son ficheros GGUF estandar de cuatro tamanos (IQ2_S a 2,75 bits por peso, Q2_K_XL a 3,00, IQ3_XXS a 3,25 e IQ3_S a 3,50) que permiten ejecutar un MoE de 35B en hardware de consumo.
+El interés técnico de esta publicación reside en el método de cuantización: en lugar de aplicar un único tipo de cuantización uniforme a todos los tensores, GSQ (Gumbel-Softmax Quantization) y RCO (Riemannian Constrained Optimization) asignan un tipo distinto a cada tensor mediante una búsqueda basada en gradientes que reparte el presupuesto de bits según la sensibilidad de cada tensor. Se ofrecen cuatro builds (IQ2_S a 2,75 bits por peso, Q2_K_XL a 3,00, IQ3_XXS a 3,25 e IQ3_S a 3,50) en formato GGUF estándar, ejecutables con llama.cpp.
 
-La relevancia es doble: por un lado demuestra que la cuantizacion no uniforme a 2-3 bits puede acercarse a la cuantizacion vectorial manteniendo el formato escalar desplegable en llama.cpp; por otro, hace accesible un modelo con ventana de contexto de 1M tokens y atencion hibrida (lineal y dispersa) en equipos que no podrian alojar los pesos en BF16.
+Este repositorio de SolsticeAI replica byte a byte el commit `e16ce2d` del repositorio original de DASLab, con verificación de tamaños y hashes SHA-256 de los 15 ficheros. Es relevante ahora porque permite ejecutar un MoE de 35B con contexto de 1M en hardware de consumo con cuantizaciones de 2 a 3,5 bits que, según el autor original, cierran buena parte de la brecha entre cuantización escalar y vectorial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con atencion hibrida: 30 capas de Gated DeltaNet (atencion lineal) y 10 capas de Qwen Sparse Attention, en patron repetido de 3 lineales + 1 dispersa; 40 capas en total |
-| Parametros totales | 35B (34,5B medidos sobre los que se calcula el bit-width, mas 20B de embedding n-gram); el dato de safetensors del repo indica 20.480.458.752 |
-| Parametros activos | 3B por token (8 de 256 expertos enrutados por capa, mas 1 experto compartido) |
+| Arquitectura | Transformer MoE dispersa; 40 capas con atencion hibrida: 30 capas de Gated DeltaNet (atencion lineal) y 10 de Qwen Sparse Attention, en patron de 3 lineales por cada 1 dispersa |
+| Parametros totales | 35B en el modelo base (34,5B sobre los que se mide el ancho de bits); los metadatos del Hub reportan 20.480.458.752 parametros de pesos, mas una tabla de embeddings n-gram de 20B |
+| Parametros activos | 3B por token (8 expertos enrutados activos de 256 por capa, mas 1 experto compartido) |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | IQ2_S (2,75 bits/peso), Q2_K_XL (3,00), IQ3_XXS (3,25), IQ3_S (3,50); asignacion por tensor (no uniforme); embedding de tokens en BF16; tabla n-gram en BF16 o Q8_0 |
+| Tipos de cuantizacion | IQ2_S (2,75 bits/peso), Q2_K_XL (3,00), IQ3_XXS (3,25), IQ3_S (3,50); asignacion no uniforme por tensor (por capa, separando gate/up y down en los expertos enrutados). Embedding de tokens en BF16; n-gram embedding en BF16 o Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (multi-parte); fichero separado para el embedding n-gram |
+| Formato de pesos | GGUF (llama.cpp); ficheros divididos en shards, mas un fichero separado para la tabla n-gram |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE disperso de 40 capas que combina dos mecanismos de atencion en un patron fijo de tres capas de Gated DeltaNet (atencion lineal, coste lineal con la longitud) seguidas de una capa de Qwen Sparse Attention. Cada capa contiene 256 expertos enrutados de los que se activan 8 por token, mas un experto compartido siempre activo. Los expertos enrutados concentran 32,2B de los 34,5B de pesos sobre los que se mide el bit-width, de modo que dominan el presupuesto de tamano y son donde la busqueda de cuantizacion invierte la mayor parte de su libertad de asignacion.
+El modelo base Qwen4-35B-A3B es un MoE disperso de 35B parámetros con 3B activos por token. Sus 40 capas combinan dos mecanismos de atención en un patrón repetido de tres capas de Gated DeltaNet (atención lineal) seguidas de una capa de Qwen Sparse Attention. Cada capa contiene 256 expertos enrutados, de los que se activan 8 por token, más un experto compartido. Los expertos enrutados concentran 32,2B de los 34,5B parámetros sobre los que se mide el ancho de bits, por lo que dominan el presupuesto de tamaño. Adicionalmente, el modelo incorpora una tabla de embeddings n-gram de 20B parámetros.
 
-Sobre el entrenamiento del modelo base no se proporciona informacion en la documentacion disponible (numero de tokens, composicion del dataset, fases de RLHF o DPO): no disponible. La innovacion tecnica documentada corresponde a la cuantizacion. GSQ (Gumbel-Softmax Quantization) es un metodo de cuantizacion escalar post-entrenamiento que aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajacion de Gumbel-Softmax, cerrando buena parte de la brecha entre cuantizacion escalar y vectorial a 2-3 bits. RCO (Riemannian Constrained Optimization) asigna uno de K tipos de cuantizacion a cada uno de N tensores bajo una restriccion de tamano total, reformulando la restriccion como una variedad riemanniana suave. La asignacion se hace por capa (no por experto, algo que GGUF no puede expresar), por separado para las proyecciones gate y up y para la proyeccion down.
+La cuantización se realiza en dos fases. GSQ (Gumbel-Softmax Quantization, arXiv 2604.18556) es un método de cuantización escalar post-entrenamiento que aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación Gumbel-Softmax, cerrando buena parte de la brecha entre cuantización escalar y vectorial a 2-3 bits manteniendo compatibilidad con formatos escalares estándar como GGUF. RCO (Riemannian Constrained Optimization, arXiv 2605.00649) asigna uno de K tipos de cuantización a cada uno de N tensores bajo un presupuesto total de tamaño, reformulando la restricción como una variedad riemanniana suave en espacio logarítmico. La búsqueda asigna el tipo de cuantización por capa (no por experto, algo que GGUF no puede expresar), separando las proyecciones gate/up de la proyección down. No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, con modo de pensamiento (etiquetas think) heredado del modelo base.
-- Razonamiento matematico y cientifico: los benchmarks publicados por DASLab incluyen AIME25 y GPQA-Diamond.
-- Generacion de codigo, evaluada en LiveCodeBench v6.
-- Capacidades de agente y razonamiento multi-paso, segun el comportamiento del modelo base Qwen4.
-- Procesamiento de contexto muy largo: hasta 1M tokens, adecuado para documentos completos, repositorios o historiales extensos.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no confirmado en la documentacion disponible.
-- Vision y audio: no disponible.
+- Generación de texto en formato GGUF para llama.cpp, con soporte de Qwen4 añadido en el PR ggml-org/llama.cpp#33626.
+- Razonamiento y matemáticas: el autor original reporta evaluaciones en AIME25 y GPQA-Diamond.
+- Generación de código: evaluación reportada en LiveCodeBench v6.
+- Ventana de contexto de 1M tokens, adecuada para tareas de contexto largo.
+- MoE disperso con 3B parámetros activos por token, lo que reduce el coste computacional por token frente a un modelo denso de 35B.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento (thinking mode), visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir un arbol de codigo extenso y responder preguntas transversales sobre arquitectura, dependencias o deuda tecnica sin trocear el contenido.
-- Despliegue local en estaciones de trabajo: las builds IQ2_S e IQ3_XXS permiten ejecutar un MoE de 35B en una sola GPU de consumo con llama.cpp, algo inviable con los pesos en BF16.
-- Razonamiento matematico asistido: el modelo esta evaluado en AIME25 y GPQA-Diamond, por lo que encaja en pipelines de resolucion de problemas cientificos y verificacion de derivaciones.
-- Generacion de codigo en produccion: la variante IQ3_S ofrece mayor fidelidad para tareas de LiveCodeBench, integrable en flujos de revision o autocompletado mediante llama.cpp.
-- Investigacion en cuantizacion: los ficheros sirven como referencia reproducible para comparar cuantizacion uniforme frente a la asignacion por tensor de GSQ-RCO en un MoE real.
-- Procesamiento de documentacion legal o tecnica extensa: la ventana de 1M tokens permite resumir y extraer clausulas de contratos o manuales completos en una sola pasada.
-- Servicio de atencion al cliente multi-turno: el contexto largo mantiene historiales extensos y el coste por token se reduce al activar solo 3B de parametros.
+- Despliegue en hardware de consumo: las builds de 2,75 a 3,5 bits permiten cargar un MoE de 35B en GPUs con 16-24 GB de VRAM usando llama.cpp con descarga de capas a GPU (`-ngl 99`), algo inviable con los pesos en BF16.
+- Procesamiento de documentos largos: la ventana de 1M tokens permite analizar contratos, informes o bases de código completas en una sola pasada sin troceado ni recuperación externa.
+- Asistente de código en local: el modelo puede integrarse en editores o pipelines de CI/CD mediante llama.cpp, aprovechando los 3B parámetros activos para mantener latencia baja en generación de código.
+- Razonamiento matemático y científico offline: los benchmarks reportados por el autor (AIME25, GPQA-Diamond) lo sitúan como candidato para entornos sin conexión donde no se puede enviar datos a APIs externas.
+- Servidores de inferencia con presupuesto de memoria ajustado: al ser MoE con 3B activos, el coste por token es menor que el de un denso de 35B, útil en despliegues multi-usuario con vLLM o llama.cpp server.
+- Investigación en cuantización: los cuatro niveles de bits permiten estudiar la relación entre presupuesto de cuantización y calidad en tareas de razonamiento, comparando directamente IQ2_S, Q2_K_XL, IQ3_XXS e IQ3_S.
+- Evaluación reproducible: el espejo incluye comandos de verificación y log de hashes en `reproduce/`, útil para auditorías de integridad de artefactos en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-La model card de DASLab incluye graficas comparativas del modelo base frente a las cuantizaciones GSQ-RCO en AIME25, GPQA-Diamond y LiveCodeBench v6, pero los valores numericos no se recogen en el texto proporcionado. No se han publicado resultados numericos de benchmarks en la informacion disponible.
+El autor original (DASLab) reporta comparativas entre el modelo base y las cuantizaciones GSQ-RCO en AIME25, GPQA-Diamond y LiveCodeBench v6 (gráfico de barras en el repositorio). Los valores numéricos concretos no están disponibles en la información proporcionada; no se han reproducido mediciones en este espejo.
+
+| Benchmark | Base | IQ2_S | Q2_K_XL | IQ3_XXS | IQ3_S |
+|---|---|---|---|---|---|
+| AIME25 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GPQA-Diamond | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LiveCodeBench v6 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la build. IQ2_S (2,75 bits/peso) es la mas ligera; IQ3_S (3,50 bits/peso) la mas exigente. El embedding de tokens (BF16) y la tabla n-gram se mantienen en memoria del sistema, no en VRAM.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: si, segun el diseno de las builds de 2-3 bits, aunque el modelo exacto de GPU no se especifica.
-- Despliegue: llama.cpp con soporte para Qwen4 (PR ggml-org/llama.cpp#33626), usando `llama-cli` con `-ngl 99` para descargar todas las capas en GPU.
-- Descarga: los ficheros se obtienen con `hf download` incluyendo los patrones `*IQ3_XXS*.gguf` y `ngram/*BF16*`, con enlace simbolico entre la segunda parte y el fichero n-gram.
-- Latencia y throughput: no disponible.
+- VRAM estimada: depende de la build. A 2,75 bits/peso sobre 34,5B parámetros, los pesos ocupan aproximadamente 11,9 GB; a 3,00 bits, unos 12,9 GB; a 3,25 bits, unos 14,0 GB; a 3,50 bits, unos 15,1 GB. A ello se suman las estructuras de atención y el KV cache, que con 1M de contexto puede ser muy grande. El embedding de tokens (BF16) y la tabla n-gram (BF16 o Q8_0) los mantiene llama.cpp en memoria del sistema, por lo que no consumen VRAM.
+- GPU recomendadas: RTX 4090 (24 GB) y RTX 3090 (24 GB) pueden alojar las builds IQ2_S a IQ3_S con margen para KV cache moderado; GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16GB) pueden alojar IQ2_S e IQ3_XXS con contexto reducido. A100 (40/80 GB) y H100 permiten contexto largo y mayor paralelismo.
+- Cabe en GPU de consumo: sí, en GPUs de 16-24 GB según la build y la longitud de contexto.
+- Opciones de despliegue: llama.cpp (requiere la versión con soporte de Qwen4, PR ggml-org/llama.cpp#33626). El formato GGUF es compatible con llama-cli y llama-server; no se mencionan otros motores (vLLM, TGI, Ollama) en la información disponible.
+- Latencia y throughput: no disponibles. Cabe esperar que el patrón MoE con 3B activos reduzca el coste por token frente a un denso de 35B, pero no hay cifras publicadas en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Activos | Contexto | Cuantización | Licencia |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B GSQ-RCO (este repo) | 35B + 20B n-gram | 3B | 1M | Apache 2.0 | GGUF 2,75-3,50 bits |
-| Qwen4-35B-A3B (base) | 35B + 20B n-gram | 3B | 1M | Apache 2.0 | safetensors BF16 |
-| Cuantizacion uniforme del mismo modelo | 35B + 20B n-gram | 3B | 1M | Apache 2.0 | GGUF con un unico tipo por tensor |
+| Qwen4-35B-A3B (base) | 35B | 3B | 1M | BF16 | Apache 2.0 |
+| Qwen4-35B-A3B GSQ-RCO (este) | 35B | 3B | 1M | IQ2_S a IQ3_S (2,75-3,50 bits) | Apache 2.0 |
+| Alternativas de cuantización uniforme de Qwen4-35B-A3B | 35B | 3B | 1M | tipos GGUF uniformes | Apache 2.0 |
 
-La comparacion con otras familias de modelos (por ejemplo, otros MoE de tamano similar) no esta disponible en la informacion proporcionada.
+No se dispone en la información proporcionada de modelos comparables de otros autores con datos verificables de parámetros, contexto y rendimiento. La comparación relevante es frente al modelo base en BF16 y frente a cuantizaciones GGUF uniformes del mismo modelo base, que no se detallan en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un espejo: SolsticeAI no realizo las cuantizaciones. Para actualizaciones debe consultarse el repositorio upstream de ISTA-DASLab.
-- Requiere una version de llama.cpp con soporte para Qwen4; versiones anteriores no cargaran los ficheros.
-- La cuantizacion a 2,75-3,50 bits introduce perdida de calidad respecto al modelo base; la magnitud exacta no se detalla numericamente en la informacion disponible.
-- La asignacion de cuantizacion es por capa, no por experto, una limitacion impuesta por el formato GGUF.
-- El embedding n-gram se distribuye como fichero separado y debe descargarse y enlazarse correctamente; un enlace mal configurado impide la carga.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
-- Idiomas soportados: no disponible, lo que impide garantizar calidad multilingue en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribucion a DASLab y citarse sus papers.
+- Este repositorio es un espejo no oficial: SolsticeAI no ha realizado las cuantizaciones; todo el crédito corresponde a ISTA-DASLab. Se recomienda usar el repositorio upstream para actualizaciones.
+- Los benchmarks citados son los del autor original y no han sido re-medidos en este espejo.
+- Las cuantizaciones de 2,75 a 3,5 bits implican pérdida de calidad frente al modelo en BF16; el grado exacto de degradación por tarea no está cuantificado en la información disponible.
+- La ventana de 1M tokens exige un KV cache muy grande; en GPUs de consumo habrá que reducir el contexto efectivo o usar cuantización del KV cache.
+- Requiere una versión de llama.cpp con soporte de Qwen4 (PR #33626); versiones anteriores no cargarán los ficheros.
+- El fichero de la tabla n-gram debe descargarse por separado y enlazarse con el nombre esperado (ver comandos del README); sin él la inferencia no funciona correctamente.
+- La asignación de cuantización es por capa, no por experto, por limitación de GGUF; no se puede ajustar por experto individual.
+- Sesgos conocidos, riesgo de alucinación e idiomas soportados: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios; el modelo base Qwen4-35B-A3B también es Apache 2.0 según los metadatos.
 
 ## Enlaces
 
 - Repositorio espejo: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Repositorio upstream: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Commit upstream fijado: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/e16ce2d2a5dd6d30fbb0b65b53b98043a484ffce
+- Repositorio upstream (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Commit fijado: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/e16ce2d2a5dd6d30fbb0b65b53b98043a484ffce
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Paper GSQ: https://arxiv.org/abs/2604.18556
-- Codigo GSQ: https://github.com/IST-DASLab/GSQ
+- Código GSQ: https://github.com/IST-DASLab/GSQ
 - Paper RCO: https://arxiv.org/abs/2605.00649
-- Codigo RCO: https://github.com/IST-DASLab/RCO
+- Código RCO: https://github.com/IST-DASLab/RCO
 - Laboratorio DASLab: https://github.com/IST-DASLab
 - PR de llama.cpp con soporte Qwen4: https://github.com/ggml-org/llama.cpp/pull/33626
 - X de SolsticeAI: https://x.com/TheSolsticeAI

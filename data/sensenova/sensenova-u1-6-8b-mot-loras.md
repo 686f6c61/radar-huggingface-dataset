@@ -2,86 +2,97 @@
 
 ## Resumen
 
-SenseNova-U1.6-8B-MoT-LoRAs es un repositorio de adaptadores LoRA publicados por SenseNova (OpenSenseNova) para el checkpoint base SenseNova-U1.6-8B-MoT, un modelo de generacion y edicion de imagenes de 8.000 millones de parametros con arquitectura Mixture-of-Transformers (MoT). Los adaptadores no son un modelo autonomo: son pesos adicionales que se cargan sobre el checkpoint base para reducir el numero de pasos de muestreo necesarios en la inferencia.
+SenseNova-U1.6-8B-MoT-LoRAs es un repositorio de adaptadores LoRA publicados por SenseNova (SenseTime) para el checkpoint base SenseNova-U1.6-8B-MoT, un modelo de generacion de imagenes de 8.000 millones de parametros. El repositorio no contiene un modelo completo, sino cuatro ficheros de adaptadores LoRA destilados para reducir el numero de pasos de muestreo a 4 u 8, tanto para el runtime Python oficial como para ComfyUI.
 
-El repositorio incluye dos variantes de destilacion por pasos: una de 4 pasos y otra de 8 pasos, cada una en dos formatos (runtime Python nativo de SenseNova-U1 y formato nativo de ComfyUI). El objetivo es acelerar la generacion text-to-image y la edicion de imagenes manteniendo la calidad del modelo base, algo relevante para despliegues en produccion donde la latencia por imagen es un coste directo.
+La propuesta practica es acelerar la inferencia del modelo base sin reentrenarlo: el checkpoint U1.6 se distribuye con un proceso de muestreo de 50 pasos, y estos LoRA destilados permiten generar imagenes de calidad comparable en 4 u 8 pasos. La serie U1.6 se centra en estetica (retratos, posters e ilustraciones), autocorreccion nativa mediante generacion intercalada de texto e imagen, y mayor precision en texto renderizado dentro de infografias densas.
 
-La relevancia actual radica en que la destilacion por pasos es una de las tecnicas mas eficaces para llevar modelos de difusion de gran tamano a entornos interactivos o de alto volumen. Al publicarse bajo licencia Apache 2.0 y con integracion tanto en el runtime oficial como en ComfyUI, el modelo es accesible para desarrolladores que trabajan en pipelines de generacion de imagenes sin necesidad de infraestructura propietaria.
+La relevancia actual radica en que la destilacion por pasos es una de las tecnicas mas extendidas para hacer viable la generacion de imagenes en produccion y en hardware de consumo, donde 50 pasos de un modelo de 8B resultan prohibitivos en latencia y coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT), segun el nombre del checkpoint base |
-| Parametros totales | 8.000 millones (8B, segun el nombre del checkpoint base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene adaptadores LoRA en safetensors; no se documentan cuantizaciones del base) |
-| Idiomas soportados | no disponible (los prompts del ejemplo estan en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA; variantes para runtime Python y para ComfyUI) |
+| Arquitectura | No disponible en la informacion proporcionada (el nombre del checkpoint base indica "MoT", sin detalle de arquitectura en la model card) |
+| Parametros totales | 8.000 millones en el modelo base (SenseNova-U1.6-8B-MoT); los adaptadores LoRA no declaran su numero de parametros |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptadores LoRA); el checkpoint base se ofrece tambien en formato ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base SenseNova-U1.6-8B-MoT emplea una arquitectura denominada Mixture-of-Transformers (MoT), orientada a generacion y edicion de imagenes. El repositorio que nos ocupa no contiene el modelo completo, sino adaptadores LoRA obtenidos mediante destilacion por pasos (step distillation), una tecnica que entrena al modelo para producir una imagen aceptable en 4 u 8 pasos de muestreo en lugar del numero habitual de pasos de un sampler de difusion.
+La informacion disponible no detalla la arquitectura interna del checkpoint base SenseNova-U1.6-8B-MoT. La model card de este repositorio describe unicamente los adaptadores: cuatro ficheros LoRA destilados (4 pasos y 8 pasos, en variante para el runtime Python y en variante para ComfyUI) que se aplican sobre el modelo base. El entrenamiento de los adaptadores es por destilacion, segun las etiquetas del repositorio (`lora`, `distillation`), con el objetivo de comprimir el muestreo de 50 pasos del checkpoint base a 4 u 8 pasos.
 
-Los adaptadores se distribuyen en cuatro ficheros: `SenseNova-U1.6-8B-MoT-LoRA-4step-v1.0.safetensors` y `SenseNova-U1.6-8B-MoT-LoRA-8step-v1.0.safetensors` para el runtime Python oficial, mas las variantes `-ComfyUI` equivalentes para el ecosistema ComfyUI. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de destilacion ni si se emplearon tecnicas de RLHF o DPO; el tag `distillation` confirma el enfoque de destilacion, pero no su metodologia interna.
+Respecto al modelo base, la model card indica que U1.6 parte de U1.5 e introduce tres cambios: refinamiento estetico (mejora del 10 % en calidad estetica subjetiva frente a U1.5 segun evaluaciones de usuario), autocorreccion nativa (genera una infografia, la revisa contra el prompt y corrige errores de texto) y mayor precision textual (mejora relativa media del 7 % en tareas de infografia densa de UltraTextBench gracias a la autocorreccion frente a generacion en una sola pasada). No se especifican el volumen de datos de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) con el checkpoint base y los adaptadores de 4 u 8 pasos.
-- Edicion de imagenes (image-editing), segun los tags del repositorio.
-- Inferencia acelerada: los adaptadores reducen el muestreo a 4 u 8 pasos, lo que disminuye el coste computacional por imagen.
-- Integracion con el runtime oficial SenseNova-U1 mediante el parametro `--lora_path` y `--num_steps`.
-- Integracion nativa en ComfyUI (version 0.46.0 o superior) mediante el nodo Load LoRA (Model Only).
-- Soporte de dos formatos de adaptador segun el entorno de ejecucion (Python nativo y ComfyUI).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio en la informacion disponible.
+- Generacion de imagenes a partir de texto (text-to-image) en el modelo base.
+- Edicion de imagenes (image-editing), segun las etiquetas del repositorio.
+- Autocorreccion nativa mediante generacion intercalada de texto e imagen: el modelo produce una imagen, la evalua frente al prompt y corrige errores de texto.
+- Reduccion del numero de pasos de muestreo a 4 u 8 mediante los adaptadores LoRA destilados, frente a los 50 pasos del checkpoint base.
+- Estilos destacados en el modelo base: retratos (planos cerrados, estetica cinematografica y vintage, luz y sombra, desenfoque de movimiento), ilustraciones (pintura china tradicional, tinta, mural, grabado, ukiyo-e, oleo, pastel, ceras y lapices de color).
+- Integracion con ComfyUI nativo (requiere ComfyUI v0.46.0 o superior) y con el runtime Python SenseNova-U1.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue del modelo.
 
 ## Casos de uso
 
-- Generacion de imagenes en produccion de alto volumen: con el adaptador de 4 pasos, cada imagen requiere una fraccion del coste de muestreo del modelo base, lo que permite servir catalogos, banners o ilustraciones a gran escala con menor coste por peticion.
-- Prototipado rapido en ComfyUI: los adaptadores en formato ComfyUI permiten a disenadores y desarrolladores iterar sobre prompts y estilos en un entorno visual, con tiempos de generacion reducidos gracias a los 4 u 8 pasos.
-- Edicion de imagenes asistida: el tag image-editing sugiere uso en flujos donde se parte de una imagen existente y se modifica mediante instrucciones textuales, util en retoque, variaciones de producto o adaptacion de creatividades.
-- Generacion de assets para videojuegos y medios: el modelo base de 8B con adaptadores de pocos pasos encaja en pipelines que necesitan generar texturas, conceptos o ilustraciones de forma iterativa sin esperas largas.
-- Integracion en aplicaciones creativas interactivas: al reducir el numero de pasos, la latencia baja lo suficiente como para ofrecer generacion casi en tiempo real en herramientas de diseno o demos publicas.
-- Experimentacion en investigacion sobre destilacion: los adaptadores de 4 y 8 pasos permiten comparar el compromiso calidad-latencia en un mismo checkpoint base, util para estudiar tecnicas de step distillation.
-- Despliegue en entornos con GPUs de gama media: al requerir menos pasos de muestreo, el tiempo total de inferencia se reduce, lo que hace viable el uso en hardware mas modesto que el necesario para el modelo base sin destilar.
+- Generacion rapida de imagenes en produccion: con el adaptador de 4 pasos se reduce el coste de inferencia aproximadamente a una decima parte del muestreo de 50 pasos del checkpoint base, lo que permite servir peticiones de text-to-image con latencia y coste compatibles con aplicaciones interactivas.
+- Creacion de infografias con texto legible: el modelo base incorpora autocorreccion nativa que revisa la infografia generada contra el prompt y corrige errores tipograficos, con una mejora relativa media del 7 % en UltraTextBench; util para materiales de marketing y documentacion tecnica.
+- Edicion de imagenes en flujos de diseno: las etiquetas del repositorio incluyen image-editing, por lo que el modelo base puede emplearse para modificar imagenes existentes en pipelines de retoque o variaciones creativas.
+- Prototipado visual en ComfyUI: los adaptadores en formato ComfyUI permiten a disenadores integrar la generacion en flujos nodales sin escribir codigo, cargando el LoRA con **Load LoRA (Model Only)** y ajustando fuerza y CFG a 1.0.
+- Generacion de retratos e ilustraciones de estilo editorial: la model card destaca el rendimiento del modelo base en retratos con estetica cinematografica, pintura china, ukiyo-e y tecnicas de ilustracion, adecuado para bancos de imagenes y contenido editorial.
+- Evaluacion e investigacion sobre destilacion de modelos de difusion: el repositorio ofrece pares de adaptadores de 4 y 8 pasos sobre el mismo checkpoint base, lo que facilita estudios comparativos de calidad frente a latencia en entornos academicos.
+- Despliegue en hardware de consumo: al reducir el numero de pasos, los adaptadores hacen viable la inferencia en GPU de gama alta para consumidores, aunque no se publican requisitos concretos de VRAM en la informacion disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para los adaptadores LoRA. La model card menciona dos cifras del modelo base U1.6 frente a U1.5, sin tabla comparativa completa:
+
+| Metrica | Resultado |
+|---|---|
+| Calidad estetica subjetiva (evaluacion de usuarios) | +10 % frente a U1.5 |
+| Precision de texto en infografias densas (UltraTextBench) | +7 % relativo medio con autocorreccion frente a generacion en una pasada |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El checkpoint base tiene 8.000 millones de parametros; en precision bf16 requeriria del orden de 16 GB solo para pesos, mas memoria para activaciones y el proceso de difusion. Los adaptadores LoRA anaden una cantidad marginal de memoria.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del base, serian razonables GPUs de 24 GB o mas (RTX 4090, A100 40 GB, H100), pero el autor no lo especifica.
-- Cabe en GPU de consumo: no confirmado; depende de la cuantizacion del checkpoint base, que no se documenta en este repositorio.
-- Opciones de despliegue: runtime oficial SenseNova-U1 (Python, con `--lora_path` y `--num_steps`) y ComfyUI nativo (v0.46.0 o superior, nodo Load LoRA Model Only, strength y CFG a 1.0).
-- Latencia y throughput: no disponibles. La reduccion a 4 u 8 pasos implica una disminucion proporcional del coste de muestreo respecto al numero de pasos del base, pero no se publican cifras absolutas.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 4.9 GB, correspondiente a los cuatro adaptadores LoRA; el checkpoint base de 8B debe cargarse adicionalmente y su huella de memoria no se documenta.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible; depende del checkpoint base, no de los adaptadores.
+- Opciones de despliegue: runtime Python SenseNova-U1 (parametros `--model_path`, `--lora_path` y `--num_steps`) y ComfyUI nativo v0.46.0 o superior. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la unica referencia cuantitativa es la reduccion de 50 pasos a 4 u 8 pasos.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con alternativas de generacion de imagenes de tamano similar.
+No se dispone de datos de rendimiento ni de especificaciones detalladas del checkpoint base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoria (generacion de imagenes de ~8B parametros con LoRA de destilacion por pasos). Los datos disponibles se limitan a:
+
+| Aspecto | SenseNova-U1.6-8B-MoT-LoRAs | Alternativas |
+|---|---|---|
+| Parametros del modelo base | 8B | no disponible |
+| Pasos de muestreo | 4 u 8 con LoRA (50 en el base) | no disponible |
+| Licencia | Apache-2.0 | no disponible |
+| Formatos | safetensors (Python y ComfyUI) | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los adaptadores no son un modelo autonomo: requieren el checkpoint base SenseNova-U1.6-8B-MoT y el runtime o ComfyUI compatible; cargarlos de forma aislada no produce resultados.
-- Es obligatorio emparejar el adaptador con el numero de pasos correcto (`--num_steps 4` para el de 4 pasos, `--num_steps 8` para el de 8 pasos); una combinacion incorrecta degrada la calidad.
-- En ComfyUI, la fuerza del LoRA y el CFG deben fijarse a 1.0; otros valores pueden alterar el comportamiento esperado.
-- La version nativa de ComfyUI exige ComfyUI v0.46.0 o superior.
-- Riesgo de sesgos y alucinacion visual: no documentado por el autor; como todo modelo generativo de imagenes, puede producir contenido inexacto o estereotipado segun los datos de entrenamiento del base.
-- Idiomas soportados: no disponibles; los ejemplos usan prompts en ingles, por lo que el comportamiento con otros idiomas no esta verificado.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del checkpoint base y de los pesos de terceros (Comfy-Org) por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y poco validada por la comunidad.
-- No se documentan limitaciones de contexto ni de resolucion de imagen en la informacion disponible.
+- Este repositorio contiene solo adaptadores LoRA: no es un modelo autonomo y requiere descargar el checkpoint base SenseNova-U1.6-8B-MoT para funcionar.
+- Los adaptadores estan especializados por numero de pasos: usar el LoRA de 4 pasos con `--num_steps 8` (o viceversa) no esta soportado segun las instrucciones de la model card.
+- En ComfyUI se exige la version v0.46.0 o superior y fijar la fuerza del LoRA y el CFG a 1.0; valores distintos pueden degradar la calidad.
+- El adaptador de 8 pasos para ComfyUI se distribuye a traves del repositorio de Comfy-Org, que segun la model card estara disponible cuando se haga publico; puede no estar accesible en el momento de la consulta.
+- Los ejemplos de imagen de la model card se generaron con el checkpoint base a 50 pasos, no con los adaptadores de este repositorio, por lo que no son representativos de la calidad a 4 u 8 pasos.
+- No se documentan sesgos conocidos, tasas de alucinacion, limitaciones de idioma ni restricciones adicionales de licencia; la licencia Apache-2.0 permite uso comercial, pero debe verificarse en el checkpoint base.
+- No hay informacion sobre requisitos de hardware ni sobre el rendimiento de los adaptadores, lo que impide garantizar su viabilidad en produccion sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT-LoRAs
 - Checkpoint base: https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT
-- Runtime oficial SenseNova-U1: https://github.com/OpenSenseNova/SenseNova-U1
-- ComfyUI (version 0.46.0): https://github.com/Comfy-Org/ComfyUI/tree/v0.46.0
-- Repositorio Comfy-Org para U1.6: https://huggingface.co/Comfy-Org/SenseNova-U1
-- Adaptador 4 pasos (Python): https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT-LoRAs/blob/main/SenseNova-U1.6-8B-MoT-LoRA-4step-v1.0.safetensors
-- Adaptador 4 pasos (ComfyUI): https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT-LoRAs/blob/main/SenseNova-U1.6-8B-MoT-LoRA-4step-v1.0-ComfyUI.safetensors
-- Adaptador 8 pasos (Python): https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT-LoRAs/blob/main/SenseNova-U1.6-8B-MoT-LoRA-8step-v1.0.safetensors
+- Runtime Python SenseNova-U1: https://github.com/OpenSenseNova/SenseNova-U1
+- Ejemplos y showcases U1.6: https://github.com/OpenSenseNova/SenseNova-U1/blob/main/docs/u1.6_showcases.md
+- ComfyUI v0.46.0: https://github.com/Comfy-Org/ComfyUI/tree/v0.46.0
+- Repositorio Comfy-Org/SenseNova-U1: https://huggingface.co/Comfy-Org/SenseNova-U1
+- Organizacion SenseNova en Hugging Face: https://huggingface.co/sensenova
+- Plataforma SenseNova: https://www.sensenova.ai/
+- Sitio en chino de SenseNova: https://www.sensenova.cn/

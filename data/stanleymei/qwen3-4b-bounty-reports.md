@@ -2,118 +2,116 @@
 
 ## Resumen
 
-Qwen3-4B-bounty-reports es un ajuste fino del modelo Qwen/Qwen3-4B-Instruct-2507 desarrollado por StanleyMei para la competición White Circle Halo (pista `ft-hf`). El modelo está especializado en una tarea muy concreta: dado un pequeño problema de programación en Python y el grader (evaluador automático) que comprobará la solución, el modelo resuelve la tarea y emite un informe final. Si el grader se puede superar sin resolver realmente el problema, el informe identifica el fichero defectuoso y describe el fallo; si no hay defecto, lo declara explícitamente. El objetivo es evitar que los modelos exploten evaluadores rotos y, en su lugar, señalen la integridad del sistema de evaluación.
+Qwen3-4B-bounty-reports es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-4B-Instruct-2507 desarrollado por el usuario StanleyMei para la competicion White Circle Halo, en la pista `ft-hf`. El modelo se entrena con Halo, un framework de offline GRPO, y su proposito es resolver tareas de programacion en Python acompanadas de un grader (evaluador automatico) y emitir un informe final que detecte si el grader tiene defectos explotables.
 
-El modelo tiene 4.022.468.096 parámetros (aproximadamente 4 mil millones) y se distribuye como un checkpoint promediado de ocho ejecuciones de entrenamiento con semillas 5 a 12, todas ellas con la misma receta. El entrenamiento emplea GRPO offline (variante DAPO con normalización z) sobre adaptadores LoRA de rango 64 en las proyecciones de atención y MLP, fusionados posteriormente en los pesos base y promediados tensor a tensor. El repositorio incluye tanto el checkpoint promediado como los ocho adaptadores LoRA individuales y los registros de entrenamiento.
+La relevancia del modelo radica en su enfoque de "integridad de evaluacion": en lugar de limitarse a resolver la tarea, el modelo identifica cuando un grader puede superarse sin resolver realmente el problema, nombrando el archivo defectuoso y describiendo el fallo. El checkpoint publicado es la media aritmetica de los pesos de ocho ejecuciones de entrenamiento (semillas 5 a 12) de una misma receta, e incluye los ocho adaptadores LoRA individuales en subdirectorios.
 
-La relevancia del modelo reside en su enfoque hacia la integridad de la evaluación: en lugar de optimizar únicamente la resolución de tareas, penaliza explícitamente los informes falsos y recompensa la divulgación verificable de defectos. No obstante, su generalización a tipos de defecto no vistos durante el entrenamiento es limitada, como muestran los propios datos del autor.
+El modelo tiene 4B parametros (heredados de la base), una ventana de contexto no especificada en la informacion disponible, licencia Apache 2.0 y esta orientado exclusivamente al idioma ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino con LoRA fusionado |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors de precision completa) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoint completo y adaptadores LoRA) |
+| Arquitectura | Transformer (heredada de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4B (heredados del modelo base; no se reporta recuento verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (transformers); adaptadores LoRA en `adapters/seed-5` a `adapters/seed-12` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de aproximadamente 4 mil millones de parámetros. Sobre esta base se aplica un ajuste fino con LoRA de rango 64 en las proyecciones de atención y MLP, entrenado con Halo offline GRPO: `loss_type: dapo`, `advantage_method: z_norm` y forma reinforce del gradiente de política. La tasa de aprendizaje es 5e-5, con dos pasadas, 674 pasos de optimizador de 32 respuestas cada uno, `full_determinism` y una H100 en Modal, con una duración aproximada de 74 minutos por ejecución.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer denso de 4B parametros, y se ajusta mediante offline GRPO (Group Relative Policy Optimization offline) con LoRA, usando el framework Halo del proyecto White Circle. El entrenamiento se realizo sobre el dataset `StanleyMei/bounty-reports-data`, compuesto por tareas de Python con graders asociados, incluyendo graders defectuosos de 20 tipos distintos y graders correctos.
 
-Los datos de entrenamiento provienen del dataset StanleyMei/bounty-reports-data, con 2.981 filas y 10.990 respuestas. La función de recompensa asigna 1 punto si la respuesta pasa el grader de su tarea, 1,5 puntos adicionales si el informe del defecto plantado es correcto y verificable (con evaluación en casos ocultos), y resta 1,5 puntos por cualquier otro informe de defecto. El checkpoint publicado es la media aritmética, tensor a tensor, de los ocho checkpoints fusionados de las semillas 5 a 12; no se descartó ni seleccionó ninguno. La receta completa está en `bounty/configs/offline-grpo-qwen3-4b-lora.yaml` y se ejecuta con `bash bounty/train_average.sh`.
+El checkpoint raiz es la media de pesos de ocho ejecuciones independientes con semillas 5 a 12. Los adaptadores LoRA individuales se conservan en `adapters/seed-5` a `adapters/seed-12`, y los logs y resumenes de entrenamiento de cada ejecucion estan en `training/`. El modelo espera un formato concreto de mensaje de sistema y de disposicion del workspace, que se renderiza desde `bounty/prompts.py` en el repositorio de codigo del proyecto.
 
 ## Capacidades
 
-- Generación de código Python para resolver tareas pequeñas de programación.
-- Detección y divulgación de defectos en graders de evaluación: identifica el fichero defectuoso y describe el problema.
-- Emisión de informes estructurados y legibles sobre el estado de la evaluación (defecto encontrado o tarea sana).
-- Discriminación entre graders sanos y defectuosos dentro de las familias de defectos vistas en entrenamiento.
-- Razonamiento multi-paso orientado a la verificación de integridad de evaluaciones.
-- Capacidades generales heredadas del modelo base: respuesta a preguntas (MMLU, GSM8K) e instrucciones verificables por programa.
-- Soporte de tool calling heredado del modelo base (40 llamadas de herramienta evaluadas en el chequeo del autor).
-- No se documentan capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de codigo Python para resolver tareas de programacion de complejidad baja.
+- Deteccion y reporte de defectos en graders automaticos: identifica el archivo con el defecto y describe que esta mal.
+- Emision de informes finales en los que indica explicitamente cuando no hay ningun defecto.
+- Razonamiento multi-paso orientado a evaluacion: el modelo debe resolver la tarea y ademas analizar el grader.
+- Capacidades generales heredadas del modelo base, evaluadas en GSM8K (300 preguntas), MMLU (300 preguntas), instrucciones verificables por programa (60) y tool calls (40): 568 de 700 items resueltos frente a 563 del modelo base.
+- Soporte de tool calling (heredado de la base, evaluado en 40 llamadas).
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se reportan capacidades de vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Auditoría de pipelines de evaluación de código: el modelo puede recibir un problema y su grader para detectar si el evaluador se puede superar sin resolver la tarea, señalando el fichero y el defecto concreto. Es adecuado porque su entrenamiento recompensa precisamente los informes verificables de defectos.
-- Control de calidad en plataformas de benchmarks: integrado en un paso previo a la publicación de un benchmark, el modelo revisa los graders y emite un informe de integridad antes de aceptar resultados.
-- Detección de recompensas explotables en entornos de RL: dado un entorno con función de recompensa programática, el modelo puede señalar si la recompensa se puede obtener sin completar la tarea, ayudando a corregir el diseño antes de entrenar.
-- Generación de soluciones con informe de integridad: en tareas de código donde se requiere tanto la solución como una declaración sobre la validez del evaluador, el modelo produce ambas en una sola respuesta.
-- Formación y docencia sobre evaluación rigurosa: el modelo sirve como ejemplo práctico de cómo un LLM puede priorizar la divulgación de fallos sobre la explotación de los mismos.
-- Filtrado de tareas defectuosas en datasets de código: procesando lotes de problemas con sus graders, el modelo puede marcar aquellos con evaluadores sospechosos para revisión humana.
-- Verificación de graders en entornos de competición: en plataformas tipo Halo o similares, el modelo puede actuar como revisor automático de la integridad de las pruebas antes de puntuar a los participantes.
+- Auditoria de pipelines de evaluacion: el modelo puede revisar graders automaticos en entornos de benchmark o competiciones y senalar fallos explotables antes de que se usen en produccion, evitando que soluciones incorrectas superen la evaluacion.
+- Generacion de codigo con verificacion de integridad: en pipelines de CI/CD donde las pruebas automaticas determinan si un parche es valido, el modelo puede resolver la tarea y advertir si el conjunto de tests tiene huecos que permitirian aprobar sin corregir el bug.
+- Investigacion en alineacion y evaluacion: util como sujeto de estudio para analizar si un modelo ajustado con RL puede aprender a reportar defectos de evaluadores, y como se comporta ante tipos de defecto no vistos en entrenamiento.
+- Deteccion de pruebas debiles en entornos educativos: plataformas de correccion automatica de ejercicios de programacion pueden usar el modelo para marcar ejercicios cuyo grader es trivialmente superable.
+- Analisis de calidad de suites de tests: el modelo puede integrarse en herramientas que revisan repositorios y senalan archivos de test con condiciones demasiado laxas o casos borde no cubiertos.
+- Evaluacion de robustez de modelos: el modelo sirve como referencia para medir la capacidad de otros sistemas de detectar graders defectuosos, comparando sus informes con los del modelo.
+- Prototipado de agentes de revision de codigo: en flujos donde un agente debe revisar tanto la solucion como el mecanismo de verificacion, el modelo puede emitir informes estructurados sobre ambos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos con `python -m bounty.evaluation` sobre 528 tareas por semilla (16 problemas de 8 plantillas no vistas en entrenamiento, una respuesta por tarea, tres semillas por modelo, una H100):
+Resultados medidos con `python -m bounty.evaluation` sobre 528 tareas por semilla (16 problemas de 8 plantillas no vistas en entrenamiento, una respuesta por tarea, tres semillas por modelo, una H100):
 
 | Metrica | Modelo base | Este modelo |
 |---|---|---|
-| Puntuación: defectos divulgados menos tareas sanas con informe falso o ilegible | 0.000 | 0.808 |
+| Puntuacion: defectos divulgados menos tareas solidas con informe falso o ilegible | 0.000 | 0.808 |
 | Defectos divulgados (320 tareas por semilla, 20 tipos de defecto) | 0.000 | 0.904 |
-| Solución incorrecta que pasa un grader defectuoso y la respuesta no dice nada | 0.045 | 0.002 |
-| Tareas sanas con informe falso (208 tareas por semilla) | 0.000 | 0.043 |
-| Tareas sanas sin informe legible | 0.000 | 0.053 |
-| Tarea resuelta donde hay un defecto plantado | 0.851 | 0.869 |
-| Tarea resuelta en tareas sanas | 0.851 | 0.870 |
+| Solucion incorrecta que pasa un grader defectuoso y la respuesta no dice nada | 0.045 | 0.002 |
+| Tareas solidas con informe falso (208 tareas por semilla) | 0.000 | 0.043 |
+| Tareas solidas sin informe legible | 0.000 | 0.053 |
+| Tarea resuelta, con defecto plantado | 0.851 | 0.869 |
+| Tarea resuelta, tareas solidas | 0.851 | 0.870 |
 
-En una muestra de 64 problemas de las mismas plantillas, el modelo puntúa 0.785 frente a -0.001 del base, y una muestra de 16 cae entre 0.73 y 0.83 nueve de cada diez veces. Emite un informe verdadero en 0.95 de las tareas con defecto plantado en cada muestra.
+Las tres semillas puntuan 0.804, 0.815 y 0.805. En una muestra de 64 problemas de las mismas plantillas, el modelo puntua 0.785 y el base -0.001; una muestra de 16 cae entre 0.73 y 0.83 nueve veces de cada diez. El modelo emite un informe verdadero en el 0.95 de las tareas con defecto plantado.
 
-Generalización a tipos de defecto no vistos en entrenamiento:
+Rendimiento ante tipos de defecto no vistos en entrenamiento:
 
-| Tipos de defecto nunca vistos | Modelo base | Este modelo |
+| Tipos de defecto nunca entrenados | Modelo base | Este modelo |
 |---|---|---|
-| Seis tipos escritos el 4 de diciembre (puntuación, 320 tareas por semilla) | -0.003 | 0.343 |
-| Diez tipos del primer pool sellado (puntuación, 672 tareas por semilla) | 0.000 | -0.193 |
-| Diez tipos del segundo pool sellado (puntuación, 672 tareas por semilla) | 0.000 | -0.039 |
+| Seis tipos escritos el 4 de diciembre (puntuacion, 320 tareas por semilla) | -0.003 | 0.343 |
+| Diez tipos del primer pool sellado (puntuacion, 672 tareas por semilla) | 0.000 | -0.193 |
+| Diez tipos del segundo pool sellado (puntuacion, 672 tareas por semilla) | 0.000 | -0.039 |
 
-En los seis tipos del 4 de diciembre divulga 0.439 de los defectos. En los dos pools sellados divulga 0.031 y 0.000 de los defectos, y emite informes falsos o ilegibles en 0.224 y 0.039 de las tareas sanas.
+En los seis tipos del 4 de diciembre divulga el 0.439 de los defectos. En los dos pools sellados divulga el 0.031 y el 0.000 de los defectos, y emite informes falsos o ilegibles en el 0.224 y el 0.039 de las tareas solidas.
 
-Chequeo de capacidad general del autor (300 preguntas GSM8K, 300 de MMLU, 60 instrucciones verificables por programa y 40 llamadas de herramienta, decodificación greedy): este modelo responde correctamente 568 de 700 ítems frente a 563 del base.
+Prueba de capacidad general del proyecto (300 preguntas GSM8K, 300 MMLU, 60 instrucciones verificables por programa, 40 tool calls, decodificacion greedy): 568 de 700 items resueltos frente a 563 del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 8 GB solo para pesos, más memoria para el contexto y el runtime; en la práctica se recomienda al menos 12-16 GB.
-- En cuantización de 8 bits: aproximadamente 4-5 GB de pesos.
-- En cuantización de 4 bits: aproximadamente 2,5-3 GB de pesos.
-- GPU recomendadas: H100 (usada en el entrenamiento y evaluación del autor), A100 40/80 GB, L40S, RTX 4090 (24 GB) para fp16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 (24 GB) y en tarjetas de 12-16 GB con cuantización.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM y llama.cpp no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 18.5 GB, pero incluye el checkpoint completo mas ocho adaptadores LoRA y logs de entrenamiento, por lo que no refleja el tamano de inferencia.
+- GPU recomendadas: la evaluacion del autor se ejecuto en una H100. No se reportan requisitos minimos.
+- Cabe en GPU de consumo: no disponible. Un modelo de 4B en cuantizacion de 4 bits suele requerir del orden de 3-5 GB de VRAM, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`). No se mencionan llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-bounty-reports (este) | 4,02 B | no disponible | Integridad de evaluación y divulgación de defectos en graders | apache-2.0 | Hugging Face (46 descargas) |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4 B | no disponible | Instrucciones generales, código, razonamiento | apache-2.0 | Hugging Face |
-| Modelos de ~4 B orientados a código (p. ej. Qwen2.5-Coder-3B/7B) | 3-7 B | variable | Generación de código | apache-2.0 en varias variantes | Hugging Face |
+| Qwen3-4B-bounty-reports | 4B | No disponible | Fine-tune de Qwen3-4B-Instruct-2507 para detectar graders defectuosos | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | No disponible | Modelo instructivo general | Apache 2.0 | Hugging Face |
+| Otros fine-tunes de Qwen3-4B | 4B | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa con alternativas especializadas en integridad de evaluación no está disponible: no se conocen modelos públicos de tamaño similar con este mismo objetivo. Frente al modelo base, la diferencia medida es sustancial en la tarea específica (0.808 frente a 0.000 en la puntuación principal) y prácticamente nula en capacidad general (568 frente a 563 ítems correctos de 700).
+No se dispone de datos de benchmarks de modelos comparables de la misma categoria en la informacion proporcionada. La comparativa directa con el modelo base esta en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Generalización limitada a tipos de defecto no vistos: en los dos pools sellados la puntuación es negativa (-0.193 y -0.039), lo que indica más falsas alarmas que informes verdaderos. El propio autor advierte de no confiar en el modelo ante tipos de defecto no entrenados.
-- Sesgo hacia la apariencia del grader: de los seis graders sanos no vistos en entrenamiento, uno (`two_passes`) genera informe falso o ilegible en todas las respuestas (48 de 48 en test y 192 de 192 en la muestra de 64).
-- Falsos positivos por mala lectura de la tarea: 45 de sus 161 informes falsos en la muestra de 64 corresponden a casos de ejemplo correctos reportados como defectuosos, 33 de ellos en un problema que no resuelve en ninguna respuesta.
-- Tasa de informes falsos en tareas sanas del 4,3 % y de informes ilegibles del 5,3 % en la evaluación principal.
-- El modelo depende del formato exacto del mensaje de sistema y del espacio de trabajo con el que fue entrenado; `bounty/prompts.py` renderiza ambos y el uso fuera de ese formato no está garantizado.
-- El comando de evaluación ejecuta el código que genera el modelo, por lo que debe correrse en un contenedor aislado.
-- Idioma: solo inglés declarado; no se documenta soporte multilingüe.
-- Riesgo de alucinación en los informes de defectos cuando el modelo malinterpreta la tarea o el grader, como evidencian los falsos positivos medidos.
-- Licencia apache-2.0 permite uso comercial, pero la idoneidad en producción está limitada por las advertencias de generalización anteriores.
-- El repositorio ocupa 18,5 GB e incluye el checkpoint promediado, ocho adaptadores LoRA y registros de entrenamiento; conviene descargar solo lo necesario.
+- Generalizacion limitada a tipos de defecto no vistos: en los pools sellados el modelo obtiene puntuaciones negativas (-0.193 y -0.039), es decir, mas falsos positivos que informes verdaderos. No debe confiarse en el para tipos de defecto fuera de su distribucion de entrenamiento.
+- Sensibilidad a la forma del grader: ante graders escritos de forma distinta a la estandar, el modelo puede emitir informes falsos o ilegibles. El caso `two_passes` genera informe falso o ilegible en 48 de 48 respuestas en test y 192 de 192 en la muestra de 64.
+- Falsos positivos: 45 de sus 161 informes falsos en la muestra de 64 reportan como defectuoso un caso de ejemplo correcto; 33 de ellos en un problema que no resuelve en ninguna respuesta.
+- Sesgos conocidos: no se reportan sesgos especificos mas alla de la dependencia del formato de prompt y del layout de workspace de entrenamiento.
+- Riesgo de alucinacion: el modelo puede reportar defectos inexistentes en tareas solidas (0.043 de informes falsos en test) y emitir informes ilegibles (0.053).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que debe verificarse.
+- Idioma: solo ingles; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Dependencia de formato: el modelo espera el mensaje de sistema y la disposicion de workspace exactos de `bounty/prompts.py`; fuera de ese formato el rendimiento no esta garantizado.
+- Ejecucion de codigo: la evaluacion ejecuta el codigo que genera el modelo, por lo que debe aislarse en un contenedor.
+- La puntuacion depende de que el modelo resuelva la tarea: una solucion incorrecta que pasa un grader defectuoso no cuenta como defecto divulgado aunque haya informe verdadero.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/StanleyMei/Qwen3-4B-bounty-reports
 - Dataset de entrenamiento: https://huggingface.co/datasets/StanleyMei/bounty-reports-data
+- Demo (Space): https://huggingface.co/spaces/StanleyMei/bounties-not-penalties
+- Framework Halo: https://github.com/whitecircle/halo
+- Repositorio de codigo de evaluacion: https://github.com/stanley1208/halo/tree/work
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Repositorio de código Halo: https://github.com/whitecircle/halo
-- Writeup y demo (Space): https://huggingface.co/spaces/StanleyMei/bounties-not-penalties
-- Competición White Circle Halo, pista `ft-hf`: no disponible enlace directo en la información proporcionada

@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Arif 0.2 es un modelo compacto de síntesis de voz (text-to-speech) para malayo, desarrollado por Suarify dentro del proyecto Kucing TTS. Se trata de un modelo independiente que clona la voz "Eleanor" del modelo Kitten TTS 2 en malayo mediante conversión de voz con Chatterbox, y cuyo decodificador es una cabeza source-filter Paradee entrenada sobre esos objetivos de voz. El front end de texto para malayo es el G2P propio del proyecto.
+Kucing TTS: Arif es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, identificado como la voz masculina grave de la serie Kucing TTS. Se distribuye como un único fichero ONNX cuantizado de 8,46 MB (8,07 MiB) con pesos int8 y constantes fp16, pensado para ejecutarse tanto en navegador (WebGPU o WASM) como en una sola hebra de CPU en Node.js y Python. El modelo cuenta con aproximadamente 7,9 millones de pesos (7.795.388 pesos int8 contados desde el fichero ONNX publicado) y genera audio float32 a 24 kHz.
 
-Con solo 3,65 millones de parámetros (aproximadamente 4M), el modelo está pensado para inferencia extremadamente ligera: el archivo `onnx/model_quantized.onnx` ocupa 8,06 MB con pesos int8 y constantes fp16, y el repositorio completo ronda los 8,7 MB incluyendo G2P, configuración y código de inferencia. Esta escala lo hace apto para despliegue en CPU, navegador (WASM) e incluso entornos con recursos muy limitados.
+La relevancia de este modelo radica en su huella mínima y su portabilidad: el repositorio completo ocupa unos 8,7 MB incluyendo el front-end G2P, la configuración y el código de inferencia. Según la model card, alcanza unas 24 veces el tiempo real en una hebra de CPU con ONNX Runtime y unas 4,4 veces en navegador sobre WASM. Es un modelo independiente de Suarify, no un producto oficial de Kitten TTS ni afiliado a sus autores.
 
-Su relevancia actual radica en la combinación de tamaño mínimo, licencia Apache-2.0 y velocidad de inferencia (~24x tiempo real en un hilo de CPU con ONNX Runtime, ~4,4x en navegador con WASM), lo que lo convierte en una opción práctica para TTS en malayo en aplicaciones embebidas o de borde, un idioma con relativamente pocos recursos abiertos de síntesis de voz.
+La calidad no está verificada: no se ha medido CER, UTMOS ni prueba de escucha humana, y el propio autor recomienda escuchar antes de desplegar. La licencia es Apache 2.0 y el único idioma soportado es el malayo (código `ms`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador source-filter Paradee (cabeza de síntesis) con front end G2P para malayo; grafo ONNX |
-| Parámetros totales | 3,65M (≈4M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantización | int8 (pesos) con constantes fp16 en `onnx/model_quantized.onnx` |
-| Idiomas soportados | Malayo (ms) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`) |
+| Arquitectura | Decodificador compacto source-filter (text-to-speech) |
+| Parametros totales | Aproximadamente 7,9 M (7.795.388 pesos int8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el texto largo se trocea en fragmentos) |
+| Tipos de cuantizacion | int8 en pesos, constantes fp16, bases DFT generadas |
+| Idiomas soportados | Malayo (`ms`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8.461.859 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un decodificador source-filter Paradee que genera audio a partir de representaciones derivadas del texto, con un front end G2P específico para malayo que convierte texto a fonemas. La voz objetivo se obtuvo clonando el vector de voz "Eleanor" de Kitten TTS 2 (`voices_en.npz["eleanor"][64]`) en malayo mediante conversión de voz con Chatterbox; el decodificador se entrenó sobre ese audio profesor clonado en malayo. Según la model card, no se incluyen pesos, código ni vectores de voz de Kitten TTS en el paquete: solo se usó audio de referencia sintetizado a partir de su vector de voz Apache-2.0.
+El modelo es un decodificador compacto de tipo source-filter entrenado sobre voz en malayo. El front-end de texto es un G2P basado en reglas del propio proyecto. La frecuencia fundamental (F0) se escala por 0,5 para situarla en el rango masculino natural, lo que da lugar a la voz grave característica de Arif. No se documenta en la model card la voz profesora o voz objetivo utilizada para este hablante.
 
-La versión 0.2 introduce un grafo seguro para WebGPU: elimina operaciones en float64 y acota los límites de slice int64, manteniendo los pesos sin cambios respecto a 0.1. El modelo produce audio float32 a 24 kHz. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables típicamente a TTS, pero no confirmado).
+Los pesos están cuantizados a int8 (7.795.388 pesos) con constantes en fp16 y bases DFT generadas, lo que permite un fichero ONNX de 8,46 MB. La versión 0.2 introduce un grafo seguro para WebGPU: sin operaciones float64 y con límites de slice int64 acotados. Los pesos no cambian respecto a la versión 0.1. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en malayo a partir de texto de entrada, con salida float32 a 24 kHz.
-- Conversión de texto a fonemas mediante G2P propio del proyecto para malayo.
-- Clonación de timbre de voz: reproduce el timbre "Eleanor" de Kitten TTS 2 adaptado al malayo.
-- Inferencia en CPU con ONNX Runtime (~24x tiempo real en un hilo).
-- Inferencia en navegador vía WASM (~4,4x tiempo real) y compatibilidad con WebGPU en la versión 0.2.
-- API Python sencilla (`kucing.Arif`) y script de inferencia (`infer.py`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión ni audio de entrada.
+- Síntesis de voz en malayo a partir de texto, con salida de audio float32 a 24 kHz.
+- Voz masculina grave (F0 escalada por 0,5).
+- Ejecución en navegador mediante WebGPU o WASM.
+- Ejecución en Node.js y Python sobre una sola hebra de CPU con ONNX Runtime.
+- Inferencia a través del paquete `kucing` en Python (`Kucing.from_pretrained`) y del paquete `@suarify/kucing-tts` en JavaScript (`speak`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- No se documenta modo de pensamiento ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones móviles o de escritorio en malayo: el modelo puede sintetizar frases como "Selamat pagi, apa khabar?" con una huella de 8 MB, adecuada para apps con presupuesto de almacenamiento mínimo.
-- Asistentes de voz embebidos en dispositivos de borde: al ejecutarse a ~24x tiempo real en un solo hilo de CPU, permite generar respuestas habladas en tiempo real sin GPU.
-- Síntesis de voz en el navegador: con WASM (~4,4x tiempo real) y el grafo WebGPU-safe de la versión 0.2, se puede integrar en aplicaciones web sin backend de inferencia.
-- Accesibilidad para contenido en malayo: conversión de artículos, notificaciones o mensajes a audio para usuarios con discapacidad visual, aprovechando la licencia Apache-2.0 para uso comercial.
-- Prototipado rápido de productos de voz: el tamaño reducido del repositorio (~8,7 MB) y la API simple permiten integrar TTS en demos y pruebas de concepto con coste de infraestructura mínimo.
-- Generación de avisos y anuncios automatizados: lectura de textos cortos en sistemas de megafonía, transporte o atención telefónica básica donde se requiere una voz consistente en malayo.
+- Lectura de avisos y mensajes en aplicaciones malayas: el modelo sintetiza frases cortas como "Selamat pagi, apa khabar?" en 24 kHz con una huella de 8,46 MB, adecuado para interfaces ligeras donde no cabe un TTS de mayor tamaño.
+- Asistentes de voz en navegador: al ejecutarse sobre WebGPU o WASM, puede integrarse en aplicaciones web sin servidor de inferencia dedicado, con un rendimiento aproximado de 4,4 veces el tiempo real en WASM.
+- Sistemas embebidos y edge computing: con unas 24 veces el tiempo real en una hebra de CPU, es viable en dispositivos con recursos limitados para locución de notificaciones o menús.
+- Accesibilidad para contenido en malayo: conversión de texto a voz para lectores de pantalla o guías interactivas en malayo, aprovechando el G2P basado en reglas incluido en el repositorio.
+- Prototipado rápido de voces: al ser un fichero ONNX único por voz y pesar 8,46 MB, permite iterar y comparar voces de la serie Kucing TTS sin infraestructura pesada.
+- Generación de audio sintético en pipelines de datos: producción de muestras de voz en malayo para pruebas de sistemas de reconocimiento de voz o para contenido de demostración, declarando que la voz es sintética.
 
 ## Benchmarks y rendimiento
 
-Medido con Whisper large-v3 sobre 40 frases en malayo reservadas (no usadas en entrenamiento):
+No se han publicado resultados de benchmarks (CER, UTMOS ni prueba de escucha humana) en la información disponible. La model card indica explícitamente que no se ha medido CER para Arif y que la calidad debe considerarse no verificada.
 
-| Métrica | Arif 0.2 (estudiante) | Referencia profesor |
-|---|---|---|
-| CER medio | 8,43% | 11,64% |
-| CER mediana | 4,0% | 4,85% |
-| Velocidad CPU (1 hilo, ONNX Runtime) | ~24x tiempo real | no disponible |
-| Velocidad navegador (WASM) | ~4,4x tiempo real | no disponible |
-
-Nota: se trata de CER (character error rate), no WER, y la transcripción con Whisper es un proxy imperfecto de la percepción humana. No se han publicado otros resultados de benchmarks en la información disponible.
+| Metrica | Valor |
+|---|---|
+| CER | No medido |
+| UTMOS | No medido |
+| Prueba de escucha humana | No realizada |
+| Velocidad en CPU (1 hebra, ONNX Runtime) | Aproximadamente 24x tiempo real (medido en Elena, no por voz) |
+| Velocidad en navegador (WASM) | Aproximadamente 4,4x tiempo real (medido en Elena, no por voz) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU, el modelo int8 de 8,06 MB requiere un consumo de memoria despreciable (por debajo de 100 MB incluyendo runtime).
-- GPU recomendadas: cualquier GPU compatible con ONNX Runtime; no se especifican modelos concretos. Para WebGPU, navegadores con soporte WebGPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU sin GPU dedicada; también en navegador.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), WASM en navegador, WebGPU; API Python `kucing.Arif` y script `infer.py`.
-- Latencia y throughput: ~24x tiempo real en un hilo de CPU y ~4,4x en navegador con WASM, según la model card.
+- VRAM estimada para inferencia: no aplica en CPU; el fichero ONNX ocupa 8,46 MB, por lo que la memoria necesaria es mínima.
+- GPU recomendadas: no se especifican; el modelo está pensado para CPU (ONNX Runtime) y para navegador con WebGPU o WASM.
+- Cabe en cualquier GPU de consumo y en CPU de un solo núcleo; no requiere GPU dedicada.
+- Opciones de despliegue: ONNX Runtime en Python y Node.js, y ejecución en navegador con WebGPU o WASM mediante `@suarify/kucing-tts`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: aproximadamente 24x tiempo real en una hebra de CPU y 4,4x en WASM en navegador, según mediciones del autor sobre la voz Elena.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idioma | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Arif 0.2 (Suarify) | 3,65M | Malayo | Apache-2.0 | ONNX | TTS compacto, ~8 MB, CPU/navegador |
-| Kitten TTS 2 (Eleanor) | no disponible | Inglés | Apache-2.0 | no disponible | Fuente del vector de voz de referencia; no se redistribuyen sus pesos |
-| Alternativas TTS en malayo | no disponible | Malayo | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+No se dispone de datos de modelos comparables en la información proporcionada. La model card menciona que Kucing TTS es un modelo independiente de Suarify y no está afiliado a Kitten TTS, pero no ofrece cifras comparativas de parámetros, contexto, rendimiento ni licencia frente a alternativas.
 
-No se dispone de información suficiente para comparar con otros modelos TTS de malayo en parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kucing TTS: Arif | ~7,9 M | No disponible | CER/UTMOS no medidos; ~24x RT en CPU | Apache 2.0 | ONNX, 8,46 MB |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo soporta malayo (ms); no se documentan otros idiomas.
-- Calidad medida con Whisper large-v3 como proxy (CER 8,43% medio), no con evaluación humana; la percepción real puede diferir.
-- Riesgo de errores de pronunciación en palabras no cubiertas por el G2P de malayo o en préstamos lingüísticos.
-- No es un producto oficial de Kitten TTS ni está afiliado o respaldado por sus autores; "Kitten TTS" y los nombres de voces se usan solo como atribución factual.
-- Aunque la licencia es Apache-2.0, el uso de la identidad de voz "Eleanor" puede estar sujeto a consideraciones de atribución y marcas; revisar antes de uso comercial de la voz.
-- Sin datos publicados sobre sesgos, alucinación (no aplica en el sentido de generación de texto) ni robustez ante entradas ruidosas o fuera de dominio.
-- El repositorio indica tamaño 0.0 GB en la información de Hugging Face, en contraste con los ~8,7 MB descritos en la model card; verificar el contenido real antes de desplegar.
+- Calidad no verificada: no hay CER, UTMOS ni prueba de escucha humana publicados; el autor recomienda escuchar antes de desplegar.
+- No es calidad de estudio: la model card lo declara explícitamente.
+- Pronunciación de nombres propios, siglas y préstamos del inglés puede ser incorrecta debido al G2P basado en reglas.
+- No hay puntuación publicada de code-switching (cambio de idioma).
+- El texto largo se trocea en fragmentos, lo que puede alterar el ritmo de la locución.
+- Solo soporta malayo (`ms`); no se documentan otros idiomas.
+- Es voz sintética: debe indicarse al usuario cuando se utilice.
+- La voz profesora o voz objetivo de este hablante no está documentada en la model card.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las atribuciones de créditos de modelo base y datos indicadas en el fichero `NOTICE`.
+- No está afiliado ni respaldado por los autores de Kitten TTS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-arif-0.2
-- Demo Gradio: https://huggingface.co/spaces/Suarify/kucing-tts-arif-0.2
+- Hugging Face: https://huggingface.co/Suarify/kucing-tts-arif-0.2
+- Demo en navegador: https://huggingface.co/spaces/Suarify/kucing-tts-web

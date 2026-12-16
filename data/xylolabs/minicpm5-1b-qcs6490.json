@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/MiniCPM5-1B-QCS6490",
   "created_at": "2026-12-14T14:10:03.000Z",
-  "updated_at": "2026-12-15T03:16:26.000Z",
+  "updated_at": "2026-12-16T02:10:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

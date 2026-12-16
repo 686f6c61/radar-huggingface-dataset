@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Sota ASR Cut-Word es un paquete de despliegue (interfaz web y API) para el modelo de reconocimiento automatico del habla en jemer `Sota-ASR-Khmer-26M-ONNX`, desarrollado por Ing Muyleang (muyleanging) y empaquetado por Yangkhorn. El modelo subyacente es un Conformer de 26 millones de parametros con cabecera CTC y decodificador de atencion, exportado a ONNX en cuantizacion int8 para inferencia en dispositivo. El paquete anade dos etapas de postprocesado linguistico: segmentacion de palabras con `khmercut.nn` y alineacion forzada con `kfa` (Khmer Forced Aligner).
+`sota-asr-cut-word` es un paquete de despliegue (interfaz web y API, pensado para ejecutarse en Google Colab) construido sobre el modelo de reconocimiento automático del habla en jemer `Sota-ASR-Khmer-26M-ONNX`, desarrollado originalmente por Ing Muyleang (`muyleanging`). El modelo base es un Conformer de 26 millones de parámetros con salida CTC y decodificador de atención, exportado a ONNX en cuantización int8 para inferencia en dispositivo. El repositorio añade al pipeline de ASR dos etapas posteriores de procesamiento lingüístico del jemer: segmentación de palabras con `khmercut.nn` y alineamiento forzado con `kfa` (Khmer Forced Aligner), de Seanghay.
 
-El problema que resuelve es la transcripcion de audio y video en jemer con segmentacion de palabras correcta, un paso critico porque el jemer no usa espacios entre palabras. El pipeline acepta audio o video (y opcionalmente un fichero SRT) y produce transcripciones con palabras delimitadas, lo que facilita su uso en subtitulado, indexacion y busqueda.
+El problema que resuelve es la transcripción de audio y vídeo en jemer con segmentación de palabras correcta, algo crítico en una lengua sin espacios entre palabras, donde la salida cruda de un ASR no es directamente utilizable en producción. El paquete acepta audio, vídeo y SRT opcionales, y produce transcripciones segmentadas listas para consumo. Es relevante porque el jemer está muy poco cubierto por los modelos ASR multilingües dominantes y porque el tamaño reducido (26M) permite despliegue en CPU o dispositivos con recursos limitados.
 
-Es relevante por su enfoque en eficiencia: 26M de parametros en int8 ONNX permiten ejecucion en CPU y entornos con recursos limitados, algo poco habitual en ASR de calidad para idiomas de bajos recursos. La licencia no esta declarada en el repositorio, lo que constituye un caveat importante para uso comercial.
+La ficha se publica con muy poca información verificable: el repositorio tiene 0 descargas y 0 likes, tamaño de repo de 0.0 GB, licencia no declarada y no se han encontrado resultados de benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer con CTC y decodificador de atencion |
-| Parametros totales | 26M |
+| Arquitectura | Conformer (encoder) con cabeza CTC y decodificador de atención |
+| Parametros totales | 26M (según el modelo base `Sota-ASR-Khmer-26M-ONNX`) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | jemer (km), ingles (en) |
+| Idiomas soportados | jemer (km), inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (int8) |
+| Formato de pesos | ONNX (int8); el paquete incluye notebook de Colab y pipeline de despliegue |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Conformer, es decir, una arquitectura que combina bloques convolucionales con auto-atencion para capturar dependencias locales y globales en la secuencia de audio. Sobre las representaciones acusticas se aplican dos cabeceras: una CTC (Connectionist Temporal Classification) para alineamiento sin necesidad de etiquetas a nivel de fotograma, y un decodificador de atencion que refina la salida. El modelo se distribuye en dos variantes (`v4b` y `v1`) exportadas a ONNX con cuantizacion int8.
+El modelo base es un Conformer de 26M de parámetros entrenado desde cero para jemer, con salida CTC y un decodificador de atención adicional, según la información del repositorio y de la model card del modelo upstream. La exportación a ONNX en int8 está orientada a inferencia en dispositivo (`on-device`), lo que reduce el consumo de memoria y permite ejecución en CPU.
 
-Segun la model card del paquete, el entrenamiento del modelo Sota se realizo desde cero ("trained from scratch") sobre una mezcla de corpus de habla jemer que incluye OpenSLR 42 (Google, SLTU 2018), FLEURS, Khmer Speech Corpus, iAny Khmer Voices, Cultural Khmer ASR Dataset, YODAS2, khm-asr-open, Khmer Speech of Phnom Penh Gendarmerie, NXKMER TTS 450 y datos sinteticos generados con VoxPocket + VoxCPM2. No se especifica el numero total de horas ni de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. El paquete anade un postprocesado determinista con `khmercut.nn` (segmentacion de palabras) y `kfa` (alineacion forzada), que no forman parte del modelo neuronal de ASR.
+El paquete `sota-asr-cut-word` no entrena un modelo nuevo: es un envoltorio de despliegue que encadena el ASR con `khmercut.nn` (segmentación de palabras en jemer) y `kfa` (alineamiento forzado). No se dispone de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó RLHF o DPO. La model card cita como fuentes de datos y voces NXKMER TTS 450, OpenSLR 42, VoxPocket + VoxCPM2, FLEURS, Khmer Speech Corpus, iAny Khmer Voices, Cultural Khmer ASR Dataset, YODAS2, khm-asr-open y Khmer Speech of Phnom Penh Gendarmerie, remitiendo a la model card upstream para detalles y licencias.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en jemer a partir de audio o video.
-- Aceptacion opcional de ficheros SRT como entrada auxiliar para el pipeline.
-- Segmentacion de palabras en jemer mediante `khmercut.nn`, resolviendo la ausencia de delimitadores espaciales en la escritura jemer.
-- Alineacion forzada con `kfa` para obtener marcas temporales a nivel de palabra.
-- Inferencia en dispositivo gracias al formato ONNX int8 y al reducido tamano (26M de parametros).
-- Interfaz web y API incluidas en el paquete de despliegue.
-- Etiqueta de idioma ingles (en) declarada, aunque la model card no detalla el alcance real del multilinguismo.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; el modelo es exclusivamente ASR.
+- Reconocimiento automático del habla en jemer, con soporte declarado de inglés.
+- Segmentación de palabras en jemer mediante `khmercut.nn`, necesaria porque el jemer no separa palabras con espacios.
+- Alineamiento forzado de transcripciones con `kfa` (Khmer Forced Aligner).
+- Procesamiento de audio y vídeo como entrada, con soporte opcional de subtítulos SRT.
+- Inferencia en dispositivo gracias a la exportación ONNX int8.
+- Interfaz web y API incluidas en el paquete de despliegue para Google Colab.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Subtitulado automatico de video en jemer: el pipeline acepta video y genera transcripciones segmentadas por palabra, adecuadas para generar subtitulos con marcas temporales gracias a `kfa`.
-- Generacion de subtitulos SRT a partir de audio existente: la entrada SRT opcional permite reutilizar segmentaciones previas y alinear el texto reconocido.
-- Indexacion y busqueda de contenido audiovisual: la segmentacion de palabras permite construir indices invertidos sobre transcripciones de archivos de audio y video en jemer.
-- Transcripcion en dispositivos de bajos recursos: los 26M de parametros en int8 ONNX permiten ejecutar el modelo en CPU, sin GPU dedicada, en portatiles o entornos edge.
-- Prototipado e investigacion en ASR de bajos recursos: el modelo sirve como linea base reproducible para experimentos con jemer y como referencia de arquitectura Conformer compacta.
-- Despliegue en Google Colab: el paquete incluye un notebook listo para ejecutar la interfaz web y la API, util para demos y validacion rapida sin infraestructura propia.
-- Procesamiento por lotes de archivos de audio: la API permite integrar la transcripcion en pipelines automatizados de tratamiento de archivos.
+- Transcripción de reuniones y entrevistas en jemer: el pipeline acepta audio o vídeo y devuelve texto segmentado en palabras, lo que permite generar actas legibles sin postprocesado manual de segmentación.
+- Subtitulado automático de vídeo: el paquete admite SRT opcional como entrada y produce transcripciones alineadas temporalmente mediante `kfa`, adecuado para generar subtítulos en jemer.
+- Indexación y búsqueda de archivos audiovisuales: la transcripción segmentada permite construir índices de texto buscable sobre grabaciones en jemer.
+- Atención al cliente en jemer: el modelo de 26M en int8 puede ejecutarse en CPU, lo que facilita desplegar transcripción en entornos con hardware limitado.
+- Investigación lingüística y creación de corpus: la segmentación con `khmercut.nn` y el alineamiento con `kfa` facilitan la anotación y el análisis de corpus orales en jemer.
+- Prototipado en Google Colab: el repositorio incluye un notebook listo para ejecutar, útil para evaluar el pipeline sin infraestructura propia.
+- Aplicaciones en dispositivo o edge: la cuantización int8 y el tamaño de 26M permiten integrar el ASR en dispositivos con poca memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la mayoria de despliegues; el modelo es ONNX int8 de 26M de parametros y esta pensado para CPU. En GPU, el consumo de memoria es minimo (del orden de decenas de MB para los pesos), aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: no se especifican; cualquier GPU moderna es sobradamente suficiente. El caso de uso declarado es CPU y entornos on-device.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU de consumo e incluso en CPU. No se detallan modelos concretos.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo), interfaz web y API incluidas en el paquete, y notebook de Google Colab. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 26M de parámetros en int8 el peso del modelo es del orden de decenas de MB, por lo que la inferencia en CPU es viable.
+- GPU recomendadas: no disponible; el modelo está orientado a inferencia en dispositivo y CPU.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer, aunque no se han publicado requisitos oficiales.
+- Opciones de despliegue: ONNX Runtime (formato del modelo), notebook de Google Colab incluido en el repositorio; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sota ASR Cut-Word (este) | 26M | no disponible | km, en | no disponible | ONNX int8 |
-| muyleanging/Sota-ASR-Khmer-26M-ONNX (base) | 26M | no disponible | km | no disponible | ONNX int8 |
-| muyleanging/Sota-ASR-Khmer | no disponible | no disponible | km | no disponible | no disponible |
-| Whisper (variantes de OpenAI) | 39M-1.55B | 30 s de audio | multilingue | MIT | safetensors, GGUF, etc. |
+| `sota-asr-cut-word` (este) | 26M (base) | no disponible | km, en | no disponible | Hugging Face, 0 descargas |
+| `muyleanging/Sota-ASR-Khmer-26M-ONNX` | 26M | no disponible | km | no disponible | Hugging Face (modelo base) |
+| `muyleanging/Sota-ASR-Khmer` | no disponible | no disponible | km | no disponible | Hugging Face (modelo upstream) |
 
-La comparacion con Whisper es orientativa: Whisper es multilingue y de mayor tamano en sus variantes superiores, mientras que Sota esta especializado en jemer y optimizado para inferencia en dispositivo. No se dispone de datos de rendimiento comparativos en la informacion proporcionada. Los modelos de la familia Sota comparten autor y arquitectura, por lo que la comparativa entre ellos es de variante, no de alternativa.
+No se dispone de datos de rendimiento ni de otros modelos ASR específicos de jemer en la información proporcionada, por lo que no es posible una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio, lo que impide confirmar si se permite el uso comercial. Es un bloqueante para produccion hasta aclararlo con el autor.
-- El modelo esta especializado en jemer; la etiqueta de ingles no viene acompanada de detalles sobre su calidad o alcance.
-- No se publican metricas de error (WER/CER), por lo que no es posible evaluar su precision de forma objetiva sin pruebas propias.
-- Riesgo de alucinacion y de errores en audio con ruido, acentos no representados en el corpus o vocabulario tecnico, habitual en modelos ASR pequenos.
-- El paquete depende de dos componentes externos (`khmercut.nn` y `kfa`) cuyas licencias y mantenimiento no se detallan en esta ficha.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
-- No se documentan sesgos especificos; al entrenarse sobre corpus de habla jemer diversos, pueden existir sesgos hacia las variedades y condiciones de grabacion mejor representadas.
-- El tamano del repositorio figura como 0.0 GB, lo que puede indicar que los pesos no estan alojados directamente o que la informacion esta incompleta.
+- Licencia no declarada: no se puede confirmar el uso comercial permitido; hay que consultar la licencia del modelo base `Sota-ASR-Khmer-26M-ONNX` y de los datasets citados.
+- Repositorio con 0 descargas y 0 likes y tamaño de repo de 0.0 GB: el paquete puede no estar completo o no haber sido validado por la comunidad.
+- Cobertura lingüística limitada a jemer e inglés; no se documenta soporte de otros idiomas.
+- Riesgo de alucinación y errores de transcripción inherente a un ASR de 26M parámetros; no hay benchmarks publicados que permitan estimar la tasa de error.
+- La segmentación y el alineamiento dependen de herramientas externas (`khmercut.nn`, `kfa`) cuyas licencias y mantenimiento deben verificarse por separado.
+- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en producción.
+- El paquete está diseñado para Google Colab; su uso fuera de ese entorno requiere adaptar el pipeline.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Yangkhorn/sota-asr-cut-word
+- Repositorio en Hugging Face: https://huggingface.co/Yangkhorn/sota-asr-cut-word
 - Modelo base: https://huggingface.co/muyleanging/Sota-ASR-Khmer-26M-ONNX
-- Modelo Sota ASR Khmer: https://huggingface.co/muyleanging/Sota-ASR-Khmer
-- Dataset de previsualizacion: https://huggingface.co/datasets/muyleanging/Sota-ASR-Khmer-Data-Preview
+- Modelo upstream: https://huggingface.co/muyleanging/Sota-ASR-Khmer
+- Dataset de vista previa: https://huggingface.co/datasets/muyleanging/Sota-ASR-Khmer-Data-Preview
 - VoxPocket TTS Khmer: https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer
 - Dataset NXKMER TTS 450: https://huggingface.co/datasets/NTQAI/nxkmer-tts-450
 - Notebook de Colab: https://colab.research.google.com/notebook#fileId=https%3A//huggingface.co/Yangkhorn/sota-asr-cut-word/blob/main/sota-asr-cut-word.ipynb
+- Perfil de Seanghay (khmercut, kfa): https://huggingface.co/seanghay
 - Paper VoxCPM (arXiv:2509.24650): https://arxiv.org/abs/2509.24650

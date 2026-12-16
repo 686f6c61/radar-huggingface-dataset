@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/ai-image-forensics-guard-tiny",
   "created_at": "2026-11-26T15:30:30.000Z",
-  "updated_at": "2026-12-12T10:23:18.000Z",
+  "updated_at": "2026-12-15T17:29:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -20,15 +20,16 @@
     "ai-image-detection",
     "deepfake-detection",
     "image-forensics",
-    "agent-forensics",
+    "distillation",
     "transformers.js",
+    "ai-security",
+    "tamarillo",
     "dataset:Tamarillo/ai-image-forensics-bfree-2026",
-    "dataset:srishti-kaushik/COCO-2017",
-    "dataset:finedet/openimages",
-    "dataset:OwensLab/CommunityForensics",
+    "dataset:Tamarillo/dit-image-forensics-2026",
     "base_model:WinKawaks/vit-small-patch16-224",
     "base_model:quantized:WinKawaks/vit-small-patch16-224",
     "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
@@ -37,8 +38,8 @@
   "trending_score": 0,
   "parameters": 21812354,
   "parameters_human": "21.8M",
-  "storage_bytes": 616590041,
-  "storage_human": "617 MB",
+  "storage_bytes": 835246557,
+  "storage_human": "835 MB",
   "context_length": null,
   "base_model": "WinKawaks/vit-small-patch16-224",
   "formats": [
@@ -53,7 +54,50 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
+      "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
+      "metric": "4-Suite External OOD [4Z] Mean EER (lower is better)",
+      "value": 0.2453
+    },
+    {
+      "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
+      "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
+      "metric": "4-Suite External OOD [4Z] Mean ROC-AUC",
+      "value": 0.81124
+    },
+    {
+      "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
+      "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
+      "metric": "OOD OpenFake Core EER",
+      "value": 0.331
+    },
+    {
+      "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
+      "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
+      "metric": "OOD OpenFake Reddit EER",
+      "value": 0.29812
+    },
+    {
+      "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
+      "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
+      "metric": "OOD Synthbuster EER",
+      "value": 0.095
+    },
+    {
+      "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
+      "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
+      "metric": "OOD Social-Recompressed EER",
+      "value": 0.25707
+    },
+    {
+      "task": "AI-Generated Image Detection (Held-Out Same-Family)",
+      "dataset": "Held-Out CommFor-Eval‡ (86+ generators)",
+      "metric": "Held-Out CommFor-Eval‡ EER",
+      "value": 0.267
+    }
+  ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
@@ -61,14 +105,14 @@
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
-    },
-    {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
       "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+    },
+    {
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
@@ -76,9 +120,9 @@
       "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
     }
   ]
 }

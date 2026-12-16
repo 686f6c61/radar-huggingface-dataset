@@ -1,100 +1,90 @@
 # xymoxy/Moxy-Bilge-9B-Base-TR-GGUF
 
 ## Resumen
+Moxy-Bilge-9B-Base-TR-GGUF es una cuantizacion en formato GGUF del modelo base Bilge-9B-Base, desarrollado por TUBITAK BILGEM. El paquete lo mantiene la comunidad (usuario xymoxy) y no cuenta con el respaldo ni la validacion oficial de TUBITAK. Su proposito es permitir la ejecucion local del modelo en equipos de consumo mediante llama.cpp, Ollama y LM Studio, ofreciendo variantes de 6 GB, 5,51 GB y 4,25 GB.
 
-Moxy-Bilge-9B-Base-TR-GGUF es una cuantización comunitaria en formato GGUF del modelo base Bilge-9B-Base, desarrollado por TÜBİTAK BİLGEM (el centro de investigación en informática y matemáticas aplicadas del consejo científico y tecnológico de Turquía). El modelo original es un transformer decoder-only de 9.031.693.312 parámetros (9B) entrenado fundamentalmente para turco, con soporte secundario de inglés. Este repositorio, publicado por el usuario xymoxy, ofrece los pesos convertidos para su ejecución local con llama.cpp, Ollama y LM Studio.
+El modelo subyacente es un modelo base de 9B parametros orientado a turco e ingles, que no esta ajustado para instrucciones ni chat: completa texto. Esto lo hace adecuado para tareas de continuacion, few-shot prompting y pipelines donde se controla la plantilla de entrada. La cuantizacion emplea una matriz de importancia (imatrix) generada especificamente sobre turco, lo que reduce la degradacion en ese idioma.
 
-La relevancia de esta ficha reside en dos factores. Primero, Bilge-9B-Base es uno de los pocos modelos base abiertos de tamaño medio entrenados específicamente para turco por una institución pública, lo que lo convierte en una referencia para la investigación en lenguas de recursos medios. Segundo, la cuantización incluye dos variantes de tamaño (6G y Q4) con dos tokenizadores distintos: uno que respeta la regla original de Bilge —integrada en llama.cpp en diciembre de 2026— y otro compatible con implementaciones más antiguas mediante el tokenizador `zonos3`.
+La relevancia actual radica en que Bilge es uno de los pocos modelos abiertos de tamano medio con foco real en turco, y esta ficha documenta una via practica para desplegarlo en local, junto con advertencias tecnicas importantes sobre el tokenizador y la penalizacion de repeticion.
 
-Es importante subrayar que se trata de un modelo base, no de un modelo de chat: no sigue instrucciones y debe usarse mediante continuación de texto con plantillas del tipo `Soru: … Cevap:`. Esta ficha documenta exclusivamente la versión GGUF cuantizada, no el modelo original en safetensors.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (detalles internos no disponibles) |
-| Parámetros totales | 9.031.693.312 (9B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Dos variantes GGUF: 6G (~6 GB) y Q4 (5,51 GB); matriz de importancia `imatrix-tr.gguf` incluida |
-| Idiomas soportados | Turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (licencia comunitaria de Bilge) |
-| Formato de pesos | GGUF (llama.cpp), con Modelfile para Ollama |
+| Arquitectura | no disponible (modelo base transformer; detalles no publicados en la informacion proporcionada) |
+| Parametros totales | 9B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF en tres tamanos: 6G (6,07 GB), Q4 (5,51 GB) y 4G (4,25 GB), con matriz de importancia imatrix-tr.gguf |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (variantes con tokenizador `bilge` original y con tokenizador `zonos3` para compatibilidad) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura interna del modelo base Bilge-9B-Base (tipo de atencion, capas, dimensiones, datos de entrenamiento, uso de RLHF o DPO). Se trata de un modelo base, no ajustado para instrucciones, cuyo comportamiento es la continuacion de texto a partir de un prefijo.
 
-La información disponible confirma que Bilge-9B-Base es un modelo transformer de 9B parámetros, pero no detalla la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron fases de RLHF o DPO. El modelo se distribuye como modelo base, lo que implica que fue entrenado para modelado de lenguaje (predicción del siguiente token) y no para seguir instrucciones ni mantener conversaciones. El tokenizador es una pieza técnica destacable: utiliza una regla propia que segmenta los sufijos turcos con apóstrofo (`Türkiye'de`) tal como aparecen en el corpus de entrenamiento, en lugar de la regla `llama-bpe` habitual, pensada para contracciones inglesas.
-
-La cuantización de xymoxy incorpora una matriz de importancia (`imatrix-tr.gguf`) generada sobre texto turco, lo que mejora la preservación de pesos relevantes para ese idioma. Se ofrecen dos tamaños: 6G, más cercano al modelo original, y Q4, más pequeño. Además, cada tamaño tiene una variante `-uyumlu` (compatible) que sustituye la regla de tokenización original por `zonos3`, ya presente en Ollama y LM Studio; según las mediciones del autor sobre un texto de Wikipedia turca de 29.734 tokens, la diferencia entre ambas reglas afecta solo al 0,04 % de los tokens, limitada a espacios al final de línea.
+La innovacion tecnica destacable de esta cuantizacion es el uso de una matriz de importancia (imatrix) especifica para turco, generada por el autor para preservar el rendimiento en ese idioma tras la cuantizacion. Ademas, el paquete incluye una variante con el tokenizador `zonos3` (archivos `-uyumlu`) para poder cargar el modelo en Ollama y LM Studio, cuyas versiones actuales no reconocen la regla de tokenizacion original de Bilge. Segun las mediciones del autor, `zonos3` difiere del tokenizador original en solo el 0,04 % de los tokens en un texto de prueba de Wikipedia turca (29.734 tokens).
 
 ## Capacidades
-
-- Continuación de texto en turco e inglés: es la función principal de un modelo base; requiere plantillas de prompt con ejemplos para obtener respuestas útiles.
-- Razonamiento aritmético básico mediante few-shot prompting (el autor reporta resolución de problemas de GSM8K-TR con cinco ejemplos resueltos en el prompt).
-- Modelado de lenguaje para fine-tuning posterior: sirve como punto de partida para ajuste supervisado, DPO o instrucción en turco.
-- Generación de texto libre, resúmenes y reescritura cuando se guía con un prefijo adecuado.
-- No dispone de soporte nativo de tool calling ni de function calling.
-- No implementa agentes ni razonamiento multi-paso de forma nativa.
-- No dispone de modo thinking, visión ni audio.
-- Multilingüismo limitado a turco e inglés; no se documentan otras lenguas.
+- Generacion de texto por continuacion: el modelo completa prefijos; no sigue instrucciones ni mantiene formato de chat.
+- Razonamiento y matematicas basicas en turco: el autor reporta resultados en GSM8K-TR (62 de 100 aciertos con penalizacion de repeticion 1.0).
+- Capacidad multilingue limitada a turco e ingles.
+- No dispone de soporte documentado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Compatible con endpoints de inferencia de Hugging Face (tag `endpoints_compatible`).
+- Ejecucion local via llama.cpp, Ollama y LM Studio.
 
 ## Casos de uso
-
-- Fine-tuning para atención al cliente en turco: al ser un modelo base de 9B con licencia comunitaria, puede ajustarse con pares pregunta-respuesta para desplegar un asistente sectorial (banca, telecomunicaciones, administración pública) ejecutable en local.
-- Generación aumentada por recuperación (RAG) sobre corpus turcos: el modelo puede completar respuestas a partir de fragmentos recuperados usando plantillas `Soru: … Cevap:`, con la ventaja de que los pesos caben en equipos de 16 GB de RAM.
-- Evaluación de tokenizadores y técnicas de cuantización: el repositorio incluye dos variantes de tokenizador y una matriz de importancia, lo que lo convierte en un banco de pruebas útil para estudiar el impacto de la tokenización en lenguas aglutinantes.
-- Investigación lingüística sobre turco: permite analizar cómo un modelo entrenado con una segmentación morfológica específica maneja sufijos, apóstrofos y aglutinación, comparándolo con modelos entrenados con tokenizadores BPE genéricos.
-- Generación de texto asistida en entornos sin conectividad: al ejecutarse con llama.cpp u Ollama en un portátil con 16 GB de memoria (probado en un MacBook Pro M5), es apto para entornos aislados o con requisitos de soberanía de datos.
-- Prototipado de pipelines de NLP en turco: clasificación, etiquetado y generación de datos sintéticos mediante continuación de texto, antes de invertir en modelos mayores o en APIs comerciales.
-- Educación e investigación académica: al proceder de una institución pública turca y contar con licencia comunitaria, facilita la reproducibilidad en estudios sobre modelos de lengua de recursos medios.
+- Continuacion de texto en turco: usar el modelo con un prefijo y dejar que complete, por ejemplo para redaccion asistida o generacion de borradores donde no se requiere seguir instrucciones estrictas.
+- Few-shot prompting para tareas concretas: incluir varios ejemplos en el prompt (pregunta y respuesta) y dejar que el modelo complete el siguiente par, aprovechando su naturaleza de modelo base.
+- Generacion de datos sinteticos en turco: producir texto de entrenamiento o aumentacion de corpus en turco ejecutando el modelo en local con llama.cpp.
+- Resolucion de problemas aritmeticos simples en turco: con el formato `Soru: ... Cevap:` y penalizacion de repeticion 1.0, el modelo resuelve problemas de tipo GSM8K-TR.
+- Despliegue en equipos sin GPU dedicada: la variante 4G (4,25 GB) permite ejecutar el modelo en portatiles con 16 GB de RAM, como el MacBook Pro M5 usado en las pruebas del autor.
+- Prototipado de aplicaciones en turco con Ollama: usar el Modelfile incluido para crear un modelo local y consumirlo via la API de Ollama en entornos de desarrollo.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye graficas KLD y scripts de medicion para comparar la fidelidad de las tres cuantizaciones respecto al modelo original.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks completos en la informacion disponible. El unico dato de rendimiento reportado por el autor es una evaluacion parcial sobre las primeras 100 preguntas del conjunto GSM8K-TR de BILGEM (con cinco ejemplos resueltos en el prompt y generacion de la solucion por parte del modelo):
 
-El autor publica mediciones parciales sobre los conjuntos de prueba turcos de BİLGEM, ejecutadas en un MacBook Pro M5 con 16 GB de memoria usando llama.cpp y tomando como referencia la cuantización Q8_0 del modelo. La tabla de la model card aparece truncada en la información disponible, por lo que solo se puede reproducir el encabezado y un resultado adicional documentado en el texto.
+| Prueba | Configuracion | Resultado |
+|---|---|---|
+| GSM8K-TR (primeras 100 preguntas) | 6G, repeat_penalty 1.0 | 62 aciertos |
+| GSM8K-TR (primeras 100 preguntas) | 6G, repeat_penalty 1.1 | 2 aciertos |
 
-| Tarea | Métrica | Q8_0 | 6G | Q4 |
-|---|---|---|---|---|
-| ARC-Challenge (turco) | No disponible (tabla truncada) | No disponible | No disponible | No disponible |
-| GSM8K-TR (primeras 100 preguntas, 5 ejemplos resueltos) | Aciertos | No disponible | 62 con repeat_penalty 1.0; 2 con repeat_penalty 1.1 | No disponible |
-
-El dato más relevante es la sensibilidad a la penalización por repetición: con `repeat_penalty` 1.0 el modelo 6G resuelve 62 de 100 problemas de GSM8K-TR, mientras que con 1.1 cae a 2. Esto se debe a que el tokenizador de Bilge separa el espacio anterior a los números como token independiente, y la penalización castiga ese token frecuente, haciendo que el modelo evite escribir cifras. El resto de resultados de las cuatro suites turcas de BİLGEM no está disponible en la información proporcionada.
+El autor tambien publica graficas de divergencia KL (KLD) comparando las cuantizaciones con el modelo original, pero los valores numericos no estan incluidos en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: unos 6 GB para la variante 6G y 5,5 GB para Q4, más el espacio de contexto y el overhead de llama.cpp; en la práctica, entre 7 y 8 GB de memoria total.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070) y en Apple Silicon con 16 GB unificados; el autor lo probó en un MacBook Pro M5 de 16 GB.
-- GPU profesionales: A100, H100 y L40S pueden ejecutarlo con holgura y permiten contextos largos y mayor paralelismo, aunque para 9B en GGUF resultan sobredimensionadas.
-- Despliegue: llama.cpp (requiere compilar desde `master` para los archivos con tokenizador original, ya que la regla de Bilge se integró en el PR #34408 del 11 de diciembre de 2026 y no hay release publicada a 13 de diciembre de 2026), Ollama (con los archivos `-uyumlu` y el Modelfile incluido), LM Studio (con `-uyumlu` y penalización de repetición ajustada a 1.0). No se documenta soporte para vLLM ni TGI en formato GGUF.
-- Latencia y throughput: no disponibles; el autor no publica tokens por segundo.
+- VRAM/RAM estimada: aproximadamente 4,25 GB para la variante 4G, 5,51 GB para Q4 y 6,07 GB para 6G, mas el espacio adicional para el contexto y el estado de inferencia.
+- GPU recomendadas: no se especifican en la informacion; el autor verifico todas las variantes en un MacBook Pro M5 con 16 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para las variantes Q4 y 6G; la variante 4G puede ejecutarse en equipos con 6-8 GB de memoria.
+- Opciones de despliegue: llama.cpp (compilacion desde `master` con el PR #34408 para los archivos con tokenizador original), Ollama (con los archivos `-uyumlu` y el Modelfile incluido) y LM Studio (con los archivos `-uyumlu`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Moxy-Bilge-9B-Base-TR-GGUF | 9B | No disponible | tr, en | bilge-community-1.0 | GGUF |
-| BILGEM-AI/Bilge-9B-base (original) | 9B | No disponible | tr, en | bilge-community-1.0 | safetensors |
-| Orkhon-Bilge-9B-base-GGUF | 9B | No disponible | tr, en | Derivada de Bilge | GGUF |
-| Otros modelos base de 9B para turco | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Moxy-Bilge-9B-Base-TR-GGUF | 9B | no disponible | tr, en | bilge-community-1.0 | GGUF | Cuantizacion comunitaria de Bilge-9B-Base con imatrix en turco |
+| BILGEM-AI/Bilge-9B-base | 9B | no disponible | tr, en | bilge-community-1.0 | no disponible | Modelo base oficial de TUBITAK BILGEM |
+| Orkhon-Bilge-9B-base-GGUF | 9B | no disponible | tr, en | no disponible | GGUF | Otra cuantizacion comunitaria de Bilge-9B-base citada por el autor |
 
-La comparación más directa es con el modelo original de BİLGEM y con la cuantización alternativa de OrkhonAI, que el propio autor cita como referencia para medir la divergencia entre tokenizadores (0,08 % frente al 0,04 % de su propia medición). No se dispone de datos de benchmarks comparativos con modelos de otros fabricantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Es un modelo base: no sigue instrucciones ni mantiene conversaciones; usarlo como chatbot sin fine-tuning produce continuaciones de texto, no respuestas.
-- La penalización por repetición debe fijarse en 1.0; con el valor 1.1 que aplican por defecto Ollama y LM Studio, el rendimiento aritmético se desploma (de 62 a 2 aciertos en las primeras 100 preguntas de GSM8K-TR).
-- Los archivos con tokenizador original solo funcionan en compilaciones de llama.cpp posteriores al PR #34408; Ollama (0.40.22 a 13 de diciembre de 2026) y LM Studio (0.4.26) aún no lo incorporan y requieren los archivos `-uyumlu`.
-- El alcance lingüístico se limita a turco e inglés; no hay evidencia de calidad en castellano ni en otras lenguas.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad del modelo base.
-- La licencia bilge-community-1.0 es una licencia comunitaria propia, no una licencia OSI estándar; debe revisarse el archivo LICENSE antes de cualquier uso comercial.
-- El repositorio no está afiliado, probado ni aprobado por TÜBİTAK ni por TÜBİTAK BİLGEM; es un trabajo comunitario independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación externa de la calidad de la cuantización más allá de las mediciones del autor.
+- Es un modelo base: no sigue instrucciones ni mantiene conversaciones; requiere plantillas de continuacion como `Soru: ... Cevap:` o few-shot prompting.
+- La penalizacion de repeticion debe fijarse en 1.0. El tokenizador de Bilge separa el espacio anterior a los numeros como token propio, y una penalizacion de 1.1 hace que el modelo evite escribir numeros (2 aciertos frente a 62 en GSM8K-TR). Ollama y LM Studio aplican 1.1 por defecto y no leen el valor del archivo GGUF; en Ollama hay que usar el Modelfile incluido y en LM Studio ajustar el parametro manualmente.
+- Los archivos con tokenizador original solo se abren en compilaciones de llama.cpp que incluyan el PR #34408; a la fecha de actualizacion de la ficha no habia version publicada con ese cambio. Ollama y LM Studio no reconocen la regla original y requieren los archivos `-uyumlu` (tokenizador `zonos3`).
+- La variante 4G se desvia notablemente mas del modelo original que 6G y Q4, segun el propio autor.
+- Cobertura linguistica limitada a turco e ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- La licencia bilge-community-1.0 impone condiciones de uso comunitario; deben revisarse los terminos en el enlace de licencia antes de un uso comercial.
+- Esta cuantizacion es un trabajo comunitario no oficial: no ha sido preparada, probada ni aprobada por TUBITAK ni por TUBITAK BILGEM.
+- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/xymoxy/Moxy-Bilge-9B-Base-TR-GGUF
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Modelo base oficial: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Sitio oficial de Bilge: https://www.bilge.gov.tr
-- Licencia Bilge: https://bilge.gov.tr/license
-- Scripts de medición y resultados en crudo: https://github.com/xymoxy/Moxy-Bilge-9B-Base-TR-GGUF
-- Pull request del tokenizador de Bilge en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/34408
-- Cuantización GGUF alternativa de OrkhonAI: https://huggingface.co/OrkhonAI/Orkhon-Bilge-9B-base-GGUF
+- Licencia: https://bilge.gov.tr/license
+- Scripts de medicion y resultados en bruto: https://github.com/xymoxy/Moxy-Bilge-9B-Base-TR-GGUF
+- Pull request del tokenizador en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/34408
+- Cuantizacion comunitaria alternativa citada: https://huggingface.co/OrkhonAI/Orkhon-Bilge-9B-base-GGUF

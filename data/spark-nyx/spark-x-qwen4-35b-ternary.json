@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Spark-NYX/Spark-NYX-Qwen4-35B-Ternary-CPU",
+  "renamed_at": "2026-12-16T06:43:56.852Z",
   "benchmarks": [],
   "sources": [
     {

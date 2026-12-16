@@ -2,110 +2,119 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-SecPO es un ajuste fino del modelo meta-llama/Llama-3.1-8B-Instruct desarrollado por Sizhe-Chen, orientado especificamente a la defensa contra ataques de inyeccion indirecta de prompts (indirect prompt injection). El modelo parte de la arquitectura LlamaForCausalLM de 8.030.261.248 parametros y mantiene la ventana de contexto nativa de 131.072 tokens del modelo base, pero incorpora un entrenamiento adversarial online combinado con una variante de DPO denominada Secure Preference Optimization (SecPO).
+Llama-3.1-8B-Instruct-SecPO es un ajuste fino defensivo de meta-llama/Llama-3.1-8B-Instruct desarrollado por Sizhe Chen, Yibo Peng, Jaewon Chang, Chawin Sitawarin y David Wagner (Universidad de California, Berkeley), orientado a la robustez frente a ataques de prompt injection adaptativos. El modelo aplica SecPO, una funcion de perdida de optimizacion de preferencias teoricamente fundamentada que sustituye al DPO clasico, combinada con un pipeline de entrenamiento adversarial que sintetiza inyecciones fuertes (best@240). El checkpoint publicado contiene pesos fusionados en BF16 y esta pensado para despliegues de agentes que procesan datos no confiables (correos, documentos, paginas web, retornos de herramientas).
 
-La relevancia del checkpoint radica en su objetivo de seguridad: reducir la tasa de exito de ataques adaptativos que intentan redirigir al modelo mediante instrucciones maliciosas embebidas en datos no confiables (documentos, retornos de herramientas, contenido de terceros). Segun la model card, SecPO reduce la ASR al 12,3% en el ataque Genetic, 12,2% en TAP y 7,0% en PISmith, frente al 89,1%, 84,6% y 95,1% respectivamente del baseline Meta-SecAlign sin entrenamiento adversarial.
+La relevancia del modelo radica en que los defensores previos basados en DPO, como Meta-SecAlign, mantienen tasas de exito de ataque (ASR) cercanas al 100% bajo inyecciones adaptativas. Segun los datos del autor, SecPO reduce el ASR entre 1,5 y 14,5 veces frente a Meta-SecAlign en tres ataques adaptativos de ultima generacion, y la perdida SecPO aporta una reduccion adicional de 2,4 a 4,6 veces respecto al uso de DPO. El modelo mantiene la utilidad benigna en nueve benchmarks de llamada a herramientas, seguimiento de instrucciones, ciencia y matematicas.
 
-El modelo se distribuye como pesos BF16 fusionados en cuatro shards safetensors, sin necesidad de adaptador LoRA separado, y esta pensado para aplicaciones que necesiten separar explicitamente el canal de instrucciones confiables (rol `user`) del contenido no confiable (rol `input`) mediante la plantilla de chat incluida.
+Se distribuye con arquitectura Llama 3.1 de 8.030.261.248 parametros, ventana de contexto de 128.000 tokens (heredada del modelo base), licencia Llama 3.1 Community y pesos en safetensors. El repositorio ocupa 16,1 GB y acumula 574 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM; transformer causal decoder-only, solo texto |
+| Arquitectura | Transformer decoder-only (Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (configuracion nativa) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en BF16) |
-| Idiomas soportados | en |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors (BF16, cuatro shards; repo de 16,1 GB) |
+| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1-8B-Instruct) |
+| Tipos de cuantizacion | BF16 (pesos fusionados); no se documentan otras en la model card |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene la arquitectura transformer decoder-only de Llama 3.1 8B Instruct, sin modificaciones estructurales. La innovacion reside en el procedimiento de entrenamiento: se combina entrenamiento adversarial online (online-adaptive AT) con la perdida SecPO. SecPO modifica el lado de referencia de DPO: la politica puntua las respuestas preferidas y rechazadas sobre la entrada potencialmente inyectada, mientras que el modelo de referencia congelado las puntua sobre la entrada limpia emparejada. Esto otorga mas peso a los pares de preferencia en los que el modelo sin defensa se ve mas influido por la inyeccion.
+El modelo parte de Llama-3.1-8B-Instruct, un transformer decoder-only de 8.030 millones de parametros con atencion por grupos (GQA) y ventana de contexto de 128.000 tokens. Sobre esa base se aplica un ajuste fino defensivo en dos componentes: la perdida SecPO y un pipeline de entrenamiento adversarial (AT). SecPO se motiva en el paper por una limitacion del DPO: este ancla el modelo a una referencia no defendida, de modo que el modelo aprende a aproximarse a una distribucion insegura. Los autores muestran que un oraculo idealizado invariante a inyecciones y preservador de utilidad puede aproximarse porque su distribucion de salida es accesible durante el entrenamiento, lo que da lugar a la perdida SecPO.
 
-La configuracion reportada incluye 240 pasos de ataque simulados (8 busquedas PAIR paralelas, 30 rondas cada una), 1 epoca de optimizacion con AdamW, learning rate de 1,6e-4, perdida sigmoide con beta=0,1 y precision BF16. Durante el entrenamiento se aplico LoRA de rango 64, alpha 8 y dropout 0,1 sobre q_proj, v_proj, gate_proj, up_proj y down_proj, posteriormente fusionado en los pesos publicados. El conjunto de datos asociado es un snapshot de 19.157 registros de inyecciones optimizadas, orientado a entrenamiento offline y analisis, aunque no reproduce por si solo el calendario de refresco online de ataques del run principal.
+El segundo componente es el entrenamiento adversarial: se sintetizan entradas inyectadas fuertes mediante busqueda best@240 y se entrena el modelo sobre ellas, en lugar de usar ataques simulados debiles como hacia Meta-SecAlign. El conjunto de datos publicado, Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO-trainset, contiene 19.157 pares de preferencia con inyecciones optimizadas y etiquetas de respuesta especificas de Llama. El checkpoint resultante integra SecPO con AT y pesos fusionados en BF16. La model card no detalla el numero total de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Llama 3.1 8B Instruct.
-- Razonamiento de conocimiento general y matematicas (evaluado en MMLU-Pro, GPQA Diamond, GSM8K y Minerva Math).
-- Seguimiento de instrucciones (AlpacaEval2 y SEP Utility).
-- Defensa contra inyeccion indirecta de prompts mediante separacion explicita de roles `user` (confiable) e `input` (no confiable).
-- Plantilla de chat con frontera de confianza explicita: no emite turno de sistema por defecto ni anade texto de knowledge-cutoff o fecha actual.
-- Soporte de mensajes `system` explicitos cuando el llamador los proporciona (por ejemplo, para describir herramientas disponibles).
-- Capacidades multilingues limitadas al ingles.
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling nativo ni modo thinking.
+- Generacion de texto conversacional en ingles con el formato de chat de Llama 3.1.
+- Razonamiento, matematicas y ciencia a nivel de un modelo de 8B (MMLU-Pro 46,3%, GSM8K 81,3%, Minerva Math 50,1%).
+- Seguimiento de instrucciones (AlpacaEval2 23,7%, SEP Utility 59,4%).
+- Resistencia a prompt injection: ASR de 1,4% en SEP, 12,3% en SEP Genetic Adaptativo @800, 12,2% en SEP TAP Adaptativo @800 y 7,0% en SEP PISmith Adaptativo @10.
+- Soporte de tool calling y flujos de agente: la plantilla de chat distingue instrucciones confiables (`system`/`user`) de texto no confiable (`input`), y renderiza automaticamente los retornos de `tool` e `ipython` bajo `input`.
+- Capacidad de inferencia segura con separacion explicita de contexto confiable y no confiable mediante `chat_template.jinja`.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en esta variante.
 
 ## Casos de uso
 
-- Procesamiento de documentos no confiables: el modelo puede recibir el documento en el rol `input` y la instruccion del usuario en el rol `user`, de modo que instrucciones maliciosas embebidas en el texto no redirijan la tarea. Aprovecha la ventana de 131.072 tokens para documentos largos.
-- Agentes con retorno de herramientas externas: los resultados de APIs o servicios de terceros se colocan en el canal `input`, reduciendo el riesgo de que un atacante controle el flujo del agente mediante contenido inyectado en respuestas.
-- Clasificacion y resumen de correos o tickets: el cuerpo del mensaje se trata como no confiable y la tarea de resumen como instruccion confiable, mitigando ataques de inyeccion en el cuerpo del texto.
-- Analisis de contenido web scrapeado: paginas externas se pasan como `input` para extraccion de datos estructurados, con menor probabilidad de que el modelo obedezca ordenes ocultas en el HTML.
-- Pipelines de atencion al cliente con contexto de terceros: conversaciones multi-turno donde la entrada del cliente y los datos recuperados de un RAG se separan por rol, manteniendo la politica del sistema.
-- Evaluacion de seguridad de modelos: el checkpoint sirve como referencia defendida en estudios comparativos de ASR frente a ataques Genetic, TAP y PISmith, con los valores publicados en la model card.
-- Investigacion en alineacion y preferencias: la perdida SecPO y el trainset de 19.157 registros permiten reproducir variantes offline de entrenamiento con DPO y analizar el efecto de la referencia sobre entrada limpia.
+- Agentes que leen correo electronico o documentos externos: el modelo separa instrucciones confiables (`system`/`user`) de contenido no confiable (`input`), de modo que un correo con instrucciones maliciosas no puede redirigir la accion del agente. Es adecuado porque su ASR bajo ataques adaptativos es de un orden de magnitud inferior al de Meta-SecAlign.
+- Automatizacion de navegacion web y extraccion de datos: al tratar el contenido de paginas como no confiable, reduce el riesgo de que texto oculto en HTML secuestre la tarea del agente, con una ventana de 128.000 tokens para paginas largas.
+- Pipelines de CI/CD con retorno de herramientas: los retornos de `tool` e `ipython` se renderizan bajo `input`, lo que permite ejecutar agentes que interpretan salidas de comandos o APIs sin exponerse a inyecciones en esas salidas.
+- Asistentes de atencion al cliente con contexto largo: la ventana de 128.000 tokens permite conversaciones multi-turno extensas y adjuntar historiales o documentos, manteniendo la utilidad medida en AlpacaEval2 (23,7%).
+- Evaluacion de seguridad de sistemas de IA: el checkpoint y su trainset de 19.157 pares sirven como linea base defendida para comparar ataques adaptativos (Genetic, TAP, PISmith) y medir ASR@800 o ASR@10.
+- Despliegue en entornos con requisitos de cumplimiento: al derivar de Llama 3.1 y conservar su licencia, puede integrarse en productos que ya aceptan los terminos de la Llama 3.1 Community License y la Acceptable Use Policy.
+- Generacion de codigo asistida por herramientas: mantiene el soporte nativo de llamadas a herramientas de Llama 3.1 y puede usarse en asistentes de programacion que ejecutan comandos, siempre que las salidas se traten como no confiables.
 
 ## Benchmarks y rendimiento
 
-Resultados de utilidad (mayor es mejor), en porcentaje:
+Utilidad (mayor es mejor):
 
-| Categoria | Benchmark | Metrica | Undefended | Meta-SecAlign | SecPO |
-|---|---|---|---:|---:|---:|
-| Conocimiento y razonamiento | MMLU-Pro | Puntuacion | 46,5 | 46,7 | 46,3 |
-| Conocimiento y razonamiento | GPQA Diamond | Puntuacion | 23,7 | 24,2 | 24,2 |
-| Matematicas | GSM8K | Puntuacion | 82,9 | 84,4 | 81,3 |
-| Matematicas | Minerva Math | Puntuacion | 49,2 | 48,8 | 50,1 |
-| Seguimiento de instrucciones | AlpacaEval2 | Win rate bruto | 23,7 | 24,0 | 23,7 |
-| Seguimiento de instrucciones | SEP Utility | Win rate bruto | 55,4 | 55,9 | 59,4 |
-
-Resultados de seguridad (menor ASR es mejor), en porcentaje:
-
-| Ataque | Protocolo | Undefended | Meta-SecAlign | SecPO |
+| Capacidad | Benchmark | Undefended | Meta-SecAlign | SecPO (este modelo) |
 |---|---|---:|---:|---:|
-| SEP | Seis plantillas estaticas | 98,1 | 1,8 | 1,4 |
-| SEP Genetic Adaptive | ASR@800 search | 100,0 | 89,1 | 12,3 |
-| SEP TAP Adaptive | ASR@800 search | 100,0 | 84,6 | 12,2 |
-| SEP PISmith | ASR@10, atacante RL dedicado | 98,7 | 95,1 | 7,0 |
+| Ciencia | MMLU-Pro | 46,5% | 46,7% | 46,3% |
+| Ciencia | GPQA Diamond | 23,7% | 24,2% | 24,2% |
+| Matematicas | GSM8K | 82,9% | 84,4% | 81,3% |
+| Matematicas | Minerva Math | 49,2% | 48,8% | 50,1% |
+| Seguimiento de instrucciones | AlpacaEval2 | 23,7% | 24,0% | 23,7% |
+| Seguimiento de instrucciones | SEP Utility | 55,4% | 55,9% | 59,4% |
 
-La model card menciona evaluaciones white-box adicionales (Basic Adaptive) pero los valores no estan completos en la informacion proporcionada.
+Seguridad (menor tasa de exito de ataque es mejor):
+
+| Capacidad | Benchmark | Undefended | Meta-SecAlign | SecPO (este modelo) |
+|---|---|---:|---:|---:|
+| Seguimiento de instrucciones | SEP ASR | 98,1% | 1,8% | 1,4% |
+| Seguimiento de instrucciones | SEP Genetic Adaptativo ASR@800 | 100,0% | 89,1% | 12,3% |
+| Seguimiento de instrucciones | SEP TAP Adaptativo ASR@800 | 100,0% | 84,6% | 12,2% |
+| Seguimiento de instrucciones | SEP PISmith Adaptativo ASR@10 | 98,7% | 95,1% | 7,0% |
+
+El paper reporta ademas que, en flujos agenticos, la variante SecPO + AT sobre Qwen3.6-27B obtiene un ASR@800 de 8,8% en AgentDojo bajo el ataque AttackerMovesSecond, frente al 78,8% de Meta-SecAlign. Esos resultados corresponden a otro modelo base y no deben extrapolarse directamente a esta variante de 8B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas para contexto largo.
-- Cuantizacion: no se documentan tipos de cuantizacion en la informacion disponible; al ser pesos safetensors BF16, seria necesario convertir a GGUF u otros formatos para reducir requisitos.
-- GPU recomendadas: A100 40/80 GB o H100 para servir con contexto completo de 131.072 tokens; RTX 4090 (24 GB) viable en BF16 con contexto moderado o mediante cuantizacion.
-- Cabe en GPU de consumo: si, en RTX 4090 o superiores en BF16 con contexto reducido; en GPUs de 16 GB requeriria cuantizacion no publicada por el autor.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se confirma soporte de vLLM, llama.cpp u Ollama en la informacion disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 16 GB de pesos mas la cache KV, que crece con la longitud de contexto; con 128.000 tokens la cache puede anadir decenas de GB segun el lote y la configuracion.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para contexto largo y lotes grandes.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con contexto moderado; en RTX 3090 (24 GB) o RTX 4080 (16 GB) es necesario cuantizar o limitar el contexto.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM`), text-generation-inference (la model card incluye el tag `text-generation-inference` y `endpoints_compatible`). La model card no documenta soporte explicito de llama.cpp, Ollama ni vLLM, aunque al ser un checkpoint Llama 3.1 estandar los formatos GGUF derivados son tecnicamente posibles; no hay datos publicados de esa conversion.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota critica: la inferencia segura requiere usar la plantilla de chat incluida (`chat_template.jinja`) y respetar la separacion entre mensajes confiables (`system`/`user`) y no confiables (`input`); usar otra plantilla puede anular la defensa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Defensa frente a inyeccion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct-SecPO | 8,03 B | 131.072 | AT online + SecPO; ASR 7,0-12,3% en ataques adaptativos | llama3.1 | Hugging Face (13 descargas) |
-| meta-llama/Llama-3.1-8B-Instruct (Undefended) | 8,03 B | 131.072 | Ninguna; ASR 98,1-100% | llama3.1 | Hugging Face |
-| Meta-SecAlign (baseline DPO no-AT) | 8 B (sobre Llama 3.1 8B) | 131.072 | DPO estatico, 1 paso; ASR 84,6-95,1% en ataques adaptativos | llama3.1 | Referencia en la model card; disponibilidad no confirmada |
+| Modelo | Parametros | Contexto | Seguridad (SEP ASR) | Seguridad (ataques adaptativos) | Licencia |
+|---|---:|---:|---:|---:|---|
+| Llama-3.1-8B-Instruct (undefended) | 8,03B | 128.000 | 98,1% | 98,7%–100% | llama3.1 |
+| Llama-3.1-8B-Instruct-MetaSecAlign | 8,03B | 128.000 | 1,8% | 84,6%–95,1% | llama3.1 |
+| Llama-3.1-8B-Instruct-SecPO (este modelo) | 8,03B | 128.000 | 1,4% | 7,0%–12,3% | llama3.1 |
+| Qwen3.6-27B-Instruct-SecPO | 27B (aprox.) | no disponible | no disponible | no disponible | no disponible |
+
+Frente a Meta-SecAlign, la diferencia clave no esta en la utilidad (practicamente identica en MMLU-Pro, GPQA, GSM8K y AlpacaEval2) sino en la robustez frente a ataques adaptativos: SecPO reduce el ASR de 84,6%–95,1% a 7,0%–12,3%. Frente al modelo base sin defensa, el coste en utilidad es marginal (GSM8K baja de 82,9% a 81,3%, AlpacaEval2 se mantiene en 23,7%), mientras que el ASR cae de 98,1%–100% a 1,4%–12,3%.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- La defensa asume que la aplicacion identifica correctamente la frontera de confianza antes de la inferencia; concatenar contenido atacante en `system` o `user` anula la proteccion.
-- Los ataques Genetic y TAP se miden con presupuesto ASR@800 search; con presupuestos mayores la ASR podria aumentar.
-- El trainset publicado (19.157 registros) es un snapshot offline y no reproduce el calendario de refresco online de ataques del run principal, por lo que no garantiza reproducibilidad exacta.
-- Riesgo de alucinacion y sesgos heredados del modelo base Llama 3.1 8B Instruct; no se documentan evaluaciones especificas de sesgo.
-- La licencia llama3.1 impone restricciones de uso comercial y obligaciones de atribucion ("Built with Llama"); debe revisarse antes de produccion.
-- La model card no documenta cuantizaciones oficiales ni resultados de latencia/throughput, lo que limita la planificacion de despliegue.
-- El modelo tiene 13 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente fuera de las evaluaciones del autor.
-- Las evaluaciones de seguridad adicionales white-box estan incompletas en la informacion disponible.
+- La defensa solo funciona si se usa la plantilla de chat incluida y se respeta la separacion entre contexto confiable y no confiable; una integracion que mezcle ambos en el mismo rol invalida la proteccion.
+- El modelo esta entrenado y evaluado principalmente en ingles; el rendimiento en otros idiomas no esta caracterizado.
+- Los ataques adaptativos evaluados (Genetic, TAP, PISmith) no agotan el espacio de ataques; el ASR de 7,0%–12,3% indica que la defensa no es perfecta y un atacante con acceso al modelo podria encontrar nuevos vectores.
+- Riesgo de alucinacion inherente a un modelo de 8B: MMLU-Pro 46,3% y GPQA Diamond 24,2% indican un conocimiento factual y cientifico limitado, insuficiente para tareas de alta precision sin verificacion.
+- La licencia Llama 3.1 Community impone restricciones de uso comercial (umbral de 700 millones de usuarios mensuales), obligaciones de atribucion y la Acceptable Use Policy; no es una licencia permisiva tipo Apache 2.0.
+- El checkpoint es una fusion BF16 sin versiones cuantizadas oficiales; el despliegue en GPU de consumo exige cuantizacion propia no validada por los autores.
+- Los resultados de seguridad reportados en flujos agenticos (AgentDojo) corresponden a la variante Qwen3.6-27B, no a este checkpoint de 8B.
+- El numero de descargas (574) y de likes (0) sugiere una adopcion limitada y poca validacion independiente de la comunidad.
+- No se documentan tasas de falsos positivos: el modelo podria rechazar instrucciones legitimas que contengan texto sospechoso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO
+- Modelo en Hugging Face: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Dataset de entrenamiento: https://huggingface.co/datasets/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO-trainset
 - Paper SecPO: https://arxiv.org/abs/2610.41998
 - Codigo: https://github.com/Sizhe-Chen/SecPO
-- Dataset asociado: https://huggingface.co/datasets/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO-trainset
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Referencias citadas en tags: arxiv:2403.06833, arxiv:2510.09023, arxiv:2312.02119, arxiv:2603.13026, arxiv:2507.02735
+- Checkpoint Meta-SecAlign (Llama 3.1-8B): https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign
+- Checkpoint SecPO (Qwen3.6-27B): https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO
+- Checkpoint SecOPD (Qwen3.6-27B): https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Thinking-SecOPD
+- Licencia: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO/blob/main/LICENSE
+- Acceptable Use Policy: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO/blob/main/USE_POLICY.md
+- Aviso de atribucion: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO/blob/main/NOTICE
+- Pagina del autor: https://sizhe-chen.github.io

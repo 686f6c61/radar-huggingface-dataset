@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,14 +45,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Tonic App - France",
-      "url": "https://tonicapp.fr/",
-      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …"
-    },
-    {
       "title": "Eau tonique — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
       "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …"
+    },
+    {
+      "title": "Tonic App - France",
+      "url": "https://tonicapp.fr/",
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …"
     },
     {
       "title": "Tonic Web",
@@ -60,9 +60,9 @@
       "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
     },
     {
-      "title": "Tonic water - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tonic_water",
-      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …"
+      "title": "ToNIC - Toulouse neuro imaging center (Inserm)",
+      "url": "https://tonic.inserm.fr/",
+      "snippet": "Retrouvez ici la programmation des mercredis ToNIC, un ensemble de séminaires ouverts à toute la communauté scientifique. A 13h …"
     },
     {
       "title": "Tonic : origine, bienfaits et idées pour le savourer autrement",

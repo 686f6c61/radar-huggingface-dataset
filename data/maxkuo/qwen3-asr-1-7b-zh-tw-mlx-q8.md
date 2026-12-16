@@ -2,100 +2,113 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-zh-TW-mlx-q8 es una version cuantizada a 8 bits en formato MLX del modelo de reconocimiento automatico del habla Maxkuo/Qwen3-ASR-1.7B-zh-TW, un ajuste fino de Qwen3-ASR-1.7B orientado a mandarin de Taiwan y a la alternancia de codigo mandarin-ingles (code-switching). Lo publica el usuario Maxkuo y esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx-qwen3-asr, que actua como sustituto directo del modelo base en el mismo formato (mismo tamano de 2,17 GB y misma velocidad).
+Qwen3-ASR-1.7B-zh-TW-mlx-q8 es la version cuantizada a 8 bits en formato MLX del modelo de reconocimiento automatico del habla Maxkuo/Qwen3-ASR-1.7B-zh-TW, un ajuste fino de Qwen3-ASR-1.7B orientado a mandarin de Taiwan y a habla con code-switching mandarin-ingles. Lo publica el usuario Maxkuo y esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx-qwen3-asr, con un peso de repositorio de 4,3 GB y un tamano de modelo de 2,17 GB.
 
-El modelo resuelve el problema de transcribir audio en mandarin taiwanes y en conversaciones que mezclan mandarin e ingles, un escenario habitual en clases universitarias, reuniones tecnicas y sesiones parlamentarias de Taiwan. Frente al modelo base sin ajuste, reduce la tasa de error en mandarin de Taiwan y en code-switching, y mejora la recuperacion de terminos tecnicos en ingles. La cuantizacion a 8 bits con grupo de 64 permite ejecutarlo en un portatil con 16 GB de memoria unificada.
+El modelo resuelve un problema concreto: la transcripcion de audio en mandarin de Taiwan con caracteres tradicionales y con mezcla frecuente de terminos en ingles, un escenario habitual en reuniones tecnicas, clases universitarias y dictado profesional en Taiwan. Frente al modelo base en el mismo formato MLX 8 bits, reduce la tasa de error en 1,94 puntos porcentuales de media entre mandarin de Taiwan y code-switching (IC 95 %: 1,40 a 2,49), con una velocidad practicamente identica (mediana de 0,493 s frente a 0,470 s por enunciado).
 
-La relevancia actual reside en que demuestra que un ASR de 1.700 millones de parametros puede desplegarse localmente en hardware de consumo Apple manteniendo una precision practicamente identica a la del modelo servido con vLLM en fp8 (diferencias inferiores a 0,3 puntos en todos los conjuntos evaluados).
+Es relevante ahora porque la revision del 15 de diciembre de 2026 corrige un fallo grave de la revision anterior: la generacion de frases inventadas ante silencio o ruido. Tras anadir clips sin habla con objetivos vacios, la tasa de invencion pasa del 59,5 % al 0 % en silencios reales extraidos de Common Voice, lo que hace al modelo apto para produccion en pipelines de transcripcion donde el audio contiene pausas y ruido de sala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3-ASR-1.7B; encoder de audio y decoder de texto) |
-| Parametros totales | 1.700 millones (1,7B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | qwen3_asr (modelo de reconocimiento automatico del habla basado en Qwen3-ASR) |
+| Parametros totales | 1,7 mil millones (segun el nombre del modelo; no se detalla el desglose) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits, group_size 64 (una escala y un sesgo por cada 64 pesos) |
-| Idiomas soportados | zh (mandarin, con enfasis en mandarin de Taiwan), en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); weights.safetensors de 2.169.903.389 bytes |
+| Tipos de cuantizacion | 8 bits MLX, group_size=64 |
+| Idiomas soportados | zh (mandarin de Taiwan), en |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | MLX (8 bits), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion cuantizada del ajuste fino Maxkuo/Qwen3-ASR-1.7B-zh-TW, que a su vez parte de Qwen3-ASR-1.7B. La arquitectura concreta del modelo base no se detalla en la informacion disponible; por la nomenclatura se trata de un sistema ASR con encoder de audio y decoder de texto, con el lm_head atado a los embeddings (no se almacena por separado). La conversion se realizo con `mlx_qwen3_asr.convert.quantize_model(model, bits=8, group_size=64)` sobre el modelo cargado en float16, aplicando cuantizacion de 8 bits a todas las capas lineales y de embedding (encoder de audio, decoder de texto y embeddings).
+El modelo es una conversion cuantizada del ajuste fino Maxkuo/Qwen3-ASR-1.7B-zh-TW, que a su vez parte de Qwen3-ASR-1.7B. La cuantizacion se realizo con `mlx_qwen3_asr.convert.quantize_model(model, bits=8, group_size=64)` sobre la version 0.4.4 de mlx-qwen3-asr, cargando el modelo fuente en precision completa. El resultado pesa 2,17 GB, identico al del modelo base en el mismo formato MLX 8 bits.
 
-Los datos de entrenamiento del ajuste fino no se detallan en esta ficha; la model card remite a la del modelo de precision completa. Se sabe que el modelo base emplea corpus con licencia CC BY-SA 4.0 y que el ajuste fino se centro en mandarin de Taiwan y en code-switching mandarin-ingles. El modelo cuantizado conserva la configuracion y el tokenizador del modelo fuente sin cambios.
+El ajuste fino del modelo fuente esta orientado a mandarin de Taiwan y a code-switching mandarin-ingles. La revision del 15 de diciembre de 2026 incorpora un cambio en los datos de entrenamiento: se anadieron clips sin habla con objetivos vacios, incluidos 1.107 silencios reales extraidos de los corpus de entrenamiento, aproximadamente la mitad etiquetados como idioma chino y la mitad como idioma ninguno. El autor indica que cualquiera de las dos correcciones por separado no era suficiente: el audio de entrenamiento contenia alrededor de un segundo de ruido de sala real antes y despues de cada enunciado mientras el objetivo era la frase completa, lo que ensenaba al modelo que ese ruido va seguido de habla, y ningun objetivo de entrenamiento estaba vacio tras la etiqueta de idioma chino. No se dispone de mas detalles sobre el dataset de entrenamiento, numero de tokens o uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en mandarin de Taiwan y en ingles.
-- Manejo de alternancia de codigo mandarin-ingles dentro de una misma frase o intervencion.
-- Transcripcion de terminos tecnicos y vocabulario de cursos universitarios (mejora la recuperacion de terminos del curso NTUML del 90,6 % al 96,5 %).
-- Deteccion de puntuacion en la salida (las metricas ignoran puntuacion y mayusculas, pero el modelo produce texto continuo).
-- Salida en caracteres simplificados en algunas entradas; requiere conversion con OpenCC (`s2tw`) si se necesita chino tradicional.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
-- Soporte multilingue limitado a chino y ingles segun los metadatos del modelo.
+- Transcripcion de voz a texto en mandarin de Taiwan con caracteres tradicionales.
+- Reconocimiento de habla con code-switching mandarin-ingles, con terminos tecnicos en ingles intercalados.
+- Transcripcion de ingles (evaluada en 600 enunciados de tres conjuntos).
+- Manejo de silencios y ruido sin generar texto inventado en la revision actual.
+- Deteccion de sonidos no verbales como toses, que se transcriben como texto breve ("咳。").
+- Dictado con terminos tecnicos: en 20 frases de dictado con 387 tokens, el modelo comete 11 errores frente a 18 del modelo base.
+- Ejecucion local en Apple Silicon mediante mlx-qwen3-asr con `Session(dtype=mx.float16)`.
+- Compatible como reemplazo directo de Maxkuo/Qwen3-ASR-1.7B-mlx-q8 (misma interfaz y tamano).
 
 ## Casos de uso
 
-- Transcripcion de clases universitarias en mandarin taiwanes: el modelo reduce la tasa de error de caracteres del 6,15 % al 4,35 % en las clases de NTUML2021, lo que lo hace adecuado para generar apuntes automaticos de asignaturas tecnicas.
-- Subtitulado de sesiones parlamentarias: en el conjunto Legislative Yuan IVOD mantiene una tasa de error del 5,46 % (frente al 5,66 % del base), suficiente para actas y busquedas sobre el hemiciclo.
-- Reuniones tecnicas con mezcla de ingles y mandarin: en el conjunto ASCEND de code-switching baja del 10,31 % al 8,31 %, lo que lo hace util para equipos de ingenieria que alternan idiomas.
-- Dictado en portatil: en 20 frases de dictado con terminos tecnicos y palabras en ingles, comete 11 errores frente a 18 del modelo base, lo que lo hace viable como herramienta de escritura por voz local.
-- Transcripcion de podcasts y entrevistas en mandarin de Taiwan: la mejora de 1,63 puntos en Common Voice 19 zh-TW (del 5,14 % al 3,51 %) lo situa como opcion para archivado y busqueda de contenido en audio.
-- Procesamiento por lotes en un MacBook Air con 16 GB: con una latencia mediana de 0,493 s por utterance de 3 a 10 segundos, permite transcribir cientos de fragmentos en una sola sesion sin GPU dedicada.
-- Evaluacion de corpus en ingles: mantiene un rendimiento similar al base (13,73 % frente a 14,42 % de WER), por lo que puede usarse en entornos bilingues donde el ingles es secundario.
+- Transcripcion de reuniones tecnicas en Taiwan: el modelo gestiona code-switching mandarin-ingles, habitual en equipos de ingenieria, con una tasa de error de 8,53 % en el conjunto NTUML2021 de code-switching frente al 12,27 % del base.
+- Dictado profesional en Mac: integrado en mlx-qwen3-asr, permite dictar correos o notas con terminos tecnicos en ingles; en 20 frases de dictado reduce los errores de 18 a 11 respecto al modelo base.
+- Subtitulado de clases universitarias: el conjunto NTUML2021 de mandarin baja de 6,15 % a 4,60 % de tasa de error de caracteres, adecuado para transcripcion de lectures.
+- Analisis de sesiones parlamentarias: el conjunto Legislative Yuan IVOD (sustituciones y eliminaciones) pasa de 5,66 % a 5,43 %, util para indexacion y busqueda de actas.
+- Pipelines de transcripcion en produccion con audio real: la correccion de la revision actual elimina las frases inventadas en silencios (0 de 153 silencios reales frente a 91 en la revision anterior), por lo que es seguro procesar grabaciones con pausas y ruido de sala.
+- Procesamiento de audio de campo o telefonia: evaluado en el conjunto ASCEND de code-switching (8,52 % frente a 10,31 % del base) y en grabaciones domesticas de 5 segundos con teclado, respiracion y movimiento, sin generacion espuria.
+- Transcripcion de voz en ingles: 13,52 % de WER de media en tres conjuntos (600 enunciados), ligeramente mejor que el base (14,42 %).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en un MacBook Air (Apple M5, 16 GB) con mlx 0.32.4 y mlx-qwen3-asr 0.4.4, `Session(dtype=float16)`, `transcribe(audio, language=None, context="")`. Tasas de error en porcentaje: CER para chino, WER para ingles; se ignoran puntuacion y mayusculas; simplificado plegado a tradicional.
+Medidos en un MacBook Air (Apple M5, 16 GB) con mlx 0.32.4 y mlx-qwen3-asr 0.4.4, `Session(dtype=float16)`, `transcribe(audio, language=None, context="")`. Tasas de error en porcentaje: CER para chino, WER para ingles; puntuacion y mayusculas ignoradas, simplificado convertido a tradicional. Son subconjuntos muestreados de los conjuntos de prueba del modelo en precision completa, por lo que no son directamente comparables con el.
 
-| Conjunto de prueba | Utterances | Qwen3-ASR-1.7B (MLX 8-bit) | Este modelo | Diferencia |
+| Conjunto de prueba | Enunciados | Qwen3-ASR-1.7B (MLX 8-bit) | Este modelo | Diferencia |
 |---|---|---|---|---|
-| Common Voice 19 zh-TW test | 400 | 5,14 | 3,51 | −1,63 |
-| Legislative Yuan IVOD (sustituciones + eliminaciones) | 288 | 5,66 | 5,46 | −0,20 |
-| NTUML2021 lectures, mandarin | 209 | 6,15 | 4,35 | −1,80 |
-| NTUML2021 lectures, code-switching | 188 | 12,27 | 9,23 | −3,04 |
-| ASCEND test (code-switching) | 439 | 10,31 | 8,31 | −2,00 |
-| GigaSpeechBench mandarin | 400 | 3,94 | 3,94 | 0,00 |
-| Frases en ingles (media de 3 conjuntos) | 600 | 14,42 | 13,73 | −0,69 |
+| Common Voice 19 zh-TW test | 400 | 5,14 | 3,58 | −1,56 |
+| Legislative Yuan IVOD, sustituciones + eliminaciones | 288 | 5,66 | 5,43 | −0,23 |
+| NTUML2021 lectures, mandarin | 209 | 6,15 | 4,60 | −1,55 |
+| NTUML2021 lectures, code-switching | 188 | 12,27 | 8,53 | −3,74 |
+| ASCEND test (code-switching) | 439 | 10,31 | 8,52 | −1,79 |
+| GigaSpeechBench Mandarin | 400 | 3,94 | 4,00 | +0,06 |
+| Frases en ingles, media de 3 conjuntos | 600 | 14,42 | 13,52 | −0,90 |
 
-Promediado sobre mandarin de Taiwan y code-switching, la tasa de error es 1,86 puntos inferior a la del modelo base (IC 95 %: 1,31 a 2,44; mandarin de Taiwan −1,21, code-switching −2,52). En ingles la diferencia es de −0,69 (IC 95 %: −1,67 a +0,22, es decir, aproximadamente igual). La recuperacion de palabras en ingles pasa del 77,9 % al 83,1 % y la de terminos del curso NTUML del 90,6 % al 96,5 %. No se observan bucles de repeticion.
+Resumen agregado: media de mandarin de Taiwan (Common Voice, IVOD, NTUML mandarin) y code-switching (NTUML code-switching, ASCEND) 1,94 puntos por debajo del base (IC 95 %: 1,40 a 2,49; mandarin de Taiwan −1,11, code-switching −2,77), y −0,07 frente a la revision anterior de este modelo (IC 95 %: −0,34 a +0,16). Ingles 0,90 por debajo del base (IC 95 %: −2,00 a +0,02, practicamente igual). Sin bucles de repeticion.
 
-Velocidad: 100 utterances de ASCEND de 3 a 10 segundos, una a una, dos rondas intercaladas con el modelo base: mediana de 0,493 s frente a 0,470 s del base (1,05x). El modelo en este formato queda a menos de 0,3 puntos del mismo modelo servido con vLLM fp8 en todos los conjuntos, por lo que son aplicables los resultados de la model card de precision completa.
+Pruebas de silencio y ruido (ninguna contiene habla):
+
+| Prueba | Revision anterior | Esta revision |
+|---|---|---|
+| 153 silencios reales extraidos de Common Voice | 91 inventaron una frase (59,5 %, medido con vLLM fp8) | 0 (152 vacios, 1 sonido breve) |
+| 5 grabaciones de dictado sin habla mas 14 copias escaladas a −58…−37 dBFS | frases | 0 (las toses salen como "咳。") |
+| 20 grabaciones domesticas de 5 s (sala silenciosa, teclado, movimiento, respiracion) | no medido | 0 |
+
+Velocidad: mediana de 0,493 s frente a 0,470 s del base (1,05×) en 100 enunciados ASCEND de 3 a 10 s, medidos de uno en uno en dos rondas intercaladas con el modelo base. En el mismo formato, este modelo queda a menos de 0,25 puntos del mismo modelo servido con vLLM fp8 en todos los conjuntos anteriores (la mayor brecha es NTUML2021 mandarin, 0,25 menor aqui).
 
 ## Requisitos de hardware
 
-- Memoria: el repositorio ocupa 2,2 GB; medido en un MacBook Air con Apple M5 y 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M5 medido; no se documentan otras variantes). No se han publicado mediciones en GPU NVIDIA o AMD.
-- Cabe en hardware de consumo Apple: si, con 16 GB de memoria unificada.
-- Opciones de despliegue: mlx-qwen3-asr (libreria MLX). El modelo base de precision completa puede servirse con vLLM en fp8, segun la model card.
-- Latencia: mediana de 0,493 s por utterance de 3 a 10 segundos en Apple M5; no se documenta throughput agregado ni latencia en otros equipos.
+- VRAM/tamano: el modelo pesa 2,17 GB en MLX 8 bits; el repositorio ocupa 4,3 GB.
+- Ejecucion local en Apple Silicon: medido en un MacBook Air con Apple M5 y 16 GB de RAM unificada.
+- GPU recomendadas: no disponible; el formato MLX esta disenado para Apple Silicon, no para GPU NVIDIA.
+- Cabe en consumer: si, en equipos Mac con al menos 16 GB de memoria unificada segun la medicion del autor.
+- Opciones de despliegue: mlx-qwen3-asr (libreria mlx) en Apple Silicon; el modelo fuente en precision completa y fp8 se sirve con vLLM, pero esta conversion MLX 8 bits no.
+- Latencia y throughput: mediana de 0,493 s por enunciado de 3 a 10 s en un MacBook Air M5 (100 enunciados ASCEND, una ronda de dos, medicion de la revision anterior). Solo se midio un modelo de Mac.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Idioma principal | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-zh-TW-mlx-q8 (este) | 1,7B | no disponible | CER 3,51 % en CV19 zh-TW; 8,31 % en ASCEND | Apache 2.0 | MLX, Apple Silicon |
-| Maxkuo/Qwen3-ASR-1.7B-mlx-q8 | 1,7B | no disponible | CER 5,14 % en CV19 zh-TW; 10,31 % en ASCEND | Apache 2.0 | MLX, Apple Silicon |
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW (precision completa) | 1,7B | no disponible | Resultados de referencia completos en su model card | Apache 2.0 | safetensors / vLLM fp8 |
-| Qwen3-ASR-1.7B (modelo base sin ajuste) | 1,7B | no disponible | No disponible en la informacion proporcionada | Apache 2.0 | no disponible |
+| Este modelo (Qwen3-ASR-1.7B-zh-TW-mlx-q8) | 1,7 B | MLX 8 bits | zh-TW, en | cc-by-sa-4.0 | Ajuste fino para Taiwan y code-switching |
+| Maxkuo/Qwen3-ASR-1.7B-mlx-q8 | 1,7 B | MLX 8 bits | zh, en | no disponible en la informacion | Modelo base en el mismo formato; 1,94 puntos peor de media en mandarin de Taiwan y code-switching |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW | 1,7 B | no disponible (precision completa) | zh-TW, en | no disponible en la informacion | Modelo fuente sin cuantizar |
+| Qwen3-ASR-1.7B | 1,7 B | no disponible | zh, en | no disponible en la informacion | Modelo original de Qwen |
 
 ## Limitaciones y advertencias
 
-- El modelo puede generar caracteres simplificados en algunas entradas; es necesario convertir con OpenCC (`s2tw`) si se requiere chino tradicional.
-- Solo se ha medido en un unico modelo de Mac (MacBook Air con M5 y 16 GB); no hay datos de rendimiento en otros equipos Apple ni en GPU NVIDIA.
-- Las reuniones no se evaluaron en el Mac, segun la propia model card.
-- Los resultados se obtuvieron sobre subconjuntos muestreados de los conjuntos de prueba, por lo que no son directamente comparables con las cifras de la model card de precision completa.
-- El modelo esta especializado en mandarin de Taiwan y code-switching mandarin-ingles; no se documenta soporte para otros idiomas distintos del chino y el ingles.
-- No se detallan sesgos conocidos ni tasas de alucinacion especificas en la informacion disponible.
-- Los datos de entrenamiento del modelo base incluyen corpus con licencia CC BY-SA 4.0; conviene revisar la model card de precision completa antes de un uso comercial.
-- Licencia Apache 2.0, la misma que el modelo base, con el cambio de conversion a MLX 8-bit.
+- Puede emitir caracteres simplificados en algunas entradas; el autor recomienda convertir con OpenCC (`s2tw`) si se necesita chino tradicional.
+- Solo se midio un modelo de Mac (MacBook Air M5, 16 GB); no hay mediciones en otros equipos Apple Silicon.
+- Las reuniones no se probaron en el Mac.
+- Los numeros de benchmarks son subconjuntos muestreados de los conjuntos del modelo en precision completa y no son directamente comparables con los de la model card del modelo fuente.
+- El rendimiento en ingles es aproximadamente el mismo que el del modelo base (IC 95 % cruza cero).
+- El modelo puede transcribir toses como texto ("咳。").
+- La licencia cc-by-sa-4.0 exige atribucion y compartir bajo la misma licencia las obras derivadas, lo que puede ser restrictivo para uso comercial propietario.
+- El modelo fuente tiene limitaciones detalladas en su model card (datos de entrenamiento, conjuntos de prueba y limitaciones), que no se reproducen aqui.
+- Riesgo de alucinacion: corregido en la revision del 15 de diciembre de 2026 para silencios y ruido, pero no se han publicado mediciones para otros tipos de audio sin habla.
+- El autor pide no publicar grabaciones de otras personas sin consentimiento en el tab de Community al reportar errores.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8
-- Modelo de precision completa: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
-- Modelo base en formato MLX 8-bit: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-mlx-q8
+- Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8
+- Modelo base en precision completa: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
+- Modelo base en MLX 8 bits: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-mlx-q8
 - Libreria mlx-qwen3-asr: https://github.com/moona3k/mlx-qwen3-asr
+- Discusiones / reporte de errores: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8/discussions

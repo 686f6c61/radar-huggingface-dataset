@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "claudeisnotgod/chinese-macbert-base-cluener2020",
+  "slug": "claudeisnotgod-chinese-macbert-base-cluener2020",
+  "author": "claudeisnotgod",
+  "url": "https://huggingface.co/claudeisnotgod/chinese-macbert-base-cluener2020",
+  "created_at": "2026-12-16T12:31:21.000Z",
+  "updated_at": "2026-12-16T12:31:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "token-classification",
+    "ner",
+    "chinese-ner",
+    "cluener2020",
+    "macbert",
+    "zh",
+    "dataset:nlhappy/CLUE-NER",
+    "base_model:hfl/chinese-macbert-base",
+    "base_model:finetune:hfl/chinese-macbert-base",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 101693205,
+  "parameters_human": "101.7M",
+  "storage_bytes": 406801397,
+  "storage_human": "407 MB",
+  "context_length": null,
+  "base_model": "hfl/chinese-macbert-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "CLUENER2020 (validation)",
+      "metric": "Entity-level F1 (seqeval)",
+      "value": 0.7677
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "CLUENER2020 (validation)",
+      "metric": "Entity-level Precision",
+      "value": 0.7372
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "CLUENER2020 (validation)",
+      "metric": "Entity-level Recall",
+      "value": 0.8008
+    }
+  ],
+  "sources": []
+}

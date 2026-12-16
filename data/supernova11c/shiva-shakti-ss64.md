@@ -2,114 +2,79 @@
 
 ## Resumen
 
-Shiva Shakti SS64 (repositorio `Supernova11c/Shiva-Shakti-SS64`) no es un modelo de inteligencia artificial: es una copia de seguridad de desarrollo de un diseño de CPU de 64 bits al que el autor denomina "Shiva Shakti SS64", junto con su integración con un acelerador de búsqueda. El repositorio, de 1,2 GB, lo mantiene el usuario Supernova11c y su finalidad declarada es preservar el código fuente y los artefactos de prueba, no distribuir pesos entrenados ni un modelo utilizable para inferencia.
+Shiva Shakti SS64 es un repositorio alojado en Hugging Face por el usuario Supernova11c que, segun su model card, no contiene un modelo de lenguaje sino una copia de seguridad de desarrollo del diseno de una CPU de 64 bits denominada Shiva Shakti SS64, junto con su integracion con un acelerador de busqueda. El repositorio se presenta como un artefacto de preservacion de codigo fuente y resultados de pruebas, con marca de tiempo de copia de seguridad del 28 de octubre de 2026 y un tamano aproximado de 1,2 GB.
 
-El interés técnico del artefacto está en su registro de verificación: la simulación de la integración MMIO entre la CPU y el acelerador de búsqueda se declara superada, con una prueba que configura la búsqueda mediante una instrucción de store, sondea el estado con load y branch-not-equal, y lee el candidato 300 con puntuación 0 sobre un total de 512 candidatos comprobados. En cambio, la síntesis de sistema completo con Yosys no supera el flujo: el autor informa de referencias jerárquicas a resultados que Yosys marca como cables sin excitación (*undriven wires*), un problema conocido y pendiente de corregir.
+El contenido descrito incluye pruebas de integracion MMIO entre la CPU y el acelerador de busqueda, con un registro de verificacion que indica que la simulacion de integracion paso, mientras que la sintesis completa del sistema con Yosys no paso debido a referencias jerarquicas de resultado que Yosys reporto como cables sin controlador. El autor no reclama implementacion en FPGA o ASIC ni validacion en hardware fisico.
 
-Por tanto, esta ficha debe leerse como la de un proyecto de hardware en fase de desarrollo temprano y no como la de un modelo de lenguaje o multimodal. No hay arquitectura de red neuronal, ni parámetros, ni ventana de contexto, ni benchmarks de capacidades cognitivas, ni licencia con términos publicados. Cualquier evaluación de uso en producción debe partir de esa premisa: el material disponible es código fuente y evidencias de simulación parciales, con la síntesis completa bloqueada por un fallo declarado abiertamente por el autor.
+Por su naturaleza, el repositorio no es un modelo de IA desplegable: no tiene pipeline declarado, no especifica idiomas ni arquitectura de red neuronal, y su licencia figura como "other" sin texto adicional. La ficha se redacta a partir de la informacion disponible y marca como no disponible todo dato tecnico propio de un modelo de lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. Se describe como una CPU de 64 bits con integración de un acelerador de búsqueda; el repositorio no documenta microarquitectura, ISA ni jerarquía de memoria |
-| Parámetros totales | No aplica: no es un modelo neuronal. No se publica ningún recuento de parámetros |
-| Parámetros activos | No aplica: no es un modelo de mezcla de expertos (MoE) |
-| Longitud de contexto | No disponible: no es un modelo de lenguaje, no existe ventana de contexto |
-| Tipos de cuantización | No disponible: no procede, no hay pesos que cuantizar |
-| Idiomas soportados | No disponible. El repositorio no declara idiomas; el artefacto no procesa lenguaje natural |
-| Licencia | `other`, sin texto de licencia publicado en la información disponible |
-| Formato de pesos | No disponible: no hay pesos. El repositorio contiene código fuente y artefactos de prueba (1,2 GB) |
-| Tipo de artefacto | Copia de seguridad de desarrollo de hardware (fuentes y tests), según la model card |
-| Mantenedor | Supernova11c |
-| Fecha de creación del repositorio | 2026-10-28 18:30:03 UTC |
-| Última actualización | 2026-10-28 18:30:28 UTC |
-| Marca de tiempo del backup | 2026-10-28 18:28:51 UTC |
-| Descargas / likes | 0 / 0 |
-| Pipeline declarado en Hugging Face | No disponible |
-| Inventario de contenidos | `BACKUP_MANIFEST.json` |
-| Región declarada | `us` |
+| Arquitectura | no disponible (el repositorio describe una CPU de 64 bits con acelerador de busqueda, no una arquitectura de red neuronal) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (sin texto de licencia especificado en la model card) |
+| Formato de pesos | no disponible (el repositorio contiene codigo fuente y artefactos de prueba, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe una arquitectura de red neuronal ni un proceso de entrenamiento: no hay dataset, número de tokens, fases de ajuste supervisado, RLHF o DPO. Lo que se documenta es un diseño de CPU de 64 bits ("Shiva Shakti SS64") y su integración con un acelerador de búsqueda a través de MMIO (memory-mapped I/O). El test de integración reportado configura la búsqueda con una instrucción de store, sondea el estado mediante load y branch-not-equal, y recupera el resultado del candidato 300 con puntuación 0; el barrido de esa prueba cubrió 512 candidatos. Son los únicos detalles funcionales publicados.
+No se dispone de informacion sobre arquitectura de red neuronal ni sobre proceso de entrenamiento. La model card describe un proyecto de hardware: una CPU de 64 bits llamada Shiva Shakti SS64 y su integracion con un acelerador de busqueda mediante acceso MMIO. El registro de verificacion menciona una prueba en la que se configura la busqueda mediante instrucciones ST, se consulta el estado con LD/BNE y se lee el candidato 300 con puntuacion 0, tras comprobar 512 candidatos.
 
-El estado de implementación es explícitamente parcial. La simulación de integración CPU-búsqueda se declara superada, pero la síntesis de sistema completo con Yosys no pasa: la versión integrada de la CPU utiliza referencias jerárquicas a resultados que la herramienta interpreta como cables sin excitación, lo que impide completar el flujo. El autor no reclama implementación en FPGA ni en ASIC, ni validación sobre hardware físico, y advierte que las fuentes se conservan tal como se recopilaron, sin garantía de que cada revisión sea sintetizable. No se especifican en la documentación disponible la herramienta de simulación empleada, el ISA, el pipeline, la jerarquía de cachés ni el mecanismo concreto de arbitraje del bus MMIO.
+El estado de sintesis indica que la sintesis completa del sistema con Yosys no paso porque la CPU integrada utiliza referencias jerarquicas de resultado que Yosys identifico como cables sin controlador. El autor lo senala como un problema conocido pendiente de correccion. No se declara implementacion en FPGA o ASIC ni validacion fisica. No hay datos de tokens de entrenamiento, composicion de dataset ni tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Ejecución simulada de una secuencia de acceso a acelerador por MMIO: configuración de la búsqueda mediante store, sondeo de estado con load y branch-not-equal, y lectura del resultado.
-- Recuperación de resultados indexados del acelerador: en el test documentado se lee el candidato 300 con su puntuación asociada.
-- Barrido de conjuntos de candidatos: la prueba reportada comprueba 512 candidatos.
-- Preservación de fuentes y artefactos de prueba para trazabilidad de revisiones, con inventario en `BACKUP_MANIFEST.json`.
-- Generación de texto, razonamiento, código, matemáticas, visión, audio: no disponible, el artefacto no incorpora ninguna capacidad de este tipo.
-- Soporte de tool calling o function calling: no disponible, no aplica.
-- Soporte de agentes o razonamiento multi-paso: no disponible, no aplica.
-- Capacidades multilingües: no disponible, no aplica.
-- Modo "thinking" o cualquier variante de razonamiento extendido: no disponible, no aplica.
+- No se describen capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se menciona soporte de tool calling ni function calling.
+- No se menciona soporte de agentes ni razonamiento multi-paso.
+- No se declaran capacidades multilingues.
+- La unica funcionalidad descrita es de hardware: integracion CPU-acelerador de busqueda mediante MMIO, con configuracion por ST y consulta de estado por LD/BNE.
+- El repositorio se define como copia de seguridad de desarrollo, no como artefacto de inferencia.
 
 ## Casos de uso
 
-- Plantilla de verificación de integración MMIO: el test documentado (store para configurar, load y branch-not-equal para sondear, lectura del resultado) sirve como patrón reutilizable para validar periféricos mapeados en memoria en otros diseños, incluida la comprobación de un índice concreto como el candidato 300.
-- Depuración del fallo de síntesis con Yosys: el repositorio identifica un problema concreto —referencias jerárquicas a resultados interpretadas como cables sin excitación—, lo que lo convierte en un caso de partida acotado para trabajar en reescritura de rutas jerárquicas o en *flattening* selectivo antes de la síntesis.
-- Estudio de aceleradores de búsqueda acoplados a CPU: la interfaz descrita (configuración, sondeo de estado y lectura de candidato con puntuación) permite analizar el coste de ida y vuelta por MMIO frente a alternativas como DMA o memoria compartida, aunque el repositorio no publica métricas de latencia.
-- Laboratorio docente de verificación hardware: el flujo concreto de sondeo por load y branch-not-equal y la lectura indexada de resultados son un ejercicio realista para enseñar cómo se valida un periférico antes de sintetizarlo.
-- Archivado y auditoría de revisiones de un diseño propio: el uso de una marca de tiempo de backup y de un manifiesto de inventario permite reconstruir qué fuentes y tests se conservaban en un momento dado, algo útil en proyectos de hardware con múltiples iteraciones.
-- Base para un banco de pruebas de búsqueda a escala: con 512 candidatos ya cubiertos en la prueba existente, el diseño puede extenderse para medir comportamiento con conjuntos mayores una vez resuelta la síntesis, siempre que se documenten los resultados.
-- Integración en un flujo de CI de hardware: los artefactos de test permiten montar una etapa de simulación automatizada que bloquee cambios que rompan la integración MMIO; no se dispone de datos sobre el tiempo de ejecución de esa etapa.
+- Preservacion de codigo fuente de hardware: el repositorio sirve como archivo de una revision concreta del diseno de la CPU Shiva Shakti SS64, con manifiesto de inventario en `BACKUP_MANIFEST.json`, util para recuperar el estado exacto del proyecto en la fecha de copia.
+- Reproduccion de pruebas de integracion MMIO: los artefactos de prueba permiten volver a ejecutar la simulacion que configura el acelerador de busqueda por ST, consulta el estado con LD/BNE y lee el candidato 300 con puntuacion 0 sobre 512 candidatos comprobados.
+- Depuracion de sintesis con Yosys: el fallo documentado por referencias jerarquicas sin controlador sirve como caso de estudio para corregir el diseno antes de intentar sintesis completa.
+- Base para desarrollo de un acelerador de busqueda en hardware: el diseno de integracion MMIO puede reutilizarse como punto de partida en proyectos que necesiten un motor de busqueda acoplado a una CPU de 64 bits.
+- Evaluacion de viabilidad de sintesis en FPGA o ASIC: aunque el autor no reclama implementacion fisica, el repositorio documenta el estado de partida y los problemas conocidos que habria que resolver antes de abordar esa fase.
+- Referencia para revision de diseno RTL: el codigo fuente conservado permite auditar la interfaz entre CPU y acelerador y verificar el comportamiento de las instrucciones ST, LD y BNE en el contexto de la prueba descrita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye MMLU, HumanEval, GSM8K ni métricas equivalentes, porque el artefacto no es un modelo de lenguaje. El único registro cuantitativo es el de verificación funcional, que se reproduce a continuación tal como lo declara el autor.
-
-| Comprobación | Resultado declarado | Detalle |
-|---|---|---|
-| Simulación de integración CPU-búsqueda por MMIO | Superada (PASSED) | Configuración por store, sondeo con load y branch-not-equal, lectura del candidato 300 con puntuación 0 |
-| Candidatos comprobados en el test | 512 | Único dato de escala publicado |
-| Síntesis de sistema completo con Yosys | No superada (NOT PASSED) | Referencias jerárquicas a resultados reportadas como cables sin excitación (*undriven wires*) |
-| Implementación en FPGA o ASIC | No reclamada | Sin datos |
-| Validación sobre hardware físico | No reclamada | Sin datos |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; no existen pesos ni proceso de inferencia neuronal.
-- Almacenamiento: 1,2 GB para el repositorio completo, incluidas fuentes y artefactos de prueba.
-- GPU recomendadas: no disponible; no se documenta ninguna dependencia de GPU.
-- Ejecución en GPU de consumo (RTX 4090, etc.): no aplica.
-- Simulación: se menciona una simulación de integración MMIO superada, pero la herramienta y su versión no están disponibles en la información proporcionada.
-- Síntesis: Yosys, según el registro de verificación; el flujo de sistema completo falla actualmente por cables sin excitación en referencias jerárquicas.
-- FPGA y ASIC: no se reclama ninguna implementación ni validación física, por lo que no hay plataformas objetivo documentadas.
-- Opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI: no aplican; son servidores de inferencia de modelos de lenguaje.
-- Latencia y throughput: no disponibles. El único dato operativo es que la prueba recorrió 512 candidatos, sin tiempos publicados.
+- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos de un modelo de IA.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no aplica.
+- Opciones de despliegue: no aplica (no hay pipeline de inferencia declarado; el contenido es codigo fuente de hardware y artefactos de prueba).
+- Latencia y throughput estimados: no disponible.
+- Espacio en disco: el repositorio ocupa aproximadamente 1,2 GB segun los metadatos de Hugging Face.
+- Herramientas relevantes para el contenido: Yosys para sintesis, segun el registro de verificacion de la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe en la información proporcionada ningún otro artefacto con el que comparar parámetros, contexto, rendimiento o licencia, y el propio objeto no es un modelo de IA, por lo que las comparaciones habituales (tamaño, ventana de contexto, benchmarks) no son aplicables. Una comparación técnicamente pertinente requeriría enfrentarlo a otros núcleos de CPU de 64 bits de código abierto o a integraciones de aceleradores por MMIO, pero no se dispone de datos de esos proyectos en el material consultado, y consignarlos exigiría verificación externa.
-
-| Criterio | Shiva Shakti SS64 | Alternativas comparables |
-|---|---|---|
-| Naturaleza | Diseño de CPU de 64 bits con acelerador de búsqueda (backup de desarrollo) | No disponible en la información proporcionada |
-| Parámetros | No aplica | No disponible |
-| Contexto | No aplica | No disponible |
-| Rendimiento publicado | Ninguno; solo registro de verificación funcional | No disponible |
-| Licencia | `other`, sin términos publicados | No disponible |
-| Disponibilidad | Repositorio público en Hugging Face, 0 descargas | No disponible |
+No disponible. El repositorio no contiene un modelo de lenguaje ni un artefacto de inferencia comparable con modelos de la misma categoria; los metadatos no permiten identificar alternativas equivalentes de hardware o de IA.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no escribe código, no procesa imágenes ni audio, y no soporta tool calling ni flujos de agentes. Cualquier expectativa en ese sentido es un error de interpretación del repositorio.
-- La síntesis de sistema completo con Yosys falla en el estado actual por referencias jerárquicas a resultados tratadas como cables sin excitación; el diseño no está listo para implementación.
-- No hay validación en FPGA ni en ASIC, ni validación sobre hardware físico, según declara el propio autor.
-- Las fuentes se conservan "tal como se recopilaron"; el autor no garantiza que cada revisión sea sintetizable, lo que desaconseja tratarlas como una base estable.
-- La licencia figura como `other` sin texto publicado: no puede confirmarse qué uso comercial, redistribución o modificación permite. Es un riesgo legal directo para cualquier adopción en producción.
-- No hay documentación de ISA, microarquitectura, temporización, consumo ni interfaces eléctricas, datos imprescindibles para una integración real.
-- El repositorio tiene 0 descargas y 0 likes y una antigüedad de minutos entre creación y última actualización: no hay señales de revisión externa ni de uso por terceros.
-- El único test superado es una simulación de integración MMIO con 512 candidatos; su cobertura no permite inferir corrección funcional general ni ausencia de errores en otras rutas.
-- Riesgo de alucinación y sesgos: no aplica al artefacto en sí, pero sí al riesgo de que herramientas o resúmenes automáticos lo presenten erróneamente como un modelo de lenguaje por su alojamiento en Hugging Face.
-- Idiomas: no se declara ninguno; la documentación está en inglés y no hay soporte multilingüe que evaluar.
+- El repositorio no es un modelo de IA: no contiene pesos, no declara pipeline y no ofrece capacidades de generacion o razonamiento.
+- La sintesis completa con Yosys no pasa: la CPU integrada usa referencias jerarquicas de resultado que Yosys reporta como cables sin controlador, un problema conocido pendiente de correccion.
+- No se reclama implementacion en FPGA o ASIC ni validacion en hardware fisico.
+- La licencia figura como "other" sin texto de licencia en la model card, por lo que las condiciones de uso comercial no estan definidas y deben consultarse con el autor.
+- El autor advierte que la copia preserva los archivos tal como se recopilaron y no afirma que toda revision del codigo fuente sea completamente sintetizable.
+- No se declaran idiomas soportados ni datos de sesgo o alucinacion, al no tratarse de un modelo de lenguaje.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validacion por terceros.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Supernova11c/Shiva-Shakti-SS64
-- Inventario de contenidos del backup (`BACKUP_MANIFEST.json`, referenciado en la model card): https://huggingface.co/Supernova11c/Shiva-Shakti-SS64/blob/main/BACKUP_MANIFEST.json
-- Papers, blogs, repositorios auxiliares o demos: no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/Supernova11c/Shiva-Shakti-SS64
+- Contacto indicado en la model card: Supernova11c.np@gmail.com
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

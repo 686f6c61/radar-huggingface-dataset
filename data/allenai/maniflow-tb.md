@@ -2,91 +2,92 @@
 
 ## Resumen
 
-ManiFlow-tb es un modelo de accion de bajo nivel (low-level action model) desarrollado por el Allen Institute for AI (AI2) dentro del proyecto ToyBlocks, un sistema robotico de apilamiento de bloques. El modelo traduce observaciones visuales y estado del robot en secuencias de acciones motoras para un brazo Franka en simulacion, resolviendo tareas de pick-and-place y rotacion en el sitio de tres bloques sobre una mesa. Se publica como el componente de control motor del pipeline ToyBlocks, que combina una politica de alto nivel (que genera un plan y un mapa de calor objetivo) con este modelo de bajo nivel que ejecuta las acciones.
+ManiFlow-tb es el modelo de acciones de bajo nivel del proyecto ToyBlocks de AI2 (Allen Institute for AI), un sistema de manipulacion robotica para apilar bloques sobre una mesa con un brazo Franka en simulacion. No es un modelo de lenguaje: es una politica visuomotora que recibe imagenes RGB (o RGBD), el estado del robot y el nombre de la tarea, y emite una secuencia de acciones absolutas de 9 dimensiones que el servidor de politicas de ToyBlocks ejecuta en bucle cerrado.
 
-Tecnicamente es un modelo multimodal de tipo ManiFlowMultiModal con una cabeza de accion DiTX de 12 capas, 8 cabezas de atencion y anchura 768, con 322,5 millones de parametros almacenados en bf16. Utiliza flow matching con entrenamiento de consistencia y 12 pasos de integracion en inferencia. Acepta imagenes RGB frontales y de la pinza a 224x224 procesadas por un encoder CLIP ViT-B/16, un vector de estado del robot de 9 dimensiones, el nombre de la tarea codificado con T5-small y un token de mapa de calor objetivo inyectado desde la politica de alto nivel.
+Tecnicamente es un ManiFlowMultiModal con cabeza de accion DiTX (transformer de 12 capas, 8 cabezas, anchura 768) entrenado con flow matching y consistency training, con 12 pasos de integracion en inferencia. El repositorio publica dos checkpoints: uno RGB de 322,5 M de parametros y otro RGBD de 324,0 M que anade mapas de puntos de profundidad. Ambos se distribuyen en bf16 en formato safetensors bajo licencia Apache 2.0.
 
-Su relevancia es acotada pero concreta: es un ejemplo abierto (licencia Apache 2.0) de modelo de politica visomotora para manipulacion robotica, con codigo de entrenamiento y datos publicados, lo que lo hace util como referencia reproducible para investigacion en imitation learning y flow matching aplicado a control. No es un modelo de lenguaje ni un modelo de proposito general; su ambito es estrictamente la simulacion ToyBlocks con un brazo Franka.
+Su relevancia radica en que expone una receta completa y reproducible de politica de manipulacion (pesos, configuracion de entrenamiento, estadisticas de normalizacion y codigo de entrenamiento) para una tarea de apilado de tres bloques con habilidades de pick-and-place, flip y rotate, lo que lo convierte en una referencia util para investigacion en robotica de manipulacion y en modelos de accion basados en flow matching.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ManiFlowMultiModal con cabeza de accion DiTX (12 capas, 8 cabezas, anchura 768) |
-| Parametros totales | 322,5 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; horizonte de prediccion de 50 pasos, ejecuta chunks de 25 acciones) |
-| Tipos de cuantizacion | no disponible (pesos en bf16; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (el nombre de tarea se codifica con T5-small en `language_mode: action_only`) |
+| Arquitectura | ManiFlowMultiModal con cabeza de accion DiTX (12 capas, 8 cabezas, anchura 768); encoder visual CLIP ViT-B/16 compartido; encoder de texto T5-small |
+| Parametros totales | 322,5 M (variante RGB); 324,0 M (variante RGBD) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada multimodal fija: imagenes 224 x 224, estado del robot de 9 dimensiones, nombre de tarea y token de heatmap objetivo) |
+| Tipos de cuantizacion | no disponible; pesos almacenados en bf16 |
+| Idiomas soportados | no disponible (el condicionamiento textual usa T5-small con `language_mode: action_only`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ManiFlowMultiModal, un transformer multimodal que fusiona observaciones visuales (dos camaras RGB: frontal y de pinza, codificadas con CLIP ViT-B/16), estado propioceptivo del robot (vector de 9 dimensiones), la descripcion textual de la tarea (T5-small con `language_mode: action_only`) y un token de mapa de calor objetivo procedente de la politica de alto nivel (`target_injection_mode: token`, codificado por el encoder RGB compartido con `heatmap_encoder_type: shared_rgb`). La salida es una cabeza de accion DiTX que genera un chunk de 25 acciones ejecutadas de 9 dimensiones en modo absoluto (`action_mode: abs`), con horizonte de prediccion de 50. La ultima dimension codifica el modo de juego (1 play, 0 pause, -1 skill done), entrenado con `pause_on_attempt: true`, y debe realimentarse al modelo cuando vale 1 o 0.
+El modelo es una politica de difusion por flow matching con consistency training. La entrada combina dos imagenes RGB de 224 x 224 (camara frontal y camara de la pinza) codificadas por un CLIP ViT-B/16 compartido, un vector de estado del robot de 9 dimensiones, el nombre de la tarea codificado con T5-small en modo `action_only` y un token de heatmap objetivo procedente de la politica de alto nivel, que se inyecta como token y se codifica con el mismo encoder RGB (`heatmap_encoder_type: shared_rgb`, `target_injection_mode: token`). La salida es un chunk de 25 acciones ejecutadas sobre un horizonte de prediccion de 50, con acciones absolutas de 9 dimensiones; la ultima dimension codifica el modo de reproduccion (1 play, 0 pausa, -1 habilidad terminada), ya que el entrenamiento uso `pause_on_attempt: true`, y debe realimentarse al modelo cuando vale 1 o 0.
 
-El entrenamiento usa flow matching con consistency training e integracion en 12 pasos durante inferencia. Se entreno durante 200.000 pasos en 8 GPUs con batch por dispositivo de 128, optimizador AdamW (lr 1e-4, betas 0.9/0.95, weight decay 1e-3), scheduler coseno con 500 pasos de warmup y precision mixta bf16. Los datos son tres datasets LeRobot generados por ToyBlocks de manipulacion de bloques sobre mesa. Los pesos publicados son los pesos online (no EMA) del paso final 200.000. El repositorio replica el directorio de un run de entrenamiento e incluye `checkpoints/steps_200000_model.safetensors`, `config.yaml` (del que ToyBlocks lee ajustes de modelo y accion) y `stats.json` con las estadisticas de normalizacion de los datos de entrenamiento.
+La variante RGBD anade profundidad de ambas camaras: cada imagen de profundidad se convierte en un mapa de puntos de 224 x 224 usando las intrinsecas de camara (`use_ptmap: true`), normalizado a limites fijos (`ptmap_norm_mode: bounds`), codificado por el encoder RGB compartido (`ptmap_encoder_type: shared_rgb`) e inyectado como tokens (`ptmap_injection_mode: token`). Su entrenamiento difiere en aumentos por camara con intrinsecas corregidas por recorte (`per_camera_augment: true`, `crop_correct_k: true`), 1 % de ruido en las intrinsecas, 10 % de dropout de profundidad por camara y sin rotacion aleatoria; optimizador, schedule y numero de pasos son identicos.
+
+El entrenamiento se realizo sobre tres datasets LeRobot generados por ToyBlocks de manipulacion de bloques en mesa: `Easy/Train` (inicios legibles), `Medium/Train` (inicios que requieren volteo) y `Hard/Train` (orientaciones aleatorias). Se ejecutaron 200 000 pasos en 8 GPU con batch por dispositivo de 128, AdamW (lr 1e-4, betas 0.9/0.95, weight decay 1e-3), schedule coseno con 500 pasos de warmup y precision mixta bf16. Los pesos publicados son los del paso final sin EMA. Los pesos RGB se actualizaron en diciembre de 2026 y sustituyen a la primera release de noviembre de 2026 (revision `1e8385f`), entrenada sobre versiones anteriores de los mismos conjuntos y con dos filtros de muestras (saltos articulares y rotaciones pequenas) que el modelo nuevo no aplica.
 
 ## Capacidades
 
-- Generacion de acciones motoras de 9 dimensiones para un brazo Franka en simulacion (chunks de 25 acciones, horizonte de prediccion 50).
-- Manipulacion de bloques: pick-and-place y rotacion en el sitio de tres bloques sobre una mesa.
-- Percepcion visomotora multimodal: procesa imagenes RGB frontales y de pinza a 224x224 mediante CLIP ViT-B/16.
-- Condicionamiento por tarea: acepta el nombre de la tarea codificado con T5-small.
-- Integracion con politica jerarquica: consume un token de mapa de calor objetivo generado por una politica de alto nivel.
-- Control de modo de ejecucion: predice modo play/pause/skill done, permitiendo pausas durante el intento.
-- No soporta tool calling, function calling, agentes de texto, razonamiento simbolico, matematicas, codigo ni capacidades multilingues en el sentido de un LLM.
+- Generacion de acciones roboticas de bajo nivel para manipulacion de bloques sobre mesa: apilado de tres bloques con habilidades de pick-and-place, flip y rotate.
+- Condicionamiento multimodal: imagenes RGB frontales y de pinza, estado del robot de 9 dimensiones, nombre de tarea en texto y token de heatmap objetivo de una politica de alto nivel.
+- Variante RGBD con mapas de puntos de profundidad e intrinsecas de camara como entrada adicional.
+- Prediccion en chunk: 25 acciones ejecutadas por inferencia sobre un horizonte de 50.
+- Codificacion explicita del modo de reproduccion (play, pausa, habilidad terminada) en la ultima dimension de la accion, con realimentacion obligatoria cuando vale 1 o 0.
+- Inferencia por flow matching con consistency training en 12 pasos de integracion.
+- No dispone de generacion de texto, razonamiento linguistico, codigo, matematicas, tool calling ni capacidades de agente conversacional: es un modelo de accion, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigacion en imitation learning: usar el modelo y su codigo de entrenamiento como referencia reproducible para estudiar flow matching con consistency training aplicado a control motor, partiendo de los pesos y configuracion publicados.
-- Benchmark de politicas de bajo nivel: evaluar en el simulador ToyBlocks la tasa de exito de un modelo de accion dado frente a este, con el pipeline `scripts/launch_eval.py --policy maniflow` y condiciones controladas (128 episodios, politica de alto nivel oraculo).
-- Desarrollo de sistemas jerarquicos de robotica: integrar este modelo como capa de ejecucion motora bajo una politica de alto nivel que genere planes y mapas de calor objetivo, validando la interfaz de inyeccion de token.
-- Estudio de robustez en simulacion: analizar la variabilidad entre ejecuciones (los runs difieren por falta de determinismo bit a bit en simulacion e inferencia por lotes) para caracterizar la fiabilidad de politicas visomotoras.
-- Generacion de datos sinteticos de manipulacion: usar el modelo dentro de ToyBlocks para producir trayectorias de bloques que alimenten datasets LeRobot adicionales.
-- Prototipado de tareas de pick-and-place en mesa: adaptar el pipeline a variantes de la tarea de tres bloques para validar rapidamente cambios en la politica de alto nivel sin reentrenar el modelo de bajo nivel.
-- Docencia y divulgacion: emplear un modelo abierto y de tamano moderado (322,5 M) con datos y codigo publicados para explicar pipelines completos de robotica aprendida de extremo a extremo.
+- Evaluacion en bucle cerrado en simulacion: ejecutar el checkpoint con `scripts/launch_eval.py --policy maniflow` de ToyBlocks sobre conjuntos de validacion como el RA validation set (128 episodios con bloques no vistos e inicios legibles), partiendo del estado inicial de cada episodio grabado. Es el uso previsto por el autor y el que permite reproducir sus resultados.
+- Linea base para investigacion en politicas de manipulacion: al publicar pesos, `config.yaml`, `stats.json` y codigo de entrenamiento (`scripts/train_maniflow.py`), el modelo sirve como referencia cuantitativa frente a nuevas arquitecturas de accion o esquemas de flow matching en tareas de apilado.
+- Integracion en una arquitectura jerarquica de dos niveles: el modelo consume el token de heatmap de una politica de alto nivel y devuelve acciones de bajo nivel, de modo que puede usarse como capa de control en pipelines donde un planificador de alto nivel elige objetivos y ManiFlow-tb ejecuta la motricidad fina.
+- Comparativa RGB frente a RGBD: el repositorio permite entrenar y evaluar ambas variantes con la misma receta, lo que resulta util para medir el aporte de la profundidad en tareas de agarre y apilado con oclusiones.
+- Estudio de estrategias de pausa y terminacion de habilidad: la dimension de modo de reproduccion entrenada con `pause_on_attempt: true` permite analizar como un modelo de accion gestiona la pausa y la senal de fin de habilidad en lugar de ejecutar chunks ciegos.
+- Prototipado de despliegue con servidor de politicas: el layout del repositorio (checkpoints, configuracion y estadisticas de normalizacion en la misma jerarquia que espera ToyBlocks) facilita cargar el modelo en un policy server para pruebas de integracion antes de pasar a un robot fisico.
+- Analisis de robustez a calibracion de camara: la variante RGBD se entreno con ruido de intrinsecas y dropout de profundidad, por lo que es adecuada para experimentos sobre sensibilidad a errores de calibracion y a la perdida de la modalidad de profundidad.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en bucle cerrado en simulacion ToyBlocks con politica de alto nivel oraculo, 128 episodios de un conjunto de validacion retenido de tareas de tres bloques, limite de tiempo de 3x la demostracion experta mas larga (194 s):
-
-| Run | Exito | Exito al final del episodio | Colision |
-|---|---|---|---|
-| 1 | 73/128 (57 %) | 64 | 32 |
-| 2 | 75/128 (59 %) | 67 | 32 |
-| 3 | 76/128 (59 %) | 66 | 30 |
-| 4 | 69/128 (54 %) | 63 | 38 |
-
-Los cuatro runs usan los mismos episodios y ajustes; los runs 1, 2 y 4 reparten episodios en 7 GPUs de evaluacion y el run 3 en 1. Las diferencias se deben a que la simulacion y la inferencia por lotes no son deterministas bit a bit: dos runs coinciden en 82 a 97 de los 128 episodios. Con el limite de tiempo por defecto de 30 s, la mayoria de episodios expira antes de completar la tarea (26 a 28 de 128 tienen exito), lo que mide el limite y no el modelo.
+La model card describe una evaluacion en bucle cerrado de la variante RGB en simulacion con `scripts/launch_eval.py --policy maniflow`, sobre 128 episodios del RA validation set (bloques no vistos, inicios legibles, cada episodio iniciado desde el estado inicial de una grabacion). El texto disponible se interrumpe antes de ofrecer las cifras de exito, por lo que no se han publicado resultados numericos de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 322,5 M de parametros en bf16 los pesos ocupan aproximadamente 0,65 GB, por lo que el modelo cabe holgadamente en GPUs de consumo, aunque el consumo real depende de los encoders CLIP ViT-B/16 y T5-small y del pipeline de ToyBlocks.
-- GPU recomendadas: no se especifican en la informacion disponible; el entrenamiento uso 8 GPUs y la evaluacion se ejecuto en 1 o 7 GPUs de evaluacion (modelos no detallados).
-- Cabe en GPU de consumo: si, por tamano de pesos; no se confirma en la documentacion.
-- Opciones de despliegue: ToyBlocks como servidor de politica (`scripts/launch_eval.py --policy maniflow`), con el paquete `baselines/hvla` del codigo de ToyBlocks para cargar el modelo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 322,5 M (RGB) y 324,0 M (RGBD) de parametros en bf16, el peso de los tensores ronda los 0,65 GB, a lo que hay que sumar los encoders CLIP ViT-B/16 y T5-small, el estado de inferencia y los buffers de imagen.
+- GPU recomendadas: no disponible en la documentacion. El entrenamiento se realizo en 8 GPU con batch por dispositivo de 128 y precision mixta bf16, lo que indica GPU de centro de datos, pero no se especifica el modelo concreto.
+- Encaje en GPU de consumo: no disponible. El tamano de pesos es compatible con GPU de consumo de gama media-alta, pero no hay datos publicados de latencia ni de memoria pico que lo confirmen.
+- Opciones de despliegue: servidor de politicas de ToyBlocks, que carga los pesos safetensors junto con `config.yaml` y `stats.json`; el codigo de entrenamiento de `allenai/maniflow-tb` se usa ademas como paquete `baselines/hvla` para cargar el modelo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de accion.
+- Latencia y throughput: no disponible. Solo se conoce el coste de inferencia en terminos de pasos de integracion (12 pasos de flow matching con consistency training) y el tamano del chunk de acciones (25 acciones ejecutadas sobre horizonte 50).
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencias del mismo ambito podrian considerarse otras politicas visomotoras para manipulacion (por ejemplo, variantes de diffusion policy o VLA como OpenVLA), pero no se dispone de datos de rendimiento comparables en la documentacion proporcionada, por lo que la comparacion cuantitativa queda como no disponible.
+No se han publicado comparativas con otros modelos de politica de manipulacion en la informacion disponible. La unica comparacion interna documentada es entre las dos variantes del propio repositorio:
+
+| Modelo | Parametros | Entradas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ManiFlow-tb RGB | 322,5 M | RGB frontal y de pinza, estado 9-dim, tarea, token de heatmap | Apache 2.0 | Hugging Face (`checkpoints/`) |
+| ManiFlow-tb RGBD | 324,0 M | Lo anterior mas profundidad como mapas de puntos e intrinsecas | Apache 2.0 | Hugging Face (`rgbd_checkpoints/`) |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: entrenado solo con datos simulados de un brazo Franka y tres bloques sobre mesa; no se ha validado en robot real ni en otras tareas.
-- No determinismo: la simulacion y la inferencia por lotes no son deterministas bit a bit; el mismo episodio puede pasar de exito a fallo entre runs.
-- Dependencia de la politica de alto nivel: la evaluacion usa un plan oraculo; el rendimiento real con una politica de alto nivel imperfecta no esta caracterizado.
-- Sensibilidad al limite de tiempo: con el limite por defecto de 30 s la mayoria de episodios expira; es necesario ajustar `--expert-timeout-scale` para medir el modelo y no el limite.
-- Sin benchmarking de seguridad: el modelo no ha pasado evaluaciones de seguridad y debe usarse exclusivamente conforme al protocolo de investigacion indicado.
-- Sin capacidades de lenguaje, codigo, matematicas ni tool calling; no es adecuado para tareas de NLP.
-- Sesgos conocidos: no documentados; al entrenarse en simulacion, la brecha sim a real (sim-to-real gap) es un riesgo relevante no cuantificado.
-- Licencia Apache 2.0: permite uso comercial, pero la ausencia de validacion fuera de simulacion desaconseja su uso en produccion robotica sin evaluacion adicional.
+- Dominio muy restringido: entrenado solo con datos simulados de un brazo Franka manipulando bloques sobre una mesa en tareas de apilado de tres bloques; no hay evidencia de transferencia a robot fisico ni a otras tareas.
+- Depende de una politica de alto nivel: necesita el token de heatmap objetivo como entrada, por lo que no es autonomo sin el resto del sistema ToyBlocks.
+- Requiere realimentar la dimension de modo de reproduccion cuando vale 1 o 0; omitirla altera el comportamiento esperado del chunk de acciones.
+- La variante RGBD se entreno con `crop_correct_k`; si se evalua con `--center-crop-ratio` es obligatorio pasar tambien `--crop-correct-k`, de lo contrario la evaluacion no coincide con el entrenamiento.
+- Los pesos RGB cambiaron en diciembre de 2026 respecto a la release inicial (revision `1e8385f`), con datos de entrenamiento actualizados y sin los filtros de saltos articulares y rotaciones pequenas; resultados de la version anterior no son directamente comparables.
+- No hay datos publicados de sesgos, tasas de alucinacion ni de comportamiento fuera de distribucion; en un modelo de accion el riesgo equivalente es la ejecucion de trayectorias erroneas ante entradas visuales no vistas.
+- No se especifican idiomas soportados; el condicionamiento textual se limita al nombre de tarea en modo `language_mode: action_only`, sin comprension de lenguaje general.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero no hay garantia del autor sobre el rendimiento en produccion.
+- El repo ocupa 1,9 GB y contiene dos checkpoints mas configuraciones y estadisticas; conviene descargar solo la variante necesaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/allenai/maniflow-tb
 - Blog de ToyBlocks: https://allenai.org/blog/toyblocks
 - Codigo de ToyBlocks: https://github.com/allenai/toyblocks
-- Codigo de entrenamiento ManiFlow: https://github.com/allenai/maniflow-tb
-- Datos de ToyBlocks: https://huggingface.co/datasets/allenai/toyblocks-data
+- Codigo de entrenamiento de ManiFlow: https://github.com/allenai/maniflow-tb
+- Dataset ToyBlocks: https://huggingface.co/datasets/allenai/toyblocks-data
+- Logo de ToyBlocks (referenciado en la model card): https://raw.githubusercontent.com/allenai/ToyBlocks/main/ToyBlocksLogo_latest.svg

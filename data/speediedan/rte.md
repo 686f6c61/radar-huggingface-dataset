@@ -2,88 +2,82 @@
 
 ## Resumen
 
-`speediedan/rte` es un componente del ecosistema **interpretune**, una libreria orientada al analisis de interpretabilidad de modelos de lenguaje. No se trata de un modelo de lenguaje generativo al uso, sino de un repositorio de configuraciones, modulos y datamodules empaquetados bajo un manifiesto (`it_component.yaml`, esquema v1) que define como ejecutar experimentos de interpretabilidad sobre la tarea **RTE (Recognizing Textual Entailment)** del benchmark SuperGLUE.
+`speediedan/rte` es un repositorio de componentes de la librería [interpretune](https://github.com/interpretune/interpretune) orientado a la tarea de Reconocimiento de Implicación Textual (RTE, *Recognizing Textual Entailment*) del benchmark SuperGLUE. No es un modelo entrenado desde cero, sino un paquete de configuración y datos que agrupa múltiples recetas de entrenamiento, evaluación e interpretabilidad sobre modelos base preexistentes (GPT-2, Gemma 2, Gemma 3 y Qwen 3).
 
-El repositorio agrupa 16 configuraciones nombradas que combinan distintos modelos base (GPT-2, Gemma 2, Gemma 3 y Qwen 3) con diferentes herramientas de analisis: `circuit_tracer`, `nnsight`, `sae_lens`, `transformer_lens`, `neuronpedia` y estrategias de entrenamiento como `core`, `ft` (fine-tuning), `latent` y `sparse`. Tambien incluye soporte para entrenamiento distribuido mediante FSDP2 en algunas configuraciones.
+El repositorio se estructura como un manifiesto (`it_component.yaml`) con una lista de configuraciones nombradas que cubren distintos modelos base y distintas técnicas de análisis: `core`, `circuit_tracer`, `nnsight`, `sae_lens`, `transformer_lens`, `neuronpedia`, `fsdp2`, entre otras. Su propósito es servir como banco de pruebas reproducible para estudiar cómo distintos modelos de lenguaje resuelven la tarea RTE y para aplicar técnicas de interpretabilidad mecanicista sobre ellos.
 
-Su relevancia es acotada y muy especifica: sirve como artefacto reproducible para investigadores que quieran replicar o extender estudios de circuitos, activaciones dispersas y trazado de caracteristicas sobre una tarea de clasificacion de pares de frases (entailment, contradiccion, neutralidad). No es un modelo para desplegar en produccion ni para generacion de texto; es infraestructura de investigacion empaquetada. El repositorio no registra descargas ni interacciones, lo que sugiere un uso interno o experimental.
+Es relevante para investigadores en interpretabilidad y evaluación de modelos, no para despliegue en producción de un modelo generativo. La licencia es Apache 2.0 y no se han publicado métricas de rendimiento ni especificaciones de arquitectura propias en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (contenedor de configuraciones sobre GPT-2, Gemma 2, Gemma 3 y Qwen 3) |
-| Parametros totales | no disponible (depende del modelo base de cada configuracion) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (repositorio de componentes sobre modelos base: GPT-2, Gemma 2, Gemma 3, Qwen 3) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (manifiesto `it_component.yaml` y ficheros auxiliares `chain`, `ft_schedules`, `runs`) |
+| Formato de pesos | No disponible (repositorio de manifiesto y configuraciones; no se declaran pesos propios) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: es un contenedor de componentes para la libreria interpretune que orquesta modelos preentrenados de terceros (GPT-2, Gemma 2, Gemma 3, Qwen 3) sobre la tarea RTE de SuperGLUE (dataset `aps/super_glue`). Cada configuracion declara un modelo base y una combinacion de herramientas de interpretabilidad o de estrategia de ajuste.
+El repositorio no define una arquitectura de red neuronal propia. Es un componente de interpretune (kinds: `module`, `datamodule`, esquema de manifiesto v1) que declara configuraciones para ejecutar la tarea RTE de SuperGLUE sobre modelos base externos. Las configuraciones incluyen variantes de análisis como `circuit_tracer`, `nnsight`, `sae_lens`, `transformer_lens`, `neuronpedia` y estrategias de entrenamiento como `core`, `ft` (fine-tuning), `sparse` y `latent`, además de paralelización con `fsdp2`.
 
-Las configuraciones se organizan en cuatro familias segun el prefijo: `rte_demo.*` para demostraciones de trazado de circuitos y extraccion de caracteristicas (con `circuit_tracer`, `nnsight`, `neuronpedia`, `sae_lens`), `rte_ft.*` para fine-tuning supervisado sobre RTE (con `core`, `nnsight`, `transformer_lens`), `rte_latent.*` para analisis de representaciones latentes con FSDP2 y `rte_sparse.*` para experimentos con activaciones dispersas. La resolucion es "manifest-first": se descarga primero el manifiesto y despues solo la configuracion necesaria, lo que reduce el coste de almacenamiento. No se especifican volumenes de datos de entrenamiento, composicion del dataset ni si hubo RLHF o DPO; al tratarse de una tarea de clasificacion supervisada, el ajuste se limita a las etiquetas de RTE.
+Los modelos base referenciados en las configuraciones son GPT-2, Gemma 2, Gemma 3 y Qwen 3. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset (más allá de `aps/super_glue`), ni si se aplicaron técnicas de RLHF o DPO. Los archivos suplementarios declarados (`chain`, `ft_schedules`, `runs`) sugieren que el repositorio incluye registros de ejecuciones y planificaciones de fine-tuning, pero su contenido no está detallado en la información disponible.
 
 ## Capacidades
 
-- Ejecucion de la tarea RTE (Recognizing Textual Entailment) de SuperGLUE: clasificacion de pares premisa-hipotesis en entailment, contradiccion y neutralidad.
-- Trazado de circuitos (`circuit_tracer`) sobre modelos transformer para identificar subgrafos responsables de la prediccion.
-- Analisis de activaciones con `nnsight` y `transformer_lens`.
-- Extraccion y uso de autoencoders dispersos (`sae_lens`) para interpretar caracteristicas latentes.
-- Integracion con `neuronpedia` para visualizacion y exploracion de caracteristicas.
-- Entrenamiento con precision distribuida mediante FSDP2 en las configuraciones que lo declaran.
-- Soporte de fine-tuning (`rte_ft.*`) y de experimentos con representaciones latentes (`rte_latent.*`) y dispersas (`rte_sparse.*`).
-- No ofrece generacion de texto libre, tool calling, capacidades multimodales ni soporte de agentes.
+- Evaluación de la tarea RTE (Reconocimiento de Implicación Textual) sobre el dataset `aps/super_glue`.
+- Ejecución de múltiples configuraciones de interpretabilidad mecanicista: `circuit_tracer`, `nnsight`, `sae_lens`, `transformer_lens`, `neuronpedia`.
+- Soporte de fine-tuning sobre modelos base (`rte_ft.*`) y de análisis de representaciones latentes o dispersas (`rte_latent.*`, `rte_sparse.*`).
+- Compatibilidad con paralelización distribuida mediante FSDP2 en algunas configuraciones.
+- Integración con modelos base de distintas familias (GPT-2, Gemma 2, Gemma 3, Qwen 3).
+- No se declaran capacidades de generación de texto libre, tool calling, agentes, visión, audio ni multilingüismo más allá de lo que hereden los modelos base.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: replicar experimentos de trazado de circuitos sobre GPT-2 o Gemma 3 usando la tarea RTE como banco de pruebas controlado, con pares de frases y etiquetas bien definidas.
-- Estudio de autoencoders dispersos: entrenar y evaluar SAE sobre las activaciones de GPT-2 en RTE mediante la configuracion `rte_demo.gpt2.sae_lens` para identificar caracteristicas interpretables asociadas a la deteccion de entailment.
-- Comparativa de metodos de atribucion: usar las configuraciones `nnsight` y `transformer_lens` para contrastar hallazgos entre dos frameworks de intervencion sobre el mismo modelo base.
-- Analisis de representaciones latentes: emplear `rte_latent.gemma3.core.fsdp2` para estudiar como se organiza internamente la informacion de entailment en Gemma 3 con entrenamiento distribuido.
-- Experimentos de esparsidad: comparar `rte_sparse.gpt2.core` y `rte_sparse.gemma3.core` para evaluar si las representaciones dispersas capturan mejor la estructura de la tarea que las densas.
-- Docencia y formacion: usar `rte_demo.gpt2.core` como ejemplo minimo y reproducible de pipeline de interpretabilidad sobre un modelo pequeno y bien conocido.
-- Reproducibilidad de publicaciones: servir como artefacto versionado (manifiesto v1) que fija configuraciones exactas para replicar resultados de un articulo o informe tecnico.
+- Investigación en interpretabilidad mecanicista: usar las configuraciones `circuit_tracer` y `nnsight` para trazar circuitos y neuronas responsables de la decisión de implicación en modelos como GPT-2 o Gemma 3, comparando cómo distintas arquitecturas resuelven la misma tarea.
+- Análisis con autoencoders dispersos: emplear las configuraciones `sae_lens` y `transformer_lens` para extraer características interpretables de las representaciones internas durante la tarea RTE.
+- Estudio comparativo de modelos base: ejecutar la misma tarea RTE sobre GPT-2, Gemma 2, Gemma 3 y Qwen 3 con configuraciones equivalentes para comparar su comportamiento y representaciones internas.
+- Reproducibilidad de experimentos: el manifiesto `it_component.yaml` y los archivos `runs` y `ft_schedules` permiten reproducir ejecuciones de fine-tuning y evaluación de forma controlada.
+- Benchmarking de técnicas de interpretabilidad: usar el repositorio como banco de pruebas para comparar `circuit_tracer`, `neuronpedia` y `sae_lens` sobre una tarea binaria bien definida como RTE.
+- Formación y docencia: servir como ejemplo práctico de cómo estructurar componentes de interpretabilidad con interpretune sobre una tarea de SuperGLUE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; depende del modelo base de cada configuracion. GPT-2 es viable en GPUs consumer de gama baja; Gemma 3 y Qwen 3 requieren GPUs de mayor capacidad.
-- GPU recomendadas: no especificadas por el autor. Las configuraciones con FSDP2 (`rte_demo.gemma3.circuit_tracer+nnsight.fsdp2`, `rte_latent.gemma3.core.fsdp2`) estan pensadas para entrenamiento multi-GPU.
-- Cabeza en GPU consumer: probablemente las configuraciones basadas en GPT-2; no confirmado para Gemma 3 ni Qwen 3.
-- Opciones de despliegue: el ecosistema es la propia libreria interpretune (https://github.com/interpretune/interpretune); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base seleccionado en cada configuración (GPT-2 es ligero; Gemma 2, Gemma 3 y Qwen 3 requieren más memoria según su tamaño, que no se especifica en la información disponible).
+- GPU recomendadas: no disponible. Las configuraciones con `fsdp2` sugieren entrenamiento distribuido en GPUs de datacenter (A100, H100), pero no se confirma en la información disponible.
+- Compatibilidad con GPU de consumo: no disponible. GPT-2 podría ejecutarse en GPU de consumo, pero no se detalla.
+- Opciones de despliegue: la librería interpretune; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| speediedan/rte | Contenedor de configuraciones de interpretabilidad sobre RTE | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Modelos base subyacentes (GPT-2, Gemma 2, Gemma 3, Qwen 3) | LLMs generativos | variable (desde ~124M en GPT-2 hasta varios miles de millones en Gemma 3/Qwen 3) | variable | variable segun modelo | Hugging Face |
-| Otros repositorios de interpretabilidad (p. ej. TransformerLens, nnsight) | Librerias/frameworks | no aplica | no aplica | variable | GitHub/PyPI |
+No disponible. El repositorio es un componente de interpretabilidad y evaluación, no un modelo generativo comparable con alternativas de la misma categoría. No se han identificado modelos comparables en la información proporcionada.
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| speediedan/rte | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: es un repositorio de componentes y configuraciones; no genera texto ni responde a prompts de usuario final.
-- Sesgos conocidos: no documentados por el autor; heredaria los sesgos de los modelos base (GPT-2, Gemma, Qwen) si se usan sus predicciones.
-- Riesgo de alucinacion: no aplica directamente al contenedor, pero si a los modelos base en tareas generativas; en RTE el riesgo se traduce en clasificaciones erroneas.
-- Limitaciones de contexto e idioma: no documentadas; la tarea RTE de SuperGLUE es predominantemente en ingles.
-- Dependencia de la libreria `interpretune`: sin esa libreria y su version compatible, el repositorio no es utilizable.
-- Repositorio sin descargas ni likes: sin validacion externa de la comunidad; tratar como experimental.
-- Restricciones de licencia: Apache 2.0 permite uso comercial del contenedor, pero las licencias de los modelos base (Gemma, Qwen) pueden imponer condiciones adicionales que deben verificarse por separado.
-- Ficheros auxiliares (`chain`, `ft_schedules`, `runs`) declarados en el manifiesto: cualquier fichero fuera de la allowlist puede haber llegado por vias no controladas.
+- No es un modelo entrenado desde cero ni un modelo generativo desplegable; es un repositorio de configuraciones y componentes de interpretabilidad.
+- No se han publicado métricas de rendimiento, por lo que no es posible evaluar su calidad sin ejecutar las configuraciones.
+- La información sobre arquitectura, parámetros, contexto e idiomas no está disponible en la model card.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
+- La resolución es "manifest-first": es necesario descargar `it_component.yaml` y seleccionar la configuración concreta; el árbol publicado es una lista blanca del manifiesto más archivos suplementarios, y cualquier otro archivo presente llegó por fuera del canal oficial.
+- La licencia Apache 2.0 permite uso comercial, pero al depender de modelos base externos (Gemma, Qwen), deben respetarse también las licencias de dichos modelos base.
+- No se declaran sesgos conocidos ni riesgos de alucinación específicos, aunque al evaluar sobre modelos base externos se heredan los sesgos de estos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/speediedan/rte
 - Repositorio interpretune: https://github.com/interpretune/interpretune
-- Dataset SuperGLUE (aps/super_glue): https://huggingface.co/datasets/aps/super_glue
-- No se han encontrado en la informacion disponible papers, blogs ni demos adicionales.
+- Dataset referenciado: `aps/super_glue` (SuperGLUE, tarea RTE)

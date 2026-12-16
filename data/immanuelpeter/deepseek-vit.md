@@ -2,89 +2,88 @@
 
 ## Resumen
 
-DeepSeek-ViT es un repositorio que extrae y empaqueta de forma independiente el *vision tower* (torre de visión) y el proyector MLP de dos capas del modelo multimodal DeepSeek-V4.1-Flash-1017, publicado originalmente por DeepSeek. Lo mantiene el usuario immanuelpeter y su propósito es permitir el uso aislado del codificador visual como extractor de características de imagen, sin necesidad de cargar el modelo completo. El paquete contiene 411.842.560 parámetros repartidos entre la torre ViT (259 tensores) y el aligner (4 tensores), en formato BF16 safetensors.
+DeepSeek-ViT es un paquete de pesos que extrae la torre de visión (ViT) y el proyector MLP de dos capas del modelo multimodal DeepSeek-V4.1-Flash-1214, publicado por el usuario immanuelpeter. No es un modelo nuevo entrenado desde cero, sino un export reproducible de los tensores `vision.*` y `aligner.*` del checkpoint original de DeepSeek, empaquetados de forma aislada para tareas de extracción de características de imagen (pipeline `image-feature-extraction`).
 
-La arquitectura de la torre consta de 32 capas con dimensión oculta 1024, 16 cabezas de atención, capa intermedia de 2816 y parches de 14x14 píxeles con 2D-RoPE. Incorpora una etapa de compresión de tokens mediante *unfold* 3x3 y *pixel-unshuffle* con padding, y el aligner proyecta de 9216 a 5120 dimensiones con GELU intermedio, lo que sugiere que la salida está pensada para alinearse con el espacio latente de un LLM de 5120 dimensiones.
+La torre consta de 32 capas con 1024 dimensiones ocultas, 16 cabezas de atención, tamaño de parche 14 y RoPE 2D, con compresión de tokens mediante `unfold` 3x3 y `pixel-unshuffle`. El alineador es un MLP de dos capas (`Linear(9216, 5120)`, GELU, `Linear(5120, 5120)`) que proyecta las características visuales al espacio de embedding del modelo de lenguaje padre.
 
-Su relevancia es práctica: permite reutilizar el codificador visual de un modelo grande en tareas de *image-feature-extraction*, *retrieval* visual o como componente de pipelines multimodales propios, con licencia MIT y sin dependencia del resto del modelo. No obstante, es un artefacto de extracción, no un modelo entrenado de forma independiente, y su uso requiere código propio, ya que `AutoModel.from_pretrained` no lo carga.
+Su relevancia es práctica: permite reutilizar el codificador visual de DeepSeek-V4.1-Flash en pipelines de visión por separado, sin cargar el modelo completo, con verificación de paridad tensor a tensor frente al checkpoint original y bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) de 32 capas con 2D-RoPE, compresion de tokens 3x3 unfold / pixel-unshuffle y aligner MLP de dos capas |
-| Parametros totales | 411.842.560 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; no se especifica resolucion maxima de imagen) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | Vision Transformer (ViT) con RoPE 2D y compresion de tokens 3x3 unfold / pixel-unshuffle; alineador MLP de dos capas |
+| Parametros totales | No disponible (el recuento de parametros de la ficha de HF no esta verificado; el repo pesa 2.9 GB en BF16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision; no aplica ventana de texto) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas propias) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16), con `config.json`, `vision.py` y `export_manifest.json` |
+| Formato de pesos | safetensors (`model.safetensors` con 259 tensores; `projector.safetensors` con 4 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La torre es un transformer visual de 32 capas con dimensión oculta 1024, 16 cabezas de atención, dimensión intermedia 2816 y tamaño de parche 14, usando 2D-RoPE para codificar la posición espacial. Antes de entrar en el transformer, aplica una compresión de tokens mediante *unfold* 3x3 seguido de *pixel-unshuffle* con padding, técnica que reduce el número de tokens visuales y, por tanto, el coste de atención. La salida se pasa por un aligner compuesto por `Linear(9216, 5120)` + GELU + `Linear(5120, 5120)`, ambos con sesgo, que proyecta las características visuales al espacio de 5120 dimensiones del modelo lingüístico asociado.
+La torre visual tiene 32 capas, 1024 dimensiones ocultas, 16 cabezas de atención y 2816 dimensiones intermedias en el MLP, con parches de 14x14 y RoPE 2D para codificar posición espacial. Antes de entrar en el transformer se aplica una compresión de tokens mediante `unfold` 3x3 con `pixel-unshuffle` y padding, que reduce el número de tokens visuales. El alineador es un MLP de dos capas con GELU y sesgo en ambas: `Linear(9216, 5120)` seguido de `Linear(5120, 5120)`.
 
-No hay entrenamiento propio: los pesos se extraen del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1017` (shard 1), eliminando los prefijos `vision.*` y `aligner.*` y conservando los tensores BF16 originales. El autor documenta una comprobación de paridad tensor a tensor (`torch.equal`) contra el checkpoint padre para los 259 tensores de la torre y los 4 del aligner. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que esa información pertenece al modelo original y no se reproduce aquí.
+No se realizó entrenamiento adicional en este repositorio: los pesos son una exportación directa del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1214`. El script de exportación lee los tensores `vision.*` y `aligner.*` de los shards del modelo padre, elimina los prefijos y escribe los tensores originales en BF16. Existe una comprobación de paridad que compara los 259 tensores de la torre y los 4 del alineador con el checkpoint padre usando `torch.equal`. El modelo padre se describe en el artículo "DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression".
 
 ## Capacidades
 
-- Extracción de características de imagen (*image-feature-extraction*), pipeline declarado del repositorio.
-- Codificación visual con compresión de tokens para reducir el coste computacional en imágenes de alta resolución.
-- Proyección de embeddings visuales a un espacio de 5120 dimensiones compatible con el LLM del que se extrajo.
-- Uso como componente de sistemas multimodales propios (visión + LLM) reconstruidos por el usuario.
-- Soporte de *retrieval* visual y similitud entre imágenes mediante embeddings.
-- No incluye generación de texto, tool calling, agentes ni capacidades multilingües: es exclusivamente un codificador visual.
-- No dispone de modo *thinking*, audio ni otras capacidades especiales.
+- Extracción de características de imagen (pipeline `image-feature-extraction`).
+- Codificación visual con compresión de tokens 3x3 para reducir el coste computacional de la secuencia visual.
+- Proyección de características visuales al espacio de embedding de 5120 dimensiones del modelo padre mediante el alineador MLP.
+- Uso como componente visual independiente en pipelines multimodales propios (por ejemplo, acoplado a un LLM distinto).
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües por sí mismo: es únicamente un codificador visual.
+- No se documentan modos de razonamiento, visión generativa ni audio.
 
 ## Casos de uso
 
-- Búsqueda visual y *retrieval* de imágenes: generar embeddings de 5120 dimensiones por imagen y usar similitud coseno para indexar y recuperar imágenes en un catálogo, aprovechando la compresión de tokens para mantener bajo el coste por imagen.
-- Clasificación de imágenes por *transfer learning*: congelar la torre y entrenar una cabeza lineal sobre las características extraídas, útil cuando no se dispone de presupuesto para entrenar un ViT desde cero.
-- Componente visual en pipelines multimodales propios: conectar la salida del aligner a un LLM de dimensión 5120 para construir un sistema VLM casero, ya que el proyector está explícitamente alineado con ese espacio.
-- Detección de duplicados y near-duplicates en grandes repositorios de imágenes: los embeddings permiten agrupar imágenes visualmente similares en tareas de deduplicación de datasets.
-- Moderación de contenido visual asistida: extraer características y alimentar un clasificador ligero para filtrar imágenes en plataformas, con la ventaja de que el codificador es pequeño (411 M de parámetros) y desplegable en una sola GPU.
-- Preprocesado para *captioning* o VQA: usar la torre como extractor congelado y entrenar solo el módulo de lenguaje o el proyector, reduciendo drásticamente los requisitos de entrenamiento.
-- Investigación en interpretabilidad visual: analizar las activaciones de 32 capas con 2D-RoPE para estudiar cómo se codifica la posición espacial en modelos multimodales de gran escala.
+- Búsqueda y recuperación de imágenes: usar las características del ViT como embeddings para indexar un corpus de imágenes y recuperar las más similares mediante similitud coseno.
+- Clasificación de imágenes con cabezas ligeras: congelar la torre y entrenar un clasificador lineal o MLP sobre las características extraídas, aprovechando que los pesos ya están alineados con el espacio del modelo padre.
+- Reconstrucción de un pipeline multimodal propio: sustituir el codificador visual de otro VLM por DeepSeek-ViT y conectar el alineador de 5120 dimensiones a un LLM con la misma dimensión de embedding.
+- Detección y segmentación con adaptadores: usar los mapas de características por parche como entrada a cabezas de detección o segmentación, ya que la salida mantiene estructura espacial con RoPE 2D.
+- Análisis de documentos y capturas: extraer representaciones de páginas escaneadas o pantallas para tareas de clasificación, agrupación o deduplicación.
+- Investigación en compresión de tokens visuales: el bloque `unfold` 3x3 / `pixel-unshuffle` sirve como referencia reproducible para estudiar el impacto de la reducción de tokens en tareas posteriores.
+- Verificación de paridad en cadenas de exportación: usar el repositorio como caso de prueba para validar que un proceso de extracción de submodelos reproduce exactamente los tensores del checkpoint original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única validación documentada es la comprobación de paridad tensor a tensor contra el checkpoint padre, que verifica la fidelidad de la extracción pero no mide calidad de representación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,9 GB en BF16 (411 M de parámetros x 2 bytes), más memoria para activaciones según resolución y batch.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas. En consumer GPU cabe sin problemas.
-- Despliegue: no es compatible con `AutoModel.from_pretrained`; requiere el `vision.py` incluido en el repositorio o una implementación propia. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán de la resolución de imagen, el batch y la GPU.
+- El repositorio ocupa 2.9 GB en BF16 (259 + 4 tensores). La VRAM necesaria para inferencia depende del tamaño de lote y de la resolución de entrada; no se proporcionan cifras oficiales.
+- GPU recomendadas: no disponible en la documentación. Por tamaño de pesos, el modelo cabe en GPUs consumer con 8 GB o más en BF16, y en GPUs de datacenter (A100, H100) para lotes grandes.
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI. La carga estándar con `AutoModel.from_pretrained` no funciona según el autor; se debe usar el archivo `vision.py` incluido en el repositorio junto con `examples/inference.py`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-ViT (este) | 411 M | no disponible | MIT | Hugging Face, requiere codigo propio |
-| SigLIP (ViT-SO400M) | ~400 M | 384 px tipico | Apache 2.0 | Hugging Face, transformers nativo |
-| CLIP ViT-L/14 | ~428 M | 224 px tipico | MIT | Hugging Face, transformers nativo |
-| DINOv2 ViT-B/14 | ~86 M | 518 px tipico | Apache 2.0 | Hugging Face, transformers nativo |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-ViT (este repo) | ViT + alineador MLP | No disponible (repo de 2.9 GB) | No aplica | MIT | Hugging Face, 152 descargas |
+| DeepSeek-V4.1-Flash-1214 | Modelo multimodal completo | No disponible | No disponible | MIT (según el repo derivado) | Hugging Face |
+| CLIP ViT-L/14 | ViT + proyección texto-imagen | ~304 M | No aplica | MIT | Hugging Face |
+| SigLIP ViT-SO400M | ViT + proyección | ~400 M | No aplica | Apache 2.0 | Hugging Face |
 
-La comparación con SigLIP, CLIP y DINOv2 es orientativa por tamaño y tarea (extracción de características visuales), no por resultados medidos: no se dispone de benchmarks de este repositorio que permitan una comparación cuantitativa. La principal diferencia práctica es la integración nativa con `transformers` en los alternativos, frente a la necesidad de código propio en DeepSeek-ViT.
+La comparación con CLIP y SigLIP es aproximada: ambos son codificadores visuales con alineación texto-imagen, mientras que DeepSeek-ViT solo alinea con el espacio de embedding del modelo padre y no incluye torre de texto.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado de forma independiente: es una extracción de pesos del checkpoint DeepSeek-V4.1-Flash-1017, por lo que hereda sus sesgos visuales sin documentación específica.
-- `AutoModel.from_pretrained` no carga el repositorio; es necesario usar el `vision.py` incluido o reimplementar la arquitectura.
-- No se documentan sesgos conocidos, riesgo de alucinación (no genera texto) ni limitaciones de idioma, pero tampoco se ofrece ninguna evaluación de robustez o equidad.
-- No se especifica la resolución máxima de imagen soportada ni el comportamiento fuera de la distribución de entrenamiento.
-- La licencia MIT se hereda del modelo fuente; conviene verificar los términos del checkpoint original de DeepSeek antes de uso comercial a gran escala.
-- El repositorio tiene 137 descargas y 0 *likes* en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
-- Al ser un artefacto de extracción, no hay garantía de mantenimiento ni de compatibilidad futura con versiones de `transformers`.
+- No es un modelo autónomo: no genera texto ni responde instrucciones; requiere un LLM u otra cabeza para tareas downstream.
+- La carga con `AutoModel.from_pretrained` no funciona; hay que usar `vision.py` y `examples/inference.py` del repositorio, lo que complica la integración con frameworks estándar.
+- No se documentan sesgos, datos de entrenamiento ni composición del dataset original; la evaluación de sesgos queda fuera del alcance de este repositorio.
+- El recuento de parámetros de la ficha de Hugging Face no está verificado y no debe usarse para estimar VRAM.
+- No se publican benchmarks ni métricas de calidad; el rendimiento real en tareas downstream es desconocido.
+- La licencia MIT se hereda del modelo padre; conviene revisar los términos del checkpoint original de DeepSeek antes de uso comercial.
+- El repositorio tiene 0 likes y 152 descargas: es un artefacto de investigación sin soporte comunitario ni mantenimiento garantizado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/immanuelpeter/DeepSeek-ViT
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Pesos originales Flash (commit): https://huggingface.co/immanuelpeter/DeepSeek-ViT/tree/ddf337b9a2c324e747fae71ed8ea0112b733ab4c
-- Script de inferencia: https://huggingface.co/immanuelpeter/DeepSeek-ViT/blob/main/examples/inference.py
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Pesos (1017): https://huggingface.co/immanuelpeter/DeepSeek-ViT/tree/41630d5bc2f905b7158a4ccd6f151b0b16d1b1e6
+- Pesos originales: https://huggingface.co/immanuelpeter/DeepSeek-ViT/tree/ddf337b9a2c324e747fae71ed8ea0112b733ab4c
 - Comprobación de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/deepseek_v41.py
 - Script de exportación: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/deepseek_v41.py
-- Paper citado: https://www.alphaxiv.org/abs/2609.deepseek-v4-1-flash
+- Artículo del modelo padre: https://www.alphaxiv.org/abs/2609.deepseek-v4-1-flash

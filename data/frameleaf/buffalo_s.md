@@ -2,89 +2,87 @@
 
 ## Resumen
 
-`frameleaf/buffalo_s` es un repositorio que empaqueta los modelos de deteccion y reconocimiento facial del paquete **buffalo_s** publicado por InsightFace, adaptados para su uso con Immich, una biblioteca de fotos autoalojada. No se trata de un modelo de lenguaje ni de un modelo generativo: es un conjunto de redes neuronales especializadas en vision por computador para tareas de deteccion de rostros y extraccion de embeddings faciales (reconocimiento/verificacion de identidad). El autor del repo es el usuario `frameleaf`, que actua como redistribuidor de los pesos originales de InsightFace.
+`frameleaf/buffalo_s` es un repositorio de Hugging Face que redistribuye los archivos de modelo de InsightFace `buffalo_s`, un sistema de reconocimiento facial basado en redes neuronales convolucionales (familia ArcFace/RetinaFace) desarrollado por el proyecto InsightFace. El repositorio lo publica el usuario `frameleaf` como dependencia de su aplicación Frameleaf, y su contenido se limita a los ficheros de pesos en formato ONNX (tamaño del repo: 0,1 GB).
 
-El modelo resuelve un problema concreto: permitir que Immich indexe y agrupe rostros en una fototeca personal sin depender de servicios en la nube. Immich utiliza estos modelos para detectar caras en las fotos, calcular un vector de embedding por rostro y agruparlos por similitud, habilitando busquedas del tipo "todas las fotos de esta persona". Es relevante ahora porque Immich ha ido incorporando soporte de modelos locales de reconocimiento facial y la comunidad redistribuye variantes optimizadas (ONNX) para distintos despliegues.
+El modelo resuelve dos tareas clásicas de visión por computador: detección de rostros y extracción de embeddings faciales para verificación e identificación (reconocimiento 1:1 y 1:N). Es relevante porque `buffalo_s` es la variante compacta de la familia Buffalo, pensada para inferencia en CPU o GPUs modestas, lo que la hace adecuada para aplicaciones de escritorio, móviles o servidores sin aceleradores dedicados.
 
-El repo pesa aproximadamente 0,1 GB, lo que es coherente con un conjunto de modelos ONNX ligeros (detector + reconocedor) en lugar de un modelo grande. La licencia es la de InsightFace (licencia propia, no permisiva para uso comercial sin condiciones), y el pipeline no esta declarado en Hugging Face. No hay informacion sobre idiomas porque no aplica: no es un modelo linguistico.
+La información disponible en el repositorio es mínima: no se publican parámetros, longitud de contexto (no aplica, es un modelo de visión), idiomas ni resultados de benchmarks. La licencia declarada es la del zoo de modelos de InsightFace, restringida a investigación no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales convolucionales para deteccion y reconocimiento facial (familia InsightFace buffalo_s); detalles de capas no disponibles |
+| Arquitectura | Red neuronal convolucional (familia InsightFace: detector RetinaFace + reconocedor ArcFace) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | pesos en formato ONNX; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no aplica (modelo de vision facial, independiente del idioma) |
-| Licencia | InsightFace (license: other, license_name: insightface) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; cuantización no documentada) |
+| Idiomas soportados | no disponible (no aplica; procesa imágenes) |
+| Licencia | InsightFace model zoo (investigación no comercial) |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline en Hugging Face | no disponible |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El paquete buffalo_s de InsightFace agrupa tipicamente un modelo de deteccion facial y un modelo de reconocimiento (embedding) basados en redes convolucionales. La variante "s" (small) es la version ligera de la familia buffalo, pensada para inferencia rapida en CPU o GPU modestas, a costa de una precision algo menor que las variantes mayores (buffalo_l). El repo `frameleaf/buffalo_s` no aporta informacion sobre la arquitectura interna concreta, el numero de parametros ni los detalles de entrenamiento; esa informacion reside en el repositorio original de InsightFace.
+`buffalo_s` pertenece a la familia Buffalo de InsightFace, un conjunto de modelos de reconocimiento facial construidos sobre arquitecturas convolucionales con función de pérdida ArcFace (margen angular aditivo) para aprendizaje de embeddings discriminativos. La variante `_s` (small) reduce el número de capas y canales respecto a `buffalo_l` o `buffalo_m`, priorizando velocidad y tamaño de fichero frente a precisión.
 
-No se dispone de datos sobre el volumen del dataset de entrenamiento, su composicion, ni sobre si se aplicaron tecnicas de aumento de datos o perdidas especificas (por ejemplo, ArcFace, habitual en InsightFace). Tampoco hay informacion sobre fine-tuning posterior por parte de `frameleaf`: el repo parece ser una redistribucion de los pesos originales en formato ONNX para integracion con Immich, no un modelo entrenado desde cero.
+No se dispone de datos sobre el número de tokens, composición del dataset de entrenamiento, uso de técnicas de aumento de datos o etapas de refinamiento en la información proporcionada. El repositorio redistribuye los ficheros ONNX sin documentación técnica adicional más allá de la atribución a InsightFace y la mención a la licencia del zoo de modelos.
 
 ## Capacidades
 
-- Deteccion de rostros en imagenes (localizacion de caras y bounding boxes).
-- Extraccion de embeddings faciales para reconocimiento y verificacion de identidad.
-- Agrupacion (clustering) de rostros por similitud, base del reconocimiento de personas en Immich.
-- Ejecucion local mediante ONNX Runtime, sin dependencia de API externa.
-- Integracion directa con Immich como backend de reconocimiento facial.
-- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes.
-- No soporta vision general (no describe imagenes ni responde preguntas sobre ellas); solo tareas faciales.
-- Capacidades multilingues: no aplica.
+- Detección de rostros en imágenes (localización de bounding boxes y puntos clave faciales, según el pipeline estándar de InsightFace).
+- Extracción de embeddings faciales para verificación 1:1 (comparación de dos caras) e identificación 1:N (búsqueda en base de datos de identidades).
+- Procesamiento de imágenes en formato estándar mediante ONNX Runtime u otros runtimes compatibles con ONNX.
+- Ejecución en CPU y GPU sin necesidad de frameworks pesados de deep learning, al distribuirse en ONNX.
+- No soporta generación de texto, tool calling, agentes, razonamiento multilingüe ni capacidades de audio o vídeo más allá del procesamiento fotograma a fotograma.
 
 ## Casos de uso
 
-- Indexacion de fototeca personal en Immich: el modelo detecta caras en cada foto subida y genera embeddings que Immich usa para agrupar rostros por persona, permitiendo buscar "fotos de X" sin subir imagenes a la nube.
-- Busqueda de personas en archivos fotograficos grandes: con los embeddings generados, se pueden consultar coincidencias entre una foto de referencia y el resto de la biblioteca para localizar apariciones de una persona concreta.
-- Organizacion automatica de albums: agrupar fotos por familiar o amigo para generar albums tematicos sin etiquetado manual.
-- Deduplicacion y curaduria de retratos: identificar fotos donde aparece la misma persona para elegir la mejor toma o eliminar duplicados.
-- Sistemas de control de acceso o asistencia en entornos controlados: verificacion 1:1 entre una imagen capturada y una referencia almacenada, siempre que la licencia lo permita.
-- Prototipos de investigacion en vision facial: usar los embeddings como caracteristicas para tareas downstream (clustering, metric learning, evaluacion de sesgos) en laboratorio.
-- Pipelines de anonimizacion: detectar rostros para difuminarlos antes de publicar imagenes, usando el detector del paquete.
+- **Control de acceso en aplicaciones de escritorio**: el modelo permite verificar la identidad de un usuario comparando su embedding facial con el almacenado, con huella de memoria reducida (repo de 0,1 GB) y ejecución en CPU mediante ONNX Runtime, adecuado para portátiles sin GPU dedicada.
+- **Organización de fototecas personales**: agrupar fotografías por persona extrayendo embeddings y aplicando clustering (por ejemplo, DBSCAN o similitud coseno), una tarea para la que `buffalo_s` es suficiente por su equilibrio entre precisión y velocidad.
+- **Verificación de identidad en formularios o KYC ligero**: comparar la selfie del usuario con la foto de un documento de identidad en un flujo de onboarding, siempre que el uso cumpla con la licencia no comercial (en caso contrario, sería necesario un modelo con licencia permisiva).
+- **Etiquetado automático en herramientas de gestión de medios**: detectar caras en catálogos de imágenes y asignar etiquetas de persona para búsqueda posterior, integrando el ONNX en un pipeline de procesamiento por lotes.
+- **Prototipos de investigación en reconocimiento facial**: servir como línea base rápida para experimentos de verificación o comparación de algoritmos de matching, dado que InsightFace es una referencia habitual en la literatura.
+- **Aplicaciones de asistencia para personas con discapacidad visual**: reconocer personas conocidas en tiempo real desde una cámara, ejecutando el modelo en dispositivos de bajo consumo gracias a la variante small.
+- **Anonimización selectiva de imágenes**: detectar rostros para aplicar desenfoque automático antes de publicar contenido, usando el detector incluido en el pipeline de InsightFace.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repo no incluye metricas de precision (por ejemplo, accuracy en LFW, CFP-FP o IJB-C) ni comparaciones con otras variantes de buffalo. Para datos de rendimiento habria que consultar el repositorio de InsightFace y sus publicaciones asociadas.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de precisión (por ejemplo, LFW, IJB-C o MegaFace) ni comparativas con otras variantes de Buffalo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el paquete completo ocupa unos 0,1 GB en disco, por lo que la inferencia cabe holgadamente en GPUs consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU con soporte CUDA para ONNX Runtime; no se requiere una A100 ni H100. Una RTX 3060 o superior acelera el procesado por lotes de fotos.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna; tambien funciona en CPU.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), integracion nativa con Immich, y cualquier runtime compatible con ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI porque no aplican a un modelo de vision facial.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y del tamano de las imagenes.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada; por el tamaño del repositorio (0,1 GB) y la naturaleza de la variante small, es esperable que requiera menos de 1 GB de memoria, aunque no se confirma con datos oficiales.
+- **GPU recomendadas**: no disponible. Al distribuirse en ONNX, puede ejecutarse con ONNX Runtime en GPUs NVIDIA (CUDA), DirectML en Windows o CoreML en Apple Silicon, sin requisitos documentados.
+- **¿Cabe en consumer GPU?**: previsiblemente sí, dado el tamaño reducido, aunque no hay datos oficiales que lo confirmen.
+- **Opciones de despliegue**: ONNX Runtime (CPU/GPU), y en general cualquier runtime compatible con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de visión de este tipo.
+- **Latencia y throughput estimados**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Formato | Licencia | Uso previsto |
-|---|---|---|---|---|---|
-| frameleaf/buffalo_s | Deteccion + reconocimiento facial | ~0,1 GB | ONNX | InsightFace | Immich / fototeca local |
-| InsightFace buffalo_l | Deteccion + reconocimiento facial | mayor que buffalo_s | ONNX | InsightFace | Mayor precision, mas coste |
-| RetinaFace | Deteccion facial | no disponible | varios | variable | Deteccion de bounding boxes |
-| ArcFace (modelo base) | Reconocimiento facial | no disponible | varios | variable | Embeddings de identidad |
+| Modelo | Tipo | Tamaño | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `frameleaf/buffalo_s` | Reconocimiento facial (ONNX) | 0,1 GB (repo) | InsightFace zoo (no comercial) | Hugging Face |
+| InsightFace `buffalo_l` | Reconocimiento facial | Mayor que `buffalo_s` | InsightFace zoo (no comercial) | InsightFace model zoo |
+| InsightFace `buffalo_m` | Reconocimiento facial | Intermedio | InsightFace zoo (no comercial) | InsightFace model zoo |
+| ArcFace (implementaciones varias) | Reconocimiento facial | Variable | Varía según implementación | Repositorios públicos |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La diferencia principal entre buffalo_s y buffalo_l es el equilibrio precision/velocidad: buffalo_s prioriza velocidad y huella reducida, mientras que buffalo_l ofrece mayor precision a cambio de mas computo.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a tamaño y licencia. Las variantes `buffalo_l` y `buffalo_m` de InsightFace son las alternativas naturales dentro de la misma familia, con mayor precisión a costa de más cómputo.
 
 ## Limitaciones y advertencias
 
-- Licencia InsightFace: no es una licencia permisiva estandar; el uso comercial puede requerir condiciones adicionales o autorizacion. Revisar el enlace de licencia antes de desplegar en produccion.
-- No es un modelo de lenguaje: no responde preguntas, no genera texto y no debe evaluarse con benchmarks tipo MMLU o HumanEval.
-- Precision limitada por ser la variante "small": en rostros pequenos, ocluidos, de perfil o con iluminacion adversa puede fallar mas que variantes mayores.
-- Riesgo de sesgo: los modelos de reconocimiento facial pueden tener distinto rendimiento segun demografia, edad o genero; no hay datos de evaluacion de sesgo en este repo.
-- Riesgo de falsos positivos en el agrupamiento: personas parecidas pueden fusionarse en el mismo cluster en Immich.
-- Privacidad y regulacion: el reconocimiento facial esta sujeto al RGPD y a normativa especifica; su uso sobre personas sin consentimiento puede ser ilegal en la UE.
-- El repo no documenta versiones, hashes ni procedencia exacta de los pesos; para produccion conviene verificar contra el repositorio oficial de InsightFace.
-- Solo incluye deteccion y reconocimiento; no incluye alineamiento facial ni otras tareas del ecosistema InsightFace.
+- **Licencia restrictiva**: la licencia del zoo de modelos de InsightFace limita el uso a investigación no comercial; cualquier uso comercial requiere permisos adicionales o un modelo alternativo con licencia permisiva.
+- **Riesgo de sesgo**: los modelos de reconocimiento facial entrenados con datasets convencionales presentan sesgos conocidos de precisión según género, edad y tono de piel; no se documentan evaluaciones de sesgo en este repositorio.
+- **Alucinación**: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la verificación de identidad, con implicaciones de seguridad si se usa como único factor de autenticación.
+- **Privacidad y regulación**: el tratamiento de datos biométricos faciales está sujeto a normativas como el RGPD; su uso en producción exige base legal, consentimiento y medidas de seguridad adecuadas.
+- **Documentación escasa**: el repositorio no incluye model card técnica con parámetros, métricas ni instrucciones de uso; el pipeline de Hugging Face no está disponible, por lo que la integración debe hacerse manualmente con ONNX Runtime.
+- **Variante small**: al ser la versión compacta de la familia Buffalo, su precisión será inferior a la de `buffalo_l` o `buffalo_m` en escenarios difíciles (iluminación adversa, oclusiones, ángulos extremos).
+- **Sin soporte multilingüe ni de texto**: no es un modelo de lenguaje; cualquier expectativa de generación de texto o razonamiento no aplica.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/frameleaf/buffalo_s
-- InsightFace (repositorio oficial): https://github.com/deepinsight/insightface/tree/master
-- Licencia InsightFace: https://github.com/deepinsight/insightface/tree/master/python-package#license
-- Immich (biblioteca de fotos autoalojada): https://immich.app/
+- Aplicación Frameleaf (mencionada en la model card): https://frameleaf.app
+- InsightFace (proyecto original y model zoo): https://github.com/deepinsight/insightface

@@ -5,7 +5,7 @@
   "author": "aegean-ai",
   "url": "https://huggingface.co/aegean-ai/minivla-clawgrab-dagger",
   "created_at": "2026-12-09T23:11:12.000Z",
-  "updated_at": "2026-12-10T11:43:58.000Z",
+  "updated_at": "2026-12-15T15:08:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,8 +34,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aegean-ai/picovla-d-clawgrab-dagger",
+  "renamed_at": "2026-12-16T07:47:35.158Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,101 +2,106 @@
 
 ## Resumen
 
-XaLLbi IoN es una cuantización GGUF de 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por Xall-AI. Se trata de un transformer de arquitectura MoE (mixture of experts) con 56.376.690.560 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según declara el autor. El modelo base es Qwen4-35B-A3B de Alibaba Qwen, y esta versión redistribuye los pesos en formato GGUF con cuantización IQ4_XS para los expertos enrutados, IQ4_NL para la tabla PLE (per-layer embeddings) y F16 para 190 tensores de atención, SSM y expertos compartidos.
+XaLLbi IoN es una cuantización GGUF en 4 bits de un modelo MoE (Mixture of Experts) de la familia Qwen4, publicada por Xall-AI bajo el identificador `Xall-AI/XaLLbi-IoN-GGUF`. El modelo base es `Qwen/Qwen4-35B-A3B`, con 56.376.690.560 parámetros totales según los metadatos del Hub y aproximadamente 3B activos por token, lo que lo convierte en una arquitectura MoE de gran tamaño total pero coste de inferencia reducido. La cuantización se distribuye como un único GGUF de 31,95 GB con precisión media de 4,53 bits por peso (bpw).
 
-La propuesta principal es ofrecer contexto nativo de 1.048.576 tokens (1M) en un archivo de 31,95 GB con precisión media de 4,53 bits por peso, evitando tensores de 1 y 2 bits. El autor declara telemetría verificada en una RTX 3070 Ti de 8 GB con 32 GB de RAM, alcanzando 14,5–20 tokens por segundo y una ventana de 1M tokens con 7.004 MiB de VRAM mediante la opción `--cpu-moe` de llama.cpp.
+El modelo destaca por declarar una ventana de contexto nativa de 1.048.576 tokens (1M), con telemetría verificada por el autor en un equipo con RTX 3070 Ti de 8 GB y 32 GB de RAM usando `--cpu-moe`, lo que evita el OOM descargando los expertos enrutados a CPU. La cuantización emplea `IQ4_XS` para los expertos enrutados, `IQ4_NL` para la tabla PLE (Per-Layer Embeddings) de 11,5 GB y mantiene 190 tensores compartidos (atención, SSM y expertos compartidos) en `F16`, sin tensores de 1–2 bits.
 
-Es relevante para desarrolladores que necesitan ejecutar un MoE de gran tamaño en hardware de consumo, priorizando ventanas de contexto extremas para auditoría de repositorios y razonamiento arquitectónico. La licencia es Apache 2.0 y los idiomas declarados son inglés y ruso.
+Es relevante ahora porque combina contexto muy largo con un formato GGUF directamente ejecutable en llama.cpp y Ollama, orientado a tareas de código, depuración y auditoría de repositorios largos en hardware de consumo. La licencia Apache-2.0 y el soporte de inglés y ruso lo hacen apto para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con componentes SSM y tabla PLE (per-layer embeddings) |
+| Arquitectura | Transformer MoE (Mixture of Experts) con componentes SSM y Per-Layer Embeddings (PLE) |
 | Parametros totales | 56.376.690.560 (56,38B) |
-| Parametros activos | ~3B por token (según model card) |
+| Parametros activos | ~3B por token |
 | Longitud de contexto | 1.048.576 tokens (1M) nativos |
-| Tipos de cuantizacion | IQ4_XS (expertos enrutados), IQ4_NL (tabla PLE), F16 (190 tensores de atención/SSM/expertos compartidos), Q6_K (capa de salida); 0% tensores de 1–2 bits |
+| Tipos de cuantizacion | IQ4_XS (expertos enrutados), IQ4_NL (tabla PLE), F16 (190 tensores compartidos), Q6_K (capa de salida); 4,53 bpw de media |
 | Idiomas soportados | Inglés (en), ruso (ru) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `xallbi-ion-IQ4_XS.gguf`, 31,95 GB, 4,53 bpw) |
-| SHA-256 | 06f85e104c4e78a45efae82e36c42917c2c3a7aa227cfbe37eef904de8852804 |
-| Modelo base | Qwen/Qwen4-35B-A3B |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (un único archivo `xallbi-ion-IQ4_XS.gguf`, 31,95 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos en el que solo una fracción de los parámetros se activa por token. La model card de esta cuantización menciona además componentes SSM (state space model) y una tabla PLE (per-layer embeddings) de 11,52 GB, lo que sugiere una arquitectura híbrida que combina atención, capas de estado y embeddings por capa. Los detalles exactos de la arquitectura interna del modelo base no están disponibles en la información proporcionada.
+La arquitectura es un transformer MoE derivado de `Qwen/Qwen4-35B-A3B`, con 56,38B parámetros totales y aproximadamente 3B activos por token. La model card menciona explícitamente tensores de atención, SSM y expertos compartidos, lo que apunta a un diseño híbrido que combina mecanismos de atención con capas de espacio de estados (SSM). Además, incorpora una tabla Per-Layer Embeddings (PLE) de 11,52 GB cuantizada en `IQ4_NL`, que forma parte del diseño de embeddings por capa del modelo base.
 
-El autor declara haber aplicado un ajuste de seguridad a nivel de pesos mediante un LoRA bilingüe (inglés/ruso) con `r=32` y `alpha=64`, entrenado con DPO y NLL, horneado en las 190 matrices compartidas de atención, SSM y expertos compartidos. Los expertos enrutados (IQ4_XS) y la tabla PLE (IQ4_NL) se mantienen bit a bit idénticos. No se especifican el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF adicional más allá de este ajuste de seguridad.
+En cuanto al entrenamiento, la model card no documenta el número de tokens de preentrenamiento ni la composición del dataset del modelo base. Lo que sí se detalla es un ajuste posterior: un LoRA bilingüe (EN/RU) de seguridad con `r=32, alpha=64` aplicado mediante DPO+NLL a nivel de pesos sobre las 190 matrices compartidas (atención, SSM y expertos compartidos), dejando los expertos MoE enrutados y la tabla PLE bit a bit idénticos. La cuantización emplea una matriz de importancia (`imatrix`) para asignar precisión, y el autor indica que no hay tensores de 1–2 bits (0% del total).
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y ruso.
-- Razonamiento arquitectónico y depuración de código, según el enfoque declarado por el autor (auditoría de repositorios largos).
-- Procesamiento de contexto extremadamente largo (hasta 1M tokens nativos), adecuado para repositorios completos o documentos masivos.
-- Capacidad de codificación, indicada por la etiqueta `coding` y por la suite de ingeniería de 48 preguntas (46/48, 95,8%) reportada por el autor.
-- Modo "0-think" (sin razonamiento explícito) mencionado en la telemetría: 18/24 respuestas rápidas en ese modo.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Razonamiento de arquitectura y depuración de código, con el modelo orientado explícitamente a "deep architectural reasoning, debugging, and long-repository audits".
+- Procesamiento de contexto muy largo (hasta 1M tokens nativos), adecuado para repositorios completos o documentos extensos.
+- Capacidades de código y resolución de problemas de ingeniería (la model card cita una "48Q Engineering Suite" con 46/48, 95,8%).
+- Soporte de inferencia local mediante llama.cpp y Ollama.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni visión en la información disponible.
 
 ## Casos de uso
 
-- Auditoría de repositorios completos: con 1M tokens de contexto nativo, el modelo puede ingerir un repositorio entero y responder preguntas sobre dependencias, patrones arquitectónicos o deuda técnica sin fragmentar el código en trozos.
-- Depuración de código en local: el autor lo orienta a depuración y razonamiento arquitectónico; un desarrollador puede ejecutarlo en una estación con GPU de consumo y 32 GB de RAM usando `--cpu-moe` para descargar los expertos a CPU.
-- Asistente de codificación en inglés o ruso: los idiomas declarados permiten usarlo en equipos bilingües sin depender de traducción intermedia.
-- Análisis de documentación técnica extensa: contratos, especificaciones o manuales de cientos de miles de tokens caben en la ventana, permitiendo resúmenes y extracción de requisitos con contexto completo.
-- Evaluación de seguridad alineada: el ajuste DPO+NLL bilingüe incorporado en los tensores compartidos está pensado para reducir respuestas inseguras en despliegues públicos, lo que facilita su uso en entornos con requisitos de moderación.
-- Prototipado de pipelines de generación de texto con llama.cpp u Ollama: la integración directa con `ollama run hf.co/Xall-AI/XaLLbi-IoN-GGUF:IQ4_XS` y `llama-server` permite montar un endpoint compatible con la API de OpenAI en hardware modesto.
-- Investigación sobre cuantización de MoE: el diseño con 0% de tensores de 1–2 bits y la separación entre expertos enrutados y tabla PLE sirve como caso de estudio para quienes investigan técnicas de cuantización mixta.
+- Auditoría de repositorios largos: con 1M tokens de contexto nativo, el modelo puede cargar un repositorio completo o varios módulos y analizar dependencias, patrones de arquitectura y posibles vulnerabilidades en una sola pasada sin trocear el contexto.
+- Depuración de código en local: el formato GGUF y la compatibilidad con llama.cpp permiten ejecutar el modelo en un portátil o estación con 8 GB de VRAM y 32 GB de RAM usando `--cpu-moe`, útil para desarrolladores que no pueden enviar código a la nube.
+- Asistente de ingeniería en entornos con GPU limitada: la telemetría del autor (14,5–20 t/s en RTX 3070 Ti 8 GB + 32 GB RAM) lo hace viable para sesiones interactivas de programación en hardware de consumo.
+- Análisis de documentación técnica extensa en inglés y ruso: el soporte bilingüe EN/RU y el contexto de 1M permiten resumir o consultar manuales, especificaciones y contratos largos.
+- Generación y revisión de código en pipelines internos: al ser Apache-2.0 y ejecutable en local, puede integrarse en flujos de CI/CD o herramientas internas sin restricciones de licencia comercial.
+- Chat conversacional multi-turno con memoria extensa: la ventana de 1M tokens permite mantener historiales muy largos sin truncar, útil en atención técnica o soporte de ingeniería.
+- Evaluación comparativa de cuantizaciones: el archivo GGUF con `IQ4_XS`/`IQ4_NL`/`F16` mixto sirve como referencia para medir el impacto de la cuantización en tareas de razonamiento y código.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados son la telemetría local del autor y una suite interna de 48 preguntas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Solo reporta métricas internas y de telemetría local:
 
-| Métrica | Resultado medido (RTX 3070 Ti 8 GB + 32 GB RAM) |
-|---|---|
-| Tamaño de archivo / precisión media | 31,95 GB (4,53 bpw, 56,38B totales, ~3B activos, 0% 1–2 bits) |
-| Ventana de contexto nativa | 1.048.576 tokens (7.004 MiB VRAM, 890 MiB libres con `--cpu-moe`) |
-| Velocidad de decodificación | 14,5–20 t/s (15–16 t/s con 32 GB RAM; hasta 20 t/s con 48–64 GB RAM) |
-| Suite de ingeniería 48Q | 46/48 (95,8%); 23/24 en modo checked, 18/24 en modo fast 0-think |
+| Metrica | Resultado | Entorno |
+|---|---|---|
+| 48Q Engineering Suite | 46/48 (95,8%) | Suite propia del autor; 23/24 Checked, 18/24 Fast 0-think |
+| Velocidad de decodificación | 14,5–20 t/s | RTX 3070 Ti 8 GB + 32 GB RAM (15–16 t/s con 32 GB; hasta 20 t/s con 48–64 GB) |
+| Contexto nativo verificado | 1.048.576 tokens | 7.004 MiB de VRAM, 890 MiB libres con `--cpu-moe` |
+| Tamano / precisión media | 31,95 GB / 4,53 bpw | GGUF IQ4_XS |
+
+No se han publicado resultados de benchmarks estándar comparables (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7.004 MiB para el contexto de 1M tokens con `--cpu-moe` en la configuración del autor; el archivo completo ocupa 31,95 GB, por lo que sin descarga a CPU se necesita una GPU con al menos 32 GB de VRAM.
-- GPU recomendadas: RTX 3070 Ti 8 GB (verificada por el autor con `--cpu-moe` y 32 GB de RAM), RTX 4090 24 GB (suficiente para descargar parte de los expertos a CPU), A100 40/80 GB y H100 para despliegue completo en GPU.
-- Cabe en GPU de consumo: sí, en GPUs de 8 GB o más siempre que se use `--cpu-moe` y se disponga de al menos 32 GB de RAM; el autor reporta hasta 20 t/s con 48–64 GB de RAM.
-- Opciones de despliegue: Ollama (`ollama run hf.co/Xall-AI/XaLLbi-IoN-GGUF:IQ4_XS`), llama.cpp (`llama-server` con `-c 1048576 -ngl 16 --cpu-moe --fit off -fa on -ctk q4_0 -ctv q4_0`). No se mencionan vLLM ni TGI para este formato.
-- Latencia y throughput: 14,5–20 t/s de decodificación según la telemetría del autor; no se reportan métricas de latencia de primer token.
+- VRAM estimada: el autor verifica 7.004 MiB de VRAM con `--cpu-moe` para el contexto completo de 1M tokens, dejando 890 MiB libres en una RTX 3070 Ti de 8 GB. Sin `--cpu-moe`, los 31,95 GB del GGUF no caben en GPU de consumo.
+- GPU recomendadas: RTX 3070 Ti 8 GB (verificado por el autor); para uso 100% en GPU se necesitarían GPUs con 32 GB o más (A100 40/80 GB, H100, RTX 6000 Ada) o configuraciones multi-GPU.
+- RAM del sistema: 32 GB mínimo verificado; 48–64 GB recomendado para alcanzar los 20 t/s.
+- Cabe en GPU de consumo: sí, parcialmente, descargando expertos a CPU con `--cpu-moe` en GPUs de 8 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/Xall-AI/XaLLbi-IoN-GGUF:IQ4_XS`). No se documenta compatibilidad con vLLM ni TGI.
+- Latencia y throughput: 14,5–20 t/s de decodificación según la RAM disponible (15–16 t/s con 32 GB, hasta 20 t/s con 48–64 GB).
+- Comando de referencia del autor: `llama-server -m xallbi-ion-IQ4_XS.gguf -c 1048576 -ngl 16 --cpu-moe --fit off -fa on -ctk q4_0 -ctv q4_0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| XaLLbi IoN (este modelo) | 56,38B totales / ~3B activos | 1M nativo | IQ4_XS + IQ4_NL + F16 (4,53 bpw) | Apache 2.0 | GGUF en Hugging Face |
-| XaLLbi CoM (Xall-AI) | MoE compacto (tamaño no disponible) | 512K / 1M | GGUF, 19,46 GB | Apache 2.0 | GGUF en Hugging Face |
-| XaLLmi LeM 9B (Xall-AI) | 9B | 512K (YaRN) | GGUF, 5,64 GB | Apache 2.0 | GGUF en Hugging Face |
-| XaLLmi HoM 9B (Xall-AI) | 9B | 256K | GGUF, 4,38 GB | Apache 2.0 | GGUF en Hugging Face |
+La model card incluye una tabla de la propia línea de 5 modelos de Xall AI, que sirve como referencia comparativa dentro del mismo ecosistema:
 
-No se dispone de datos de benchmarks comparativos con modelos de otros autores en la información proporcionada.
+| Modelo | Tamano | Contexto | Rol |
+|---|---|---|---|
+| XaLLbi-NaM-73B-GGUF | 24,31 GB | 1M nativo | MoA de 384 expertos; 98,17% / 92,68% HumanEval+; 75,5 t/s @ 1M en GPU de 8 GB |
+| XaLLbi-IoN-GGUF (este) | 31,95 GB | 1M nativo | MoE completo 4-bit + PLE |
+| XaLLbi-CoM-GGUF | 19,46 GB | 512K / 1M | MoE compacto, ahorra 12,5 GB de RAM |
+| XaLLmi-LeM-9B-GGUF | 5,64 GB | 512K (YaRN) | 9B completo; 92,07% HumanEval+ |
+| XaLLmi-HoM-9B-GGUF | 4,38 GB | 256K | 9B compacto; 54–60 t/s en GPU de 6–8 GB |
+
+No se dispone de comparativa con modelos externos (por ejemplo, otros MoE GGUF de Qwen o Llama) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; el ajuste de seguridad DPO+NLL declarado por el autor no sustituye una evaluación independiente de sesgos.
-- Riesgo de alucinación: no cuantificado; el autor advierte que la recuperación de agujas en contextos de 512K–1M requiere benchmarks dedicados de recall que no se han publicado.
-- Limitaciones de idioma: solo se declaran inglés y ruso; el rendimiento en castellano no está verificado.
-- Limitaciones de contexto: aunque la ventana de 1M tokens está verificada en asignación de KV cache y generación, la calidad de recuperación en contextos ultra largos no está validada con benchmarks públicos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y la atribución documentada en `NOTICE.md`; conviene revisar la procedencia del modelo base Qwen4-35B-A3B.
-- Caveat de producción: la telemetría procede de un único host (RTX 3070 Ti 8 GB + 32 GB RAM) y de una suite interna de 48 preguntas; no hay validación independiente.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de adopción verificable por la comunidad.
-- El uso de `--cpu-moe` implica que parte de los expertos se ejecutan en CPU, con el consiguiente impacto en latencia y throughput según la RAM disponible.
+- Idiomas limitados: solo inglés y ruso; no se documenta soporte de castellano ni de otros idiomas.
+- Contexto de 1M declarado y verificado en asignación de KV cache, pero el propio autor advierte que la recuperación tipo needle a 512K–1M requiere benchmarks dedicados de recall; no hay evidencia publicada de calidad en ese rango.
+- Riesgo de alucinación estándar de los modelos de lenguaje; no se documentan evaluaciones de fidelidad factual.
+- La cuantización IQ4_XS introduce pérdida de precisión frente al modelo base en F16/BF16; aunque el autor destaca que no hay tensores de 1–2 bits, el impacto en tareas de razonamiento fino no está medido con benchmarks públicos.
+- El ajuste de seguridad DPO+NLL se aplica solo a las 190 matrices compartidas; los expertos enrutados y la tabla PLE no se modifican, por lo que el comportamiento de seguridad puede no ser uniforme en todas las rutas de inferencia.
+- La licencia Apache-2.0 permite uso comercial, pero la procedencia y modificaciones deben documentarse según `NOTICE.md`; conviene revisar ese archivo antes de redistribuir.
+- Los benchmarks reportados (48Q Engineering Suite, HumanEval+ de otros modelos de la línea) son internos del autor y no han sido verificados de forma independiente.
+- El despliegue en GPU de consumo exige `--cpu-moe`, lo que implica dependencia de la RAM del sistema y throughput limitado por el ancho de banda de memoria del host.
+- No se documenta soporte de tool calling, agentes ni visión, lo que limita su uso en pipelines que requieran esas capacidades.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xall-AI/XaLLbi-IoN-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo hermano XaLLmi LeM 9B: https://huggingface.co/Xall-AI/XaLLmi-LeM-9B-GGUF
-- Modelo hermano XaLLmi HoM 9B: https://huggingface.co/Xall-AI/XaLLmi-HoM-9B-GGUF
-- Modelo hermano XaLLbi CoM: https://huggingface.co/Xall-AI/XaLLbi-CoM-GGUF
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Papers, blogs, repos y demos adicionales: no disponibles en la información proporcionada.
+- Web oficial: https://xall-ai.vercel.app
+- Modelo flagship de la línea: https://huggingface.co/Xall-AI/XaLLbi-NaM-73B-GGUF
+- Paquete npm `xall-desktop`: https://www.npmjs.com/package/xall-desktop
+- Paquete npm `xall-code`: https://www.npmjs.com/package/xall-code
+- Paquete PyPI `xall-api`: https://pypi.org/project/xall-api/

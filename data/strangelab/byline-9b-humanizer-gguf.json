@@ -157,6 +157,72 @@
       "dataset": "Strange Lab test — Writing Tools 6.1 Rewrite provider, Ollama 0.40.22, Q4 on M4 Mac. Six short inputs twice. Completion measures returned text only.",
       "metric": "Total default calls before stopping after first timeout (count)",
       "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "Default on six short texts (total seconds)",
+      "value": 26.77
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "Default on same six in reverse (total seconds)",
+      "value": 28.25
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "Default on three longer excerpts (total seconds)",
+      "value": 32.4
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "Prompt lookup on six short texts (total seconds)",
+      "value": 17.13
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "Prompt lookup on same six in reverse (total seconds)",
+      "value": 18.07
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "Prompt lookup on three longer excerpts (total seconds)",
+      "value": 18.46
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "Prompt lookup trimmed text matches against default (out of 15 requests on 9 passages)",
+      "value": 14
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "DFlash Q4 on six short texts (total seconds)",
+      "value": 13.22
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "DFlash Q4 on same six in reverse (total seconds)",
+      "value": 12.43
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "DFlash Q4 on three longer excerpts (total seconds)",
+      "value": 12.72
+    },
+    {
+      "task": null,
+      "dataset": "Writing Tools 6.1 Rewrite on Apple M4, Byline Q4, llama.cpp b13269. Six short texts twice and three NASA excerpts once, warm server. Output agreement only.",
+      "metric": "DFlash Q4 trimmed text matches against default (out of 15 requests on 9 passages)",
+      "value": 14
     }
   ],
   "sources": []

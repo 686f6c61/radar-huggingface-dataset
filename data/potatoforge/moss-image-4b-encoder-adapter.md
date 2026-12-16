@@ -2,102 +2,93 @@
 
 ## Resumen
 
-`PotatoForge/moss-image-4b-encoder-adapter` es un adaptador experimental de proyección de características que permite sustituir el codificador de texto Qwen3.5-9B de MOSS-Image por el más pequeño Qwen3.5-4B. No es un modelo generativo ni un LoRA: es una matriz de proyección lineal de unos 10,5 millones de parámetros que transforma los estados ocultos del codificador de 4B (2.560 dimensiones) al espacio de condicionamiento del de 9B (4.096 dimensiones), que es el que espera el pipeline de MOSS-Image.
+MOSS-Image Smaller Encoder es un conjunto de adaptadores de proyección de características publicados por PotatoForge para el modelo de generación de imágenes MOSS-Image (base `OpenMOSS-Team/MOSS-Image-Base`). Su objetivo es sustituir el codificador de texto original Qwen3.5-9B por versiones más pequeñas de la misma familia (Qwen3.5-4B, 2B y 0.8B), reduciendo el consumo de memoria durante la codificación de prompts sin necesidad de reentrenar el modelo de difusión.
 
-Lo publica el usuario independiente PotatoForge, con el código y el loader en el repositorio `bakapotatolord/moss-image-smaller-encoder` de GitHub, y declara no tener afiliación con OpenMOSS, Qwen ni ComfyUI-ClipProj. El problema que aborda es el coste de memoria del codificador de texto: cambiar un encoder de 9B por uno de 4B reduce aproximadamente a la mitad los parámetros que hay que cargar para codificar el prompt.
+No se trata de un modelo de texto-a-imagen autónomo ni de un LoRA: son matrices de proyección afín estandarizada de apenas 4,2 a 10,5 millones de parámetros que se ajustan mediante regresión ridge ponderada por tokens sobre 1.600 prompts limpios. Cada adaptador solo funciona con su codificador correspondiente y requiere MOSS-Image y el codificador Qwen3.5 adecuado descargados por separado.
 
-Se presenta explícitamente como prueba de concepto temprana, ajustada con solo 200 prompts, sin garantía de paridad de calidad con el codificador original. Su interés es doble: por un lado, es un ejemplo práctico de destilación del espacio de condicionamiento en modelos de difusión; por otro, se apoya en MOSS-Image, que ya dispone de versiones Base, SFT y formato ComfyUI, y en la metodología de regresión ridge alineada por tokens popularizada por ComfyUI-ClipProj.
+La relevancia actual es práctica: en flujos de generación de imágenes con ComfyUI, el codificador de 9B puede dominar el uso de VRAM; estos adaptadores permiten bajar a un codificador de 4B (recomendado) o incluso 0,8B con una pérdida medible de fidelidad de características, a cambio de un ahorro sustancial de memoria. Es un proyecto experimental, con 13 likes y 0 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de proyección lineal (regresión ridge) sobre estados ocultos congelados; no es un transformer generativo |
-| Parametros totales | ~10,5 millones (solo el adaptador); el modelo de difusión y los codificadores no se distribuyen en este repositorio |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del codificador Qwen3.5-4B, no especificada en la informacion) |
-| Tipos de cuantizacion | No disponible; los pesos del adaptador se distribuyen en FP16 (~20 MiB) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible en la informacion (pesos FP16 de ~20 MiB, publicados en Hugging Face y en GitHub) |
-| Dimension de entrada | 2.560 (Qwen3.5-4B) |
-| Dimension de salida | 4.096 (Qwen3.5-9B, espacio de MOSS-Image) |
-| Modelo base | OpenMOSS-Team/MOSS-Image-Base (relacion: adapter) |
-| Pipeline declarado | text-to-image |
-| Tamano del repositorio | 0,0 GB segun la ficha de Hugging Face |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Adaptador de proyección afín estandarizada (regresión ridge ponderada por tokens) sobre características de Qwen3.5 |
+| Parametros totales | ~10,5 M (adaptador 4B), ~8,4 M (adaptador 2B), ~4,2 M (adaptador 0.8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del codificador Qwen3.5 correspondiente) |
+| Tipos de cuantizacion | no disponible (pesos almacenados en FP16 con estadísticas de normalización en FP32) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (`moss_qwen35_4b_to_9b_1600_train.safetensors`, `moss_qwen35_2b_to_9b_1600_train.safetensors`, `moss_qwen35_08b_to_9b_1600_train.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no modifica ninguno de los dos codificadores: Qwen3.5-4B y Qwen3.5-9B permanecen congelados. Para un corpus de prompts se recogen los estados ocultos alineados por tokens de ambos encoders y se ajusta una regresión ridge que aprende una aplicación lineal de la representación de 4B a la de 9B. El resultado son unos 10,5 millones de parámetros que se distribuyen en un fichero de aproximadamente 20 MiB en FP16, junto con el código de carga e integración en el repositorio de GitHub.
+El adaptador no modifica ni el codificador pequeño ni el modelo de difusión: ambos permanecen congelados. El proceso consiste en codificar los mismos prompts con la plantilla de MOSS-Image usando el codificador pequeño y el Qwen3.5-9B original, recoger los estados ocultos finales normalizados alineados por token y ajustar una proyección afín estandarizada mediante regresión ridge ponderada por tokens que aproxima las características del 9B a partir de las del codificador menor. La dimensión de proyección pasa de 2.560 a 4.096 en el caso 4B, de 2.048 a 4.096 en el 2B y de 1.024 a 4.096 en el 0.8B.
 
-El conjunto de calibración es muy reducido: 200 prompts para el ajuste, 50 para validación y 50 para test (300 en total). El autor no documenta la composición del corpus, el número de tokens procesados ni si hubo etapas posteriores de refinamiento; tampoco se han publicado métricas cuantitativas. La única validación descrita es cualitativa, mediante comparación lado a lado de generaciones con el codificador de 9B original frente a las del par 4B más proyección, donde se observa cierta preservación de sujetos, estilos artísticos y parte del comportamiento de renderizado de texto.
-
-La innovación técnica no está en el adaptador en sí, sino en el enfoque: reutilizar la metodología de proyección alineada por tokens de ComfyUI-ClipProj (inspirada en la práctica de sustituir un codificador de texto grande por uno pequeño más una proyección aprendida) y aplicarla a MOSS-Image. Al ser una transformación puramente lineal, no puede corregir diferencias semánticas profundas entre ambos encoders, solo aproximar el subespacio de características observado en los 200 prompts de calibración.
+El conjunto de datos de ajuste contiene 2.400 prompts divididos en 1.600 de entrenamiento (800 SFW y 800 para adultos/NSFW), 400 de validación y 400 de test reservado; solo los 1.600 de entrenamiento se usaron para ajustar la proyección, la validación seleccionó la fuerza de regularización ridge y el test midió la reconstrucción de características. Antes de recoger características se eliminaron etiquetas incrustadas de invocación de LoRA y hypernetwork. El corpus mixto incluye prompts de `jtatman/stable-diffusion-prompts-stats-full-uncensored`; las categorías SFW/adulto se basan en etiquetas de origen y cribado textual, no en anotaciones semánticas verificadas de forma independiente. En ComfyUI la proyección se calcula en CPU en FP32 con redondeo de salida a FP16.
 
 ## Capacidades
 
-- Condicionamiento de texto para MOSS-Image usando Qwen3.5-4B en lugar de Qwen3.5-9B, manteniendo el pipeline de generación de imagen del modelo base.
-- Proyección de características de 2.560 a 4.096 dimensiones mediante una capa lineal aprendida.
-- Preservación parcial de sujetos y estilos artísticos, segun la comparacion cualitativa publicada por el autor.
-- Cierta conservacion del renderizado de texto en imagen en las pruebas iniciales, sin metricas que lo cuantifiquen.
-- Integracion mediante loader especifico (ComfyUI y scripts del repositorio de GitHub); no se carga como LoRA ni como codificador de texto autonomo.
-- No soporta tool calling, function calling, uso como agente, razonamiento multi-paso, vision ni audio: no es un modelo de lenguaje, es un adaptador de proyeccion.
-- No hay informacion sobre cobertura multilingue del adaptador; la cobertura linguistica vendra determinada por el codificador Qwen3.5-4B y por MOSS-Image.
+- Proyección de características de texto de un codificador Qwen3.5 pequeño (4B, 2B u 0.8B) al espacio de condicionamiento del codificador Qwen3.5-9B de MOSS-Image.
+- Compatible con el nodo de ComfyUI del repositorio `bakapotatolord/moss-image-smaller-encoder`, que verifica que el adaptador coincide con el tamaño del codificador y rechaza combinaciones incorrectas.
+- No genera imágenes por sí mismo: requiere MOSS-Image y el codificador Qwen3.5 correspondiente.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni modo thinking: es un adaptador de proyección, no un modelo de lenguaje.
+- No se documentan capacidades multilingües específicas más allá de las del codificador subyacente.
 
 ## Casos de uso
 
-- Reduccion de VRAM en inferencia de MOSS-Image: en lugar de cargar un codificador de 9B para codificar el prompt, se carga uno de 4B mas un adaptador de ~20 MiB; el ahorro en pesos del encoder es de aproximadamente la mitad de los parametros, lo que resulta util en GPUs de 24 GB donde el modelo de difusion ya consume la mayor parte de la memoria.
-- Flujos de ComfyUI con carga y descarga frecuente de codificadores: el adaptador permite mantener un unico encoder de 4B compartido entre grafos, reduciendo el tiempo de carga de pesos y la presion sobre la memoria del sistema.
-- Servicios multi-tenant de generacion de imagenes: al compartir un codificador mas pequeno entre inquilinos, se reduce el coste por instancia y se pueden densificar mas procesos de generacion en el mismo nodo.
-- Prototipado en equipos de escritorio: permite probar prompts y estilos de MOSS-Image en maquinas con menos VRAM antes de pasar a produccion con el codificador de 9B.
-- Investigacion sobre destilacion de espacios de condicionamiento: sirve como punto de partida reproducible para estudiar hasta que punto una proyeccion lineal puede aproximar un encoder grande, y para comparar con alternativas no lineales.
-- Evaluacion A/B de calidad: util para medir, con un corpus propio, la degradacion real que introduce el cambio de encoder antes de adoptarlo en un pipeline existente.
-- Generacion por lotes con requisitos de fidelidad moderados: escenarios de brainstorming visual, variaciones de estilo o generacion de borradores donde la fidelidad exacta al prompt no es critica.
+- Generación de imágenes en ComfyUI con VRAM limitada: sustituir el codificador Qwen3.5-9B por el de 4B con su adaptador reduce el pico de memoria durante la codificación de prompts manteniendo una fidelidad de características de 0,9126 de similitud coseno en el test.
+- Estaciones de trabajo con GPU de gama media: el adaptador 4B (~21 MB) permite ejecutar flujos de MOSS-Image en equipos donde el codificador 9B no cabe junto al modelo de difusión.
+- Experimentación con codificadores ultraligeros: los adaptadores 2B (~17 MB) y 0.8B (~8 MB) permiten probar configuraciones de muy bajo consumo, aunque su calidad de imagen no está evaluada.
+- Investigación sobre destilación de características de codificadores de texto: el método de regresión ridge ponderada por tokens y las métricas de reconstrucción (error L2 relativo y similitud coseno) sirven como referencia reproducible para estudiar la sustitución de codificadores en modelos de difusión.
+- Integración en pipelines de generación por lotes: al reducir el coste de codificación de prompts, es adecuado para procesar grandes volúmenes de prompts en entornos con memoria restringida.
+- Evaluación comparativa de fidelidad de proyección: los conjuntos de validación y test reservados permiten medir el impacto de cambiar el tamaño del codificador antes de adoptarlo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo presenta una comparacion cualitativa lado a lado entre el condicionamiento con el codificador de 9B original y el par 4B mas proyeccion, y advierte explicitamente que no constituye evidencia de paridad de calidad.
+Reconstrucción de características en el test reservado (métricas de fidelidad de proyección, no de calidad de imagen):
+
+| Codificador | Prompts de test | Error L2 relativo (tokens de contenido) ↓ | Similitud coseno (tokens de contenido) ↑ |
+|---|---:|---:|---:|
+| Qwen3.5-4B | 400 | 0,4042 | 0,9126 |
+| Qwen3.5-2B | 408 | 0,4590 | 0,8855 |
+| Qwen3.5-0.8B | 408 | 0,5038 | 0,8611 |
+
+Para el adaptador 4B, sobre los mismos 400 prompts de test, el ajuste anterior con 800 prompts limpios obtuvo 0,4132 de error L2 relativo y 0,9086 de similitud coseno; ampliar a 1.600 prompts de ajuste redujo el error L2 relativo un 2,17 %, con mejoras en los grupos SFW y de origen adulto. Los adaptadores 2B y 0.8B se midieron sobre 408 prompts de test reservado de la misma ejecución de ajuste, por lo que la comparación con el 4B es solo aproximada. Estas métricas miden la proximidad de las características proyectadas a las del 9B original y no son puntuaciones de calidad de imagen.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa aproximadamente 20 MiB en FP16, por lo que su huella de VRAM es despreciable frente al resto del pipeline.
-- El ahorro proviene del cambio de codificador: a partir del numero de parametros, un encoder de 9B en FP16 supone del orden de 18 GB y uno de 4B del orden de 8 GB. Es una estimacion aritmetica derivada del conteo de parametros, no una medida publicada por el autor, y no incluye el modelo de difusion ni los buffers de activaciones.
-- GPU recomendadas: no hay mediciones publicadas. Por capacidad de memoria, un encoder de 4B en FP16 entra con holgura en una RTX 4090 (24 GB), A100 40 GB u H100 80 GB; el codificador de 9B deja mucho menos margen para el modelo de difusion en tarjetas de 24 GB.
-- Cabe en GPU de consumo: si, el codificador de 4B es viable en tarjetas de 16-24 GB, dependiendo del resto del pipeline de MOSS-Image y de la resolucion de generacion. No hay datos publicados sobre cuantizacion a 8 o 4 bits de este adaptador.
-- Opciones de despliegue: el autor solo referencia su propio loader en GitHub y la integracion con ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un adaptador de proyeccion de este tipo.
-- Latencia y throughput: no disponibles. La unica afirmacion del autor es que el objetivo es reducir la memoria necesaria para la codificacion del prompt, sin cifras de velocidad.
+- VRAM del adaptador: despreciable (~21 MB en disco para el 4B, ~17 MB para el 2B, ~8 MB para el 0.8B); la VRAM real la determina el codificador Qwen3.5 elegido y MOSS-Image.
+- GPU recomendadas: no disponibles de forma específica; el ahorro de memoria es mayor cuanto más pequeño es el codificador (4B frente a 9B, o 2B/0.8B para entornos muy limitados).
+- Encaje en GPU de consumo: depende de MOSS-Image y del codificador; no se documenta en la información disponible.
+- Despliegue: nodo de ComfyUI del repositorio `bakapotatolord/moss-image-smaller-encoder`; la proyección se ejecuta en CPU en FP32 con salida redondeada a FP16. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Parametros del encoder | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (Qwen3.5-4B + proyeccion) | ~4B en el encoder + ~10,5 M en el adaptador | No disponible | Cualitativa, preliminar; sin paridad garantizada | No disponible | Hugging Face y GitHub, 0 descargas |
-| MOSS-Image original (Qwen3.5-9B) | ~9B en el encoder | No disponible | Referencia del modelo base | No disponible en esta informacion | OpenMOSS-Team/MOSS-Image-Base y SFT; formato ComfyUI en Comfy-Org |
-| Qwen3.5-4B sin proyeccion | ~4B | No disponible | No compatible directamente con MOSS-Image: el espacio de condicionamiento no coincide | No disponible en esta informacion | Hugging Face (Qwen/Qwen3.5-4B) |
-| Enfoque ComfyUI-ClipProj | No disponible | No disponible | Metodologia de referencia (ridge alineado por tokens) | No disponible en esta informacion | GitHub (nicolab28/ComfyUI-ClipProj) |
+No se dispone de modelos directamente comparables en la información proporcionada; la comparación natural es entre los tres adaptadores del propio proyecto:
+
+| Adaptador | Codificador | Tamaño | Proyección | Error L2 relativo ↓ | Similitud coseno ↑ | Estado |
+|---|---|---:|---|---:|---:|---|
+| 4B → 9B | Qwen3.5-4B | ~21 MB | 2.560 → 4.096 | 0,4042 | 0,9126 | Recomendado |
+| 2B → 9B | Qwen3.5-2B | ~17 MB | 2.048 → 4.096 | 0,4590 | 0,8855 | Experimental |
+| 0.8B → 9B | Qwen3.5-0.8B | ~8 MB | 1.024 → 4.096 | 0,5038 | 0,8611 | Experimental |
 
 ## Limitaciones y advertencias
 
-- Calibracion minima: el adaptador se ajusto con 200 prompts y se valido con 50, un tamano muy reducido que limita la generalizacion a prompts fuera de esa distribucion.
-- Modelo lineal: la proyeccion es una regresion ridge, sin capas no lineales; no puede reproducir relaciones complejas entre los espacios de representacion de 4B y 9B.
-- Sin evidencia de paridad: el propio autor indica que no se garantiza calidad equivalente al codificador de 9B; los resultados son cualitativos y preliminares.
-- Dependencia de integracion: no se puede cargar como LoRA ni usar como sustituto autonomo del codificador; requiere MOSS-Image, un encoder Qwen3.5-4B compatible y un loader especifico.
-- Pesos incompletos: el repositorio solo contiene la proyeccion; ni el modelo de difusion ni los codificadores se distribuyen aqui, y hay que obtenerlos por separado.
-- Licencia no disponible tanto para el adaptador como, en esta informacion, para el modelo base: antes de un uso comercial hay que verificar las condiciones de MOSS-Image, de Qwen3.5 y del codigo del loader.
-- Riesgo de artefactos y alucinacion visual: al degradar el condicionamiento pueden aparecer perdidas de atributos del prompt, estilos inconsistentes o errores en el renderizado de texto; no hay metricas que acoten esta degradacion.
-- Sin datos de sesgo, cobertura linguistica ni comportamiento en idiomas distintos del usado en los 200 prompts de calibracion.
-- Madurez: 0 descargas y 0 likes en Hugging Face, publicacion reciente y ausencia de revision por terceros; no es adecuado como componente critico en produccion sin una evaluacion propia.
-- Marcas y afiliacion: proyecto comunitario independiente, sin respaldo de OpenMOSS, Qwen ni de los autores de ComfyUI-ClipProj.
+- No es un modelo de texto-a-imagen ni un LoRA: sin MOSS-Image y el codificador Qwen3.5 correspondiente no funciona.
+- Cada adaptador solo es válido para su tamaño de codificador; el nodo de ComfyUI rechaza combinaciones incorrectas.
+- No se garantiza calidad equivalente a la del codificador 9B original.
+- Los adaptadores 2B y 0.8B son experimentales y no tienen comparaciones de imagen publicadas; solo el 4B incluye una rejilla de seis pares de imágenes.
+- Las métricas de reconstrucción de características no son puntuaciones de calidad de imagen; diferencias numéricas pequeñas no garantizan imágenes visiblemente mejores o peores en todos los prompts.
+- El corpus de ajuste incluye prompts para adultos/NSFW y las categorías SFW/adulto no están verificadas semánticamente de forma independiente.
+- El test reservado se ha examinado en experimentos anteriores, lo que puede introducir sesgo de selección.
+- La licencia no está disponible, por lo que el uso comercial debe verificarse antes de adoptarlo.
+- Sesgos conocidos y riesgo de alucinación: no aplican directamente al adaptador, pero hereda los del codificador y del modelo de difusión subyacentes, no documentados aquí.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PotatoForge/moss-image-4b-encoder-adapter
-- GitHub del proyecto (loader, codigo y pesos): https://github.com/bakapotatolord/moss-image-smaller-encoder
-- Modelo base MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- MOSS-Image en formato ComfyUI: https://huggingface.co/Comfy-Org/MOSS-Image
-- Codificador Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio de MOSS-Image: https://github.com/OpenMOSS/MOSS-Image
-- ComfyUI-ClipProj (inspiracion): https://github.com/nicolab28/ComfyUI-ClipProj
-- Metodologia de calibracion de ClipProj: https://github.com/nicolab28/ComfyUI-ClipProj/blob/main/CALIBRATION.md
+- Repositorio GitHub (nodo ComfyUI y código fuente): https://github.com/bakapotatolord/moss-image-smaller-encoder
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Dataset de prompts citado: https://huggingface.co/datasets/jtatman/stable-diffusion-prompts-stats-full-uncensored

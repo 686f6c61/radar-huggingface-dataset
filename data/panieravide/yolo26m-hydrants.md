@@ -2,50 +2,50 @@
 
 ## Resumen
 
-PanierAvide/yolo26m-hydrants es un modelo de deteccion de objetos derivado por fine-tuning de Ultralytics/YOLO26, publicado por el desarrollador PanierAvide en Hugging Face. Su proposito declarado, segun las etiquetas de la model card, es la deteccion de bocas de incendio (hydrants) y pilares de agua para extincion, una tarea de vision por computador orientada a la cartografia de infraestructura urbana y a la planificacion de emergencias.
+`PanierAvide/yolo26m-hydrants` es un modelo de deteccion de objetos basado en Ultralytics/YOLO26, ajustado (finetune) por el usuario PanierAvide para detectar hidrantes, bocas de incendio y pilares relacionados con el suministro de agua. El repositorio se publica en Hugging Face con la etiqueta de pipeline `object-detection` y esta entrenado sobre el dataset `PanierAvide/hydrants-gbm-360`.
 
-El modelo se distribuye bajo la licencia WTFPL (Do What The Fuck You Want To Public License), una licencia permisiva sin restricciones practicas de uso, y hereda la arquitectura de la familia YOLO26 de Ultralytics, especializada en deteccion de objetos en tiempo real. El sufijo "m" del identificador sugiere la variante de tamano medio de dicha familia, aunque la model card no aporta detalles sobre el numero de parametros, el contexto de entrenamiento ni el conjunto de datos utilizado.
+El modelo se distribuye bajo licencia WTFPL (Do What The Fuck You Want To Public License), una licencia permisiva sin restricciones practicas de uso, y esta pensado para tareas de vision por computador orientadas a cartografia e inventario de infraestructura urbana. El autor no ha publicado una model card descriptiva: la informacion disponible se limita a los metadatos del repositorio y a las etiquetas.
 
-La relevancia de este modelo es acotada y de nicho: no es un modelo de lenguaje ni un modelo generalista, sino un detector especializado de un unico tipo de objeto, con cero descargas y cero likes en el momento de la consulta y un repositorio de 0.0 GB, lo que indica que los pesos podrian no estar efectivamente alojados o que el repositorio esta practicamente vacio. La informacion publica disponible es minima y la ficha se limita a reflejar lo declarado por el autor.
+Por su naturaleza, es un modelo especializado de nicho, con cero descargas y cero likes en el momento de la consulta, y un tamano de repositorio de 0.0 GB, lo que sugiere que los pesos pueden no estar subidos o que el repositorio contiene solo metadatos. No hay informacion sobre arquitectura detallada, parametros, contexto ni rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (deteccion de objetos en tiempo real, familia Ultralytics); variante "m" segun el identificador |
+| Arquitectura | Detector de objetos basado en YOLO26 (Ultralytics/YOLO26), tarea `object-detection` |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a deteccion de objetos) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | WTFPL |
-| Formato de pesos | no disponible (repositorio de 0.0 GB; no se especifica safetensors, PyTorch ni ONNX) |
+| Formato de pesos | no disponible (el repo indica 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Ultralytics/YOLO26, una arquitectura de deteccion de objetos de la familia YOLO orientada a inferencia en tiempo real, con un backbone convolucional y cabezas de prediccion de cajas delimitadoras y clases. El identificador "yolo26m" apunta a la variante de tamano medio de esa familia, aunque la model card no confirma el numero de parametros ni la resolucion de entrada.
+El modelo es un ajuste fino (finetune) de `Ultralytics/YOLO26`, una arquitectura de deteccion de objetos de la familia YOLO. La tarea declarada es `object-detection` y las etiquetas indican clases relacionadas con hidrantes, incendios y pilares (`hydrant`, `fire`, `pillar`). El dataset de entrenamiento referenciado es `PanierAvide/hydrants-gbm-360`, que por su nombre sugiere imagenes de tipo panoramico (360 grados) de la region de GBM (posiblemente Grand Besancon Metropole, aunque esto no se confirma en la informacion disponible).
 
-No se dispone de informacion sobre el proceso de fine-tuning: ni el numero de imagenes de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de aumento de datos, destilacion o ajuste de hiperparametros. Las etiquetas "hydrant", "fire" y "pillar" indican las clases objetivo, presumiblemente bocas de incendio y pilares de agua, pero no se documenta el numero de clases final ni la procedencia de las anotaciones. Tampoco se indica si el entrenamiento partio de pesos preentrenados en COCO u otro corpus.
+No se dispone de datos sobre el numero de tokens, composicion del dataset, tecnicas de aumento de datos, hiperparametros de entrenamiento, ni si se aplicaron tecnicas como RLHF o DPO (no aplicables a un detector de objetos). Tampoco se documentan innovaciones tecnicas especificas del ajuste.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: localizacion y clasificacion de bocas de incendio y pilares de agua mediante cajas delimitadoras.
-- Inferencia en tiempo real: la familia YOLO26 esta disenada para despliegue de baja latencia en CPU y GPU.
-- Procesamiento de imagenes individuales o por lotes, segun el pipeline estandar de Ultralytics.
-- No soporta tool calling ni function calling: es un modelo de vision, no un modelo de lenguaje.
+- Deteccion de objetos en imagenes, especificamente clases relacionadas con hidrantes, bocas de incendio y pilares.
+- Salida de cajas delimitadoras (bounding boxes) y etiquetas de clase, propio de los modelos YOLO.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision generativa.
+- No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No se declaran capacidades especiales adicionales (sin vision-lenguaje, sin audio, sin modo de razonamiento).
+- No tiene capacidades multilingues (es un modelo de vision).
+- No se documentan capacidades especiales como modo thinking, audio o video.
 
 ## Casos de uso
 
-- Cartografia de hidrantes urbanos: procesar imagenes de calle o fotografias aereas para localizar bocas de incendio y generar inventarios geoespaciales de infraestructura hidraulica.
-- Planificacion de emergencias: integrar el detector en herramientas de los servicios de bomberos para verificar la disponibilidad y ubicacion de puntos de agua en un area determinada.
-- Mantenimiento de infraestructura: inspeccion periodica de pilares de agua mediante imagenes capturadas por operarios o vehiculos, detectando presencia y estado aparente de los elementos.
-- Procesamiento de imagenes de drones: analisis de fotogramas capturados por UAV para mapear hidrantes en zonas de dificil acceso, aprovechando la orientacion a tiempo real de YOLO.
-- Enriquecimiento de bases de datos de OpenStreetMap: apoyo semiautomatico a la revision de nodos etiquetados como `emergency=fire_hydrant` a partir de imagenes de Street View o similares.
-- Prototipado en sistemas de vision embebida: desplegar el modelo en dispositivos de borde para tareas de inspeccion en campo, dado el caracter ligero de la familia YOLO y la licencia permisiva.
-- Filtrado previo en pipelines de analisis de imagenes: usar el detector como etapa de criba para seleccionar imagenes que contienen hidrantes antes de un analisis mas costoso.
+- Inventario de hidrantes en cartografia urbana: el modelo puede procesar imagenes aereas o de calle para localizar hidrantes y pilares, facilitando la actualizacion de bases de datos geoespaciales de infraestructura de agua.
+- Planificacion de respuesta a incendios: la deteccion automatica de bocas de incendio en imagenes 360 grados permite generar mapas de cobertura para servicios de emergencia.
+- Mantenimiento de infraestructura municipal: el modelo puede integrarse en flujos de inspeccion visual para identificar hidrantes que requieran revision o reparacion.
+- Analisis de imagenes panoramicas (360 grados): dado que el dataset de entrenamiento parece ser de tipo 360, el modelo es adecuado para procesar capturas de camaras esfericas en entornos urbanos.
+- Integracion en pipelines de vision por computador: al ser un modelo YOLO, puede desplegarse con frameworks como Ultralytics, ONNX Runtime o TensorRT para inferencia en tiempo real.
+- Proyectos de ciencia ciudadana o mapeo colaborativo: su licencia WTFPL permite reutilizacion sin restricciones en aplicaciones comunitarias de mapeo de hidrantes.
+- Prototipado rapido de detectores especializados: sirve como punto de partida para ajustes adicionales en dominios similares (por ejemplo, otros elementos de mobiliario urbano).
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano real de los pesos, que no se especifica y que el repositorio (0.0 GB) no parece contener.
-- GPU recomendadas: no disponible. Para variantes medias de YOLO suele ser suficiente una GPU de consumo, pero no hay datos confirmados para este modelo concreto.
-- Compatibilidad con GPU de consumo: no confirmada por falta de datos sobre el tamano del modelo.
-- Opciones de despliegue: no documentadas por el autor; en principio, el ecosistema Ultralytics permite exportacion a formatos como ONNX, TensorRT o TFLite, pero no se confirma que los pesos esten disponibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (depende del tamano real de los pesos, que no se especifica; el repo indica 0.0 GB).
+- GPU recomendadas: no disponible. Al tratarse de un modelo YOLO de la serie "m" (medium), es probable que pueda ejecutarse en GPU consumer, pero no hay datos confirmados.
+- Si cabe en GPU consumer: no disponible.
+- Opciones de despliegue: Ultralytics (framework nativo de YOLO), ONNX Runtime, TensorRT, OpenVINO (segun compatibilidad estandar de YOLO; no confirmado en la informacion).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PanierAvide/yolo26m-hydrants | Deteccion de hidrantes | no disponible | no aplica | WTFPL | Repositorio de 0.0 GB, 0 descargas |
-| Ultralytics/YOLO26 (modelo base) | Deteccion de objetos general | no disponible en la informacion | no aplica | no disponible en la informacion | Modelo base referenciado |
-| Otros detectores especializados de hidrantes | Deteccion de hidrantes | no disponible | no aplica | no disponible | no disponible |
+| PanierAvide/yolo26m-hydrants | no disponible | no disponible | no disponible | WTFPL | Hugging Face (0 descargas) |
+| Ultralytics/YOLO26 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros detectores especializados en hidrantes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Informacion practicamente inexistente: la model card no documenta dataset, metricas, numero de parametros ni formato de pesos, lo que impide evaluar su calidad de forma objetiva.
-- Repositorio de 0.0 GB: no hay evidencia de que los pesos esten alojados; el modelo podria no ser descargable ni ejecutable.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad, el riesgo de que el modelo no funcione segun lo esperado es alto.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no puede evaluarse el sesgo geografico, de iluminacion, de clima o de tipo de mobiliario urbano.
-- Riesgo de falsos positivos y negativos: sin metricas publicadas (mAP, precision, recall) no es posible estimar la fiabilidad en produccion.
-- Ambito muy restringido: detecta unicamente las clases declaradas (hidrantes y pilares); no es un modelo generalista.
-- Licencia WTFPL: es permisiva y permite uso comercial sin restricciones practicas, pero carece de clausulas de exencion de responsabilidad o de patentes, lo que conviene revisar en entornos corporativos.
-- Sin soporte de idiomas ni de texto: no debe confundirse con un modelo de lenguaje; no procesa instrucciones en lenguaje natural.
+- Sesgos conocidos: no disponible. Al estar entrenado sobre un dataset especifico (`hydrants-gbm-360`), el modelo puede tener sesgo hacia el dominio visual de ese dataset (posiblemente imagenes 360 de una region concreta).
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si puede producir falsos positivos o falsos negativos en la deteccion de hidrantes.
+- Limitaciones de contexto o idioma: no aplica (modelo de vision).
+- Restricciones de licencia: la licencia WTFPL es extremadamente permisiva y no impone restricciones practicas para uso comercial; sin embargo, el modelo base Ultralytics/YOLO26 puede tener su propia licencia (no disponible en la informacion) que conviene verificar.
+- Caveats para produccion: el repositorio tiene 0.0 GB y 0 descargas, lo que sugiere que los pesos pueden no estar disponibles o que el modelo no ha sido validado por la comunidad. No hay model card descriptiva, ni metricas, ni instrucciones de uso. No se recomienda su uso en produccion sin una evaluacion previa.
+- El nombre "yolo26m" sugiere un modelo de tamano medium, pero no se confirma en los metadatos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PanierAvide/yolo26m-hydrants
-- Modelo base Ultralytics/YOLO26: https://huggingface.co/Ultralytics/YOLO26
-- Repositorio Ultralytics (framework YOLO): https://github.com/ultralytics/ultralytics
-- Documentacion de Ultralytics: https://docs.ultralytics.com
-- Texto de la licencia WTFPL: https://wtfpl.net
+- Hugging Face: https://huggingface.co/PanierAvide/yolo26m-hydrants
+- Dataset de entrenamiento: https://huggingface.co/datasets/PanierAvide/hydrants-gbm-360
+- Modelo base: https://huggingface.co/Ultralytics/YOLO26

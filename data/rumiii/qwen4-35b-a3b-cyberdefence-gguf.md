@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CyberDefence-GGUF es la version cuantizada en formato GGUF del modelo Qwen4-35B-A3B-CyberDefence, un ajuste fino especializado en ciberseguridad defensiva (blue team) construido sobre el modelo base Qwen4-35B-A3B de Alibaba. Lo publica el usuario Rumiii en Hugging Face y esta disenado para ejecutarse localmente en hardware de consumo mediante llama.cpp, Ollama o LM Studio.
+Qwen4-35B-A3B-CyberDefence-GGUF es la version cuantizada en formato GGUF del modelo Rumiii/Qwen4-35B-A3B-CyberDefence, un ajuste fino de Qwen4-35B-A3B orientado a ciberseguridad defensiva (blue team). Lo publica el usuario Rumiii y esta pensado para analistas de SOC, respondedores a incidentes, threat hunters e ingenieros de deteccion que quieran un asistente local y privado. El modelo original se entreno sobre el dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset y se distribuye bajo licencia Apache 2.0.
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) con 35B parametros totales y solo 3B activos por token, lo que permite un rendimiento de inferencia propio de un modelo mucho mas pequeno manteniendo la calidad de uno grande. Esta orientado a tareas de inteligencia de amenazas, respuesta a incidentes, hunting, ingenieria de deteccion y mapeo a MITRE ATT&CK y NIST.
+Arquitectura de mezcla de expertos (MoE) con unos 35.000 millones de parametros regulares, de los que solo unos 3.000 millones se activan por token, mas una tabla de n-gramas de unos 20.000 millones de parametros que solo se consulta. La longitud de contexto declarada alcanza 1.048.576 tokens, aunque la configuracion recomendada en la model card arranca en 8.192 tokens por consumo de memoria. El repositorio GGUF ocupa 395 GB e incluye diez ficheros de cuantizacion entre 25 GB (Q2_K) y 60 GB (Q8_0).
 
-Su relevancia actual radica en que ofrece capacidades de asistente de seguridad ejecutables en local, sin depender de APIs externas, con una licencia Apache 2.0 permisiva y un abanico de 10 cuantizaciones que van desde 25 GB hasta 60 GB, lo que lo hace accesible a distintos perfiles de hardware.
+Su relevancia actual radica en que ofrece un asistente de ciberseguridad con enfoque defensivo (rechaza peticiones de malware funcional o acceso no autorizado) y ejecutable en hardware local mediante llama.cpp, Ollama o LM Studio, con soporte de offload de expertos MoE y de la tabla de n-gramas en SSD para reducir requisitos de RAM y VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), familia Qwen4 |
-| Parametros totales | 56.376.690.560 (segun safetensors del modelo base) |
-| Parametros activos | 3B por token (aproximado, segun nombre del modelo) |
-| Longitud de contexto | Hasta 1.048.576 tokens (segun model card) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y tabla de n-gramas auxiliar (arquitectura Qwen4) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); ~35B regulares + ~20B en tabla de n-gramas |
+| Parametros activos | ~3B por token (MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens; 8.192 tokens recomendados en la configuracion de ejemplo |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K, Q4_K_XL, Q3_K_XL, Q2_K_XL |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (10 archivos, algunos divididos en 2 shards) |
+| Formato de pesos | GGUF (llama.cpp); pesos BF16 completos en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE), en la que se activan aproximadamente 3B parametros por token de un total de 56.376.690.560. Esta configuracion reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. El ajuste fino se realizo sobre el dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset, un conjunto de instrucciones orientado a ciberseguridad.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos: de los aproximadamente 35.000 millones de parametros regulares solo se activan unos 3.000 millones por token, lo que reduce el coste computacional por token. Ademas incorpora una tabla de n-gramas de unos 20.000 millones de parametros que solo se consulta (no se computa), por lo que puede residir en disco y leerse bajo demanda, ahorrando mas del 30 % de RAM y VRAM segun Unsloth.
 
-La model card indica que el modelo fue ajustado con el modo de razonamiento (thinking) desactivado. Dado que Qwen4 activa el razonamiento por defecto, es necesario desactivarlo explicitamente en la inferencia mediante el parametro de plantilla de chat correspondiente. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El ajuste fino CyberDefence se realizo sobre el dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset, orientado a instrucciones de ciberseguridad defensiva. La model card indica que el modelo se entreno con el modo de razonamiento (thinking) desactivado, por lo que recomienda desactivarlo explicitamente en tiempo de inferencia mediante el parametro `enable_thinking: false`. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional especializada en ciberseguridad defensiva.
+- Generacion de texto conversacional en ingles con enfoque en ciberseguridad defensiva.
 - Mapeo de amenazas a MITRE ATT&CK y a controles NIST.
-- Guia en respuesta a incidentes (incident response) y DFIR.
-- Ingenieria de deteccion (detection engineering) y threat hunting.
-- Soporte para operaciones de SOC, threat intelligence (CTI) y zero trust.
-- Cobertura de seguridad en cloud y DevSecOps.
-- Capacidad multilingue limitada al ingles.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado; el modelo opera con thinking desactivado.
-- Capacidades de vision o audio: no disponibles.
+- Soporte para respuesta a incidentes, DFIR, threat hunting y deteccion (detection engineering).
+- Asistencia en tareas de SOC, zero trust, seguridad en la nube y DevSecOps.
+- Enfoque de rechazo: declina peticiones de malware funcional o acceso no autorizado y propone alternativas defensivas.
+- Modo thinking disponible en la arquitectura Qwen4, aunque el ajuste se entreno con thinking desactivado y se recomienda desactivarlo.
+- Capacidades multilingues limitadas al ingles segun la metadata del modelo.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Asistencia en un SOC: el modelo puede gestionar conversaciones multi-turno sobre alertas y procedimientos, apoyandose en su ventana de contexto de hasta 1M tokens para mantener el hilo de un incidente largo, aunque en la practica conviene limitar el contexto al hardware disponible.
-- Mapeo a MITRE ATT&CK: dado un conjunto de tecnicas observadas, el modelo puede proponer correspondencias con tacticas y tecnicas de ATT&CK, util para documentar detecciones; requiere verificacion humana por riesgo de IDs inventados.
-- Respuesta a incidentes (DFIR): puede guiar la secuencia de pasos de contencion, erradicacion y recuperacion, sirviendo como apoyo a analistas menos experimentados.
-- Ingenieria de deteccion: ayuda a redactar y revisar reglas de deteccion y a razonar sobre falsos positivos en un pipeline de seguridad.
-- Inteligencia de amenazas (CTI): resumen y estructura de informes de amenazas, con mapeo a controles NIST para priorizar acciones.
-- Seguridad cloud y DevSecOps: consultas sobre configuracion segura y controles en entornos cloud, integrable en flujos de revision.
-- Despliegue local y air-gapped: al ejecutarse con llama.cpp u Ollama en local, es adecuado para entornos con requisitos de confidencialidad donde no se permite enviar datos a APIs externas.
+- Analisis en un SOC: el modelo puede ayudar a interpretar alertas y mapear tecnicas observadas a MITRE ATT&CK, ejecutandose de forma local para no exponer datos sensibles de la organizacion a servicios en la nube.
+- Respuesta a incidentes y DFIR: asistencia en la redaccion de informes, cronologias y recomendaciones de contencion, con la ventaja de que los datos del incidente permanecen en la maquina del analista.
+- Threat hunting: generacion de hipotesis de busqueda y consultas orientadas a deteccion a partir de descripciones de comportamiento sospechoso.
+- Ingenieria de deteccion: apoyo en la redaccion y revision de reglas de deteccion y en la traduccion de tecnicas MITRE a controles NIST.
+- Formacion y simulacion defensiva: escenarios de mesa (tabletop exercises) y explicaciones de conceptos de seguridad para equipos blue team.
+- Asistencia DevSecOps y seguridad en la nube: revision de configuraciones y recomendaciones de controles de zero trust en entornos de desarrollo y nube.
+- Despliegue en entornos aislados (air-gapped): al ejecutarse con llama.cpp u Ollama sin conexion, es adecuado para redes segregadas donde no se permite salida a Internet.
 
 ## Benchmarks y rendimiento
 
@@ -56,44 +54,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: sumar entre 6 y 10 GB al tamano del archivo de cuantizacion para KV cache y activaciones.
-- Q2_K: 25,0 GB de pesos, ~31 GB de memoria recomendada; GPU de 32 GB o GPU menor con offload de expertos MoE a CPU.
-- Q3_K_M: 28,9 GB de pesos; presupuestos de memoria ajustados.
-- Q4_K_M (opcion por defecto): 36,1 GB de pesos; mejor equilibrio tamano/calidad.
-- Q5_K_M: 41,0 GB de pesos; calidad alta.
-- Q6_K: 51,3 GB (2 shards); calidad muy alta.
-- Q8_0: 60,0 GB (2 shards); casi sin perdida.
-- Cuantizaciones experimentales XL: Q4_K_XL 44,7 GB, Q3_K_XL 40,3 GB, Q2_K_XL 36,5 GB.
-- GPU recomendadas: no especificadas en la informacion disponible; por tamano, se requieren GPUs de 32-80 GB (A100, H100) o configuraciones con offload a CPU.
-- Cabe en GPU de consumo solo con cuantizaciones bajas y offload parcial; no se detalla compatibilidad con RTX 4090 en la informacion.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama (requiere build con soporte para arquitectura Qwen4 y cuantizacion de un solo archivo), LM Studio.
-- Parametros de muestreo sugeridos: temp 0.7, top-p 0.8, top-k 20, min-p 0.0, presence-penalty 1.5, contexto 8192 por defecto.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada (con la tabla de n-gramas en SSD, suma de RAM y VRAM): ~18 GB para Q2_K, ~21 GB para Q3_K_M, ~22 GB para IQ4_XS, ~26 GB para Q4_K_M, ~29 GB para Q5_K_M, ~35 GB para Q6_K y ~41 GB para Q8_0.
+- VRAM/RAM estimada (todo cargado en memoria): ~31 GB para Q2_K, ~35 GB para Q3_K_M, ~37 GB para IQ4_XS, ~42 GB para Q4_K_M, ~47 GB para Q5_K_M, ~58 GB para Q6_K y ~66 GB para Q8_0.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; con Q4_K_M (~26 GB en modo SSD) encaja en GPU de 24 GB o superiores combinadas con RAM del sistema, y en GPUs de 40-80 GB (A100, H100) con mayor margen.
+- Opciones de offload: `--n-cpu-moe N` o `--cpu-moe` mantienen los pesos de expertos en RAM del sistema; `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` mantiene la tabla de n-gramas en disco.
+- En Mac con memoria unificada, la GPU suele disponer de aproximadamente tres cuartas partes de la memoria total.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama (requiere build con soporte para la arquitectura Qwen4 y ficheros de cuantizacion de un solo archivo) y LM Studio.
+- Requisito de version: llama.cpp mainline desde el PR #33626; si aparece el error "unknown architecture", actualizar llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks ni de comparativas directas en la informacion proporcionada. Como referencia estructural:
+
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-CyberDefence-GGUF | 56,4B totales / 3B activos | 1.048.576 | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (base) | 56,4B totales / 3B activos | 1.048.576 | Apache 2.0 | Pesos BF16 en Hugging Face |
-| Alternativas especializadas en ciberseguridad | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-CyberDefence-GGUF | ~35B MoE (~3B activos) + ~20B tabla n-gramas | Hasta 1.048.576 tokens | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (base) | ~35B MoE (~3B activos) | No disponible | No disponible | Pesos base en Hugging Face |
+| Qwen4-35B-A3B-CyberDefence (BF16) | ~35B MoE (~3B activos) | No disponible | Apache 2.0 | Pesos BF16 en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se identifican en la informacion disponible otros modelos comparables de ciberseguridad defensiva con arquitectura MoE y cuantizacion GGUF.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion y apoyo a la decision: puede inventar IDs de tecnicas, detalles de CVE o numeros de control; es imprescindible verificar cualquier dato antes de actuar y mantener un humano en el bucle.
-- Riesgo de alucinacion en identificadores tecnicos (ATT&CK, CVE, NIST) por la naturaleza generativa del modelo.
-- Idiomas: solo ingles; no se garantiza calidad en castellano.
-- Contexto: aunque soporta hasta 1M tokens, el uso practico esta limitado por la memoria disponible para el KV cache.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de ajuste pueden tener sus propias condiciones que conviene revisar.
-- El modelo fue ajustado con thinking desactivado; usarlo con el razonamiento activo puede degradar la calidad de las respuestas.
-- Ollama requiere una build que soporte la arquitectura Qwen4 y cuantizaciones de un solo archivo.
-- No se han publicado benchmarks que avalen su rendimiento frente a alternativas.
+- Modelo de investigacion y soporte a la decision: puede inventar identificadores de tecnicas, detalles de CVE o numeros de control; debe verificarse cualquier accion antes de aplicarla y mantener supervisión humana.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: explicitamente advertido por el autor en la model card.
+- Idioma: solo ingles; el rendimiento en castellano no esta garantizado.
+- Contexto: aunque soporta hasta 1.048.576 tokens, la configuracion recomendada es de 8.192 tokens por consumo de memoria; ampliarlo requiere mas RAM/VRAM.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios.
+- Requiere llama.cpp reciente (PR #33626 o posterior); versiones antiguas fallan con "unknown architecture".
+- El ajuste se entreno con thinking desactivado; usar el modo thinking puede degradar la calidad respecto al comportamiento esperado.
+- En Ollama se necesitan ficheros de cuantizacion de un solo archivo y un build con soporte para Qwen4.
+- Las estimaciones de memoria con la tabla de n-gramas en SSD son aproximadas y deben medirse en la maquina objetivo.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Rumiii/Qwen4-35B-A3B-CyberDefence-GGUF
-- Pesos BF16 del modelo ajustado: https://huggingface.co/Rumiii/Qwen4-35B-A3B-CyberDefence
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio GGUF: https://huggingface.co/Rumiii/Qwen4-35B-A3B-CyberDefence-GGUF
+- Modelo base (BF16): https://huggingface.co/Rumiii/Qwen4-35B-A3B-CyberDefence
+- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Dataset de entrenamiento: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
+- Documentacion de Unsloth sobre Qwen4: https://unsloth.ai/docs/models/qwen4
+- PR de llama.cpp con soporte para Qwen4: https://github.com/ggml-org/llama.cpp/pull/33626

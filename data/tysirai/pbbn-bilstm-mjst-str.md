@@ -2,111 +2,104 @@
 
 ## Resumen
 
-PBBN-BiLSTM-MJST-STR es un modelo de reconocimiento de texto en escena (STR, *scene text recognition*) publicado por el usuario tysirai en Hugging Face. Convierte imagenes que contienen texto en la cadena de caracteres correspondiente, una tarea clasica de vision por computador con pipeline `image-to-text`. El nombre sugiere una arquitectura basada en una red de extraccion de caracteristicas (prefijo PBBN) seguida de una capa recurrente bidireccional BiLSTM, entrenada sobre los datasets sinteticos MJSynth y SynthText.
+PBBN-BiLSTM-MJST-STR es un modelo de reconocimiento de texto en escenas (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face bajo el pipeline `image-to-text`. Con 5.023.589 parametros, es un modelo compacto disenado para transcribir palabras y cadenas de texto contenidas en imagenes naturales, una tarea clasica en vision por computador con aplicaciones directas en digitalizacion documental, lectura de matricula, carteleria y automatizacion de procesos.
 
-El modelo es muy pequeno: 5.023.589 parametros en formato safetensors, lo que lo situa en la categoria de modelos ligeros desplegables en CPU o GPU de gama baja. Esta orientado a la lectura de palabras recortadas (*cropped word recognition*), no a deteccion de texto en pagina completa, y declara resultados en el banco de pruebas TysirAI STR sobre conjuntos como IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text y TextZoom.
+El modelo se presenta como un artefacto alojado (`hosted`) dentro de la libreria propietaria `tysirai` y se evalua de forma sistematica en el leaderboard interno TysirAI STR board, con resultados declarados sobre diez conjuntos de test estandar del ambito (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2 y TextZoom), ademas de los benchmarks de Union14M-L. Su relevancia actual radica en que ofrece un punto de partida ligero y de licencia permisiva (Apache-2.0) para tareas de OCR de palabras sueltas, aunque con un rendimiento muy desigual segun el tipo de escena.
 
-Su relevancia practica es la de un componente OCR especializado y barato computacionalmente, util como bloque dentro de pipelines de digitalizacion documental o lectura de rotulos. La licencia de los pesos es Apache-2.0, aunque el autor advierte que uno de los datasets de entrenamiento (SynthText) tiene terminos de acceso restringidos a investigacion y prohibe el uso comercial.
+La nomenclatura del modelo sugiere una arquitectura PBBN (probablemente un backbone de normalizacion tipo pyramid o similar) combinada con una capa recurrente BiLSTM y entrenamiento sobre los datasets sinteticos MJSynth y SynthText. No se dispone de documentacion tecnica detallada en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal con extraccion de caracteristicas y capa recurrente BiLSTM (detalle exacto no disponible) |
+| Arquitectura | No disponible (la nomenclatura sugiere PBBN + BiLSTM) |
 | Parametros totales | 5.023.589 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre datasets sinteticos de texto latino) |
-| Licencia | Apache-2.0 (pesos y codigo); datos de entrenamiento con restricciones (ver limitaciones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento con restricciones (ver limitaciones) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0.0 GB (reportado) |
-| Tarea | image-to-text (reconocimiento de texto en escena) |
-| Libreria | tysirai |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna. El identificador del modelo (PBBN-BiLSTM) apunta a una red convolucional de extraccion de caracteristicas seguida de una BiLSTM que modela la secuencia de caracteres, un diseno habitual en STR desde CRNN. No se especifica el numero de capas, el tipo de backbone ni si incorpora un modulo de atencion o un decodificador CTC. Los parametros totales (5,02 millones) son coherentes con un modelo compacto de este tipo.
+La informacion disponible no incluye una descripcion tecnica detallada de la arquitectura. El nombre del modelo, PBBN-BiLSTM-MJST-STR, apunta a una combinacion de un modulo de normalizacion o backbone (PBBN) con una red recurrente bidireccional BiLSTM, un patron habitual en reconocedores de texto en escena de tipo CRNN. El sufijo MJST probablemente hace referencia a los datasets sinteticos MJSynth y SynthText, que aparecen declarados como `datasets` en la model card.
 
-El entrenamiento se realizo sobre dos datasets sinteticos: MJSynth (texto renderizado sobre fondos variados) y SynthText (texto incrustado en imagenes naturales). No se indica el numero de tokens ni de muestras, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO (no aplicables en esta tarea). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizo sobre `tysirai/MJSynth-STR` y `tysirai/SynthText-STR`, versiones adaptadas de los conocidos conjuntos sinteticos de texto. No se especifican el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste fino, aumento de datos o entrenamiento adversarial. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El modelo se publica como artefacto `hosted` dentro de la libreria `tysirai`, lo que implica que su carga y ejecucion dependen de esa libreria.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagenes recortadas de una sola palabra o linea corta.
-- Conversion directa de imagen a cadena de texto (pipeline `image-to-text`).
-- Entrenado sobre texto sintetico, lo que le permite generalizar a tipografias y fondos variados dentro de los limites de los datasets de prueba.
-- No dispone de soporte de tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No se documentan capacidades multilingues; los datasets de entrenamiento son de texto latino.
-- No dispone de modo de razonamiento (thinking), vision general, audio ni otras modalidades.
-- Rendimiento razonable en benchmarks de palabras recortadas (ver seccion de benchmarks) y muy limitado en escenarios dificiles (curvas, orientaciones multiples, artistico).
+- Reconocimiento de texto en imagenes (scene text recognition) a nivel de palabra o cadena corta.
+- Salida en formato texto a partir de una imagen de entrada (pipeline `image-to-text`).
+- Evaluado en conjuntos de test estandar de STR: IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2 y TextZoom.
+- Evaluado tambien en subconjuntos de Union14M-L (curve, multi-oriented, artistic), aunque con resultados muy bajos.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- No se documenta capacidad multilingue; los idiomas soportados figuran como no disponibles.
+- No se documentan capacidades de vision general, audio ni generacion de texto libre.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: tras un paso de deteccion de regiones de texto, el modelo lee cada recorte de palabra y reconstruye el contenido, gracias a su bajo coste computacional y a su tamano de 5 millones de parametros.
-- Lectura de rotulos y senaletica en imagenes: util para inventariar texto visible en fotografias urbanas o de interiores, siempre que el texto aparezca relativamente recto y limpio.
-- Preprocesado OCR en pipelines de vision: puede actuar como segundo lector o verificador de un OCR principal, comparando salidas para detectar discrepancias en palabras concretas.
-- Extraccion de texto de capturas de pantalla e interfaz de usuario: los recortes de etiquetas y botones suelen ser texto limpio y horizontal, un escenario favorable para el modelo.
-- Indexacion de imagenes en bases de datos: generar metadatos textuales a partir de fotos con texto para busqueda posterior, ejecutandolo en CPU por su reducido tamano.
-- Prototipado e investigacion en STR: servir como linea base ligera para comparar con modelos mayores en el banco TysirAI STR, sin necesidad de GPU dedicada.
-- Filtrado de contenido en plataformas: deteccion de texto ofensivo o marcas de agua textual en imagenes recortadas, con la advertencia de que la precision en escenas complejas es baja.
+- Digitalizacion de carteles y rotulos: el modelo puede transcribir palabras sueltas en fotografias de carteles, senales o etiquetas, aprovechando su entrenamiento sobre MJSynth y SynthText. Es adecuado para escenas relativamente limpias y texto horizontal.
+- Lectura de matriculas y placas: con 5 millones de parametros y salida directa de texto, puede integrarse en pipelines embebidos de reconocimiento de placas en condiciones controladas, aunque su rendimiento en escenas complejas (IC15, SVTP) es limitado.
+- Indexacion de imagenes en repositorios: para anadir metadatos textuales a grandes volumenes de imagenes, el modelo ofrece una inferencia ligera que puede ejecutarse en CPU o GPU de gama baja.
+- Preprocesado para pipelines de OCR documental: como primera etapa de deteccion de palabras en recortes de documentos escaneados, antes de un OCR completo.
+- Automatizacion de lectura de ticket y etiquetas: en recortes de texto impreso con buena calidad, el modelo alcanza precisiones superiores al 80% en word accuracy (IIIT5K, SVT, IC03), suficiente para tareas de verificacion asistida.
+- Prototipado e investigacion en STR: al ser un modelo pequeno y con licencia Apache-2.0, sirve como baseline reproducible para comparar arquitecturas o tecnicas de aumento de datos en reconocimiento de texto.
+- Filtrado de imagenes por contenido textual: para clasificar o etiquetar imagenes que contienen texto legible en escenas controladas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el banco TysirAI STR (version 2026.6, ejecucion 4577c40cee457179). No verificados de forma independiente.
+Resultados declarados por el autor en el leaderboard TysirAI STR board 2026.6 (run 4577c40cee457179). Ninguno de los resultados esta verificado (`verified: false`).
 
-| Dataset | Word accuracy (%) | 1 - NED (%) |
-|---|---|---|
-| IIIT5K | 81,70 | 93,63 |
-| SVT | 81,14 | 92,88 |
-| IC03 | 88,92 | 94,23 |
-| IC13 | 85,11 | 92,80 |
-| IC15 | 61,24 | 82,38 |
-| SVTP | 67,44 | 86,23 |
-| CUTE80 | 59,38 | 80,10 |
-| SVHN | 54,92 | 56,30 |
-| COCO-Text-V2 (valid) | 50,73 | 68,96 |
-| TextZoom | 77,17 | 88,70 |
-| Union14M-L curve | 3,13 | 26,48 |
-| Union14M-L multi-oriented | 0,58 | 8,63 |
-| Union14M-L artistic | no disponible en la informacion proporcionada | no disponible |
+| Dataset | Split | Word accuracy | 1 - NED |
+|---|---|---|---|
+| IIIT5K | test | 81,70 | 93,63 |
+| SVT | test | 81,14 | 92,88 |
+| IC03 | test | 88,92 | 94,23 |
+| IC13 | test | 85,11 | 92,80 |
+| IC15 | test | 61,24 | 82,38 |
+| SVTP | test | 67,44 | 86,23 |
+| CUTE80 | test | 59,38 | 80,10 |
+| SVHN | test | 54,92 | 56,30 |
+| COCO-Text-V2 | valid | 50,73 | 68,96 |
+| TextZoom | test | 77,17 | 88,70 |
+| Union14M-L curve | benchmark_curve | 3,13 | 26,48 |
+| Union14M-L multi-oriented | benchmark_multi_oriented | 0,58 | 8,63 |
 
-Los resultados son solidos en conjuntos de palabras recortadas relativamente limpias (IC03, IC13, IIIT5K) y caen drasticamente en escenarios dificiles como texto curvo, multi-orientado o artistico, lo que confirma que el modelo esta especializado en lectura de palabras rectas y bien encuadradas.
+Los resultados muestran un rendimiento solido en conjuntos con texto horizontal y relativamente limpio (IC03, IC13, IIIT5K, SVT) y una caida pronunciada en escenas irregulares (IC15, SVTP, CUTE80) y especialmente en los subconjuntos de Union14M-L (curve, multi-oriented, artistic), donde la precision es marginal. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa; con 5 millones de parametros, el modelo ocupa unos 20 MB en fp32 y unos 10 MB en fp16.
-- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090, RTX 3060 o incluso una GPU integrada son suficientes.
-- Cabe en cualquier GPU de consumo e incluso en CPU, con latencia de milisegundos por imagen recortada.
-- Opciones de despliegue: al ser un modelo con libreria propia (`tysirai`), el despliegue depende de esa libreria; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo). Se puede servir como microservicio HTTP envolviendo la inferencia.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera un throughput alto en lotes pequenos.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~5 millones de parametros, la huella en memoria es minima (del orden de decenas de MB en fp32 y menos en fp16). No se dispone de cifras oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo puede ejecutarse en CPU sin problemas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en dispositivos embebidos.
+- Opciones de despliegue: no se documentan opciones estandar como vLLM, llama.cpp, Ollama o TGI. El modelo se distribuye como artefacto `hosted` de la libreria `tysirai`, por lo que el despliegue depende de esa libreria. Los pesos estan en formato safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PBBN-BiLSTM-MJST-STR | 5,02 M | STR (image-to-text) | no aplica | Apache-2.0 (pesos) | Hugging Face |
-| CRNN (clasico) | ~8-10 M (tipico) | STR | no aplica | variable | Multiples repositorios |
-| TrOCR (small) | ~62 M | STR / OCR | no aplica | MIT | Hugging Face |
-| PARSeq | ~24 M | STR | no aplica | Apache-2.0 | Hugging Face |
+No se dispone de datos comparativos con otros modelos de STR en la informacion proporcionada. Como referencia cualitativa, los reconocedores de texto en escena tipicos de la literatura (CRNN, ASTER, TRBA, PARSeq) manejan ordenes de magnitud similares de parametros (entre 5 y 50 millones) y se evaluan en los mismos conjuntos (IIIT5K, SVT, IC13, IC15, SVTP, CUTE80), pero no se han aportado resultados de esos modelos en esta ficha, por lo que no se incluye comparativa numerica.
 
-No se dispone de resultados comparativos directos con estos modelos en la informacion proporcionada; la comparacion se limita a ordenes de magnitud de parametros y licencias.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PBBN-BiLSTM-MJST-STR | 5.023.589 | no disponible | Apache-2.0 (pesos); datos con restricciones | Hugging Face (libreria tysirai) |
+| Alternativas STR de la literatura | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado para palabras recortadas; no realiza deteccion de texto en pagina completa ni segmentacion.
-- Rendimiento muy bajo en texto curvo (3,13 % de word accuracy), multi-orientado (0,58 %) y artistico, por lo que no es apto para escenas no controladas.
-- Riesgo de alucinacion: como todo modelo generativo de secuencias, puede producir caracteres plausibles pero incorrectos, especialmente en imagenes borrosas o con ruido.
-- Sesgos conocidos: entrenado sobre texto sintetico de alfabeto latino; no se documenta soporte para otros alfabetos, acentos complejos ni escrituras no latinas.
-- Limitaciones de licencia: aunque los pesos son Apache-2.0, el autor advierte que SynthText tiene terminos de acceso restringidos a investigacion y prohibe el uso comercial; conviene revisar la procedencia de los datos antes de un despliegue comercial.
-- No se documentan cuantizaciones oficiales ni formatos alternativos a safetensors.
-- Los benchmarks no estan verificados de forma independiente y proceden de un banco propio del autor.
-- No dispone de integracion con ecosistemas estandar (transformers, vLLM), lo que complica el despliegue en produccion.
+- Rendimiento muy bajo en escenas irregulares: Union14M-L curve (3,13% word accuracy) y multi-oriented (0,58%) indican que el modelo no esta preparado para texto curvado, rotado o artistico.
+- Caida notable en escenas naturales complejas: IC15 (61,24%), SVTP (67,44%) y CUTE80 (59,38%) estan muy por debajo de los resultados en conjuntos controlados.
+- SVHN (54,92% word accuracy, 56,30% 1-NED) sugiere dificultades con digitos en escenas naturales.
+- Riesgo de alucinacion en la transcripcion: como todo modelo generativo de texto a partir de imagen, puede producir cadenas plausibles pero incorrectas, especialmente en imagenes de baja calidad.
+- Restricciones de licencia en datos de entrenamiento: aunque el codigo y los pesos son Apache-2.0, la model card indica que SynthText tiene "VGG Terms of Access, dataset group 2 (research, no commercial use)" y que la licencia de MJSynth es desconocida. Esto puede afectar al uso comercial del modelo entrenado con esos datos, por lo que conviene revisar la situacion legal antes de desplegarlo en produccion.
+- Resultados no verificados: todos los benchmarks declarados tienen `verified: false`, por lo que deben tomarse como cifras del autor y no como resultados auditados.
+- Dependencia de la libreria `tysirai`: el modelo es un artefacto `hosted` de una libreria propietaria, lo que puede limitar la portabilidad a frameworks estandar.
+- Idiomas soportados no disponibles: no se especifica si el modelo maneja alfabetos no latinos o caracteres especiales.
+- Sin documentacion tecnica detallada: no se describen la arquitectura exacta, el preprocesado de imagenes ni el decodificador, lo que dificulta la reproduccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/PBBN-BiLSTM-MJST-STR
-- Banco de resultados TysirAI STR 2026.6: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
-- Dataset MJSynth-STR: https://huggingface.co/datasets/tysirai/MJSynth-STR
-- Dataset SynthText-STR: https://huggingface.co/datasets/tysirai/SynthText-STR
-- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
+- Hugging Face: https://huggingface.co/tysirai/PBBN-BiLSTM-MJST-STR
+- Leaderboard de resultados: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Dataset de entrenamiento MJSynth-STR: https://huggingface.co/datasets/tysirai/MJSynth-STR
+- Dataset de entrenamiento SynthText-STR: https://huggingface.co/datasets/tysirai/SynthText-STR

@@ -2,109 +2,97 @@
 
 ## Resumen
 
-Qwen2.5-Coder-1.5B-Instruct-QMF es un paquete de artefactos de investigación publicados por ShamelesAbyss bajo el paraguas del proyecto Quantum Morph Laboratory (QML). No se trata de un modelo nuevo entrenado desde cero, sino de una recompresión del checkpoint oficial Qwen/Qwen2.5-Coder-1.5B-Instruct (1.543.714.304 parámetros almacenados) mediante el formato propietario QMF-v1, que no es GGUF ni es cargable directamente por Transformers, llama.cpp o vLLM. El paquete incluye cuatro representaciones comprimidas: una cuantización INT3 de propósito general y tres variantes QMR (Quantum Morph Representation) a 2,75 y 3,0 bits por parámetro.
+ShamelesAbyss/Qwen2.5-Coder-1.5B-Instruct-QMF es un paquete de artefactos de investigacion derivados de Qwen/Qwen2.5-Coder-1.5B-Instruct (revision 2e1fd397ee46e1388853d2af2c993145b0f1098a), publicado por el usuario ShamelesAbyss bajo el proyecto Quantum Morph Laboratory (QML) el 10 de diciembre de 2026. No es un modelo nuevo ni un fine-tuning: es una recompresion experimental del checkpoint original de 1.543.714.304 parametros (3.087.467.144 bytes en safetensors BF16) en un formato propietario denominado QMF-v1, con cuatro representaciones comprimidas (INT3 general, QMR-275 general, QMR-275 LaTeX y QMR-300 general).
 
-El interés del artefacto es metodológico más que práctico: documenta de forma explícita y reproducible el proceso de calibración por activaciones, los ratios de perplejidad y los resultados de suites heurísticas nativas (TITAN, CHIMERA, SCRIBE) sobre el modelo base y sus versiones comprimidas. El autor advierte que ninguna variante QMR alcanzó un rendimiento fiable en codificación general ni en edición científica, y que la representación INT3 es la única línea base completamente evaluada con degradación moderada.
+El objetivo declarado es estudiar la fidelidad numerica y la degradacion de tareas tras compresion mediante calibracion de activaciones. El autor concluye que INT3 es la mejor linea base general del piloto y que ninguna variante QMR logra edicion de codigo o cientifica fiable. Los artefactos no son GGUF ni cargables por Transformers, llama.cpp o vLLM: requieren la CLI nativa QML v0.11.0. Su relevancia es, por tanto, metodologica y de reproducibilidad, no de uso en produccion.
 
-La relevancia actual reside en que ejemplifica una práctica de publicación transparente de artefactos experimentales degradados, con manifiestos de procedencia, hashes SHA-256 y conservación del checkpoint original en solo lectura. Para desarrolladores e investigadores, sirve como referencia de compresión extrema y como caso de estudio sobre los límites de la cuantización agresiva en modelos de código de 1,5B parámetros.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-1.5B-Instruct) |
-| Parámetros totales | 1.543.714.304 parámetros almacenados |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens en el runtime-config del paquete (el original soporta más; el autor lo limita explícitamente) |
-| Tipos de cuantización | INT3 general, QMR-275 general, QMR-275 LaTeX, QMR-300 general (formato QMF-v1 nativo) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer decoder-only de Qwen2.5-Coder (heredada del modelo base); el paquete QMF es una recompresion, no una arquitectura nueva |
+| Parametros totales | 1.543.714.304 (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens en la configuracion de ejecucion del paquete (runtime-config.json); el contexto por defecto de SCRIBE (4096) se sobrescribio a 2048 en la campana de evaluacion |
+| Tipos de cuantizacion | INT3 (3.253185 bpp), QMR-275 (2.749996 bpp), QMR-275 LaTeX (2.749989 bpp), QMR-300 (3.000004 bpp); control BF16 local no redistribuido |
+| Idiomas soportados | en (segun la model card); el modelo base Qwen2.5-Coder es multilingue, pero el paquete declara solo ingles |
 | Licencia | apache-2.0 |
-| Formato de pesos | QMF (Quantum Morph Format) nativo; no compatible con safetensors, GGUF ni carga directa en Transformers/llama.cpp/vLLM |
+| Formato de pesos | QMF-v1 nativo (quantum-morph-laboratory); no compatible con GGUF, safetensors ni Transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen2.5-Coder-1.5B-Instruct original: un transformer decoder-only con atención estándar y tokenizer propio de Qwen. El paquete QMF no modifica la arquitectura ni el tokenizer; únicamente reempaqueta los pesos mediante compresión con calibración por activaciones. El autor indica explícitamente que se trata de calibración y compresión, no de entrenamiento ni fine-tuning, y que no se adquirió ningún corpus externo.
+El modelo subyacente es Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.543.714.304 parametros con tokenizer propio de Qwen. El paquete QMF no entrena ni hace fine-tuning: aplica calibracion de activaciones y compresion sobre el checkpoint original, que se preserva en solo lectura y no se redistribuye. La calibracion general uso seis fragmentos originales (196 tokens) y la calibracion LaTeX cuatro fragmentos (53 tokens); el autor advierte que los presupuestos de tokens desiguales confunden la atribucion causal por dominio.
 
-La calibración general utilizó seis fragmentos originales y 196 tokens; la calibración LaTeX empleó cuatro fragmentos y 53 tokens. El autor reconoce que los presupuestos de tokens desiguales confunden la atribución causal por dominio. Los ratios de perplejidad sobre fixtures de referencia nativos son: INT3 1,118383; QMR-275 general 1,231887; QMR-275 LaTeX 1,430413; QMR-300 1,156029. El checkpoint original en BF16 se conservó local y en solo lectura, reproducible desde la revisión fijada 2e1fd397ee46e1388853d2af2c993145b0f1098a del repositorio upstream, y no se redistribuye.
+Los artefactos publicados son cuatro contenedores QMF completos, con metadatos, escalas y checksums: int3-general.qmf (627.748.445 bytes), qmr-275-general.qmf (530.650.960 bytes), qmr-275-latex.qmf (530.649.762 bytes) y qmr-300-general.qmf (578.893.650 bytes). Se incluyen config.json original sin cambios, runtime-config.json con contexto maximo 2048, chat_template.jinja extraido literalmente de tokenizer_config.json, tokenizer.json, merges, vocabulario, licencia y atribucion upstream, ademas de manifiestos de procedencia con SHA-256. No hay innovaciones de decodificacion especulativa ni atencion lineal: la innovacion es el propio formato de compresion QMF y su runtime QML con backend GPU hibrido (197 operadores lineales residentes, cero fallbacks lineales a CPU, KV cache INT8).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-Coder-1.5B-Instruct.
-- Generación de código y completado de funciones, con degradación medible respecto al BF16 original en las variantes QMR.
-- Edición literal de fragmentos: la variante QMR-275 LaTeX supera a las QMR generales en comprobaciones literales (42/63 frente a 30/63), aunque falla en derivadas matemáticas.
-- Razonamiento aritmético limitado: las pruebas factoriales compiladas en Rust pasan 6/6 en BF16 e INT3, 6/6 en LaTeX-QMR, y solo 2/6 en QMR-275 general y QMR-300.
-- Soporte de tool calling y function calling: no disponible en la documentación del paquete.
-- Soporte de agentes y razonamiento multi-paso: no disponible; las suites evaluadas son heurísticas y estructurales, no agenticas.
-- Capacidades multilingües: solo inglés declarado.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto y conversacion en ingles (pipeline text-generation, tag conversational), heredadas del modelo base.
+- Generacion y edicion de codigo en el modelo base; en las variantes QMF el autor reporta degradacion sustancial y ningun QMR con edicion de codigo fiable.
+- Razonamiento y matematicas: el modelo base las soporta; en QMF el autor documenta errores matematicos demostrados (por ejemplo, derivada de regla del producto incorrecta en LaTeX-QMR).
+- Tool calling y function calling: no disponible en la informacion proporcionada para el paquete QMF.
+- Soporte de agentes y razonamiento multi-paso: no disponible; las pruebas nativas (TITAN, CHIMERA, SCRIBE) son suites heuristicas/estructurales pequenas, no evaluaciones de capacidad general.
+- Capacidades multilingues: la model card declara solo en.
+- Capacidades especiales: modo chat mediante chat_template.jinja y CLI QML; no se mencionan vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación en compresión extrema de modelos: el paquete permite reproducir el pipeline de calibración QMF y comparar ratios de perplejidad entre INT3 y las variantes QMR sobre el mismo checkpoint base.
-- Auditoría de procedencia de artefactos: los manifiestos con SHA-256, identidades de tokenizer y configuración permiten verificar la integridad de cada representación antes de usarla en experimentos.
-- Estudio de degradación por cuantización en código: las suites TITAN, CHIMERA y SCRIBE ofrecen un marco reproducible para medir cuánto pierde un modelo de código de 1,5B al comprimirse a 2,75-3,25 bits por parámetro.
-- Reproducción de experimentos académicos: el checkpoint BF16 de control es reproducible desde la revisión fijada, lo que permite replicar la comparación completa sin depender de los artefactos comprimidos.
-- Evaluación de formatos propietarios frente a estándares: sirve para contrastar la ergonomía y el rendimiento del CLI nativo QML v0.11.0 frente a ecosistemas como llama.cpp o vLLM, aunque no es directamente interoperable con ellos.
-- Docencia sobre cuantización y calibración: los informes crudos de TITAN, CHIMERA y SCRIBE, junto con las advertencias explícitas del autor, constituyen material didáctico sobre los límites de la compresión agresiva.
-- Pruebas de integración del runtime QML: el paquete incluye sidecars, chat_template.jinja extraído y runtime-config.json, útiles para validar el backend gpu-hybrid con KV cache INT8 en GPUs de consumo.
+- Investigacion en compresion de modelos: reproducir la campana de evaluacion del autor con las cuatro representaciones y los checksums SHA-256 publicados, verificando fidelidad numerica (ratios PPL de referencia: INT3 1.118383, QMR-275 general 1.231887, LaTeX-QMR-275 1.430413, QMR-300 1.156029).
+- Estudio de calibracion por dominio: comparar qmr-275-general.qmf frente a qmr-275-latex.qmf para analizar como cambia la estructura literal y la edicion exacta segun el dominio de calibracion, teniendo en cuenta el sesgo por presupuestos de tokens desiguales.
+- Linea base de cuantizacion INT3: usar int3-general.qmf como referencia general-purpose del piloto, ya que el autor la identifica como la representacion evaluada mas solida, con 7/12 en TITAN, 7/12 en CHIMERA y 38/63 comprobaciones literales.
+- Auditoria de reproducibilidad: validar los ficheros locales contra SHA256SUMS.txt y reconstruir el control BF16 desde la revision fijada del modelo base, sin depender de pesos redistribuidos.
+- Pruebas de runtime QML: ejercitar la CLI qml generate con backend gpu-hybrid, KV cache INT8 y limite de contexto 2048 para medir comportamiento del runtime en hardware consumer (el autor uso RTX 4070 Laptop con Vulkan).
+- Docencia y divulgacion sobre cuantizacion: ilustrar la diferencia entre fidelidad numerica (PPL) y evidencia de tarea, usando los resultados de TITAN, CHIMERA, SCRIBE y las sondas factoriales en Rust como material de discusion.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni pipelines de CI/CD: el propio autor descarta fiabilidad general y de edicion exacta en las variantes QMR.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de suites heurísticas y estructurales nativas, no de benchmarks estándar de inteligencia o capacidad general. Entorno: Windows 11, i9-14900HX, ~32 GiB RAM, RTX 4070 Laptop GPU/Vulkan, QML 0.11.0 WGPU Hybrid, 197 operadores lineales residentes, KV INT8, contexto 2048, decodificación greedy, máximo 1024 tokens generados. Una ejecución por representación, sin afirmación de significancia estadística.
+Evaluacion nativa del autor: Windows 11, i9-14900HX, ~32 GiB RAM, RTX 4070 Laptop GPU/Vulkan, QML 0.11.0 WGPU Hybrid, 197 operadores lineales residentes, cero fallbacks lineales a CPU, KV INT8, contexto 2048, decodificacion greedy, maximo 1024 tokens generados, una ejecucion por representacion y sin afirmacion de significancia estadistica.
 
-| Representación | TITAN /12 | CHIMERA /12 | SCRIBE tareas /16 | Chequeos literales /63 | Casos SCRIBE capados |
+| Representacion | TITAN /12 | CHIMERA /12 | SCRIBE tareas todas-check /16 | Comprobaciones literales /63 | Casos SCRIBE capados |
 |---|---:|---:|---:|---:|---:|
-| BF16 control original | 8 | 7 | 2 | 44 | 0 |
+| Control BF16 original | 8 | 7 | 2 | 44 | 0 |
 | INT3 general | 7 | 7 | 1 | 38 | 1 |
 | QMR-275 general | 5 | 4 | 1 | 30 | 4 |
 | QMR-275 LaTeX | 5 | 3 | 2 | 42 | 0 |
 | QMR-300 general | 7 | 6 | 2 | 38 | 0 |
 
-| Representación | Ratio PPL referencia | Factorial Rust /6 | Edición exacta SCRIBE-10 |
-|---|---:|---:|---|
-| BF16 control | 1,000000 (referencia) | 6/6 | pasa |
-| INT3 general | 1,118383 | 6/6 | falla (barra invertida extra) |
-| QMR-275 general | 1,231887 | 2/6 | falla (barra invertida extra) |
-| QMR-275 LaTeX | 1,430413 | 6/6 | pasa |
-| QMR-300 general | 1,156029 | 2/6 | falla |
-
-El autor subraya que estas cifras no miden inteligencia retenida, capacidad general ni precisión matemática, y que no se probó paridad independiente con Transformers. El SHA-256 congelado de SCRIBE es 3bb9f39bceec23e0b6476f533286b8b1f21b2589ae21aaf2859c300150bef6e0, con contexto por defecto de 4096 sobrescrito a 2048 para esta campaña.
+Sondas factoriales compiladas en Rust con seis entradas (0, 1, 2, 5, 10, 20): BF16 e INT3 pasan 6/6; QMR-275 general pasa 2/6 pese a un checker nativo correcto; LaTeX-QMR pasa 6/6; QMR-300 pasa 2/6. Edicion exacta SCRIBE-10 sin recorte: BF16 y LaTeX-QMR pasan; INT3 y QMR-275 general fallan por una barra invertida extra; QMR-300 falla la misma comprobacion. El autor advierte que estas suites son heuristicas/estructurales pequenas y no miden inteligencia retenida, capacidad general ni precision matematica; el propio control original falla varias tareas y no se probo paridad independiente con Transformers. SHA-256 congelado de SCRIBE: 3bb9f39bceec23e0b6476f533286b8b1f21b2589ae21aaf2859c300150bef6e0.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete completo ocupa 2,3 GB en disco; las representaciones individuales van de 530.649.762 bytes (QMR-275 LaTeX) a 627.748.445 bytes (INT3 general). La inferencia requiere el runtime QML nativo, no bibliotecas estándar.
-- GPU recomendadas: el autor reporta ejecución en RTX 4070 Laptop GPU con backend Vulkan y WGPU Hybrid; no se documentan pruebas en A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU de consumo: sí, según la evidencia del autor en una RTX 4070 Laptop; no se especifican otras GPU de consumo probadas.
-- Opciones de despliegue: exclusivamente el CLI nativo QML v0.11.0 disponible en la sección de releases del repositorio GitHub del proyecto. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: el autor indica que las observaciones de tiempo permanecen en informes crudos y no constituyen una afirmación de superioridad de velocidad; no se publican cifras controladas. La planificación está limitada a diez CPU lógicas y la ejecución híbrida incluye trabajo en host.
+- VRAM estimada: no disponible de forma explicita; los contenedores QMF ocupan entre ~531 MB (QMR-275) y ~628 MB (INT3) en disco, y el control BF16 de origen son 3.087.467.144 bytes (~3,1 GB), por lo que la inferencia en BF16 requiere del orden de 4 GB o mas de memoria de GPU segun overhead del runtime.
+- GPU recomendadas: el autor evaluo en una RTX 4070 Laptop GPU con Vulkan y backend WGPU Hybrid, por lo que cabe en GPU consumer de gama media-alta. No se reportan pruebas en A100, H100 ni otras GPUs de datacenter.
+- Cabe en consumer GPU: si, segun la evidencia del autor en RTX 4070 Laptop; no hay datos para GPUs con menos VRAM.
+- Opciones de despliegue: exclusivamente la CLI nativa QML v0.11.0 (qml generate) distribuida en GitHub Releases del proyecto; no es compatible con vLLM, llama.cpp, Ollama ni TGI. El ejemplo de la model card usa backend gpu-hybrid, KV cache int8 y context-limit 2048.
+- Latencia y throughput: no disponibles; el autor indica que las observaciones de tiempos permanecen en informes crudos y no constituyen una afirmacion controlada de superioridad en velocidad. La ejecucion hibrida incluye trabajo en host.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-1.5B-Instruct (original) | 1,543.714.304 | superior a 2048 (no especificado en esta ficha) | safetensors | apache-2.0 | Hugging Face, Transformers, vLLM, llama.cpp |
-| Qwen2.5-Coder-1.5B-Instruct-QMF (este paquete) | 1,543.714.304 almacenados | 2048 en runtime-config | QMF nativo | apache-2.0 | Solo CLI QML v0.11.0 |
-| Otras cuantizaciones GGUF del mismo base | 1,543.714.304 | según runtime | GGUF | apache-2.0 | llama.cpp, Ollama y derivados |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1.543.714.304 | no disponible en la informacion proporcionada | Referencia BF16 del piloto: TITAN 8/12, CHIMERA 7/12, SCRIBE 2/16, literales 44/63 | apache-2.0 | Hugging Face, formato safetensors/Transformers |
+| ShamelesAbyss/Qwen2.5-Coder-1.5B-Instruct-QMF (este) | 1.543.714.304 (heredados) | 2048 en runtime-config | INT3: TITAN 7/12, CHIMERA 7/12, SCRIBE 1/16, literales 38/63; QMR con degradacion | apache-2.0 | Hugging Face, formato QMF, requiere QML v0.11.0 |
+| Otras cuantizaciones del mismo base (GGUF, AWQ, GPTQ) | no disponible | no disponible | no disponible | apache-2.0 (heredada) | no disponible en la informacion proporcionada |
 
-No se dispone de datos de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada para establecer una comparación cuantitativa con alternativas. La comparación disponible se limita a las suites nativas del propio autor y al control BF16.
+La comparativa relevante es frente al propio BF16 de origen: INT3 pierde 1 punto en TITAN y 6 comprobaciones literales; QMR-275 general pierde 3 puntos en TITAN y 14 comprobaciones literales; QMR-300 recupera hasta 7/12 y 38/63 con un 9,1% mas de bytes que QMR-275. No hay datos de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El formato QMF-v1 no es estándar: no carga en Transformers, llama.cpp ni vLLM, lo que limita su uso a herramientas propias del proyecto.
-- El autor declara explícitamente que ninguna variante QMR logró codificación general fiable ni edición científica dependable; QMR-275 general presenta degradación sustancial medida.
-- La variante QMR-275 LaTeX no es un especialista entrenado en LaTeX: produce una expansión de Taylor correcta pero una derivada por regla del producto incorrecta.
-- Los presupuestos de calibración son desiguales (196 tokens generales frente a 53 LaTeX), lo que confunde la atribución causal por dominio.
-- Las suites TITAN, CHIMERA y SCRIBE son heurísticas y estructurales, no benchmarks de capacidad; el propio control BF16 falla varias tareas.
-- No se probó paridad independiente con Transformers; los chequeos congelados aceptan JSON con fences y no establecen corrección ejecutable.
-- El rango QMR-300 se eligió tras observar los fallos de QMR-275, sin conjunto de test final independiente.
-- Solo se declara inglés; no hay soporte multilingüe documentado.
-- Riesgo de alucinación: no cuantificado en la documentación; la degradación por compresión puede amplificarlo en las variantes QMR.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero la licencia del artefacto comprimido no garantiza que el runtime QML v0.11.0 tenga términos equivalentes; conviene verificar el repositorio del proyecto.
-- El checkpoint original en BF16 no se redistribuye; debe obtenerse del repositorio upstream en la revisión fijada.
+- No es cargable por Transformers, llama.cpp ni vLLM; sin la CLI QML v0.11.0 los artefactos son inutilizables.
+- Degradacion medida sustancial en las variantes QMR: QMR-275 general baja a 5/12 en TITAN y 30/63 en comprobaciones literales; el autor no recomienda ninguna variante QMR para edicion de codigo o cientifica fiable.
+- Errores matematicos demostrados en LaTeX-QMR-275 (derivada de regla del producto incorrecta) pese a una expansion de Taylor correcta; no es un especialista LaTeX entrenado.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada; las suites nativas no miden capacidad general ni precision matematica.
+- Presupuestos de calibracion desiguales (196 tokens generales frente a 53 LaTeX) confunden la atribucion causal por dominio.
+- El rung QMR-300 se eligio tras observar fallos de QMR-275, por lo que no existe un conjunto de test final independiente y limpio.
+- Los checkers congelados aceptan cierto JSON cercado y no establecen correccion ejecutable; los casos SCRIBE se limitaron a 2048 tokens frente a los 4096 por defecto.
+- La model card declara solo ingles, aunque el modelo base es multilingue; no hay garantia multilingue en el paquete.
+- Licencia apache-2.0 heredada: uso comercial permitido por licencia, pero la fiabilidad tecnica no esta acreditada para produccion.
+- El control BF16 no se redistribuye y permanece local; la paridad independiente con Transformers no fue probada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ShamelesAbyss/Qwen2.5-Coder-1.5B-Instruct-QMF
+- Hugging Face: https://huggingface.co/ShamelesAbyss/Qwen2.5-Coder-1.5B-Instruct-QMF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Repositorio GitHub del proyecto (releases del CLI QML v0.11.0): https://github.com/ShamelesAbyss/Quantum-Morph-Laboratory/releases
+- CLI nativa QML v0.11.0 (GitHub Releases): https://github.com/ShamelesAbyss/Quantum-Morph-Laboratory/releases
+- Repositorio Quantum Morph Laboratory: https://github.com/ShamelesAbyss/Quantum-Morph-Laboratory

@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-F16",
+  "slug": "gcsa-ailab-lfm3-1-7b-uncensored-gguf-f16",
+  "author": "GCSA-AiLab",
+  "url": "https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-F16",
+  "created_at": "2026-12-16T07:31:43.000Z",
+  "updated_at": "2026-12-16T07:33:18.000Z",
+  "license": "lfm-open-license-v1.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "f16",
+    "lfm3",
+    "abliterix",
+    "edge-deployment",
+    "text-generation",
+    "zh",
+    "en",
+    "base_model:LiquidAI/LFM3-1.7B",
+    "base_model:quantized:LiquidAI/LFM3-1.7B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1728801600,
+  "parameters_human": "1.73B",
+  "storage_bytes": 3466625568,
+  "storage_human": "3.5 GB",
+  "context_length": 262144,
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Afghan Porn Videos & Afghanistan Sex Movies | xHamster",
+      "url": "https://xhamster3.com/categories/afghan/hd",
+      "snippet": "Watch free Afghan porn videos on xHamster.com and enjoy uncensored hardcore sex from Afghanistan. Genuine Afghan …"
+    }
+  ]
+}

@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Los TRON 2 OpenPI Models son un conjunto de checkpoints de política (policy) para el robot humanoide modular LimX TRON 2, desarrollados por LimX Dynamics. No se trata de un modelo de lenguaje generalista, sino de un modelo visión-lenguaje-acción (VLA) orientado a manipulación robótica, obtenido mediante fine-tuning de π0.5 de Physical Intelligence sobre el stack OpenPI. El modelo traduce observaciones visuales e instrucciones en lenguaje natural a comandos de acción de bajo nivel para los brazos, pinzas o manos BrainCo, cabeza, chasis y elevador del TRON 2.
+`limxdynamics/tron2-openpi-models` es una colección de checkpoints de politica Vision-Language-Action (VLA) para el robot humanoide LimX TRON 2, obtenidos mediante ajuste fino de π0.5 de Physical Intelligence con el framework OpenPI. Los pesos están orientados al despliegue real en el robot y cubren seis tareas de manipulación teleoperadas: entrega de caramelos, doblado de ropa, clasificación de frutas, organización de escritorio, vertido de judías y limpieza de suelo con el chasis.
 
-El repositorio agrupa seis checkpoints específicos de tarea (entrega de caramelos, doblado de ropa, clasificación de frutas, organización de escritorio, vertido de judías y limpieza de suelo con chasis), además de un checkpoint adicional de banana sin perfil de despliegue público. Cada checkpoint se acompaña de estadísticas de normalización y de perfiles de servidor/cliente listos para ejecutar sobre robot real. El tamaño del repositorio (87,1 GB) refleja la acumulación de pesos de múltiples tareas, no un único modelo de ese tamaño.
+El repositorio integra los checkpoints con el stack de código `tron2_openpi` (ajuste fino y servicio de política) y `tron2_env` (entorno de ejecución en robot real), e incluye los seis datasets de teleoperación en formato LeRobot publicados bajo CC BY 4.0. Es relevante porque ofrece un ejemplo reproducible y abierto de extremo a extremo de despliegue de un modelo VLA en hardware físico, con pesos, datos, URDF/MJCF/USD del robot y scripts de servicio.
 
-La relevancia actual reside en que LimX Dynamics publica tanto los pesos como los seis datasets de teleoperación en formato LeRobot bajo CC BY 4.0, lo que permite reproducir el pipeline completo de fine-tuning y despliegue. La base metodológica es π0.5, presentada en arXiv:2504.16054, un VLA con generalización en entornos abiertos.
+El modelo hereda la arquitectura de π0.5, un VLA construido sobre un backbone de visión-lenguaje derivado de PaliGemma con un experto de acción (action expert) de tipo flow matching. El repositorio ocupa 87,1 GB y contiene múltiples carpetas de checkpoints por tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) basada en π0.5 de Physical Intelligence, derivada de PaliGemma; integrada en el stack OpenPI |
+| Arquitectura | Vision-Language-Action (VLA) π0.5 sobre backbone PaliGemma con action expert de flow matching |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh (según tags de la model card) |
-| Licencia | other: apache-2.0-and-gemma-terms (código Apache 2.0; pesos sujetos además a Gemma terms) |
-| Formato de pesos | no disponible (checkpoints del pipeline OpenPI; carpetas por tarea y paso) |
+| Licencia | apache-2.0-and-gemma-terms (código Apache 2.0; pesos sujetos a términos Gemma) |
+| Formato de pesos | no disponible (checkpoints de OpenPI/π0.5; el repositorio ocupa 87,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es π0.5, un modelo visión-lenguaje-acción que combina un backbone de visión-lenguaje derivado de PaliGemma con una cabeza de política que genera secuencias de acciones motoras. LimX Dynamics no entrena desde cero: parte de los pesos de π0.5 liberados por Physical Intelligence a través de OpenPI y aplica fine-tuning supervisado por tarea sobre datos de teleoperación recogidos con el propio TRON 2. Los checkpoints se identifican por tarea, horizonte de acción (h30 o h50) y número de pasos de entrenamiento (por ejemplo, `candy_h30_rtc_25000`, `cloth_h30_rtc_74999`, `sort_h50_rtc_30000`).
+Los checkpoints son ajustes finos de π0.5 (`arXiv:2504.16054`), un modelo Vision-Language-Action que combina un backbone de visión-lenguaje derivado de PaliGemma con un módulo de generación de acciones. La política consume observaciones visuales y de estado del robot y produce comandos de acción para los brazos, pinzas o manos BrainCo, cabeza, chasis y elevador del TRON 2. El despliegue se realiza mediante el pipeline de servicio de políticas de OpenPI (`serve_policy.py`) y el cliente de robot `pi_client_rtc.py`, que emplea control en tiempo real (RTC).
 
-Los datos de entrenamiento son seis datasets propios en formato LeRobot, publicados por separado y bajo CC BY 4.0: candy, clothes, desktop-clean, sort-fruits, banana y chassis. No se especifican en la información disponible el número total de episodios, tokens o composición exacta de cada dataset, ni si se aplicaron etapas de RLHF o DPO. La innovación destacable es la integración con el pipeline de serving de OpenPI (servidor de política y cliente RTC en robot real) y la normalización por tarea mediante estadísticas de normalización referenciadas como `repo_id` (`input` o `chassis270`).
+El ajuste fino se realizó con OpenPI sobre seis datasets de teleoperación propios del TRON 2, publicados en formato LeRobot: candy, clothes, desktop-clean, sort-fruits, banana y chassis. Cada tarea tiene su propio checkpoint con un número de pasos distinto (por ejemplo, `candy_h30_rtc_25000`, `cloth_h30_rtc_74999`, `sort_h50_rtc_30000`, `desktop_h30_rtc_20000`, `beans_h30_rtc_15000` y `chassis_h30_rtc_15000/14999`). No se detalla en la información disponible el número de tokens, la composición exacta de los datos ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones de brazo, pinza o mano para tareas concretas de pick-and-place, doblado, vertido y limpieza.
-- Seguimiento de instrucciones en lenguaje natural (inglés y chino) para condicionar la política.
-- Percepción visual integrada: el modelo consume observaciones de cámara junto con el estado del robot.
-- Control de chasis: el checkpoint de limpieza de suelo integra movimiento de base móvil (`chassis270`).
-- Ejecución en tiempo real sobre robot físico mediante el cliente RTC (`pi_client_rtc.py`).
-- Despliegue como servidor de política independiente del cliente, lo que permite separar cómputo y robot.
-- Fine-tuning sobre tareas propias: el repositorio incluye instrucciones de entrenamiento para adaptar los pesos a nuevos datasets.
-- No se documentan capacidades de tool calling, agentes multi-paso, audio ni modo thinking en la información disponible.
+- Generación de acciones de manipulación robótica a partir de observaciones visuales y de estado del robot (política VLA).
+- Ejecución de seis tareas específicas: entrega de caramelos, doblado de ropa, clasificación de frutas, organización de escritorio, vertido de judías y limpieza de suelo con el chasis.
+- Control de brazos modulares, pinzas o manos BrainCo, cabeza, chasis y elevador del TRON 2.
+- Soporte de control en tiempo real (RTC) mediante el cliente `pi_client_rtc.py`.
+- Capacidades multilingües limitadas a en y zh según los tags de la model card (no se detalla el alcance real).
+- No se documentan capacidades de tool calling, agentes multi-paso, modo de razonamiento explícito, visión generalista ni audio en la información disponible.
 
 ## Casos de uso
 
-- Entrega de objetos en entornos controlados: el checkpoint `pi05_tron2_candy` permite al TRON 2 recoger y entregar caramelos a un operador, útil para prototipos de asistencia en laboratorio o demostraciones de interacción humano-robot.
-- Doblado de ropa automatizado: `pi05_tron2_cloth` está entrenado específicamente para manipulación deformable, un caso históricamente difícil; sirve como base para investigación en manipulación de textiles.
-- Clasificación de frutas en línea de selección: `pi05_tron2_sort` con horizonte h50 permite agrupar y ordenar piezas por tipo, aplicable a prototipos de logística ligera o inspección.
-- Organización de escritorio: `pi05_tron2_desktop` puede recoger y recolocar objetos sobre una superficie de trabajo, útil para tareas de ordenación en laboratorios o estaciones de montaje.
-- Vertido de materiales granulares: `pi05_tron2_beans` cubre el vertido controlado de judías, relevante para experimentos de manipulación de materiales no rígidos y dosificación.
-- Limpieza de suelo con chasis: `pi05_tron2_chassis` combina base móvil y manipulación, aplicable a robots de servicio que barren o recogen residuos en superficies planas.
-- Investigación en VLA: los seis datasets públicos en LeRobot permiten reproducir el fine-tuning de π0.5 y comparar estrategias de normalización y horizontes de acción.
-- Formación y teleoperación: el stack `tron2_env` permite validar políticas en simulación o con operador antes de desplegar en robot real.
+- **Automatización de entrega de objetos en entornos de servicio**: el checkpoint `pi05_tron2_candy` permite al TRON 2 recibir y entregar caramelos u objetos pequeños, útil en demostraciones de atención al público y logística de sala.
+- **Doblado de ropa en lavandería o textil**: `pi05_tron2_cloth` ejecuta la manipulación de prendas, aplicable a prototipos de lavandería automatizada o investigación en manipulación deformable.
+- **Clasificación de frutas en línea de producción**: `pi05_tron2_sort` permite separar frutas por tipo, adecuado para pruebas de pick-and-place en entornos agrícolas o de envasado.
+- **Organización de escritorios y puestos de trabajo**: `pi05_tron2_desktop` limpia y ordena superficies, útil en oficinas, laboratorios o demostraciones de robótica de servicio.
+- **Vertido de materiales granulares**: `pi05_tron2_beans` ejecuta el vertido controlado de judías, relevante para tareas de dosificación en cocina o laboratorio.
+- **Limpieza de suelo con chasis móvil**: `pi05_tron2_chassis` combina locomoción de chasis y manipulación para barrer o limpiar superficies, aplicable a robots de limpieza autónomos.
+- **Investigación en VLA y reproducibilidad**: los datasets en formato LeRobot y el código de ajuste fino permiten reproducir y extender el entrenamiento de políticas VLA sobre hardware propio.
 
 ## Benchmarks y rendimiento
 
@@ -55,44 +52,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño efectivo de los pesos π0.5/PaliGemma, que no se especifica.
-- GPU recomendadas: no disponible; el pipeline OpenPI suele requerir GPU de datacenter para serving, pero no se confirma en la documentación.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio completo ocupa 87,1 GB, pero cada checkpoint individual es una fracción de ese tamaño.
+- GPU recomendadas: no disponible. El despliegue se realiza mediante el servidor de políticas de OpenPI, que requiere una GPU con capacidad suficiente para el backbone PaliGemma y el action expert; no se especifican modelos concretos.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: servidor de política de OpenPI mediante `scripts/serve_policy.py` con perfiles YAML (`configs/deploy/candy_server.yaml`, etc.) y cliente de robot `examples/tron2/pi_client_rtc.py`; instalación con `uv`.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 87,1 GB; conviene descargar solo la carpeta de la tarea con `--include`.
+- Opciones de despliegue: servidor de políticas de OpenPI (`scripts/serve_policy.py`) con perfiles `configs/deploy/*_server.yaml` y cliente de robot `examples/tron2/pi_client_rtc.py`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Desarrollador | Tipo | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TRON 2 OpenPI Models | LimX Dynamics | VLA para robot TRON 2 (fine-tune de π0.5) | no disponible | Apache 2.0 + Gemma terms | Pesos en Hugging Face y ModelScope |
-| π0.5 (OpenPI) | Physical Intelligence | VLA generalista | no disponible | según OpenPI | Pesos y código en OpenPI |
-| π0 | Physical Intelligence | VLA generalista | no disponible | según OpenPI | Pesos y código en OpenPI |
-| OpenVLA | Comunidad académica | VLA open source | no disponible | no disponible en esta ficha | Pesos públicos |
+| limxdynamics/tron2-openpi-models | VLA (π0.5 ajustado) | no disponible | no disponible | apache-2.0-and-gemma-terms | Hugging Face y ModelScope |
+| π0.5 (Physical Intelligence) | VLA base | no disponible | no disponible | no disponible | paper arXiv:2504.16054 |
+| OpenPI (Physical Intelligence) | Framework y checkpoints VLA | no disponible | no disponible | no disponible | GitHub Physical-Intelligence/openpi |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a tipo, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints están especializados por tarea: no son un modelo generalista; cada uno cubre un escenario concreto y un robot concreto (TRON 2).
-- Riesgo de alucinación motora: al ser una política que genera acciones, errores pueden provocar movimientos no deseados del robot físico; la model card exige operador formado y parada de emergencia accesible.
-- Dependencia de hardware: los pesos asumen la cinemática y sensórica del TRON 2 (brazos modulares, pinzas o manos BrainCo, cabeza, chasis, elevador); no son transferibles directamente a otros robots sin reentrenamiento.
-- Licencia restrictiva para uso comercial: aunque el código es Apache 2.0, los pesos derivan de PaliGemma y están sujetos a los Gemma terms, que imponen condiciones adicionales.
-- Idiomas: la model card declara en y zh; no se documenta soporte multilingüe adicional.
-- Sesgos: no se documentan análisis de sesgo demográfico, de iluminación o de composición de escenas; los datasets de teleoperación pueden estar limitados a entornos y objetos concretos.
-- Contexto: no se especifica la longitud de contexto del modelo base ni cómo afecta a instrucciones largas o composiciones de tareas.
-- El checkpoint `pi05_tron2_banana` no tiene perfil de despliegue público, por lo que no está listo para uso en robot sin trabajo adicional.
-- El repositorio completo pesa 87,1 GB; descargarlo entero sin filtrar por tarea consume almacenamiento innecesario.
+- Los checkpoints están especializados en seis tareas concretas del TRON 2; no se documenta generalización a tareas fuera de las entrenadas.
+- El modelo controla un robot físico: la model card advierte de iniciar desde el estado inicial del robot, mantener el espacio de trabajo despejado (ambos brazos se mueven) y operar solo con personal entrenado y parada de emergencia accesible.
+- Los pesos derivan de modelos OpenPI basados en PaliGemma, por lo que su uso está sujeto a los términos de Gemma además de la licencia Apache 2.0 del código; es necesario revisar los ficheros de licencia en `tron2_openpi` antes de uso comercial.
+- El checkpoint `pi05_tron2_banana` no tiene perfil de despliegue público.
+- No se documentan sesgos, tasas de alucinación ni limitaciones de contexto o idioma más allá de los tags en/zh.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar el despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/limxdynamics/tron2-openpi-models
 - ModelScope: https://www.modelscope.cn/models/LimXDynamics/tron2-openpi-models
-- Código de fine-tuning y despliegue: https://github.com/limxdynamics/tron2_openpi
+- Código de ajuste fino y despliegue: https://github.com/limxdynamics/tron2_openpi
 - Entorno de robot real: https://github.com/limxdynamics/tron2_env
-- Paper π0.5: https://arxiv.org/abs/2504.16054
 - OpenPI (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
+- Paper π0.5: https://arxiv.org/abs/2504.16054
 - Colección de datasets TRON 2: https://huggingface.co/collections/limxdynamics/tron-2-6aec3c3c438b8efca8e1fb83
 - Dataset candy: https://huggingface.co/datasets/limxdynamics/tron2-candy
 - Dataset clothes: https://huggingface.co/datasets/limxdynamics/tron2-clothes
@@ -100,7 +92,7 @@ No se dispone de datos de rendimiento comparativo entre estos modelos en la info
 - Dataset sort-fruits: https://huggingface.co/datasets/limxdynamics/tron2-sort-fruits
 - Dataset banana: https://huggingface.co/datasets/limxdynamics/tron2-banana
 - Dataset chassis: https://huggingface.co/datasets/limxdynamics/tron2-chassis
-- Descripción del robot (URDF/MJCF/USD): https://huggingface.co/limxdynamics/tron2-robot-description
+- Modelos del robot (URDF/MJCF/USD): https://huggingface.co/limxdynamics/tron2-robot-description
 - Demo candy handover: https://github.com/limxdynamics/tron2_openpi/blob/main/docs/media/candy_handover.mp4
-- Demo cloth fold: https://github.com/limxdynamics/tron2_openpi/blob/main/docs/media/cloth_fold.mp4
+- Demo cloth folding: https://github.com/limxdynamics/tron2_openpi/blob/main/docs/media/cloth_fold.mp4
 - Contacto: opensource@limxdynamics.com

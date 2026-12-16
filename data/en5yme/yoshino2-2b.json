@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 41,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 2274069824,
   "parameters_human": "2.27B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "yoshinoai/Yoshino2-2B",
+  "renamed_at": "2026-12-16T09:58:46.000Z",
   "benchmarks": [],
   "sources": []
 }

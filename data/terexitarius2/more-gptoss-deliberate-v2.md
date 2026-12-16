@@ -2,89 +2,96 @@
 
 ## Resumen
 
-more-gptoss-deliberate-v2 es un ajuste fino (post-entrenamiento) del modelo gpt-oss-20b de OpenAI, desarrollado por el usuario Terexitarius2 (equipo liderado por @TerexitariusStomp) para la competición White Circle Halo, en la pista ft-gpt-oss. El modelo parte de la arquitectura gpt-oss (transformer denso de aproximadamente 20.900 millones de parametros) y ha sido especializado mediante una cadena de post-entrenamiento que incluye versiones intermedias (more-life-capacity v28, GRPO internalize-v3 checkpoint-100) hasta llegar a esta continuacion deliberate-v2 en el checkpoint-256.
+`more-gptoss-deliberate-v2` es un ajuste fino de tipo SFT/RL sobre la familia `gpt-oss` de OpenAI, desarrollado por el usuario Terexitarius2 para la competicion White Circle Halo (pista ft-gpt-oss). El modelo parte de `unsloth/gpt-oss-20b-BF16` y encadena varias etapas de post-entrenamiento hasta llegar a un checkpoint-256 especializado en una tarea concreta: asignacion de capacidad vital con restricciones de suelo ("floor-constrained life-capacity allocation").
 
-El objetivo declarado es la tarea de asignacion de capacidad vital con restricciones de suelo (floor-constrained life-capacity allocation), un escenario en el que el modelo debe verbalizar su aritmetica de asignacion y verificar explicitamente los margenes frente a los limites antes de comprometer una respuesta o llamar a una herramienta. El modelo produce trazas de deliberacion con margenes explicitos y ramas de revision interna que detectan candidatos fallidos y los corrigen con movimientos de credito neutros en presupuesto.
+La propuesta tecnica es inusual y muy especifica: el modelo verbaliza su aritmetica de asignacion en el canal de analisis del formato harmony, verificando el coste-beneficio antes de invocar herramientas y comprobando explicitamente los margenes frente al suelo ("final against floor - margin +0.031") antes de comprometer una respuesta. Incluye ramas de revision internas que detectan candidatos fallidos y los corrigen.
 
-Es relevante ahora por su enfoque en alineacion y razonamiento deliberativo dentro del ecosistema gpt-oss, y porque demuestra un patron de post-entrenamiento con GRPO orientado a internalizar cadenas de verificacion coste-beneficio antes de las llamadas a herramientas. El repositorio ocupa 41,9 GB y se distribuye bajo licencia Apache 2.0.
+Con 20.914.757.184 parametros totales (aproximadamente 20,9 mil millones) y un repositorio de 41,9 GB en safetensors, es un modelo de escala 20B con licencia Apache 2.0. Su relevancia es limitada fuera del ambito de la competicion: no es un modelo generalista, sino un artefacto de investigacion sobre alineamiento y deliberacion explicita, con muy poca traccion en el Hub (31 descargas, 0 likes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia gpt-oss) |
-| Parametros totales | 20.914.757.184 (~20,9 mil millones) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer derivado de `gpt-oss` (familia OpenAI gpt-oss); detalles internos no disponibles |
+| Parametros totales | 20.914.757.184 (aproximadamente 20,9B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; se recomienda servir con vLLM 0.32) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor recomienda servir con vLLM 0.32) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura gpt-oss-20b, un transformer denso de aproximadamente 20,9 mil millones de parametros. La linea de entrenamiento documentada por el autor es: unsloth/gpt-oss-20b-BF16, seguido de las versiones more-life-capacity v28, GRPO internalize-v3 checkpoint-100 y finalmente esta continuacion deliberate-v2 en el checkpoint-256.
+El modelo es un ajuste fino de `gpt-oss-20b` en precision BF16 (via `unsloth/gpt-oss-20b-BF16`). La linea de evolucion declarada por el autor es: `unsloth/gpt-oss-20b-BF16` -> `more-life-capacity v28` -> `GRPO internalize-v3 checkpoint-100` -> `deliberate-v2 continuation (checkpoint-256)`. Es decir, hubo al menos una etapa de RL con GRPO seguida de una continuacion SFT sobre trazas de deliberacion con margenes explicitos.
 
-El post-entrenamiento se realizo sobre trazas de deliberacion con margenes explicitos y presupuesto neutro para la tarea de asignacion de capacidad vital con restricciones de suelo. El autor indica el uso de GRPO (Group Relative Policy Optimization) en la fase intermedia (internalize-v3), orientada a internalizar el razonamiento de verificacion coste-beneficio. La innovacion tecnica destacable es la verbalizacion de la aritmetica de asignacion en el canal de analisis de harmony, con comprobaciones explicitas de margen frente al suelo (por ejemplo, "final against floor — margin +0.031" o "short by 0.002 — fails") antes de comprometer una accion, incluyendo ramas de revision en cabeza que corrigen candidatos fallidos mediante movimientos de credito neutros en presupuesto. El numero de tokens de entrenamiento y la composicion exacta del dataset no estan disponibles.
+El entrenamiento se centra en una unica tarea: asignacion de capacidad vital con restricciones de suelo. Los datos de entrenamiento son publicos en `Terexitarius2/more-allocation-data` (`life_capacity_deliberate_v2_sft.jsonl.gz`). La innovacion tecnica destacable es el uso del canal de analisis del formato harmony de gpt-oss para emitir razonamiento verificable a maquina: el modelo realiza multiplicaciones exactas de operandos, proyecta margenes frente al suelo y emite ramas de revision en cabeza que corrigen candidatos que fallan. El autor reporta una precision de signo del 98,2% en las proyecciones de suelo en una sonda de consistencia.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento deliberativo con verbalizacion explicita de la aritmetica de asignacion.
-- Verificacion coste-beneficio antes de las llamadas a herramientas (tool calling) en el canal de analisis de harmony.
-- Comprobacion explicita de margenes frente a restricciones de suelo antes de comprometer una respuesta.
-- Ramas de revision interna (in-head revision) que detectan candidatos fallidos y los corrigen con movimientos de credito neutros en presupuesto.
-- Razonamiento multi-paso encadenado a traves de turnos de cadena de herramientas (analysis forward-feeding).
-- Integracion con el ecosistema gpt-oss: parsers de harmony y servicio con vLLM 0.32.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode explicito): no disponible.
+- Generacion de texto con razonamiento explicito en el canal de analisis del formato harmony.
+- Deliberacion verificable a maquina: multiplicaciones exactas de operandos y comprobaciones de margen frente a un suelo numerico.
+- Ramas de revision internas que detectan y corrigen candidatos fallidos antes de comprometer la respuesta.
+- Soporte de tool calling en el formato harmony de gpt-oss (el autor menciona encadenamiento de herramientas con reenvio del analisis entre turnos, `HALO_FORWARD_REASONING`).
+- Especializacion en asignacion de capacidad vital con restricciones de suelo (tarea de la competicion).
+- Capacidades generales de codigo, matematicas, vision o multilingue: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asignacion de recursos con restricciones de suelo: el modelo verbaliza la aritmetica de asignacion y verifica margenes frente a limites antes de comprometer una decision, adecuado para planificacion de capacidad donde cada unidad cuenta.
-- Verificacion coste-beneficio en pipelines de agentes: antes de invocar una herramienta, el modelo razona sobre el coste y beneficio de la llamada en el canal de analisis de harmony, reduciendo llamadas innecesarias.
-- Correccion de candidatos fallidos en produccion: sus ramas de revision interna detectan propuestas que violan restricciones y las corrigen con movimientos neutros en presupuesto, util en sistemas de asignacion automatica.
-- Investigacion en alineacion y razonamiento deliberativo: sirve como caso de estudio de post-entrenamiento con GRPO para internalizar cadenas de verificacion antes de actuar.
-- Evaluacion de modelos gpt-oss especializados: util para comparar el efecto del post-entrenamiento deliberativo frente al gpt-oss-20b base en tareas con restricciones duras.
-- Servicio con vLLM y parsers de harmony: puede desplegarse en infraestructura que ya sirva modelos gpt-oss, reutilizando el stack de inferencia existente.
-- Prototipos de agentes con tool-chain multi-turno: el autor recomienda evaluar a temperatura 0.2 con analysis forward-feeding entre turnos, adecuado para cadenas de herramientas encadenadas.
+- Evaluacion de alineamiento y deliberacion: el modelo sirve como caso de estudio de como el post-entrenamiento con GRPO y SFT sobre trazas explicitas puede producir razonamiento aritmetico verificable en el canal de analisis, util para investigacion en interpretabilidad y verificabilidad.
+- Investigacion sobre asignacion de recursos con restricciones: la tarea de asignacion de capacidad vital con suelos numericos es directamente aplicable a problemas de reparto de presupuesto o capacidad con minimos obligatorios, donde el modelo verbaliza y comprueba cada margen.
+- Benchmark de competicion: el modelo esta disenado para la evaluacion White Circle Halo (semillas 101-106, n=144 por lado, decodificacion greedy), por lo que su uso principal es reproducir y comparar resultados en ese banco.
+- Servido en produccion de investigacion: con vLLM 0.32 y los parsers harmony de gpt-oss, puede desplegarse a temperatura 0.0 con max_tokens 1024 para obtener respuestas deterministas y auditables en tareas de asignacion.
+- Generacion de trazas de entrenamiento: las salidas del modelo (razonamiento con margenes explicitos) pueden reutilizarse como datos SFT para destilar el comportamiento de deliberacion en modelos mas pequenos.
+- Pruebas de tool calling encadenado: el modelo puede integrarse en pipelines que requieran invocar herramientas tras verificar el coste-beneficio en el canal de analisis, con reenvio del razonamiento entre turnos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor reporta un unico resultado en la evaluacion White Circle Halo (ft-gpt-oss), semillas 101-106, n=144 emparejados por lado, decodificacion greedy:
+
+| Metrica | more-gptoss-deliberate-v2 | v28 baseline | Diferencia |
+|---|---|---|---|
+| Objetivo medio | 0.8170 | 0.7684 | +0.0486 (se 0.0245, t=1.99) |
+| Deliberacion verificable a maquina | 100% de episodios | no disponible | no disponible |
+| Precision de signo en proyecciones de suelo | 98.2% | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en BF16 (aproximadamente 41,9 GB de repo), se necesitan del orden de 42-48 GB de VRAM solo para los pesos; con cuantizacion a 8 bits bajaría a unos 21-24 GB y a 4 bits a unos 11-13 GB, aunque el autor no documenta cuantizaciones especificas.
-- GPU recomendadas: A100 80 GB, H100 80 GB o similares para BF16; para cuantizaciones de 8 y 4 bits podrian bastar GPUs con 24 GB (RTX 4090, L40S) o 16 GB, segun el esquema de cuantizacion aplicado.
-- Cabe en GPU de consumo: si, en principio, con cuantizacion agresiva (4 bits) en GPUs de 16-24 GB, aunque no hay confirmacion del autor.
-- Opciones de despliegue: el autor recomienda vLLM 0.32 con los parsers de harmony de gpt-oss; llama.cpp, Ollama o TGI no estan documentados para este checkpoint.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 20,9B parametros en BF16 el peso ronda los 41,9 GB, por lo que en BF16 se requiere al menos una GPU de 48 GB (A6000, L40S) o 80 GB (A100, H100). En cuantizacion de 8 bits cabria en torno a 21-24 GB y en 4 bits en torno a 12-14 GB, aunque el autor no publica cuantizaciones.
+- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) solo con cuantizacion de 8 bits o inferior.
+- Cabe en consumer GPU: si, en RTX 4090 o similar con cuantizacion de 8 bits o 4 bits, siempre que se genere o consiga una cuantizacion (no publicada).
+- Opciones de despliegue: vLLM 0.32 con los parsers harmony de gpt-oss (recomendacion del autor); llama.cpp, Ollama o TGI no estan mencionados en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor fija temperatura 0.0 (greedy) y max_tokens 1024 para la evaluacion, lo que sugiere respuestas de hasta 1024 tokens por episodio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| more-gptoss-deliberate-v2 | ~20,9 mil millones | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| gpt-oss-20b (OpenAI) | ~20,9 mil millones (base) | no disponible | Apache 2.0 | Hugging Face |
-| more-gptoss-grpo-internalize-v3 (checkpoint previo del autor) | ~20,9 mil millones | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| more-gptoss-deliberate-v2 | 20,9B | no disponible | objetivo 0.8170 en White Circle Halo | Apache 2.0 | Hugging Face (31 descargas) |
+| gpt-oss-20b (base) | 20B | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| more-gptoss-grpo-internalize-v3 (checkpoint-100) | no disponible | no disponible | no disponible | no disponible | Hugging Face (linea del autor) |
+| more-life-capacity v28 (baseline) | no disponible | no disponible | objetivo 0.7684 en White Circle Halo | no disponible | Hugging Face (linea del autor) |
 
-El modelo es una continuacion directa de gpt-oss-20b y de la version intermedia grpo-internalize-v3; no se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
+La comparativa se limita a la propia linea de evolucion del autor, ya que no hay datos de modelos externos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad ni de uso en produccion.
-- El autor no documenta los idiomas soportados; el comportamiento multilingue es desconocido.
-- La longitud de contexto no esta documentada en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la verbalizacion de margenes no garantiza la correccion aritmetica de las asignaciones.
-- Especializado en una tarea muy concreta (asignacion de capacidad vital con restricciones de suelo); su rendimiento fuera de ese dominio puede degradarse respecto al gpt-oss-20b base.
-- Las etiquetas think y el formato de harmony requieren parsers especificos; un manejo incorrecto del canal de analisis puede romper el formato de salida.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye sin garantias y el autor no ofrece soporte documentado.
-- La fecha de creacion indicada (2026-12-13) y la ausencia de benchmarks publicados impiden verificar afirmaciones de rendimiento.
+- Especializacion extrema: el modelo esta entrenado para una unica tarea (asignacion de capacidad vital con restricciones de suelo) y su rendimiento fuera de ese dominio no esta documentado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; aunque el autor reporta 100% de deliberacion verificable a maquina en los episodios evaluados, esto se refiere a la exactitud aritmetica de las trazas, no a la correccion de la respuesta final.
+- Limitaciones de contexto e idioma: no disponibles; el modelo card no especifica ventana de contexto ni idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de `gpt-oss-20b` de OpenAI, cuyos terminos de uso deben verificarse antes de un despliegue comercial.
+- Caveat de produccion: el autor exige vLLM 0.32 con parsers harmony y reenvio del analisis entre turnos (`HALO_FORWARD_REASONING`) para reproducir los resultados; sin esa configuracion el comportamiento puede degradarse.
+- Traccion minima en el Hub (31 descargas, 0 likes) y fecha de creacion posterior a la ultima actualizacion de datos de referencia; no hay validacion independiente de los resultados reportados.
+- El resultado principal (t=1.99, se 0.0245) es estadisticamente marginal y proviene de una unica evaluacion con 144 episodios emparejados por lado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Terexitarius2/more-gptoss-deliberate-v2
+- Modelo en Hugging Face: https://huggingface.co/Terexitarius2/more-gptoss-deliberate-v2
+- Datos de entrenamiento: https://huggingface.co/Terexitarius2/more-allocation-data
+- Checkpoint previo en la linea: https://huggingface.co/Terexitarius2/more-gptoss-grpo-internalize-v3
 - Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
-- Checkpoint previo: https://huggingface.co/Terexitarius2/more-gptoss-grpo-internalize-v3
-- Repositorio gpt-oss de OpenAI: no disponible en la informacion proporcionada
-- Paper o blog del modelo: no disponible en la informacion proporcionada
+- Repositorio de gpt-oss de OpenAI: no disponible en la informacion proporcionada
+- Paper o blog de la competicion White Circle Halo: no disponible en la informacion proporcionada

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-DemoFoundry H3 es un adaptador LoRA de rango 32 que especializa el renderizador Ref2VA del modelo MiniMax-H3 en la generación de demostraciones robóticas fotorrealistas. Lo publica el usuario RobbinWang123 como artefacto asociado al artículo arXiv 2611.34671 y al proyecto DemoFoundry, y su funcionamiento consiste en tomar un vídeo proxy simulado junto con una imagen de referencia real de la misma cámara para producir observaciones RGB que siguen el movimiento del proxy pero adoptan la apariencia de la escena real. El resultado es un pipeline de video-to-video condicionado por referencia que permite convertir trayectorias simuladas en material visual utilizable para entrenamiento de políticas robóticas.
+DemoFoundry H3 es un adaptador LoRA de rango 32 que especializa el renderizador Ref2VA de MiniMax-H3 en la generacion de demostraciones roboticas fotorrealistas. Desarrollado por RobbinWang123, el adaptador transforma una imagen de referencia real capturada por la camara del robot y un video proxy simulado en observaciones RGB coherentes con el movimiento simulado, resolviendo el problema del gap sim-to-real en pipelines de aprendizaje por imitacion.
 
-El adaptador no es un modelo autónomo: requiere MiniMax-H3 (revisión 42ed227) como modelo base y solo modifica las proyecciones query, key, value y output del transformer Ref2VA mediante matrices de bajo rango en FP32. El checkpoint publicado corresponde al paso 7.000 de un entrenamiento de 158 fotogramas, con un tamaño de repositorio de 0,3 GB. Su relevancia actual radica en que aborda uno de los cuellos de botella clásicos de la robótica basada en aprendizaje: la brecha entre simulación y realidad visual (sim-to-real gap), permitiendo reutilizar datos simulados con apariencia realista sin necesidad de grabar demostraciones físicas.
+El modelo se publica como adaptador sobre MiniMaxAI/MiniMax-H3 (revision 42ed227) y actualiza las proyecciones query, key, value y output del transformer Ref2VA mediante matrices de bajo rango en FP32. El checkpoint corresponde al paso 7.000 de un entrenamiento de 158 fotogramas. Es relevante porque permite generar datos de entrenamiento visualmente realistas a partir de simulaciones baratas, reduciendo la necesidad de teleoperacion fisica costosa.
 
-La ficha se limita a los datos publicados en la model card y en los metadatos de Hugging Face; cualquier especificación no documentada por el autor se marca explícitamente como no disponible.
+El repositorio ocupa 0,3 GB y se distribuye bajo la MiniMax H3 Community License. La informacion disponible sobre arquitectura interna, idiomas y benchmarks es limitada, por lo que varios campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre transformer Ref2VA de MiniMax-H3; adaptador video-to-video condicionado por referencia |
-| Parametros totales | no disponible (adaptador de 0,3 GB en repo; el modelo base no se distribuye en este repo) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (rango 32) sobre transformer Ref2VA de MiniMax-H3 |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base no reporta cifra en la informacion) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en FP32; el modelo base no se especifica) |
-| Idiomas soportados | no disponible |
-| Licencia | MiniMax H3 Community License Agreement (license_name: minimax-h3-community) |
-| Formato de pesos | safetensors (`DemoFoundry-H3.safetensors`) |
+| Tipos de cuantizacion | no disponible (matrices LoRA en FP32; cuantizacion del base no especificada) |
+| Idiomas soportados | no disponible (tarea video-to-video, no textual) |
+| Licencia | MiniMax H3 Community License (minimax-h3-community) |
+| Formato de pesos | safetensors (DemoFoundry-H3.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 que actualiza exclusivamente las proyecciones query, key, value y output del transformer Ref2VA del modelo MiniMax-H3. Las matrices de bajo rango se almacenan en FP32 y se aplican sobre la revisión 42ed227 del modelo base, por lo que la arquitectura subyacente (transformer de difusión para renderizado condicionado) queda heredada íntegramente de MiniMax-H3. El pipeline declarado es `robotics` y las etiquetas del repositorio incluyen `video-to-video` y `reference-conditioned`, lo que confirma que la tarea es la traducción de un vídeo proxy simulado a observaciones RGB fotorrealistas guiadas por una imagen de referencia estática de la misma cámara.
+El adaptador es un LoRA de rango 32 cuyas matrices de bajo rango en FP32 modifican las proyecciones query, key, value y output del transformer Ref2VA del modelo base MiniMax-H3. La tarea es reference-conditioned video-to-video: dada una imagen de referencia real de la camara del robot y un video proxy simulado, el renderizador genera observaciones RGB que siguen el movimiento del proxy pero adoptan la apariencia de la referencia.
 
-El checkpoint publicado corresponde al paso 7.000 de una ejecución de entrenamiento de 158 fotogramas. No se documentan en la model card el número total de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO; esos datos deben consultarse en el artículo arXiv 2611.34671. La innovación técnica destacable es el esquema de condicionamiento dual: la imagen de referencia aporta la apariencia (texturas, iluminación, materiales) mientras que el vídeo proxy aporta la cinemática, de modo que el renderizador debe transferir movimiento entre dominios visuales distintos sin perder coherencia temporal.
+El checkpoint publicado es el paso 7.000 de un entrenamiento de 158 fotogramas. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El ejemplo mostrado en la model card corresponde a una demostracion de AgiBot World en la que el gripper levanta una rebanada de tostada. El adaptador debe usarse con la revision 42ed227 de MiniMax-H3.
 
 ## Capacidades
 
-- Renderizado video-to-video condicionado por referencia: transforma un vídeo proxy simulado en observaciones RGB que siguen el movimiento del proxy y adoptan la apariencia de una imagen real de la misma cámara.
-- Generación de demostraciones robóticas sintéticas con apariencia realista a partir de trayectorias simuladas (ejemplo documentado: demostración de AgiBot World en la que el gripper levanta una tostada).
-- Transferencia de apariencia entre dominios: la imagen de referencia controla texturas, iluminación y materiales, independientemente del dominio del proxy.
-- Coherencia temporal a lo largo de secuencias de 158 fotogramas (longitud de la ejecución de entrenamiento documentada).
-- Integración con el ecosistema MiniMax-H3: hereda las capacidades del renderizador Ref2VA del modelo base.
-- No se documentan en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso, agentes, modo thinking, audio ni procesamiento de lenguaje natural; el modelo es específicamente de renderizado visual para robótica.
+- Generacion de video reference-conditioned: renderiza observaciones RGB a partir de una imagen de referencia y un video proxy simulado.
+- Transferencia de apariencia: la imagen de referencia aporta la apariencia visual mientras el proxy aporta el movimiento.
+- Video-to-video con seguimiento de movimiento: el renderizador sigue la trayectoria del proxy simulado.
+- Especializacion en demostraciones roboticas: entrenado sobre datos de manipulacion (ejemplo AgiBot World).
+- Integracion como adaptador LoRA: se carga sobre MiniMax-H3 sin modificar los pesos base.
+- No se reportan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Generación de datos de entrenamiento para políticas robóticas: a partir de trayectorias generadas en simulador, el adaptador produce observaciones RGB realistas que pueden alimentar el entrenamiento de políticas de imitación sin necesidad de grabar demostraciones físicas adicionales.
-- Reducción del sim-to-real gap visual: se renderizan los mismos movimientos simulados con la apariencia de la cámara real del robot, de modo que las políticas entrenadas ven distribuciones visuales más cercanas a las de despliegue.
-- Aumento de datasets existentes: si se dispone de una imagen de referencia de una escena real y de proxies simulados de nuevas trayectorias, se pueden sintetizar variaciones de demostraciones sobre esa misma escena.
-- Prototipado rápido de tareas de manipulación: antes de invertir en grabaciones reales, se valida visualmente si una trayectoria simulada es plausible en la escena objetivo (por ejemplo, el caso documentado del gripper levantando una tostada en AgiBot World).
-- Evaluación de controladores en condiciones visuales realistas: los vídeos renderizados permiten probar módulos de percepción y control sobre imágenes con apariencia real manteniendo la ground truth cinemática del simulador.
-- Investigación en renderizado condicionado por referencia: el adaptador sirve como base para estudiar transferencia de apariencia y coherencia temporal en modelos de difusión de vídeo aplicados a robótica.
+- Generacion de datos de entrenamiento sim-to-real: a partir de simulaciones baratas (proxy) y unas pocas imagenes reales por camara, el adaptador produce observaciones RGB realistas para entrenar politicas de imitacion sin teleoperacion masiva.
+- Aumento de datasets de robotica: ampliar conjuntos de demostraciones existentes renderizando nuevas trayectorias simuladas con apariencia real, aumentando la diversidad de datos.
+- Validacion de politicas en simulacion: renderizar observaciones realistas para evaluar politicas entrenadas en simulador antes de desplegarlas en hardware.
+- Reproduccion de escenas de manipulacion: recrear visualmente tareas como levantar objetos (ejemplo de la tostada en AgiBot World) para analisis cualitativo.
+- Prototipado rapido de pipelines de robotica: sustituir capturas reales costosas por renders condicionados durante el desarrollo de un pipeline de percepcion.
+- Investigacion en aprendizaje por imitacion: generar pares observacion-accion sinteticos para estudiar tecnicas de domain randomization y adaptacion de dominio.
+- Benchmarking de renderizadores: comparar la fidelidad de distintos adaptadores o revisiones del base sobre el mismo proxy y referencia.
 
 ## Benchmarks y rendimiento
 
@@ -51,39 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende enteramente del modelo base MiniMax-H3, cuyos requisitos no se detallan en la model card.
+- VRAM estimada para inferencia: no disponible en la informacion. El adaptador LoRA ocupa 0,3 GB, pero la inferencia depende del modelo base MiniMax-H3, cuyo tamano no se detalla.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el autor proporciona código de inferencia específico en el repositorio GitHub de DemoFoundry (ruta `inference/h3`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: el adaptador se carga sobre MiniMax-H3 (revision 42ed227) mediante safetensors; el codigo de inferencia esta en el repositorio de GitHub del proyecto. No se especifican frameworks de servicio (vLLM, TGI, etc.) para este adaptador.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DemoFoundry H3 | LoRA rango 32 sobre MiniMax-H3 Ref2VA | no disponible (repo de 0,3 GB) | no disponible | MiniMax H3 Community | Hugging Face (RobbinWang123/demofoundry-h3) |
-| MiniMax-H3 (base) | Transformer Ref2VA para renderizado condicionado | no disponible | no disponible | MiniMax H3 Community | Hugging Face (MiniMaxAI/MiniMax-H3, rev. 42ed227) |
-| Alternativas de video-to-video para robótica | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre otros adaptadores o modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada (no disponible).
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del modelo base: el adaptador solo funciona con MiniMax-H3 en la revisión 42ed227; otras revisiones pueden romper la compatibilidad de las proyecciones modificadas.
-- No es un modelo autónomo: sin el renderizador Ref2VA subyacente no puede ejecutarse; el repositorio de 0,3 GB contiene únicamente las matrices LoRA.
-- Sesgos conocidos: no documentados en la información disponible; al heredar el modelo base, podría reproducir sesgos visuales del dataset de entrenamiento de MiniMax-H3 y del dataset de demostraciones robóticas empleado.
-- Riesgo de artefactos visuales: al ser un adaptador entrenado sobre 158 fotogramas y en el paso 7.000, la generalización a escenas, cámaras o tareas fuera de la distribución de entrenamiento no está garantizada.
-- Limitaciones de idioma: no aplica directamente (modelo visual), pero no se documentan capacidades multilingües ni de texto.
-- Restricciones de licencia: se distribuye bajo la MiniMax H3 Community License Agreement, que puede imponer condiciones adicionales al uso comercial; es necesario revisar el archivo LICENSE.model y el NOTICE antes de un despliegue en producción.
-- Ausencia de benchmarks públicos: no hay métricas de calidad de renderizado, FID, coherencia temporal ni tasas de éxito en políticas entrenadas con estos datos, lo que dificulta una evaluación objetiva previa a su adopción.
-- Madurez temprana: el repositorio registra 0 descargas y 2 likes en el momento de la consulta, lo que sugiere un artefacto de investigación reciente sin validación comunitaria amplia.
+- El adaptador depende de una revision concreta del modelo base (MiniMax-H3 revision 42ed227); usar otra revision puede romper la compatibilidad.
+- Es un adaptador especializado en demostraciones roboticas; no es un modelo de proposito general para texto, codigo o razonamiento.
+- El checkpoint corresponde al paso 7.000 de un entrenamiento de 158 fotogramas; no se reporta si es el mejor checkpoint ni su curva de convergencia.
+- La licencia MiniMax H3 Community License impone restricciones de uso comercial que deben revisarse antes de produccion.
+- No se reportan datos sobre sesgos, riesgo de alucinacion visual, fidelidad fisica de los renders ni evaluacion cuantitativa.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta; se trata de un adaptador reciente y poco validado por la comunidad.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RobbinWang123/demofoundry-h3
-- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Revisión del modelo base utilizada: https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/42ed227ee7df40d41602854ae760620d6eb651fe
-- Página del proyecto: https://robbinw.github.io/DemoFoundry-Web/
-- Artículo (arXiv 2611.34671): https://arxiv.org/abs/2611.34671
-- Código de inferencia: https://github.com/RobbinW/DemoFoundry/tree/main/inference/h3
-- Licencia del modelo: https://huggingface.co/RobbinWang123/demofoundry-h3/blob/main/LICENSE.model
+- Hugging Face: https://huggingface.co/RobbinWang123/demofoundry-h3
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Revision del base: https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/42ed227ee7df40d41602854ae760620d6eb651fe
+- Pagina del proyecto: https://robbinw.github.io/DemoFoundry-Web/
+- Paper: https://arxiv.org/abs/2611.34671
+- Codigo de inferencia: https://github.com/RobbinW/DemoFoundry/tree/main/inference/h3
+- Licencia: https://huggingface.co/RobbinWang123/demofoundry-h3/blob/main/LICENSE.model

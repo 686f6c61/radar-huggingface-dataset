@@ -40,6 +40,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "MNIST",
+      "metric": "Test Accuracy",
+      "value": 98.95
+    }
+  ],
   "sources": []
 }

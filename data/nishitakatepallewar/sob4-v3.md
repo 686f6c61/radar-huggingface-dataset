@@ -2,50 +2,54 @@
 
 ## Resumen
 
-sob4-v3 es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3.5-4B, desarrollado por el usuario nishitaKatepallewar y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta tanto texto como imagenes como entrada y genera texto, heredando la arquitectura qwen3_5 del modelo base. Cuenta con aproximadamente 4.660 millones de parametros (4.659.865.088 segun los pesos en safetensors) y un repositorio de 9,3 GB.
+sob4-v3 es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3.5-4B, desarrollado por el usuario nishitaKatepallewar y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo multimodal de tipo image-text-to-text orientado a la generacion de salidas estructuradas en JSON, segun se deduce de las notas de inferencia de la model card, que indican que el modelo escribe una linea breve comenzando por "Working:" seguida de un objeto JSON.
 
-El modelo se ha entrenado utilizando Unsloth junto con la libreria TRL de Hugging Face, lo que, segun la model card, permite un entrenamiento aproximadamente el doble de rapido. La informacion publicada es muy escasa: la model card no detalla el conjunto de datos de ajuste, el numero de tokens de entrenamiento, los hiperparametros ni los resultados de evaluacion. Tampoco se especifican las capacidades concretas adquiridas tras el fine-tuning.
+El modelo cuenta con aproximadamente 4.660 millones de parametros (4.659.865.088 segun los metadatos del Hub) y un tamano de repositorio de 9,3 GB, lo que sugiere pesos en safetensors en precision completa o de 16 bits. El ajuste se realizo con Unsloth y la libreria TRL de Hugging Face, una combinacion habitual para reducir el coste computacional del entrenamiento. El modelo esta etiquetado unicamente para ingles y su uso previsto parece ser la extraccion de JSON en el contexto de un sistema denominado "SOB".
 
-Su relevancia actual es limitada y de nicho: al no contar con descargas ni likes y al carecer de documentacion tecnica detallada, debe considerarse un experimento de ajuste fino mas que un modelo listo para produccion. Resulta util como referencia para quienes quieran replicar un pipeline de fine-tuning multimodal con Unsloth sobre Qwen3.5-4B, pero exige una evaluacion propia antes de cualquier uso real.
+La relevancia de esta ficha es limitada: el modelo tiene 42 descargas y 0 likes en el momento de la consulta, no incluye datos de benchmarks ni una descripcion detallada del dataset de entrenamiento, y la model card es muy escueta. Se documenta aqui como referencia tecnica de un ajuste fino pequeno y especializado sobre la familia Qwen 3.5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (qwen3_5), derivada de Qwen/Qwen3.5-4B |
+| Arquitectura | Transformer (familia Qwen 3.5, multimodal image-text-to-text) |
 | Parametros totales | 4.659.865.088 (~4,66 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion posterior via herramientas externas) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no indicadas) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tamano del repositorio | 9,3 GB |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura qwen3_5 del modelo base Qwen/Qwen3.5-4B, un transformer multimodal orientado a tareas image-text-to-text con aproximadamente 4,66 mil millones de parametros. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni detalles del codificador visual, ya que la model card no los documenta.
+El modelo hereda la arquitectura de Qwen/Qwen3.5-4B, un transformer multimodal de aproximadamente 4,66 mil millones de parametros que procesa entradas de imagen y texto y genera texto. No se dispone de informacion detallada sobre la arquitectura interna (numero de capas, dimensiones de atencion, mecanismo de vision) en la informacion proporcionada.
 
-El ajuste fino se realizo con Unsloth y la libreria TRL de Hugging Face, lo que segun el autor acelera el entrenamiento aproximadamente 2x. No se especifican el dataset utilizado, el numero de tokens de entrenamiento, la composicion de los datos, ni si se aplicaron tecnicas de RLHF, DPO o SFT convencional. Tampoco se documentan innovaciones tecnicas adicionales introducidas por el ajuste.
+El ajuste fino se realizo con Unsloth y la libreria TRL de Hugging Face, segun indica la model card. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. La unica pista sobre el comportamiento entrenado es la nota de inferencia: el modelo genera una linea corta que empieza por "Working:" y a continuacion un objeto JSON, lo que sugiere un ajuste orientado a producir salidas estructuradas parseables mediante una expresion regular (`\{.*\}`) en el sistema "SOB".
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas multimodales (imagen y texto), segun el pipeline image-text-to-text declarado.
-- Conversacion multi-turno (tag conversational).
-- Procesamiento de imagenes combinadas con instrucciones textuales, heredado del modelo base Qwen3.5-4B.
-- Capacidades de razonamiento, codigo y matematicas: no documentadas especificamente para este ajuste; dependen del modelo base y del fine-tuning aplicado.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma declarada.
-- Modo thinking, vision o audio especial: no documentado (la entrada multimodal imagen-texto es la unica capacidad especial confirmada).
+- Generacion de texto y salidas estructuradas en formato JSON.
+- Procesamiento de entradas multimodal image-text-to-text (heredado del modelo base Qwen 3.5-4B).
+- Generacion de una linea de "razonamiento" breve ("Working:") antes del JSON, segun las notas de inferencia.
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- Soporte de conversacion (tag conversational).
+- No se documenta soporte explicito de tool calling, function calling, agentes o modo thinking en la informacion disponible.
+- Capacidades multilingues: solo ingles etiquetado.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales: el modelo puede recibir una imagen junto con una pregunta en ingles y generar una respuesta textual, util para validar rapidamente flujos de image-text-to-text antes de invertir en modelos mayores.
-- Experimentacion academica con fine-tuning: sirve como ejemplo reproducible de ajuste fino multimodal con Unsloth y TRL sobre Qwen3.5-4B, adecuado para estudiar pipelines de entrenamiento.
-- Descripcion de imagenes en entornos controlados: para generar leyendas o resumenes de contenido visual en ingles, siempre que se valide la calidad con un conjunto de prueba propio.
-- Base para ajustes especificos de dominio: al ser Apache 2.0 y de tamano moderado (~4,66B), puede reajustarse para tareas concretas (por ejemplo, clasificacion visual con justificacion textual) en infraestructura asequible.
-- Investigacion sobre sesgos y evaluacion de modelos pequenos: su escasa documentacion lo hace util como caso de estudio sobre la trazabilidad de los fine-tunes publicados.
-- Despliegue en entornos con recursos limitados: con ~4,66B de parametros y pesos safetensors, puede ejecutarse en una sola GPU de gama alta consumer tras cuantizacion, para demos internas en ingles.
+- Extraccion de JSON estructurado en pipelines de datos: el modelo esta entrenado para emitir un objeto JSON tras una linea "Working:", lo que permite parsearlo con una regex `\{.*\}` en flujos de extraccion de informacion.
+- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, puede recibir una imagen (por ejemplo, un formulario o captura) junto con una instruccion y devolver un JSON con los campos extraidos.
+- Integracion en el sistema "SOB": las notas de inferencia mencionan explicitamente el parser `extract_json` de SOB, por lo que el caso de uso principal es servir como backend de generacion de ese sistema.
+- Prototipado rapido de asistentes conversacionales en ingles: el modelo base Qwen 3.5-4B y el ajuste conversacional permiten mantener dialogos multi-turno, aunque sin datos de contexto publicados.
+- Despliegue en entornos con recursos limitados: con ~4,66 mil millones de parametros, es viable en una GPU consumer de gama alta o en cuantizacion de 4 bits en GPUs de 8-12 GB.
+- Experimentacion academica o de investigacion sobre fine-tuning con Unsloth: el modelo sirve como ejemplo reproducible de ajuste fino rapido de Qwen 3.5-4B con TRL.
+- Generacion de respuestas con formato controlado sin decodificacion restringida: la model card recomienda generacion plana (sin response_format ni JSON-schema), lo que encaja en entornos donde no se dispone de constrained decoding.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (~4,66B parametros), en FP16 requeriria aproximadamente 9-10 GB solo para pesos, mas memoria para el codificador visual y el contexto; en cuantizacion de 8 bits, en torno a 5-6 GB; en 4 bits, en torno a 3-4 GB. Estas cifras son estimaciones por tamano, no datos del autor.
-- GPU recomendadas: no documentadas por el autor. Por tamano, cabria en GPUs consumer como RTX 3090, RTX 4090 o RTX 4080 (con cuantizacion), y en GPUs de datacenter como A100 o H100 para mayor throughput.
-- Cabe en GPU consumer: probablemente si, con cuantizacion, aunque no confirmado por el autor.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag declarado), endpoints_compatible (tag declarado). Otras opciones como vLLM, llama.cpp u Ollama no estan documentadas para este modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 9,3 GB solo de pesos, mas overhead de activaciones y cache KV; se recomienda al menos 12-16 GB de VRAM.
+- VRAM estimada en cuantizacion de 4 bits: alrededor de 3-4 GB de pesos, viable en GPUs de 8 GB.
+- GPUs recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) para inferencia en fp16; RTX 3090/4080 para cuantizacion.
+- Cabe en GPU consumer: si, en RTX 4090 en fp16 y en GPUs de 8-12 GB con cuantizacion (aunque no se publican pesos GGUF en el repositorio).
+- Opciones de despliegue: transformers (libreria indicada), text-generation-inference (tag), endpoints compatibles; no se confirma soporte de vLLM, llama.cpp u Ollama en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sob4-v3 | ~4,66B | no disponible | Si (image-text-to-text) | apache-2.0 | Hugging Face, sin descargas |
-| Qwen/Qwen3.5-4B (modelo base) | ~4B | no disponible | Si (segun modelo base) | no disponible en la informacion | Hugging Face |
-| Fine-tunes comunitarios de Qwen3.5-4B | ~4B | variable | Si | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sob4-v3 (este modelo) | ~4,66 mil millones | no disponible | Apache 2.0 | Hugging Face, 42 descargas |
+| Qwen/Qwen3.5-4B (base) | ~4 mil millones (segun nombre) | no disponible | no disponible en la informacion | Hugging Face |
+| Otros ajustes de Qwen 3.5-4B | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con alternativas concretas no esta disponible: la informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos comparables.
+No se dispone de datos de benchmarks ni de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentacion muy escasa: la model card no detalla dataset, hiperparametros ni evaluacion, lo que impide conocer el comportamiento real del ajuste.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluacion publicada no puede acotarse su magnitud.
-- Sesgos conocidos: no documentados; al derivar de Qwen3.5-4B y entrenarse con datos no especificados, puede heredar sesgos del modelo base y del dataset de ajuste.
-- Idioma: solo se declara ingles, por lo que su uso en castellano no esta garantizado ni evaluado.
-- Limitaciones de contexto: la longitud de contexto no se especifica, lo que impide planificar usos con documentos largos.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento ni sobre el cumplimiento de las condiciones del modelo base.
-- Produccion: sin benchmarks, sin descargas y sin mantenimiento aparente, no es recomendable para entornos de produccion sin una evaluacion exhaustiva previa.
-- Etiquetas think: no se documenta si el modelo emplea etiquetas think; conviene verificar el comportamiento de razonamiento antes de integrarlo.
+- La model card es muy escueta: no documenta dataset, hiperparametros, evaluacion ni sesgos conocidos.
+- Riesgo de alucinacion inherente a los modelos de ~4,66 mil millones de parametros, agravado por la ausencia de benchmarks publicados.
+- El modelo esta etiquetado solo para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- La salida incluye una linea "Working:" antes del JSON, lo que exige un parser especifico (regex `\{.*\}`); no debe usarse con decodificacion restringida a JSON segun la model card.
+- El modelo parece estar especializado en un sistema concreto ("SOB"); su generalidad fuera de ese contexto no esta documentada.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo base Qwen/Qwen3.5-4B tiene su propia licencia que debe verificarse antes de uso en produccion.
+- El numero de descargas (42) y likes (0) indica un modelo practicamente sin validacion por la comunidad.
+- No se publican pesos cuantizados (GGUF, AWQ, GPTQ) en el repositorio, lo que limita el despliegue en hardware modesto sin cuantizacion propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nishitaKatepallewar/sob4-v3
+- Hugging Face: https://huggingface.co/nishitaKatepallewar/sob4-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
+- Unsloth: https://github.com/unslothai/unsloth
+- TRL (Hugging Face): https://github.com/huggingface/trl

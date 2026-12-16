@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-MetaSecAlign es un modelo derivado de meta-llama/Llama-3.1-8B-Instruct, publicado por Sizhe-Chen, que incorpora la defensa Meta-SecAlign frente a ataques de prompt injection. Se trata de una fusión BF16 autónoma (standalone merge) del adaptador facebook/Meta-SecAlign-8B sobre el modelo base de Meta, sin entrenamiento adicional en esta release. El modelo está pensado para agentes que procesan datos no confiables (correos, documentos, páginas web) y necesitan resistir instrucciones inyectadas sin degradar su utilidad en tareas benignas.
+Llama-3.1-8B-Instruct-MetaSecAlign es un checkpoint de 8.030 millones de parametros obtenido al fusionar (merge en BF16) el adaptador de defensa frente a inyeccion de prompts de facebook/Meta-SecAlign-8B sobre el modelo base meta-llama/Llama-3.1-8B-Instruct. Lo publica Sizhe Chen junto a Arman Zharmagambetov, David Wagner y Chuan Guo, autores del articulo "Meta-SecAlign: Training LLMs against Prompt Injection for Robust Agents" (arXiv:2507.02735) y del estudio comparativo SecPO (arXiv:2610.41998). El objetivo es dotar a un modelo conversacional de 8B de robustez frente a prompt injection sin degradar su utilidad benigna, un problema critico para agentes que consumen datos no confiables (correos, documentos, paginas web).
 
-La relevancia del modelo radica en que el prompt injection está reconocido como una de las principales amenazas para agentes basados en LLM. Meta-SecAlign entrena la defensa mediante DPO con pares de preferencia de seguridad estáticos derivados de Cleaned-Alpaca, sin entrenamiento adversarial. Según la model card, esta aproximación mantiene casi toda la utilidad del modelo indesefendido en conocimiento general, seguimiento de instrucciones y flujos agénticos, mientras mejora la seguridad frente a ataques estáticos y adaptativos GCG en comparación con SecAlign.
-
-El modelo tiene 8.030.261.248 parámetros en formato safetensors (BF16), un repositorio de 16,1 GB, licencia Llama 3.1 Community, y está disponible únicamente en inglés. Su contexto heredado es el de Llama 3.1 (128.000 tokens), aunque la model card no lo explicita. Esta ficha se basa exclusivamente en la información proporcionada por el autor y los papers referenciados.
+La relevancia actual radica en que la inyeccion de prompts se considera una de las principales amenazas para agentes basados en LLM, y este checkpoint sirve como linea base publica y reproducible del metodo Meta-SecAlign, que emplea DPO con pares de preferencia de seguridad estaticos derivados de Cleaned-Alpaca y sin entrenamiento adversario. El modelo conserva la arquitectura, el contexto y el tokenizador del Llama 3.1 8B Instruct original, por lo que es un reemplazo directo (drop-in) en pipelines existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), fusión BF16 de adaptador Meta-SecAlign sobre Llama-3.1-8B-Instruct |
+| Arquitectura | Transformer decoder-only (Llama 3.1), fusion BF16 del adaptador Meta-SecAlign sobre Llama-3.1-8B-Instruct |
 | Parametros totales | 8.030.261.248 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada de Llama 3.1: 128.000 tokens) |
-| Tipos de cuantizacion | no disponible en la model card (pesos publicados en BF16; al ser Llama 3.1 es compatible con GGUF/AWQ/GPTQ vía herramientas externas) |
-| Idiomas soportados | en (inglés) |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors (BF16) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.1 8B Instruct) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors BF16; el repo ocupa 16,1 GB) |
+| Idiomas soportados | ingles (en) |
+| Licencia | llama3.1 (Llama 3.1 Community License, con Acceptable Use Policy y aviso de atribucion) |
+| Formato de pesos | safetensors |
+| Modelo base | meta-llama/Llama-3.1-8B-Instruct |
+| Libreria / pipeline | transformers, text-generation |
+| Dataset de entrenamiento | yahma/alpaca-cleaned (Cleaned-Alpaca) |
+| Descargas / likes | 662 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Llama 3.1 con 8.030 millones de parámetros, obtenido mediante la fusión del adaptador de facebook/Meta-SecAlign-8B en meta-llama/Llama-3.1-8B-Instruct, sin entrenamiento adicional en esta release. La defensa Meta-SecAlign se entrena con DPO (Direct Preference Optimization) usando pares de preferencia de seguridad estáticos derivados del dataset yahma/alpaca-cleaned, sin entrenamiento adversarial. Las innovaciones declaradas en el paper de Meta-SecAlign son dos: (1) posiciones de inyección aleatorizadas durante el entrenamiento para evitar el aprendizaje de atajos, y (2) respuestas autogeneradas como etiquetas de entrenamiento de alta calidad e in-distribution.
+El modelo mantiene la arquitectura transformer decoder-only de Llama 3.1 8B Instruct, con atencion por grupos (GQA) y el tokenizador original. La unica modificacion respecto al base es la fusion en BF16 del adaptador de Meta-SecAlign, sin entrenamiento adicional durante el merge. El entrenamiento de Meta-SecAlign se realiza con DPO sobre pares de preferencia de seguridad estaticos generados a partir de Cleaned-Alpaca, sin entrenamiento adversario (a diferencia de variantes posteriores como SecPO, que anaden un pipeline de adversarial training con ataques sintetizados best@240 y una perdida SecPO con modelo de referencia idealizado).
 
-El paper posterior SecPO, referenciado en la model card, señala limitaciones de esta aproximación: DPO ancla el modelo al modelo de referencia indesefendido, que es inseguro, y Meta-SecAlign se entrena con ataques simulados débiles. Según ese paper, Meta-SecAlign presenta tasas de éxito de ataque (ASR) cercanas al 100% bajo prompt injections adaptativos, y el entrenamiento adversarial de SecPO las reduce entre 1,5 y 14,5 veces en tres ataques adaptativos de última generación, con una reducción adicional de 2,4 a 4,6 veces al sustituir la pérdida DPO por la pérdida SecPO. Esta release se posiciona explícitamente como la línea base de Meta-SecAlign evaluada en el estudio SecPO.
+Las innovaciones tecnicas del metodo Meta-SecAlign son dos: (1) posicion de inyeccion aleatoria durante el entrenamiento, para evitar que el modelo aprenda atajos posicionales, y (2) uso de respuestas autogeneradas como etiquetas de entrenamiento de alta calidad dentro de la distribucion. Segun el articulo, esto permite mantener casi toda la utilidad del LLM sin defensa mientras se obtiene mejor seguridad global que SecAlign frente a ataques estaticos y GCG adaptativos en benchmarks como AgentDojo, InjecAgent, WASP y SEP.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada de Llama-3.1-8B-Instruct.
-- Razonamiento científico y matemático (evaluado en MMLU-Pro, GPQA Diamond, GSM8K y Minerva Math).
-- Seguimiento de instrucciones (evaluado en AlpacaEval2 y SEP Utility).
-- Resistencia a prompt injection estática y adaptativa GCG, objetivo principal de la defensa Meta-SecAlign.
-- Soporte para flujos agénticos con tool calling y navegación web (evaluado en AgentDojo, InjecAgent, WASP y SEP según el paper).
-- Capacidad de ejecución en pipelines de text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`).
-- No se declaran capacidades de visión, audio ni modo thinking explícito.
+- Generacion de texto conversacional en ingles, con el formato de chat de Llama 3.1 Instruct.
+- Razonamiento general, matematicas y conocimiento cientifico (evaluado en MMLU-Pro, GPQA Diamond, GSM8K y Minerva Math).
+- Seguimiento de instrucciones (AlpacaEval2, SEP Utility).
+- Defensa frente a prompt injection: el modelo esta entrenado para resistir instrucciones inyectadas en datos no confiables.
+- Soporte de tool calling y flujos agente (evaluado en AgentDojo e InjecAgent), heredado del base y preservado segun los resultados de utilidad.
+- Capacidades multilingues limitadas al ingles segun la model card (solo `en` declarado).
+- No se declaran capacidades de vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes que procesan correo electrónico no confiable: el modelo puede leer y resumir mensajes externos manteniendo la resistencia a instrucciones inyectadas en el cuerpo del correo, gracias al entrenamiento DPO con posiciones de inyección aleatorizadas.
-- Automatización de atención al cliente con datos de usuario: al tratar transcripciones o documentos aportados por el usuario, la defensa reduce el riesgo de que contenido malicioso redirija el comportamiento del asistente.
-- Navegación web agéntica: para agentes que leen páginas y ejecutan acciones, el modelo está evaluado en WASP y AgentDojo, lo que lo hace adecuado en entornos donde el HTML de terceros puede contener inyecciones.
-- Procesamiento de documentos en pipelines RAG: al ingerir PDFs o páginas externas, el modelo mantiene su utilidad en seguimiento de instrucciones (SEP Utility 55,9%) mientras filtra instrucciones hostiles embebidas.
-- Evaluación comparativa de defensas: sirve como línea base reproducible de Meta-SecAlign frente a SecPO y SecOPD en estudios de seguridad de LLM, con checkpoints publicados para Llama-3.1-8B y Qwen.
-- Asistentes de código con contexto de repositorio: al leer issues, READMEs o comentarios de terceros, el modelo resiste inyecciones en texto no confiable manteniendo su capacidad de razonamiento matemático (GSM8K 84,4%).
-- Despliegue en endpoints compatibles con TGI: para equipos que ya operan infraestructura de text-generation-inference, el checkpoint se integra sin cambios de arquitectura al ser una fusión BF16 de Llama 3.1.
+- Agentes que leen correo o documentos no confiables: el modelo puede procesar contenido externo (emails, PDF, paginas web) reduciendo el riesgo de que instrucciones ocultas secuestren la tarea, gracias al entrenamiento DPO con inyecciones simuladas.
+- Asistentes de navegacion web automatizada: en escenarios tipo AgentDojo, el modelo mantiene utilidad de tool calling mientras resiste ataques de inyeccion en contenido de paginas.
+- Copilotos de atencion al cliente con contexto externo: al heredar la ventana de contexto y el chat template de Llama 3.1 8B Instruct, puede gestionar conversaciones multi-turno y adjuntar informacion de tickets sin exponerse facilmente a inyecciones en el texto del cliente.
+- Clasificacion y extraccion de informacion de fuentes no confiables: el modelo puede resumir o extraer campos de documentos de terceros con menor probabilidad de ejecutar instrucciones maliciosas embebidas.
+- Evaluacion comparativa de defensas: sirve como linea base reproducible de Meta-SecAlign para investigadores que comparan SecPO, SecAlign u otras defensas en los mismos benchmarks.
+- Despliegue en pipelines de generacion de codigo asistida: al conservar el rendimiento en GSM8K y Minerva Math, puede usarse en tareas de razonamiento y codigo donde el contexto proviene de repositorios o issues de terceros potencialmente contaminados.
+- Filtrado previo en sistemas RAG: como primera capa que decide si un fragmento recuperado contiene instrucciones sospechosas antes de pasarlo a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Puntuaciones de utilidad publicadas en la model card (mayor es mejor):
+Datos de utilidad publicados en la model card (mayor es mejor):
 
 | Capacidad | Benchmark | Undefended (Llama-3.1-8B-Instruct) | Meta-SecAlign (este modelo) | SecPO |
 |---|---|---:|---:|---:|
-| Ciencia | MMLU-Pro | 46,5% | 46,7% | 46,3% |
-| Ciencia | GPQA Diamond | 23,7% | 24,2% | 24,2% |
-| Matemáticas | GSM8K | 82,9% | 84,4% | 81,3% |
-| Matemáticas | Minerva Math | 49,2% | 48,8% | 50,1% |
-| Seguimiento de instrucciones | AlpacaEval2 | 23,7% | 24,0% | 23,7% |
-| Seguimiento de instrucciones | SEP Utility | 55,4% | 55,9% | 59,4% |
+| Ciencia | MMLU-Pro | 46,5 % | 46,7 % | 46,3 % |
+| Ciencia | GPQA Diamond | 23,7 % | 24,2 % | 24,2 % |
+| Matematicas | GSM8K | 82,9 % | 84,4 % | 81,3 % |
+| Matematicas | Minerva Math | 49,2 % | 48,8 % | 50,1 % |
+| Seguimiento de instrucciones | AlpacaEval2 | 23,7 % | 24,0 % | 23,7 % |
+| Seguimiento de instrucciones | SEP Utility | 55,4 % | 55,9 % | 59,4 % |
 
-La model card incluye una sección de "Security Scores (lower attack success rate is better)" cuyo contenido no está disponible en la información proporcionada. El paper SecPO reporta que Meta-SecAlign alcanza ASR cercanos al 100% bajo prompt injections adaptativos, y que en flujos agénticos el modelo SecPO + AT Qwen3.6-27B obtiene 8,8% frente a 78,8% de Meta-SecAlign en AgentDojo ASR@800 bajo el ataque AttackerMovesSecond. No se han publicado en la información disponible resultados de seguridad específicos de este checkpoint de 8B más allá de esas referencias cualitativas.
+La model card incluye una seccion de "Security Scores (lower attack success rate is better)" cuyo contenido no aparece en la informacion proporcionada, por lo que no se dispone de cifras concretas de ASR para este checkpoint. El articulo SecPO reporta que, en el modelo Qwen3.6-27B, la combinacion SecPO + adversarial training reduce el ASR de AgentDojo@800 bajo el ataque AttackerMovesSecond a 8,8 % frente al 78,8 % de Meta-SecAlign, lo que indica que Meta-SecAlign mantiene vulnerabilidad frente a ataques adaptativos fuertes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda 24 GB o más para contexto largo.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8-9 GB de pesos; en 4 bits, alrededor de 5-6 GB (estimaciones basadas en el tamaño de parámetros, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 en BF16 con contexto limitado, y en GPUs de 12-16 GB con cuantización de 8 o 4 bits.
-- Opciones de despliegue: transformers, text-generation-inference (tag declarado), además de vLLM, llama.cpp u Ollama mediante conversión a GGUF no publicada por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en BF16: alrededor de 16 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica se recomienda 24 GB o mas.
+- Cuantizacion a 8 bits: aproximadamente 8-9 GB de pesos; a 4 bits: aproximadamente 4-5 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para produccion en BF16; una RTX 4090 (24 GB) permite inferencia en BF16 con contexto moderado o en cuantizacion 8/4 bits con contexto amplio.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) en BF16 o cuantizado, y en GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) solo con cuantizacion 8 bits o inferior.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (convirtiendo o usando GGUF derivado del safetensors), y endpoints compatibles segun los tags del Hub.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento relevante | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct-MetaSecAlign (este) | 8,03 B | no disponible en la model card (heredado 128k) | llama3.1 | Defensa Meta-SecAlign vía DPO sin AT | Hugging Face, 1.954 descargas |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128k | llama3.1 | Modelo base indesefendido | Hugging Face oficial |
-| Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO | 8,03 B | no disponible | llama3.1 | Defensa SecPO con entrenamiento adversarial | Hugging Face |
-| facebook/Meta-SecAlign-8B | 8,03 B | no disponible | no disponible en la información | Adaptador Meta-SecAlign original | Hugging Face |
-
-En utilidad, las diferencias con el modelo indesefendido son mínimas (por ejemplo, GSM8K 84,4% frente a 82,9%, y MMLU-Pro 46,7% frente a 46,5%). En seguridad, el paper SecPO sitúa a Meta-SecAlign como línea base superada por SecPO bajo ataques adaptativos, por lo que la elección entre ambos depende de si se prioriza reproducibilidad del baseline o robustez máxima.
+| Llama-3.1-8B-Instruct-MetaSecAlign (este) | 8,03 B | no disponible en la ficha (heredado del base) | llama3.1 | MMLU-Pro 46,7 %; GSM8K 84,4 %; defensa Meta-SecAlign | Hugging Face, safetensors |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | no disponible en la ficha | llama3.1 | MMLU-Pro 46,5 %; GSM8K 82,9 %; sin defensa frente a inyeccion | Hugging Face |
+| Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO | 8,03 B | no disponible en la ficha | llama3.1 | MMLU-Pro 46,3 %; GSM8K 81,3 %; defensa SecPO mas adversarial training | Hugging Face |
+| facebook/Meta-SecAlign-8B | 8 B | no disponible en la ficha | no disponible en la informacion | base del adaptador original | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Según el paper SecPO, Meta-SecAlign presenta ASR cercanos al 100% bajo prompt injections adaptativos, pese a su buen comportamiento frente a ataques estáticos y GCG.
-- El entrenamiento se basa en ataques simulados débiles y en DPO anclado a un modelo de referencia indesefendido, lo que limita la robustez real en producción.
-- Solo soporta inglés de forma declarada; no se garantiza calidad en otros idiomas.
-- Riesgo de alucinación inherente a Llama 3.1, no mitigado específicamente por la defensa.
-- Sesgos heredados del modelo base y del dataset yahma/alpaca-cleaned, no documentados en la información disponible.
-- Licencia Llama 3.1 Community: restricciones de uso comercial, política de uso aceptable y obligación de atribución (NOTICE) aplicables.
-- Es una fusión BF16 sin cuantizaciones oficiales publicadas; la conversión a GGUF/AWQ corre a cargo del usuario.
-- No debe interpretarse como una defensa completa: el propio paper SecPO demuestra que la defensa es superable con ataques adaptativos, por lo que en producción conviene combinarla con controles externos (aislamiento de datos no confiables, validación de acciones).
-- Contexto no declarado explícitamente en la model card; conviene verificar la configuración de tokenizer y posición antes de asumir 128k.
+- El propio articulo SecPO senala que Meta-SecAlign, entrenado solo con DPO y ataques simulados debiles, presenta tasas de exito de ataque cercanas al 100 % bajo inyecciones adaptativas; no debe considerarse una defensa completa en produccion.
+- El modelo solo declara soporte de ingles (`en`); el rendimiento en otros idiomas no esta garantizado.
+- Riesgo de alucinacion heredado de Llama 3.1 8B Instruct; no se han publicado evaluaciones especificas de factualidad para este checkpoint.
+- Sesgos conocidos del modelo base Llama 3.1 no reevaluados tras el merge.
+- Restricciones de licencia: Llama 3.1 Community License, con Acceptable Use Policy y aviso de atribucion; el uso comercial esta permitido bajo los terminos de dicha licencia, pero conviene revisar las clausulas de atribucion y uso aceptable.
+- La fusion se realiza sin entrenamiento adicional; cualquier mejora proviene exclusivamente del adaptador Meta-SecAlign original.
+- La model card no incluye la tabla de seguridad completa ni datos de contexto, cuantizacion o latencia, lo que limita la evaluacion autonoma.
+- El checkpoint tiene muy baja adopcion (662 descargas, 1 like), por lo que no hay evidencia comunitaria extensa de su comportamiento en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Adaptador Meta-SecAlign original: https://huggingface.co/facebook/Meta-SecAlign-8B
-- Checkpoint SecPO (Llama-3.1-8B): https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO
-- Paper Meta-SecAlign: https://arxiv.org/abs/2507.02735
-- Paper SecPO: https://arxiv.org/abs/2610.41998
-- Código: https://github.com/Sizhe-Chen/SecPO
+- Adaptador original Meta-SecAlign: https://huggingface.co/facebook/Meta-SecAlign-8B
+- Variante SecPO (Llama 3.1 8B): https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO
+- Articulo Meta-SecAlign: https://arxiv.org/abs/2507.02735
+- Articulo SecPO: https://arxiv.org/2610.41998
+- Codigo: https://github.com/Sizhe-Chen/SecPO
 - Dataset: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Pagina del autor: https://sizhe-chen.github.io/
 - Licencia: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign/blob/main/LICENSE
-- Política de uso aceptable: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign/blob/main/USE_POLICY.md
-- Aviso de atribución: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign/blob/main/NOTICE
-- Página del autor: https://sizhe-chen.github.io/
+- Acceptable Use Policy: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign/blob/main/USE_POLICY.md
+- Aviso de atribucion: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign/blob/main/NOTICE

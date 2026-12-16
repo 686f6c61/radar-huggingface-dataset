@@ -2,105 +2,81 @@
 
 ## Resumen
 
-`Veritone/embedding-rotations` no es un modelo de IA en el sentido convencional, sino un repositorio de matrices ortogonales fijas que se aplican a vectores de embedding antes de almacenarlos en un índice vectorial cuantizado. Lo publica Veritone bajo licencia Apache-2.0 y su propósito es mitigar el daño que la cuantización escalar int8 inflige a los embeddings de SigLIP 2, cuyos vectores presentan dimensiones atípicas (outliers) que concentran gran parte de la energía del vector y desequilibran los bins del cuantizador.
+Veritone/embedding-rotations es un repositorio de artefactos estáticos publicado por Veritone que contiene matrices ortogonales fijas (rotaciones) para aplicar a vectores de embedding antes de su almacenamiento o cuantización en pipelines de búsqueda vectorial. No es un modelo de lenguaje ni un modelo de embedding entrenado: es un conjunto de constantes matemáticas versionadas, concretamente una matriz `rot1` de dimensión 768x768 en formato NumPy (`rot1/768.npy`), generada de forma determinista con una semilla fija.
 
-El artefacto actual, `rot1` para dimensión 768, es una matriz de 768x768 en float32 generada mediante descomposición QR de una matriz gaussiana con semilla fija (20261001), distribuida de forma Haar. Al ser ortogonal, preserva productos escalares y normas, de modo que la búsqueda exacta por coseno no cambia, pero reparte la energía de los outliers entre todas las dimensiones, lo que mejora sustancialmente el recall de la búsqueda aproximada cuantizada.
+El problema que resuelve es la cuantización escalar de embeddings cuyos valores están concentrados en pocas dimensiones: al multiplicar por una matriz ortogonal de Haar, la energía se reparte de forma uniforme por todas las dimensiones sin alterar productos escalares ni normas, lo que mejora la cuantización escalar y, por tanto, la eficiencia de almacenamiento y la velocidad de búsqueda vectorial exacta. Es relevante porque propone un contrato de inmutabilidad explícito (cada transformación tiene un nombre fijo, con su sha256 publicado) para evitar derivas de reproducibilidad en sistemas de recuperación en producción.
 
-Su relevancia es práctica: según la model card, en un conjunto interno de unos 180.000 vectores de fotogramas de vídeo con SigLIP 2 y Elasticsearch 8.17 con `int8_hnsw`, el recall texto-a-fotograma frente a búsqueda exacta pasó de 0,41 sin rotación a 0,92 con rotación, y a 0,99-1,00 añadiendo rescoring. No contiene pesos de red neuronal ni parámetros aprendidos.
+El repositorio tiene un tamaño de 0,0 GB (solo contiene el archivo `.npy`), cero descargas y cero likes en el momento de la consulta, y licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matriz ortogonal fija (no es un modelo neuronal) |
-| Parametros totales | 768 x 768 = 589.824 valores float32 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | Diseñado para cuantizacion escalar int8 en indices vectoriales (probado con Elasticsearch 8.17 `int8_hnsw`) |
-| Idiomas soportados | no disponible (independiente del idioma; opera sobre vectores) |
+| Arquitectura | No aplica (matriz ortogonal fija, no es un modelo neuronal) |
+| Parametros totales | No disponible (matriz de 768x768 en float32, 589.824 valores) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No es un modelo cuantizado; su proposito es facilitar la cuantizacion escalar de embeddings a los que se aplica |
+| Idiomas soportados | No disponible (independiente del idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.npy` (NumPy, float32 little-endian); metadatos en `rot1/768.provenance.json` |
+| Formato de pesos | NumPy `.npy` (little-endian float32, `<f4`) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. La matriz `rot1/768.npy` se genera con un generador de números pseudoaleatorios de NumPy con semilla 20261001, se obtiene una matriz gaussiana de 768x768 en float64, se descompone por QR y se ajusta el signo de las columnas según la diagonal de R para obtener una distribución de Haar (Mezzadri 2007). El resultado se convierte a float32 little-endian. Se generó una única vez el 2026-10-01 con NumPy 2.5.3.
+No existe arquitectura neuronal ni entrenamiento. El artefacto es una matriz ortogonal de dimensión 768x768 generada mediante descomposición QR de una matriz gaussiana estándar de 768x768 en float64, con semilla `numpy.random.default_rng(20261001)`, y posterior corrección de signos para obtener una distribución de Haar (Mezzadri, 2007). La matriz resultante se convierte a float32 little-endian y se publica como `rot1/768.npy`, con sha256 `947552c113aff0959091773bb89536d75e8a8746112e7cd1fe8f0db0a07ad4c5`.
 
-La innovación técnica no está en el aprendizaje sino en el uso: al ser una transformación ortogonal, conserva exactamente productos escalares y normas, por lo que la búsqueda por coseno exacta es idéntica; sin embargo, distribuye la energía de las dimensiones dominantes. En SigLIP 2 base-patch16-224, las dimensiones 242 y 215 dominan los embeddings de imagen (aproximadamente 0,48 y 0,37 en el vector medio unitario), mientras que en texto dominan 653, 626, 434, 4 y 100 (aproximadamente 0,26-0,49 cada una). La relación max/rms por dimensión llega a 14,4 en fotogramas, frente a 3,0 en Nomic Embed v2 (también de 768 dimensiones). La rotación no corrige la brecha de modalidad (modality gap) descrita por Liang et al. 2022; para eso se propone un desplazamiento separado (restar la media de fotogramas y sumar la media de texto), que sería otra transformación y otro espacio de embeddings.
+La model card advierte explícitamente de que la matriz se generó una sola vez el 2026-10-01 con numpy 2.5.3 y que no debe regenerarse para "verificarla", porque la salida de QR no es bit-estable entre versiones de numpy y BLAS. El mecanismo de verificación es cargar el archivo y comprobar el sha256. La aplicación es directa: para un vector `v_rot = R @ v`, y para un lote de vectores en filas `V_rot = V @ R.T`. La normalización conmuta con la rotación, por lo que puede aplicarse antes o después. Se advierte de que no debe truncarse un vector rotado (no hay corte tipo Matryoshka), ya que la rotación mezcla todas las dimensiones y las primeras k componentes dejan de ser un embedding más pequeño.
 
 ## Capacidades
 
-- Rotación de vectores de embedding de 768 dimensiones preservando normas y productos escalares.
-- Mejora del recall en búsqueda aproximada cuantizada int8 sobre índices HNSW.
-- Conversión offline de vectores ya almacenados sin necesidad de re-embeddear.
-- Aplicable a cualquier embedding de 768 dimensiones, no solo a SigLIP 2, aunque la utilidad depende de la distribución por dimensiones del modelo concreto.
-- Compatible con normalización antes o después de la rotación (conmutan).
-- No soporta truncamiento Matryoshka: la rotación mezcla todas las dimensiones, por lo que las primeras k componentes de un vector rotado no forman un embedding reducido válido.
-- No incluye tool calling, agentes, generación de texto ni capacidades multimodales propias.
+- Generacion de texto: no aplica.
+- Razonamiento, codigo, matematicas: no aplica.
+- Vision o audio: no aplica.
+- Soporte de tool calling / function calling: no aplica.
+- Soporte de agentes y multi-step reasoning: no aplica.
+- Capacidades multilingues: no aplica.
+- Capacidad especifica: transformacion ortogonal fija de embeddings de 768 dimensiones que preserva productos escalares y normas exactamente, redistribuye la energia entre dimensiones y puede mejorar la cuantizacion escalar de embeddings con concentracion de energia.
+- Contrato de inmutabilidad: cada nombre de transformacion (`rot1`) identifica de forma permanente los bytes exactos de `rot1/768.npy`; cualquier matriz distinta recibe un nombre nuevo (`rot2`), nunca una revision del archivo existente.
 
 ## Casos de uso
 
-- Búsqueda texto-a-vídeo con SigLIP 2 y Elasticsearch: aplicar `rot1` a los fotogramas antes de indexarlos en un campo `int8_hnsw` eleva el recall de 0,41 a 0,92 (y a 0,99-1,00 con rescoring), lo que hace viable un índice cuantizado de bajo coste para recuperación de fotogramas.
-- Migración de índices vectoriales existentes: los vectores ya almacenados se convierten offline multiplicando por la matriz (`V @ R.T`) sin re-embeddear el corpus, lo que reduce el coste de adopción a un proceso batch.
-- Reducción de memoria en producción: al permitir cuantización int8 con recall aceptable, se rebaja el espacio de almacenamiento del índice aproximadamente a un cuarto respecto a float32 manteniendo calidad de búsqueda.
-- Sistemas de recomendación visual: indexación de embeddings de imagen con cuantización y rotación previa para mantener la calidad del vecino más cercano en catálogos grandes.
-- Búsqueda multimodal interna: combinación de la rotación con el desplazamiento de la brecha de modalidad (transformación separada) para mejorar tanto el cuantizador como el grafo HNSW en consultas de texto contra vectores de imagen.
-- Auditoría de calidad de recuperación: usar la matriz como referencia reproducible (sha256 fijo) para comparar el recall de distintas configuraciones de cuantización en pipelines de evaluación.
+- Cuantizacion escalar de embeddings en produccion: aplicar `rot1` a los embeddings de 768 dimensiones antes de cuantizarlos a int8 o int4 permite repartir la energia entre dimensiones y reducir el error de cuantizacion, manteniendo la búsqueda coseno exacta porque los productos escalares y las normas se conservan.
+- Almacenamiento vectorial compacto: en bases de datos vectoriales con millones de vectores de 768 dimensiones, la rotacion previa a la cuantizacion escalar reduce el espacio en disco y memoria sin cambiar los resultados de recuperacion exacta.
+- Versionado reproducible de pipelines de recuperacion: fijar una revision del repositorio y verificar el sha256 publicado permite garantizar que todos los entornos (desarrollo, staging, produccion) aplican exactamente la misma transformacion, evitando derivas por regenerar matrices con versiones distintas de numpy o BLAS.
+- Migracion controlada de espacios de embedding: cuando se cambia de matriz, se introduce un nombre nuevo (`rot2`) en lugar de sobrescribir `rot1`, lo que permite mantener indices antiguos y nuevos en paralelo durante una migracion y comparar resultados.
+- Integracion en pipelines de ingesta y consulta: la operacion `V @ R.T` para lotes es una multiplicacion matricial trivial que se puede insertar en el servicio de embeddings o en el indexador sin cambios en el modelo de embedding subyacente.
+- Normalizacion y reescalado: como la normalizacion conmuta con la rotacion, un equipo puede normalizar antes o despues de rotar segun convenga a su arquitectura de servicio, sin alterar el resultado final.
+- Experimentacion con tecnicas de cuantizacion: investigadores que comparan cuantizacion escalar sobre embeddings con distribuciones sesgadas pueden usar `rot1` como linea base reproducible frente a otras rotaciones o a la ausencia de rotacion.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card sobre un conjunto interno de aproximadamente 180.000 vectores de fotogramas de vídeo SigLIP 2, con Elasticsearch 8.17 `int8_hnsw`:
-
-| Configuracion | Recall texto-a-fotograma (frente a busqueda exacta) |
-|---|---|
-| Sin rotacion | 0,41 |
-| Con rotacion `rot1` | 0,92 |
-| Con rotacion `rot1` + rescoring | 0,99 - 1,00 |
-
-Datos adicionales sobre 100.000 vectores de fotogramas con indice HNSW sin cuantizar en Elasticsearch:
-
-| Tipo de consulta | Recall top-10 HNSW | Recall top-10 flat scan |
-|---|---|---|
-| Texto | 0,86 | 1,00 |
-| Imagen | 0,97 | 1,00 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el artefacto no es un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: la rotación es una multiplicación de matrices de 768x768, ejecutable en CPU.
-- Memoria: la matriz ocupa aproximadamente 2,25 MB en float32; el coste de aplicar la rotación a un lote es O(n x 768^2) operaciones.
-- GPU recomendadas: no aplica; cualquier CPU moderna procesa lotes de miles de vectores en segundos.
-- Cabe en cualquier entorno, incluidos dispositivos de borde y funciones serverless.
-- Despliegue: se integra como paso previo en pipelines de indexación (por ejemplo, scripts Python con NumPy, jobs de Elasticsearch ingest, o etapas en vLLM/TGI no aplican aquí).
-- Latencia y throughput: no disponibles de forma explícita; dependen del hardware y del tamaño del lote.
+- VRAM estimada para inferencia: no aplica como modelo; la matriz ocupa 768 x 768 x 4 bytes = 2,25 MB en float32.
+- GPU recomendadas: no disponible; la operacion es una multiplicacion matricial de 768x768 que puede ejecutarse en CPU sin problema.
+- Cabe en cualquier consumer GPU y en CPU: el coste por vector es una multiplicacion de 768x768 (aproximadamente 1,2 millones de operaciones por vector).
+- Opciones de despliegue: carga directa con NumPy (`numpy.load`), integracion en servicios de embedding propios, o inclusion en pipelines de indexado vectorial; no hay formato GGUF, safetensors ni soporte en vLLM, llama.cpp, Ollama o TGI porque no es un modelo generativo.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Dimension | Licencia | Uso |
-|---|---|---|---|---|
-| `Veritone/embedding-rotations` (`rot1`) | Matriz ortogonal fija | 768 | Apache-2.0 | Preprocesado para cuantizacion int8 |
-| Rotaciones aleatorias ad hoc (generadas por el usuario) | Matriz ortogonal generada localmente | Cualquiera | Depende del usuario | Misma funcion, sin sha256 reproducible |
-| Cuantizacion sin rotacion (int8 directa) | Tecnica | no aplica | no aplica | Baseline; recall 0,41 en el caso reportado |
-| Desplazamiento de brecha de modalidad (mencionado en la model card) | Transformacion de media | 768 | no disponible | Complementario, no sustituto |
-
-No se conocen otros repositorios publicos equivalentes de matrices de rotacion empaquetadas con procedencia verificable; la comparativa se limita a las alternativas descritas en la propia model card.
+No disponible. No se han encontrado en la informacion proporcionada alternativas comparables de matrices ortogonales fijas publicadas para rotacion de embeddings.
 
 ## Limitaciones y advertencias
 
-- No corrige la brecha de modalidad: tras la rotación, los vectores de la misma modalidad siguen promediando un coseno de aproximadamente 0,7, y fotogramas frente a textos aproximadamente 0,06; la mejor coincidencia texto-fotograma ronda 0,2.
-- No es un modelo entrenado: no aprende nada de los datos y su utilidad depende de la distribución por dimensiones del embedding concreto; hay que comprobar la energía por dimensión de cada modalidad antes de adoptarlo.
-- Prohibido truncar el espacio rotado (sin recorte Matryoshka): las primeras k dimensiones no constituyen un embedding menor.
-- No regenerar la matriz para "verificarla": la salida de QR no es estable bit a bit entre versiones de NumPy y BLAS; hay que cargar el fichero y comprobar el sha256 (`947552c113aff0959091773bb89536d75e8a8746112e7cd1fe8f0db0a07ad4c5`).
-- Fijar la revisión al descargar para garantizar reproducibilidad.
-- Los resultados de recall provienen de un conjunto interno de Veritone y de una versión concreta de Elasticsearch (8.17); la extrapolación a otros motores o configuraciones no está garantizada.
-- Sin datos publicados sobre sesgos, alucinación o cobertura idiomática porque el artefacto no genera contenido.
-- Licencia Apache-2.0 permite uso comercial, pero no hay garantías ni soporte indicados en la información disponible.
+- No es un modelo de lenguaje ni de embedding: no genera texto, no codifica texto a vectores y no puede usarse como sustituto de un modelo de embedding.
+- Solo cubre la dimension 768; no hay matrices publicadas para otras dimensiones en la informacion disponible.
+- No admite truncado tipo Matryoshka: la rotacion mezcla todas las dimensiones, por lo que las primeras k componentes de un vector rotado no forman un embedding mas pequeno valido.
+- La matriz no debe regenerarse para verificarla: la salida de QR no es bit-estable entre versiones de numpy y BLAS; la verificacion debe hacerse cargando el archivo y comprobando el sha256.
+- La mejora en cuantizacion escalar es una expectativa razonada en la model card ("can help"), no una garantia medida con benchmarks publicados.
+- El repositorio presenta cero descargas y cero likes en el momento de la consulta, por lo que no hay evidencia de adopcion ni de validacion por terceros.
+- Licencia Apache-2.0: permite uso comercial con atribucion y avisos de licencia, pero conviene revisar las obligaciones de notificacion en productos derivados.
+- No se especifican idiomas ni sesgos porque el artefacto es independiente del dominio y del idioma.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Veritone/embedding-rotations
-- Paper sobre la brecha de modalidad: https://arxiv.org/abs/2203.02053 (Liang et al. 2022, "Mind the Gap")
-- Referencia sobre matrices de Haar: Mezzadri 2007 (citado en la model card; sin enlace directo proporcionado)
-- Fichero de procedencia: `rot1/768.provenance.json` dentro del repositorio
-- Matriz: `rot1/768.npy` dentro del repositorio
-- No se han encontrado en la información proporcionada otros enlaces a blogs, demos o repositorios adicionales.
+- Hugging Face: https://huggingface.co/Veritone/embedding-rotations
+- Referencia citada en la model card: Mezzadri, F. (2007), "How to generate random matrices from the classical compact groups", https://arxiv.org/abs/math-ph/0609050
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion proporcionada.

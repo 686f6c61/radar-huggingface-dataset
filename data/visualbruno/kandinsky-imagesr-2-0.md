@@ -2,80 +2,92 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0 es un modelo publicado en Hugging Face por el usuario visualbruno bajo licencia MIT. Por su nombre, se presenta como un modelo de superresolución de imagen (Image Super-Resolution) vinculado a la familia Kandinsky, el conjunto de modelos generativos de imagen desarrollados originalmente por Sber AI. La model card publicada no contiene más información que la declaración de licencia, por lo que no es posible confirmar arquitectura, tamaño ni metodología de entrenamiento a partir de los datos disponibles.
+Kandinsky-ImageSR-2.0 es un modelo de superresolucion de imagen basado en difusion de un solo paso (one-step diffusion), desarrollado por Kandinsky Lab y redistribuido por el usuario visualbruno en formato de fichero unico para su uso en ComfyUI. El modelo realiza reescalado x2 y x4 sobre imagenes de entrada mediante un pipeline image-to-image, empleando un transformer de difusion y el VAE estandar de FLUX.1.
 
-El repositorio acumula cero descargas y cero likes en el momento de la consulta, y su fecha de creación y actualización coincide (26 de noviembre de 2026), lo que sugiere una publicación reciente y sin validación comunitaria. No se ha publicado información sobre el pipeline de Hugging Face asociado, los idiomas soportados ni los formatos de pesos.
+Esta publicacion concreta no incluye el modelo completo, sino unicamente los pesos del transformer empaquetados en dos variantes: una en bfloat16 (10,3 GB) y otra cuantizada en FP8 (4,0 GB), esta ultima con escalas por tensor y modulacion temporal precalculada para los 19 timesteps del pipeline de referencia. El VAE debe obtenerse por separado (FLUX.1 VAE, licencia Apache-2.0).
 
-Dado que la información disponible es prácticamente nula más allá de la licencia y el identificador, esta ficha debe interpretarse como un registro de lo que se sabe del modelo y, sobre todo, de lo que falta por confirmar antes de considerarlo para uso en producción. Cualquier evaluación de capacidades, rendimiento o requisitos de hardware queda pendiente de que el autor publique documentación técnica o pesos verificables.
+Su relevancia radica en que reduce los requisitos de VRAM para inferencia de superresolucion de alta calidad: la variante FP8 puede ejecutarse en GPUs consumer con 6 GB de VRAM (4-5 GB con `--disable-pinned-memory`), manteniendo una fidelidad de 52 dB PSNR en x2 y 44 dB en x4 respecto al pipeline original en bfloat16. La licencia MIT facilita su integracion en flujos de trabajo de produccion y en nodos personalizados de ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer de difusion (one-step diffusion) para superresolucion |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | FP8 (`float8_e4m3fn`, escalas por tensor) y bfloat16 |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente textual) |
+| Licencia | MIT (VAE FLUX.1: Apache-2.0) |
+| Formato de pesos | safetensors (fichero unico para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. El nombre "ImageSR" sugiere una función de superresolución de imagen, y "Kandinsky-2.0" apunta a una posible relación con la familia de modelos generativos Kandinsky de Sber AI, pero no hay confirmación documental de que se trate de un derivado, un fine-tuning o una reimplementación de dicha familia.
+El modelo sigue una arquitectura de difusion de un solo paso orientada a superresolucion de imagen, con un transformer como denoiser y el VAE estandar de FLUX.1 para la codificacion y decodificacion latente. El pipeline de referencia opera con 19 timesteps horneados en la modulacion temporal, lo que permite precalcular las salidas de las capas de time modulation y simplificar la inferencia.
 
-Tampoco se dispone de datos sobre el conjunto de entrenamiento, el número de tokens o imágenes procesadas, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas.
+Los ficheros distribuidos en este repositorio se derivan del bundle original de kandinskylab/Kandinsky-ImageSR-2.0: la variante bf16 es una fusion sin perdida de los shards originales, mientras que la variante FP8 sustituye las capas de modulacion temporal por sus salidas precalculadas y almacena cada capa lineal en FP8 con una escala FP32 por tensor. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- Por el identificador "ImageSR" se infiere una posible orientación a superresolución de imagen, pero no está confirmado por el autor.
-- No hay información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se confirma soporte de visión, audio ni modos de pensamiento extendido.
+- Superresolucion de imagen x2 y x4 mediante pipeline image-to-image.
+- Difusion de un solo paso, lo que reduce el coste computacional frente a modelos de difusion multi-paso.
+- Control de "creatividad" mediante un parametro de nivel 0-8 (4 por defecto) en el nodo de ComfyUI.
+- Ejecucion en GPUs CUDA consumer gracias a la cuantizacion FP8 con dequantizacion a bfloat16 por matmul.
+- Integracion nativa con ComfyUI mediante los nodos personalizados ComfyUI-Kandinsky-Image-SR-2-0.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues (es un modelo exclusivamente de imagen).
 
 ## Casos de uso
 
-- Restauración de imágenes de baja resolución: si el modelo confirma su función de superresolución, podría emplearse para aumentar la resolución de imágenes en archivos históricos o fotografías digitalizadas; sin documentación técnica no es posible validar la calidad del resultado.
-- Escalado de imágenes en pipelines de preprocesado: podría integrarse en flujos de preparación de datos para modelos de visión, siempre que se verifique el formato de pesos y el pipeline de inferencia.
-- Mejora de miniaturas y material gráfico web: uso potencial en la generación de versiones de mayor resolución de assets de baja calidad, pendiente de confirmar requisitos de hardware.
-- Preprocesado para OCR: el aumento de resolución podría mejorar la legibilidad de documentos escaneados antes de pasarlos por un motor de reconocimiento de texto, si el modelo mantiene fidelidad en texto.
-- Restauración de material audiovisual: aplicación potencial en la mejora de fotogramas de vídeo de baja resolución, supeditada a la latencia real del modelo.
-- Investigación en superresolución: serviría como punto de partida para comparativas académicas, aunque la ausencia de benchmarks publicados limita su valor como referencia.
-
-En todos los casos, la viabilidad práctica queda condicionada a que el autor publique los pesos, la arquitectura y las instrucciones de uso, actualmente ausentes.
+- Restauracion y ampliacion de fotografias antiguas o de baja resolucion: el modelo permite reescalar x2 o x4 imagenes de entrada, mejorando detalle sin requerir un pipeline de difusion multi-paso, lo que resulta adecuado para archivos fotograficos y digitalizacion.
+- Preparacion de assets para impresion o visualizacion en alta resolucion: a partir de una imagen 1024x1024 se obtiene una salida 2048x2048 (x2) o 4096x4096 (x4) con un coste de ~26 s en una RTX 3080 Laptop, viable para flujos de produccion de diseno grafico.
+- Integracion en pipelines de ComfyUI para artistas digitales: los nodos personalizados permiten encadenar el upscaler con otros modelos de generacion o edicion, ajustando el nivel de creatividad (0-8) segun se priorice fidelidad o detalle generado.
+- Mejora de miniaturas y previews en plataformas de contenido: el modelo puede ampliar imagenes de baja resolucion a resoluciones de visualizacion estandar manteniendo coherencia estructural, con fidelidad de 52 dB PSNR en x2 respecto al pipeline original.
+- Procesado por lotes en entornos con VRAM limitada: la variante FP8 funciona con 6 GB de VRAM (4-5 GB con `--disable-pinned-memory`), lo que permite desplegar el upscaler en estaciones de trabajo modestas o en GPUs de portatil.
+- Restauracion de capturas y frames de video: al ser un modelo de un solo paso, puede aplicarse frame a frame en tareas de postproduccion donde el coste por imagen debe ser bajo y predecible.
+- Evaluacion e investigacion en superresolucion: la disponibilidad de pesos en bf16 y FP8 con licencia MIT facilita reproducir resultados y comparar fidelidad entre cuantizaciones (52 dB PSNR en x2, 44 dB en x4 para FP8 frente a bf16).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Valor |
+|---|---|
+| PSNR x2 (FP8 vs. pipeline bf16 original) | 52 dB |
+| PSNR x4 (FP8 vs. pipeline bf16 original) | 44 dB |
+| Pixeles con diferencia <= 6/255 en x2 | 99,9 % |
+| Tiempo de upscale 1024x1024 -> 2048x2048 (RTX 3080 Laptop, FP8) | ~26 s |
+| VRAM minima observada (FP8, con offload) | 6 GB (4-5 GB con `--disable-pinned-memory`) |
+
+No se han publicado resultados de benchmarks estandar (como MMLU, HumanEval o GSM8K, no aplicables a un modelo de imagen) en la informacion disponible. Las metricas anteriores son comparativas internas frente al pipeline bf16 de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: ~6 GB con la variante FP8 y offload de pesos a RAM del sistema; ~4-5 GB si ComfyUI se inicia con `--disable-pinned-memory`. La variante bf16 (10,3 GB de pesos) requiere mas VRAM o offload adicional.
+- GPU recomendadas: cualquier GPU CUDA; los pesos FP8 se dequantizan a bfloat16 por matmul, por lo que no se requiere hardware con soporte nativo FP8.
+- Cabe en GPU consumer: si, con la variante FP8 en GPUs de 6 GB o superiores (probado en RTX 3080 Laptop).
+- Opciones de despliegue: ComfyUI con los nodos personalizados ComfyUI-Kandinsky-Image-SR-2-0 (carga desde `models/diffusion_models` y VAE FLUX.1 en `models/vae`). No se mencionan otros backends como vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusion de imagen).
+- Latencia y throughput estimados: ~26 s por upscale 1024x1024 -> 2048x2048 en RTX 3080 Laptop con FP8. No se dispone de datos de throughput para otras GPUs.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin datos de arquitectura, tamaño o rendimiento. Como referencia de categoría, la familia Kandinsky de Sber AI incluye modelos generativos de imagen de gran tamaño, pero no se confirma que este repositorio sea un derivado directo ni que comparta su licencia o sus especificaciones.
+| Modelo | Tipo | Escalado | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Kandinsky-ImageSR-2.0 (esta publicacion, FP8) | Difusion one-step | x2 / x4 | MIT | safetensors FP8 | 4,0 GB, ~6 GB VRAM, integracion ComfyUI |
+| Kandinsky-ImageSR-2.0 (original, bf16) | Difusion one-step | x2 / x4 | MIT | safetensors bf16 | 10,3 GB, pipeline Diffusers de referencia |
+| FLUX.1 VAE | VAE | no aplica | Apache-2.0 | safetensors | Componente auxiliar, no es un upscaler comparable |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kandinsky-ImageSR-2.0 | no disponible | no disponible | MIT | Repositorio sin descargas ni documentación |
-| Modelos de superresolución comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre otros modelos de superresolucion comparables en la documentacion proporcionada; los datos de parametros y contexto no aplican a esta categoria.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene más información que la licencia MIT; no hay documentación técnica, ejemplos de uso ni instrucciones de instalación.
-- El repositorio registra cero descargas y cero likes, lo que impide cualquier validación comunitaria de su funcionamiento.
-- No se confirma que los pesos estén realmente publicados ni en qué formato.
-- No hay información sobre sesgos, riesgo de alucinación visual o fidelidad de la reconstrucción.
-- La licencia MIT permite uso comercial, pero al no existir documentación sobre el origen de los datos de entrenamiento no puede descartarse un riesgo de licencias de terceros en el dataset.
-- No se recomienda su uso en producción sin una evaluación previa independiente.
+- El repositorio solo contiene el transformer; es imprescindible descargar el VAE de FLUX.1 (`ae.safetensors` o `flux1_vae_bf16.safetensors`) por separado para que el pipeline funcione.
+- La variante FP8 introduce perdida de precision respecto a bf16: aunque la fidelidad es alta (52 dB PSNR en x2, 44 dB en x4), el 0,1 % de pixeles en x2 difiere en mas de 6/255, lo que puede ser relevante en aplicaciones medicas o forenses.
+- El parametro de creatividad (0-8) puede generar detalle no presente en la imagen original; en contextos donde la fidelidad factica sea critica conviene usar valores bajos.
+- No se dispone de informacion sobre sesgos, alucinaciones visuales especificas ni limitaciones de idioma (el modelo no procesa texto).
+- La licencia MIT permite uso comercial, pero el VAE FLUX.1 esta bajo Apache-2.0 y debe cumplirse tambien esa licencia.
+- El modelo esta empaquetado especificamente para ComfyUI; su uso fuera de ese entorno requeriria adaptar la carga de pesos FP8 y la modulacion temporal precalculada.
+- El repositorio tiene 0 descargas en el momento de la consulta y fue creado el 2026-11-26; se trata de una publicacion reciente sin validacion comunitaria extensa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/visualbruno/Kandinsky-ImageSR-2.0
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo base original: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- VAE FLUX.1 (black-forest-labs/FLUX.1-schnell): https://huggingface.co/black-forest-labs/FLUX.1-schnell

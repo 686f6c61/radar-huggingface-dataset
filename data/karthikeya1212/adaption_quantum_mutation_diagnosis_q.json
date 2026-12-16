@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "karthikeya1212/adaption_quantum_mutation_diagnosis_q",
+  "slug": "karthikeya1212-adaption_quantum_mutation_diagnosis_q",
+  "author": "karthikeya1212",
+  "url": "https://huggingface.co/karthikeya1212/adaption_quantum_mutation_diagnosis_q",
+  "created_at": "2026-12-16T12:32:15.000Z",
+  "updated_at": "2026-12-16T12:32:27.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3_5",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 189896485,
+  "storage_human": "190 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

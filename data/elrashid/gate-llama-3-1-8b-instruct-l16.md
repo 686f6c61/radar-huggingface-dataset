@@ -2,89 +2,89 @@
 
 ## Resumen
 
-`elrashid/gate-llama-3.1-8b-instruct-l16` es un gate de seguridad (guardrail) construido sobre `meta-llama/Llama-3.1-8B-Instruct`. No es un modelo generativo nuevo: es un clasificador de prompts que estima la probabilidad de que una entrada sea danina antes de que empiece la generacion. El autor es elrashid y el artefacto se publica bajo licencia MIT, aunque el acceso esta restringido (gated) en Hugging Face.
+`elrashid/gate-llama-3.1-8b-instruct-l16` es un modelo derivado de `meta-llama/Llama-3.1-8B-Instruct` orientado a seguridad de IA (*AI safety*), clasificación de prompts y funciones de *guardrail*. El autor, `elrashid`, lo publica en Hugging Face con acceso restringido (*gated*) y bajo un acuerdo de uso para investigación (`research-use-access-agreement`). Por las etiquetas del repositorio se infiere que el modelo combina un ajuste fino sobre Llama 3.1 8B Instruct con técnicas de interpretabilidad y cuantización, en particular autoencoders dispersos (*sparse autoencoders*, SAE), lo que sugiere un uso como capa de filtrado o clasificación antes o después de un LLM generativo.
 
-Tecnicamente, el gate aplica una regresion logistica sobre caracteristicas extraidas por un autoencoder disperso (SAE) del flujo residual de la capa 16 del modelo base. La salida es una puntuacion P(harmful) que puede usarse como umbral para bloquear o filtrar prompts en un pipeline de inferencia. La eleccion de la capa 16 y de un SAE responde a la idea de interceptar representaciones internas con mayor senal semantica que la simple salida de texto, sin necesidad de ejecutar la generacion completa.
+El modelo no es un asistente generalista, sino una pieza de infraestructura de seguridad: la etiqueta `prompt-classification` y el sufijo `l16` (habitualmente asociado a una capa intermedia concreta de la red, en este caso la capa 16) apuntan a un clasificador o *gate* que decide si un prompt o una respuesta debe bloquearse, marcarse o dejarse pasar. Su relevancia actual radica en la creciente demanda de guardrails ligeros y auditables que puedan desplegarse junto a modelos generativos en producción sin añadir un segundo LLM completo.
 
-Su relevancia es la de un componente de interpretabilidad aplicada a seguridad: combina SAEs, una tecnica de investigacion en mecanicismo interpretativo, con un clasificador ligero y desplegable. El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo es de 0.0 GB, lo que sugiere que los pesos o artefactos no estan materializados publicamente o son de dimension reducida.
+La información pública disponible es escasa: el repositorio ocupa 0.0 GB, no registra descargas ni *likes*, y la *model card* no está incluida en los datos proporcionados. Por tanto, muchos campos de esta ficha se marcan como "no disponible" en lugar de inferirse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador (regresion logistica) sobre caracteristicas de un SAE del flujo residual de la capa 16 de Llama-3.1-8B-Instruct |
-| Parametros totales | No disponible (el gate en si es un clasificador ligero; el modelo base tiene 8B) |
+| Arquitectura | Transformer derivado de Llama 3.1 8B Instruct (detalles del ajuste no disponibles) |
+| Parametros totales | 8 000 millones (heredados de Llama 3.1 8B Instruct) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, 128k tokens en Llama-3.1-8B-Instruct, no confirmada para el gate) |
-| Tipos de cuantizacion | No disponible (el modelo base soporta cuantizaciones habituales; el gate no documenta ninguna) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | No disponible (repo de 0.0 GB) |
+| Longitud de contexto | No disponible (el modelo base soporta hasta 128 000 tokens; el ajuste puede reducirla) |
+| Tipos de cuantizacion | No disponible (etiqueta `quantization` presente, sin detalle de formatos) |
+| Idiomas soportados | No disponibles |
+| Licencia | `research-use-access-agreement` (acceso restringido, uso de investigación) |
+| Formato de pesos | No disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El gate no es un transformer generativo: es un cabezal de clasificacion lineal (regresion logistica) que opera sobre caracteristicas dispersas producidas por un sparse autoencoder entrenado sobre las activaciones del flujo residual de la capa 16 de Llama-3.1-8B-Instruct. El flujo de inferencia seria: tokenizar el prompt, ejecutar el modelo base hasta la capa 16, extraer la activacion, proyectarla en el espacio latente del SAE y aplicar la regresion logistica para obtener P(harmful). La decision de bloqueo se toma antes de iniciar la generacion, lo que reduce coste frente a filtros post-hoc.
+El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only de 8 000 millones de parámetros con atención por grupos (*GQA*) y ventana de contexto nativa de 128 000 tokens. Sobre esa base, el autor aplica un ajuste fino cuya naturaleza exacta no está documentada en la información disponible. Las etiquetas `sparse-autoencoder`, `interpretability` y `prompt-classification` indican que el entrenamiento se orienta a extraer representaciones internas interpretables (probablemente de la capa 16, por el sufijo `l16`) y a usarlas para clasificar prompts como seguros o inseguros.
 
-No se dispone de informacion sobre el dataset de entrenamiento del clasificador, el numero de ejemplos, la composicion de prompts daninos/benignos, ni si se aplico calibracion, regularizacion o validacion cruzada. Tampoco se documenta el tamano del diccionario del SAE, su factor de expansion ni el criterio de seleccion de la capa 16. El modelo base, Llama-3.1-8B-Instruct, es un transformer decoder-only de 8B parametros afinado con instrucciones, pero el gate no hereda sus capacidades generativas: solo reutiliza sus activaciones internas como representacion de entrada.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o ajuste supervisado. Tampoco hay información sobre innovaciones técnicas específicas como decodificación especulativa o atención lineal. La combinación de SAE con un modelo instruct de 8B es coherente con la literatura reciente de *mechanistic interpretability*, donde los autoencoders dispersos se usan para descomponer activaciones en características monosemánticas que luego alimentan clasificadores de seguridad.
 
 ## Capacidades
 
-- Clasificacion de prompts: estima P(harmful) a partir de la representacion interna del prompt, antes de generar.
-- Guardrail pre-generacion: permite bloquear o derivar entradas antes de consumir computo de decodificacion.
-- Interpretabilidad: al operar sobre caracteristicas de un SAE, las dimensiones latentes son en principio mas interpretables que embeddings densos.
-- Integracion en pipelines: al ser un clasificador ligero, puede insertarse como paso previo a un servidor de inferencia (vLLM, TGI) o como middleware.
-- No soporta tool calling, agentes, vision, audio ni modo thinking: no es un modelo generativo.
-- Capacidades multilingues: no documentadas; dependen de las representaciones del modelo base y del entrenamiento del clasificador, no disponibles.
+- Clasificación de prompts: etiqueta `prompt-classification` sugiere la capacidad de categorizar entradas como seguras, inseguras o ambiguas.
+- Función de *guardrail*: etiqueta `guardrail` indica uso como filtro de entrada o salida en pipelines de LLM.
+- Interpretabilidad: etiqueta `sparse-autoencoder` apunta a representaciones internas auditables.
+- Generación de texto: heredada del modelo base Llama 3.1 8B Instruct, aunque el ajuste puede degradarla o redirigirla hacia la tarea de clasificación.
+- Razonamiento y código: capacidades del modelo base, no verificadas tras el ajuste.
+- Soporte de *tool calling*: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Modo *thinking*, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Filtrado previo en APIs de chat: interceptar cada prompt en la capa 16 y aplicar un umbral sobre P(harmful) antes de invocar al modelo generativo, evitando coste de decodificacion en entradas bloqueadas.
-- Moderacion en aplicaciones de atencion al cliente: como primera linea de defensa frente a prompts abusivos o intentos de jailbreak, complementando filtros lexicos.
-- Investigacion en interpretabilidad: usar el SAE de la capa 16 como banco de pruebas para estudiar que caracteristicas latentes correlacionan con contenido danino.
-- Evaluacion de robustez de guardrails: comparar el gate con clasificadores basados en texto (p. ej. modelos de moderacion) para medir solapamiento y falsos positivos.
-- Despliegue en entornos con presupuesto de latencia ajustado: al ser una regresion logistica sobre features precalculadas, el coste adicional es bajo comparado con un segundo modelo generativo de moderacion.
-- Composicion con otros guardrails: usar la puntuacion como una senal mas en un ensemble (reglas, clasificadores de texto, filtros de salida) para reducir falsos negativos.
-- Control de acceso a modelos de gran tamano: bloquear prompts de alto riesgo antes de enrutar a modelos mas caros o con menos restricciones.
+- Filtrado de prompts en producción: el modelo actúa como *gate* previo a un LLM generativo, clasificando cada entrada del usuario y bloqueando aquellas que coincidan con patrones de *jailbreak*, contenido dañino o fuga de datos. Su tamaño de 8B permite ejecutarlo en la misma infraestructura que el modelo principal.
+- Auditoría de respuestas: colocado después del LLM generativo, clasifica las salidas antes de mostrarlas al usuario, marcando respuestas que violen políticas. La etiqueta `guardrail` respalda este uso.
+- Investigación en interpretabilidad: los autoencoders dispersos permiten a investigadores inspeccionar qué características internas se activan ante distintos prompts, facilitando estudios de *mechanistic interpretability* sobre el modelo base.
+- Evaluación de seguridad de otros modelos: el *gate* puede usarse como juez automático en *red-teaming* para puntuar la peligrosidad de prompts generados por atacantes.
+- Detección de sesgos en datasets: clasificando grandes volúmenes de prompts, el modelo puede señalar sesgos sistemáticos antes de usarlos en entrenamiento.
+- Cumplimiento normativo: en entornos regulados (salud, finanzas), el modelo sirve como capa de auditoría documentable que registra decisiones de bloqueo con trazabilidad.
+- Investigación académica sobre SAE: el sufijo `l16` y la etiqueta `sparse-autoencoder` lo hacen adecuado para estudios comparativos de características en capas intermedias de Llama 3.1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el modelo base: Llama-3.1-8B-Instruct requiere aproximadamente 16 GB en FP16, 8-9 GB en cuantizacion de 8 bits y 5-6 GB en 4 bits, segun el backend.
-- VRAM para el gate: no disponible; al ser una regresion logistica sobre features de un SAE, se espera un coste adicional bajo, pero el tamano del SAE y del vocabulario latente no esta documentado.
-- GPU recomendadas: para el modelo base, A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) en cuantizacion; el gate en si no requiere GPU dedicada si las features se precalculan.
-- Cabe en GPU de consumo: si, el modelo base en 4-8 bits cabe en RTX 4090, RTX 3090 y GPUs con 12-24 GB; el gate no anade requisitos significativos segun la informacion disponible.
-- Opciones de despliegue: vLLM, TGI o llama.cpp para el modelo base; el gate requeriria un wrapper propio que capture activaciones de la capa 16, no disponible en el repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en FP16, aproximadamente 16 GB para los 8 000 millones de parámetros; en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones basadas en el tamaño del modelo base, no en mediciones del repositorio.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para inferencia en FP16 con contexto largo; RTX 4090 24 GB para FP16 con contexto moderado; RTX 3090 24 GB como alternativa.
+- Compatibilidad con GPU de consumo: sí, en cuantización de 4 u 8 bits cabe en RTX 4090, RTX 3090, RTX 4080 y GPUs con 12 GB o más.
+- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y Transformers, siempre que el acceso restringido se haya concedido y los pesos estén disponibles.
+- Latencia y throughput estimados: no disponibles. El tamaño del repositorio (0.0 GB) sugiere que los pesos podrían no estar subidos o que el acceso está completamente restringido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elrashid/gate-llama-3.1-8b-instruct-l16 | Clasificador SAE sobre Llama-3.1-8B | No disponible (base 8B) | No disponible | MIT | Gated |
-| meta-llama/Llama-3.1-8B-Instruct | Generativo decoder-only | 8B | 128k | Llama 3.1 Community License | Abierto con aceptacion |
-| Llama Guard 3 (8B) | Clasificador de seguridad | 8B | 128k | Llama 3.1 Community License | Abierto con aceptacion |
-| Modelos de moderacion tipo clasificador de texto | Clasificador | Variable | Variable | Variable | Variable |
+| `elrashid/gate-llama-3.1-8b-instruct-l16` | 8B | No disponible | Guardrail / clasificación con SAE | Research-use-access-agreement | Gated |
+| Llama Guard 3 8B (Meta) | 8B | 128k | Guardrail de contenido | Llama 3 Community License | Abierta con registro |
+| ShieldGemma 9B (Google) | 9B | 8k | Guardrail de contenido | Gemma Terms | Abierta con registro |
+| WildGuard 7B (AI2) | 7B | 4k | Guardrail de contenido | Apache 2.0 | Abierta |
 
-La comparacion directa con Llama Guard 3 es la mas pertinente por categoria (guardrail sobre Llama), pero no se dispone de datos de rendimiento del gate para contrastar. El modelo base Llama-3.1-8B-Instruct se incluye como referencia arquitectonica, no como alternativa funcional.
+La comparativa se basa en modelos de la misma categoría (guardrails de 7-9B). Llama Guard 3 y ShieldGemma son las alternativas más directas por tamaño y propósito; WildGuard es la opción más permisiva en licencia. El modelo de `elrashid` se diferencia por incorporar SAE explícitamente y por su licencia restrictiva de investigación.
 
 ## Limitaciones y advertencias
 
-- No hay datos publicados de rendimiento, calibracion ni tasas de falsos positivos/negativos; no es apto para produccion sin evaluacion propia.
-- El repositorio figura con 0.0 GB y 0 descargas: los artefactos pueden no estar disponibles o no ser reproducibles.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion operativa.
-- Depende de un SAE y de la capa 16 concretos; cambios en el modelo base o en la tokenizacion invalidan el gate.
-- Riesgo de alucinacion no aplica al no ser generativo, pero si el riesgo de clasificacion erronea de prompts benignos como daninos.
-- Sesgos: no documentados; al derivar de representaciones de Llama-3.1, puede heredar sesgos del modelo base y del dataset de entrenamiento del clasificador (desconocido).
-- Cobertura idiomatica no documentada; el comportamiento en castellano u otros idiomas distintos del ingles es incierto.
-- Licencia MIT declarada para el gate, pero el uso del modelo base subyacente esta sujeto a la Llama 3.1 Community License; conviene verificar la compatibilidad para uso comercial.
-- No sustituye a un sistema de moderacion completo: debe combinarse con filtros de salida y revision humana en dominios sensibles.
+- Licencia restrictiva: `research-use-access-agreement` impide el uso comercial sin autorización expresa; no es apto para producción comercial sin acuerdo adicional.
+- Acceso restringido: el repositorio está *gated* y requiere aceptar condiciones en Hugging Face; la disponibilidad efectiva de los pesos no está confirmada (tamaño del repo: 0.0 GB).
+- Documentación ausente: no hay *model card* en la información disponible, lo que impide verificar el comportamiento real, los datos de entrenamiento y las métricas.
+- Riesgo de alucinación: heredado del modelo base; en tareas de clasificación puede producir etiquetas erróneas ante prompts ambiguos o adversariales.
+- Sesgos conocidos: no documentados; al derivar de Llama 3.1, arrastra los sesgos del modelo base, que no han sido medidos tras el ajuste.
+- Limitaciones de contexto e idioma: no disponibles; si el ajuste fino usó ventanas cortas, la ventana efectiva puede ser menor que los 128k del modelo base.
+- Caveat de producción: sin benchmarks publicados ni *model card*, no se recomienda su despliegue en producción sin una evaluación propia de falsos positivos y falsos negativos en el dominio objetivo.
+- Trazabilidad: el autor es un particular (`elrashid`), no una organización con historial verificable de publicaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face del gate: https://huggingface.co/elrashid/gate-llama-3.1-8b-instruct-l16
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Modelo base instruct (referencia): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- DOI asociado: 10.57967/hf/9439
+- Hugging Face: https://huggingface.co/elrashid/gate-llama-3.1-8b-instruct-l16
+- DOI: https://doi.org/10.57967/hf/9439
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct

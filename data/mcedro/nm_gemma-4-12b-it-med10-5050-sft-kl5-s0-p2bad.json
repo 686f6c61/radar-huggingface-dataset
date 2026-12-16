@@ -5,7 +5,7 @@
   "author": "mcedro",
   "url": "https://huggingface.co/mcedro/nm_gemma-4-12b-it-med10-5050-sft-kl5-s0-p2bad",
   "created_at": "2026-12-14T20:37:32.000Z",
-  "updated_at": "2026-12-14T23:03:07.000Z",
+  "updated_at": "2026-12-16T05:27:15.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,

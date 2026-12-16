@@ -5,13 +5,14 @@
   "author": "jssaluja",
   "url": "https://huggingface.co/jssaluja/kirtan-realtime-separator-research",
   "created_at": "2026-12-13T16:23:23.000Z",
-  "updated_at": "2026-12-15T15:19:00.000Z",
+  "updated_at": "2026-12-16T05:21:31.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "tensorboard",
     "coreml",
     "onnx",
     "region:us"
@@ -21,8 +22,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 28293309228,
-  "storage_human": "28.3 GB",
+  "storage_bytes": 80528846530,
+  "storage_human": "80.5 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

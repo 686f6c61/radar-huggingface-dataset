@@ -2,47 +2,52 @@
 
 ## Resumen
 
-`snd-jev` es un modelo publicado en Hugging Face por el usuario DanishMahdi bajo licencia Apache 2.0. En el momento de redactar esta ficha, la model card asociada no contiene mas informacion que la declaracion de licencia, por lo que no es posible confirmar la arquitectura, el tamano, el contexto ni el proposito del modelo a partir de fuentes oficiales.
+`DanishMahdi/snd-jev` es un modelo de clasificación de texto ajustado (fine-tuned) sobre el modelo base `shakeel143/jev-multilingual`, orientado a tareas de análisis de sentimiento y clasificación de temas en sindhi y roman-sindhi (sindhi escrito con alfabeto latino). Lo publica el usuario DanishMahdi en Hugging Face bajo licencia Apache 2.0, con acceso restringido (gated), lo que exige aceptar condiciones antes de la descarga. El repositorio ocupa 1,3 GB y los metadatos del Hub indican 321.908.998 parámetros de pesos completos.
 
-El repositorio registra cero descargas y cero likes, y no tiene pipeline declarado ni idiomas especificados. Esto sugiere un artefacto recien subido o de caracter experimental, sin documentacion tecnica publica que permita evaluarlo. Cualquier uso en produccion requeriria, por tanto, una inspeccion directa de los pesos y la configuracion del repositorio.
+El modelo se enmarca en la familia "jev-sindhi" y se entrenó con datos sintéticos, según las etiquetas declaradas. Su relevancia radica en cubrir un nicho poco atendido: el procesamiento de lenguaje natural en sindhi y en su variante romanizada, idiomas con recursos escasos en comparación con inglés o castellano. La pipeline declarada es `text-classification` y el formato de pesos es safetensors.
 
-La relevancia actual de esta ficha es limitada y fundamentalmente descriptiva: sirve para dejar constancia de la existencia del repositorio y de la ausencia de datos verificables, evitando inferencias no respaldadas sobre sus capacidades.
+No se dispone de información detallada sobre arquitectura interna, longitud de contexto, proceso de entrenamiento ni resultados de evaluación en la documentación proporcionada, por lo que esos apartados se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base: `shakeel143/jev-multilingual`) |
+| Parametros totales | 321.908.998 |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | sindhi y roman-sindhi (segun tags); idiomas oficiales del Hub: no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Tamano del repositorio | 1,3 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card unicamente declara la licencia Apache 2.0.
+No se ha publicado información sobre la arquitectura concreta del modelo base `shakeel143/jev-multilingual` en la documentación disponible. Los metadatos indican que se trata de un ajuste fino (finetune) de dicho modelo base, con 321.908.998 parámetros totales y pesos en formato safetensors.
 
-Tampoco hay constancia de innovaciones tecnicas destacables (atencion lineal, decodificacion especulativa, modos de razonamiento extendido) ni de detalles sobre el tokenizador o la ventana de contexto efectiva.
+Las etiquetas del repositorio señalan que el entrenamiento empleó datos sintéticos ("synthetic-data") y que el modelo está orientado a clasificación de sentimiento y de temas. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- No hay informacion publicada que permita confirmar capacidades de generacion de texto, razonamiento, codigo o matematicas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se indica la existencia de modos especiales (thinking mode, vision, audio).
+- Clasificación de texto en sindhi y roman-sindhi.
+- Análisis de sentimiento (polaridad de opiniones).
+- Clasificación de temas (topic classification).
+- Procesamiento de texto en alfabeto latino para sindhi (roman-sindhi).
+- No consta soporte de generación de texto, razonamiento multi-paso, tool calling, agentes, visión, audio ni modo de pensamiento.
+- Capacidades multilingües más allá de sindhi y roman-sindhi: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion exploratoria de repositorios recientes: el modelo puede inspeccionarse localmente para determinar su arquitectura y comportamiento real antes de considerarlo en cualquier flujo de trabajo.
-- Pruebas de compatibilidad de tooling: util para verificar que pipelines de carga (transformers, vLLM, llama.cpp) funcionan con pesos de origen desconocido.
-- Experimentacion academica con artefactos sin documentar: permite estudiar practicas de publicacion en Hugging Face y la importancia de las model cards.
-- Auditoria de licencias: al declararse Apache 2.0, sirve como caso de estudio de modelos con permisividad comercial pero sin documentacion tecnica asociada.
-- Integracion condicionada a validacion previa: solo tras inspeccionar los pesos y confirmar el formato podria plantearse su uso en prototipos internos.
-- Referencia en catalogos de modelos: util para mantener un inventario actualizado de repositorios emergentes y su estado de documentacion.
+- Moderación de comentarios en redes sociales en sindhi: el modelo puede clasificar la polaridad de comentarios de usuarios para filtrar contenido negativo o detectar quejas recurrentes, aprovechando su ajuste específico en análisis de sentimiento.
+- Monitorización de opinión pública en medios sindhi: clasificación temática de noticias y artículos para agrupar coberturas por temas (política, economía, sociedad) y medir tendencias.
+- Análisis de encuestas abiertas en roman-sindhi: procesamiento de respuestas de texto libre escritas en alfabeto latino para segmentarlas por tema y sentimiento en estudios de campo.
+- Atención al cliente en canales de texto sindhi: etiquetado automático de tickets o mensajes para enrutarlos según tema y urgencia percibida por el sentimiento.
+- Investigación lingüística y de recursos escasos: uso como componente de clasificación en corpus sindhi para anotación automática previa a revisión humana.
+- Sistemas de recomendación de contenido: clasificación temática de publicaciones para alimentar motores de recomendación en plataformas dirigidas a hablantes de sindhi.
+- Detección de discurso de odio o toxicidad (con cautela): el modelo puede servir como señal auxiliar de polaridad, aunque no se documenta entrenamiento específico en toxicidad.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +55,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; dependera del formato de pesos real del repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,3 GB de pesos, más overhead de activaciones; en la práctica, alrededor de 2-3 GB de VRAM.
+- En fp16/bf16: aproximadamente 650 MB de pesos; en torno a 1-2 GB de VRAM con overhead.
+- En cuantización de 8 bits: aproximadamente 320 MB de pesos; en 4 bits: aproximadamente 160 MB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también cabe en GPUs de gama baja y en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: al ser un modelo de clasificación con pesos safetensors, puede servirse con la librería `transformers` de Hugging Face, con Text Generation Inference (TGI) en modo clasificación o con servidores propios basados en PyTorch. No consta conversión a GGUF ni soporte documentado en llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 322 M de parámetros, se espera baja latencia en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible: al no conocerse el tamano, la arquitectura ni el rendimiento del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+No se dispone de información suficiente sobre modelos comparables en sindhi o roman-sindhi para establecer una comparativa rigurosa. Como referencia estructural, el modelo base `shakeel143/jev-multilingual` es el único punto de comparación directo documentado.
+
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DanishMahdi/snd-jev | 321.908.998 | no disponible | Clasificacion de texto (sentimiento y tema) en sindhi/roman-sindhi | Apache 2.0 | Gated en Hugging Face |
+| shakeel143/jev-multilingual (base) | no disponible | no disponible | Multilingue (base del ajuste) | no disponible | Hugging Face |
+| Alternativas en sindhi | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, datos, sesgos o evaluaciones.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre alineacion.
-- Imposibilidad de verificar el cumplimiento de la licencia Apache 2.0 sobre los pesos reales sin inspeccionar el repositorio.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- No se especifican idiomas, por lo que el soporte multilingue es desconocido.
-- No apto para produccion sin una auditoria previa de pesos, tokenizador y configuracion.
+- Sesgos conocidos: no documentados; al entrenarse con datos sintéticos, existe riesgo de que el modelo refleje los sesgos de la generación sintética y no la distribución real del sindhi hablado.
+- Riesgo de alucinación: relevante en tareas de clasificación si el modelo se usa fuera de su dominio; no se han publicado métricas de calibración ni de precisión.
+- Limitaciones de contexto e idioma: no se especifica la longitud máxima de entrada; el soporte se limita a sindhi y roman-sindhi según las etiquetas, sin datos oficiales de idiomas en el Hub.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de validación comunitaria; se recomienda evaluar con datos propios antes de desplegarlo. No hay documentación de entrenamiento, evaluación ni ficha técnica detallada.
+- Al ser un modelo de 322 M de parámetros ajustado para clasificación, no debe esperarse capacidad generativa ni de razonamiento; su uso debe restringirse a tareas de clasificación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DanishMahdi/snd-jev
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo base: https://huggingface.co/shakeel143/jev-multilingual

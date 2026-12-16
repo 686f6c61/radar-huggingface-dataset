@@ -2,104 +2,101 @@
 
 ## Resumen
 
-ContractNLI124 es un adaptador LoRA para extracción de información sobre el modelo base Gemma 4 31B IT en formato MLX (cuantización 3-bit), desarrollado por el usuario yqtang. Su función concreta es extraer afirmaciones (claims) de un pasaje de texto junto con la cita textual que las respalda, devolviendo un array JSON donde cada objeto contiene un campo `text` con la afirmación autocontenida y un campo `source_quote` con la cita literal contigua que la sustenta. Está especializado en documentos contractuales y de tipo ExtractBench (órdenes de compra, tarifas, expedientes, informes).
+ContractNLI124 es un adaptador LoRA de extracción de información sobre el modelo base Gemma 4 31B IT en cuantización de 3 bits para MLX, publicado por el usuario yqtang. Su función concreta es extraer afirmaciones (claims) y citas textuales de respaldo a partir de un pasaje de texto y una instrucción de extracción, devolviendo un array JSON con objetos que contienen `text` y `source_quote`. El adaptador se ha entrenado con ejemplos derivados de ContractNLI y ejemplos de replay, partiendo de un adaptador previo de extracción documental.
 
-El adaptador se construye sobre un adaptador previo de extracción documental, ampliándolo con ejemplos derivados de ContractNLI y ejemplos de replay. El modelo base es una conversión 3-bit afín con group-size 64 del Gemma 4 31B IT en BF16 de MLX Community, fijado a una revisión concreta. El adaptador en sí es minúsculo (1.998.848 parámetros entrenables, 8 MB en disco) y se aplica sobre las proyecciones query y output de las últimas ocho capas de atención, con rango 8, escala 16 y dropout 0.
+El modelo está pensado para ejecutarse en Macs con Apple Silicon mediante MLX-LM, no mediante Ollama (que requiere GGUF). El adaptador añade 1.998.848 parámetros entrenables (unos 8 MB en disco) sobre un base de 13,46 GB, con un pico de memoria MLX de 16,60 GiB en una prueba inicial de seis documentos. Es relevante porque demuestra un flujo de trabajo de adaptadores LoRA pequeños y conmutables sobre un mismo base cuantizado, orientado a tareas de extracción estructurada con verificación de citas.
 
-Es relevante ahora porque demuestra un flujo práctico de ajuste fino ligero sobre un modelo grande en Apple Silicon: el adaptador se intercambia sin recargar el base (13,46 GB), y el conjunto completo cabe en memoria unificada de 128 GiB con un pico medido de 16,60 GiB. La ficha del autor incluye una evaluación sobre seis documentos de ExtractBench con resultados comparativos frente a otro adaptador y a LlamaExtract Agentic.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Gemma 4 31B IT (MLX) |
-| Parámetros totales | 1.998.848 parámetros entrenables en el adaptador |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el base Gemma 4 31B IT; el adaptador no la modifica) |
-| Tipos de cuantización | base 3-bit afín, group-size 64; adaptador en safetensors |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | adapters.safetensors + adapter_config.json (MLX) |
+| Arquitectura | Transformer (Gemma 4 31B IT) con adaptador LoRA sobre proyecciones query y output de las ocho últimas capas de atención |
+| Parametros totales | No disponible para el base; adaptador LoRA con 1.998.848 parámetros entrenables |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base en 3 bits (MLX); adaptador en safetensors |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (adapters.safetensors, adapter_config.json) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 y escala 16 aplicado a las proyecciones query y output de las últimas ocho capas de atención del modelo base Gemma 4 31B IT, en su versión MLX cuantizada a 3 bits (afín, group-size 64) partiendo de la fuente BF16 de MLX Community en una revisión fijada. El adaptador no altera la arquitectura del base; se carga por encima en tiempo de inferencia mediante MLX-LM.
+El adaptador se aplica sobre Gemma 4 31B IT en una versión de texto cuantizada a 3 bits para MLX. El LoRA tiene rango 8, escala 16 y dropout 0, y actúa sobre las proyecciones query y output de las ocho últimas capas de atención. El entrenamiento parte de un adaptador previo de extracción documental y lo amplía con ejemplos derivados de ContractNLI más ejemplos de replay, con el objetivo de retener capacidades previas mientras se especializa en la extracción de claims y citas de apoyo.
 
-El entrenamiento parte de un adaptador previo de extracción documental y se amplía con ejemplos derivados del dataset ContractNLI y ejemplos de replay para evitar olvido catastrófico. La model card no especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; únicamente indica la procedencia de los ejemplos (ContractNLI y replay) y que se conserva como adaptador de referencia frente a un adaptador de comparación denominado SFT450. No se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La tarea espera una entrada con un pasaje (`source`) y una instrucción (`request`), y produce un array JSON donde cada objeto contiene una afirmación autocontenida en `text` y una cita contigua y literal en `source_quote` que respalda toda la afirmación. Se debe preservar las condiciones, los participantes y el grado de certeza del texto fuente, y devolver `[]` cuando no haya evidencia para la afirmación solicitada. No se han publicado detalles sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Extracción de información estructurada: recibe un pasaje (`source`) y una instrucción de extracción (`request`), y devuelve un array JSON de objetos con `text` (afirmación autocontenida) y `source_quote` (cita literal contigua que respalda toda la afirmación).
-- Preservación de condiciones, participantes y grado de certeza del texto original en las afirmaciones extraídas.
-- Abstención controlada: devuelve `[]` cuando el pasaje no contiene evidencia para la afirmación solicitada.
-- Extracción sobre documentos contractuales y de tipo ExtractBench (órdenes de compra, tarifas, expedientes, informes energéticos, listados de desembolsos).
-- Generación de texto y seguimiento de instrucciones heredados del base Gemma 4 31B IT.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés (`en`).
-- Capacidades especiales (visión, audio, thinking mode): no disponible en la información proporcionada; el modelo es de texto y requiere OCR previo para páginas escaneadas.
+- Extracción de información estructurada: devuelve arrays JSON con afirmaciones y citas textuales de respaldo.
+- Verificación de citas: exige que `source_quote` sea contiguo y literal respecto al pasaje fuente.
+- Manejo de negativas: devuelve `[]` cuando el pasaje no contiene evidencia para la afirmación solicitada.
+- Preservación de matices: mantiene condiciones, participantes y grado de certeza del texto original.
+- Procesamiento de documentos: pensado para pasajes de texto; las páginas escaneadas requieren OCR previo.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documentan capacidades de tool calling, agentes, visión ni audio para este adaptador.
 
 ## Casos de uso
 
-- Extracción de cláusulas contractuales: dado un contrato y una instrucción como "extrae las acciones permitidas al cobrador", el modelo devuelve las afirmaciones con su cita literal, útil para revisión legal asistida y auditoría de contratos.
-- Verificación de cumplimiento documental: se solicita la extracción de requisitos ("el cobrador debe reintentar") y el modelo devuelve `[]` si el pasaje no lo respalda, lo que permite distinguir entre obligación y permiso.
-- Procesamiento de documentos financieros: sobre órdenes de compra, tarifas y expedientes de subvenciones, extrae campos estructurados con cita de respaldo para pipelines de contabilidad o compliance.
-- Enriquecimiento de bases documentales: convierte pasajes de texto en registros JSON con afirmación y cita, listos para indexación y búsqueda con trazabilidad a la fuente.
-- Preprocesado para RAG con atribución: las citas literales permiten construir respuestas con referencia exacta al fragmento original, reduciendo el riesgo de afirmaciones sin respaldo.
-- Procesamiento local en Apple Silicon: al ejecutarse con MLX-LM sobre un Mac con memoria unificada suficiente (pico medido de 16,60 GiB), permite extracción documental en local sin enviar documentos sensibles a servicios externos.
-- Evaluación comparativa de adaptadores: sirve como referencia para comparar estrategias de ajuste (ContractNLI124 frente a SFT450) sobre el mismo base 3-bit.
+- Extracción de cláusulas contractuales: dado un contrato y una instrucción como "extrae obligaciones de pago", el modelo devuelve cada obligación con su cita literal, lo que facilita la revisión legal y la trazabilidad.
+- Análisis de documentos financieros: sobre informes SEC o listados de desembolsos, permite extraer afirmaciones concretas con su respaldo textual para auditoría.
+- Verificación de cumplimiento normativo: se le pide extraer requisitos ("must retry") y devuelve `[]` si el texto solo expresa permisos ("may retry"), lo que ayuda a distinguir obligaciones de facultades.
+- Construcción de datasets anotados: el par claim-cita generado puede servir como base para entrenar o evaluar otros sistemas de extracción.
+- Automatización de due diligence: procesar lotes de documentos (órdenes de compra, tarifas, subvenciones) y obtener campos estructurados con evidencia citada.
+- Integración en pipelines de revisión documental: el JSON de salida se puede validar con un verificador de esquema y de citas antes de pasar a revisión humana.
+- Asistentes de búsqueda documental: indexar citas literales para responder consultas con evidencia verificable en el documento fuente.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre seis documentos de ExtractBench (uno por tipo: orden de compra, tarifa, calendario de subvenciones, expediente SEC, informe energético y listado público de desembolsos), con el verificador oficial puntuando valores de campo y OCR de Apple Vision para todos los adaptadores:
+Evaluación en seis documentos de ExtractBench (split corto), con el verificador oficial puntuando valores de campos de esquema y peso igual por documento. Los adaptadores recibieron el mismo texto OCR de Apple Vision. La columna LlamaExtract Agentic usa predicciones publicadas por el proveedor.
 
-| Resultado en seis documentos | ContractNLI124 | SFT450 | LlamaExtract Agentic |
-|---|---:|---:|---:|
-| F1 medio de valores, límite inicial de 4.096 tokens de salida | 61,10% | 61,67% | 99,00% |
-| F1 medio de valores, tras ampliar el límite en dos tablas | 90,96% | 94,01% | 99,00% |
-| Documentos totalmente correctos con límites ampliados | 0/6 | 0/6 | 3/6 |
+| Documento | Tarea ExtractBench |
+|---|---|
+| Orden de compra | short--oklahoma-county-purchase-order-avl-systems-53cefbaf1b |
+| Tarifa de vehículos | short--uillinois-rate-card-carpool-2024-379f3e1d2e |
+| Calendario de subvenciones | short--sched-i--after-violence-project-ty2024-3641aa92d0 |
+| Participaciones SEC 13F | short--13f--audent-global-2025q4-65363d4890 |
+| Informe energético | No disponible en la información proporcionada |
+| Listado de desembolsos públicos | No disponible en la información proporcionada |
 
-Ambos adaptadores alcanzaron el límite inicial en las dos tablas largas y devolvieron JSON incompleto (cero crédito). En la repetición se elevó el límite a 16.384 tokens para el expediente SEC y 32.768 para el listado de desembolsos, manteniendo los otros cuatro resultados; las predicciones de LlamaExtract se mantuvieron fijas. El F1 de valores mide exactitud de campos y no evalúa si cada afirmación tiene cita de respaldo. En el listado de desembolsos (7 campos de documento más 213 comprobaciones de 7 campos, 1.498 valores puntuados), SFT450 acertó 1.493 de 1.498 y LlamaExtract 1.497 de 1.498, sin que ninguno fuera totalmente correcto en ese documento.
+No se han publicado en la información disponible los valores numéricos de las puntuaciones por documento ni la media comparativa frente a LlamaExtract Agentic.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: 12,52 GiB de memoria MLX activa inmediatamente tras la carga y 16,60 GiB de pico en la ejecución inicial de seis documentos, medido en un Apple M5 Max con 128 GiB de memoria unificada.
-- El base 3-bit ocupa 13,46 GB en disco y el adaptador 8 MB; la primera carga descarga unos 13,47 GB desde el Hub.
-- GPU recomendadas: Apple Silicon con memoria unificada suficiente; el autor no ha probado un Mac de 18 GB. No se indica soporte para GPU NVIDIA en la información disponible.
-- Cabe en GPU consumer: no disponible para NVIDIA; en Apple Silicon, el pico medido de 16,60 GiB condiciona el mínimo práctico de memoria unificada.
-- Opciones de despliegue: MLX-LM (versión probada 0.31.3) con MLX 0.31.2, transformers 5.9.0 y huggingface-hub 1.16.4, sobre Python 3.11.
-- Latencia y throughput: no disponibles en la información proporcionada; la memoria de inferencia depende de la longitud de entrada y salida.
+- Memoria: 12,52 GiB de memoria MLX activa tras la carga y 16,60 GiB de pico en una ejecución inicial de seis documentos, medido en un Apple M5 Max con 128 GiB de memoria unificada.
+- Mac de 18 GB: no probado según la model card.
+- Descarga inicial: aproximadamente 13,47 GB (13,46 GB de base compartido y 8 MB de adaptador).
+- Despliegue: MLX-LM en Apple Silicon (versiones de ejemplo: mlx 0.31.2, mlx-lm 0.31.3, transformers 5.9.0, huggingface-hub 1.16.4). Ollama no puede ejecutar estos archivos directamente con `ollama run` porque su integración con Hugging Face espera GGUF.
+- Latencia y throughput: no disponibles.
+- GPU dedicadas (A100, H100, RTX 4090): no disponibles; el formato MLX está orientado a Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Parámetros adaptador | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ContractNLI124 | LoRA de extracción | Gemma 4 31B IT 3-bit MLX | 1.998.848 entrenables | no disponible | Apache-2.0 | Hugging Face |
-| SFT450 | LoRA de extracción | Gemma 4 31B IT 3-bit MLX | no disponible | no disponible | no disponible | Hugging Face |
-| LlamaExtract Agentic | Pipeline comercial de extracción | no disponible | no disponible | no disponible | no disponible | Predicciones publicadas en ExtractBench-results |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ContractNLI124 (este adaptador) | 1.998.848 entrenables sobre base 31B en 3 bits | No disponible | Extracción de claims con citas literales | Apache 2.0 | Hugging Face, MLX |
+| SFT450 comparison adapter | No disponible | No disponible | Extracción documental alternativa | No disponible | Hugging Face, MLX |
+| LlamaExtract Agentic | No disponible | No disponible | Extracción documental agéntica | No disponible | Predicciones publicadas en ExtractBench-results |
 
-Frente a SFT450, ContractNLI124 obtiene un F1 medio ligeramente inferior (90,96% frente a 94,01% con límites ampliados) y un F1 inicial también inferior (61,10% frente a 61,67%); ninguno de los dos logra documentos totalmente correctos en la muestra de seis. Frente a LlamaExtract Agentic, ambos adaptadores quedan por debajo en F1 medio (90,96% y 94,01% frente a 99,00%) y en documentos totalmente correctos (0/6 frente a 3/6), si bien la comparación usa predicciones publicadas del pipeline comercial y no una ejecución local equivalente.
+No se dispone de datos numéricos comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`); no se declaran capacidades multilingües.
-- Requiere OCR previo para páginas escaneadas; el adaptador no procesa imágenes.
-- Sensibilidad a la longitud de salida: con el límite inicial de 4.096 tokens devolvió JSON incompleto en dos tablas largas, lo que anuló su puntuación en esos documentos.
-- El F1 de valores no evalúa si cada afirmación cuenta con cita de respaldo; la calidad de las citas no está medida por el benchmark presentado.
-- Muestra de evaluación muy reducida (seis documentos), seleccionada por el autor antes de puntuar; no constituye una evaluación representativa de dominio general.
-- No se han publicado datos sobre sesgos, tasa de alucinación ni robustez fuera de documentos contractuales y de tipo ExtractBench.
-- El adaptador depende de una revisión fijada del base 3-bit de MLX Community y de versiones concretas de MLX/MLX-LM/transformers; otras versiones pueden no ser compatibles.
-- El modelo base Gemma 4 31B IT tiene sus propios términos de uso de Google; el adaptador se distribuye bajo Apache-2.0, pero el uso comercial del conjunto debe revisarse contra la licencia del base.
-- Sin datos de latencia ni throughput; el despliegue está limitado en la práctica a Apple Silicon con memoria unificada suficiente (no probado en 18 GB).
+- Solo inglés: la model card declara `language: en`; el rendimiento en otros idiomas no está documentado.
+- Documentos escaneados: requieren OCR previo; el adaptador no procesa imágenes.
+- Riesgo de alucinación: aunque exige citas literales, no se documentan tasas de error ni mecanismos de verificación automática de la cita.
+- Restricción de plataforma: depende de MLX-LM y Apple Silicon; no es directamente ejecutable en Ollama ni en GPUs dedicadas sin conversión.
+- Memoria: un Mac de 18 GB no ha sido probado; el pico medido fue de 16,60 GiB en un caso concreto, por lo que configuraciones con menos memoria unificada pueden ser insuficientes.
+- Evaluación limitada: solo seis documentos de ExtractBench, sin valores numéricos publicados en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas aquí.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario no verificables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yqtang/gemma-4-31b-extractor-contractnli124-mlx
-- Modelo base 3-bit compartido: https://huggingface.co/yqtang/gemma-4-31b-it-text-3bit-mlx
+- Base compartida 3-bit: https://huggingface.co/yqtang/gemma-4-31b-it-text-3bit-mlx
 - Adaptador de comparación SFT450: https://huggingface.co/yqtang/gemma-4-31b-extractor-sft450-mlx
-- Dataset de 84 ejemplos públicos de extracción: https://huggingface.co/datasets/yqtang/document-extraction-84
-- ContractNLI (Stanford NLP): https://stanfordnlp.github.io/contract-nli/
-- Benchmark ExtractBench y verificador: https://huggingface.co/datasets/llamaindex/ExtractBench/tree/f9b910906cd7e73cc9eb5379a8d5d935c67b92c4
-- Predicciones publicadas de LlamaExtract Agentic: https://huggingface.co/datasets/llamaindex/ExtractBench-results/tree/9ca2c6ac9aff8b6c8bd359846d0090bfb739c050/results/llamaextract_agentic
-- Revisión original de Google Gemma 4 31B IT: https://huggingface.co/google/gemma-4-31B-it/tree/3548789868c5356dbf307c98e6f609007b82b3eb
-- Revisión de MLX Community (BF16): https://huggingface.co/mlx-community (revisión exacta no disponible en la información proporcionada)
+- Dataset de 84 ejemplos públicos: https://huggingface.co/datasets/yqtang/document-extraction-84
+- ContractNLI: https://stanfordnlp.github.io/contract-nli/
+- ExtractBench: https://huggingface.co/datasets/llamaindex/ExtractBench/tree/f9b910906cd7e73cc9eb5379a8d5d935c67b92c4
+- Predicciones publicadas de ExtractBench: https://huggingface.co/datasets/llamaindex/ExtractBench-results/tree/9ca2c6ac9aff8b6c8bd359846d0090bfb739c050/results/llamaextract_agentic
+- Integración de Ollama con Hugging Face: https://huggingface.co/docs/hub/ollama

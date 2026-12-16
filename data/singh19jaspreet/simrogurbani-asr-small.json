@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "singh19jaspreet/simrogurbani-asr-small",
+  "slug": "singh19jaspreet-simrogurbani-asr-small",
+  "author": "singh19jaspreet",
+  "url": "https://huggingface.co/singh19jaspreet/simrogurbani-asr-small",
+  "created_at": "2026-12-16T09:51:24.000Z",
+  "updated_at": "2026-12-16T09:52:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "pa"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "gurbani",
+    "gurmukhi",
+    "punjabi",
+    "speech-recognition",
+    "automatic-speech-recognition",
+    "pa",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

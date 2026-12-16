@@ -1,79 +1,87 @@
 # AI4SCDUT/hlc-prov-gbm
 
 ## Resumen
-HLC-Prov es una familia de modelos de gradient boosting (XGBoost) desarrollada por AI4SCDUT para predecir la constante de Henry adimensional (log10 KAW) a 298,15 K a partir de la estructura molecular. No es un modelo de lenguaje: es un regresor tabular de quimica ambiental que estima el reparto aire-agua de compuestos organicos neutros, un parametro critico en modelizacion de destino ambiental, evaluacion de exposicion y quimica atmosferica.
 
-El modelo se publica en dos variantes con propositos distintos. La variante anclada a mediciones (`gbm_experimental_seed0..4`) se entrena sobre la mediana de valores derivados de experimentos de 2.552 compuestos y es la recomendada para estimar constantes de Henry en sustancias sin medicion. La variante entrenada con estimaciones (`gbm_estimates_seed0..2`) se entrena sobre la mediana de estimaciones de modelos de 5.467 compuestos y solo debe usarse con fines comparativos, ya que hereda el sesgo sistematico de los estimadores que generaron sus etiquetas.
+HLC-Prov GBM es un conjunto de modelos de gradient boosting (XGBoost) desarrollados por AI4SCDUT para predecir log10 K_AW, la constante adimensional de partición aire-agua (constante de Henry) a 298,15 K, a partir de la estructura molecular. Acompaña al estudio *Model-Derived Values Dominate the Henry's Law Record and Are Inherited by Machine Learning* y se despliega en el espacio Henry's Law Provenance Explorer. El problema que resuelve es la estimación rápida de una propiedad fisicoquímica clave para evaluar el destino ambiental y la volatilidad de compuestos químicos cuando no existen mediciones experimentales.
 
-El modelo acompana al estudio *Model-Derived Values Dominate the Henry's Law Record and Are Inherited by Machine Learning* y se despliega en el Henry's Law Provenance Explorer. Su interes actual reside en la combinacion de un rendimiento razonable (RMSE de 0,78 unidades log en validacion aleatoria) con intervalos de prediccion conscientes de la distancia estructural mediante prediccion conformal, lo que permite cuantificar la incertidumbre segun la similitud del compuesto consultado con el conjunto de entrenamiento experimental.
+El modelo se entrena con etiquetas derivadas de la recopilación de constantes de Henry versión 5.0.0 de Sander (2023). Se publican dos variantes: una entrenada con etiquetas experimentales (mediana de valores derivados de experimentos de 2.552 compuestos, 992 con medición original) y otra entrenada con estimaciones de modelos (5.467 compuestos), esta última solo para comparación. La relevancia actual radica en que incorpora intervalos de predicción conscientes de la distancia estructural mediante predicción conformal, una práctica poco común en modelos QSPR tabulares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting de arboles (XGBoost) |
-| Parametros totales | no disponible |
+| Arquitectura | Gradient boosting de árboles (XGBoost) |
+| Parametros totales | no disponible (no se informa del número de árboles ni de nodos) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija de 2.260 caracteristicas) |
-| Tipos de cuantizacion | no aplica (formato nativo XGBoost `.ubj`) |
-| Idiomas soportados | no disponible (modelo numerico, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo tabular; entrada de 2.260 características por molécula) |
+| Tipos de cuantizacion | no disponible (los ficheros `.ubj` y `.json` son formatos nativos de XGBoost, no cuantizaciones) |
+| Idiomas soportados | no aplica (modelo numérico, no lingüístico) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | UBJSON de XGBoost (`.ubj`), mas `feature_spec.json` y `conformal.json` |
+| Formato de pesos | UBJSON (`.ubj`) para Python y JSON compacto (`.json`) para JavaScript en navegador |
 
 ## Arquitectura y entrenamiento
-El modelo es un ensamblado de arboles de decision potenciado por gradiente implementado en XGBoost, entrenado como regresion tabular sobre caracteristicas calculadas con RDKit 2025.03.6. La entrada consta de 212 descriptores 2D de RDKit (cuyos nombres se detallan en `feature_spec.json`) seguidos de 2.048 caracteristicas de conteo Morgan (radio 2, conteos limitados a 255), calculadas sobre la estructura neutralizada del compuesto, lo que da un vector de 2.260 dimensiones por molecula.
 
-La variante de referencia usa cinco semillas (`gbm_experimental_seed0` a `seed4`) cuyas predicciones deben promediarse; la variante de estimaciones usa tres semillas (`gbm_estimates_seed0` a `seed2`). Las etiquetas de la variante experimental son la mediana de valores derivados de experimentos (categorias M, L, V, R, T) de 2.552 compuestos, mientras que la variante de estimaciones usa la mediana de estimaciones de modelos (categorias Q, E) de 5.467 compuestos. Los datos derivan de la compilacion de constantes de Henry version 5.0.0 de Sander (2023). La innovacion destacable no esta en la arquitectura, sino en la calibracion de intervalos de prediccion conformal en funcion de la similitud estructural maxima de Tanimoto entre la consulta y el conjunto de entrenamiento experimental.
+Se trata de un ensemble de árboles de decisión potenciados por gradiente implementado con XGBoost, no de una red neuronal. La entrada es un vector de 2.260 características por molécula: 212 descriptores 2D de RDKit (versión 2025.03.6, nombres en `feature_spec.json`) seguidos de 2.048 características de conteo Morgan (radio 2, conteos limitados a 255), calculadas sobre la estructura neutralizada. Las variantes para navegador usan 43 descriptores de RDKit truncados a cinco decimales más los bits Morgan, con el mismo número de características.
+
+El entrenamiento se realiza con etiquetas agregadas de la recopilación de Sander: para el modelo experimental, la mediana de valores derivados de experimentos (categorías M, L, V, R y T) de 2.552 compuestos; para el modelo de estimaciones, la mediana de estimaciones de modelos (categorías Q y E) de 5.467 compuestos. Se publican cinco semillas para el modelo experimental (`gbm_experimental_seed0..4.ubj`, que deben promediarse) y tres para el de estimaciones (`gbm_estimates_seed0..2.ubj`). La innovación técnica destacable es la calibración de intervalos conformales por bins de similitud máxima de Tanimoto (huellas Morgan) frente al conjunto de entrenamiento experimental, con el cuantil global como suelo, validados con productos químicos excluidos de la calibración.
 
 ## Capacidades
-- Prediccion de log10 KAW (constante de Henry adimensional) a 298,15 K para moleculas organicas neutras.
-- Entrada basada en estructura molecular: descriptores 2D de RDKit y huellas Morgan, sin necesidad de datos experimentales previos.
-- Intervalos de prediccion al 50, 68, 90 y 95 por ciento, con anchura dependiente de la similitud estructural (Tanimoto) respecto al conjunto de entrenamiento experimental.
-- Promediado de ensamblado sobre multiples semillas para reducir varianza.
-- Variante comparativa que reproduce el sesgo de los estimadores de referencia, util para analisis de procedencia de datos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un regresor puro.
+
+- Predicción de log10 K_AW (constante de Henry adimensional) a 298,15 K a partir de estructura molecular.
+- Regresión tabular sobre características moleculares (descriptores RDKit y huellas Morgan).
+- Estimación de incertidumbre mediante intervalos conformales conscientes de la distancia estructural (niveles 50, 68, 90 y 95 %).
+- Inferencia en navegador con JavaScript, reproduciendo las predicciones de Python con una diferencia inferior a 5e-6 unidades logarítmicas.
+- No soporta generación de texto, razonamiento, código, visión, tool calling, agentes ni capacidades multilingües; es un modelo numérico especializado.
 
 ## Casos de uso
-- Evaluacion de exposicion ambiental: estimar el reparto aire-agua de compuestos sin medicion experimental para alimentar modelos de destino y transporte (fugacidad, multimedia) con una incertidumbre cuantificada segun la similitud estructural.
-- Cribado de sustancias quimicas: priorizar que compuestos de un inventario requieren medicion experimental, usando el ancho del intervalo conformal como criterio de seleccion.
-- Quimica atmosferica: calcular constantes de Henry para especies organicas en modelos de particion gas-aerosol y nubes, con advertencia de que solo es valido en agua pura a 298 K.
-- Analisis de procedencia de datos: usar la variante entrenada con estimaciones para cuantificar cuanto sesgo introducen los estimadores en las bases de datos de constantes de Henry.
-- Investigacion QSPR: servir como linea base reproducible (semillas y especificacion de caracteristicas publicadas) para comparar nuevas arquitecturas de prediccion de propiedades.
-- Integracion en pipelines de evaluacion regulatoria: generar estimaciones con intervalos de confianza documentados para informes de evaluacion de riesgo quimico, respetando las restricciones de dominio del modelo.
+
+- Cribado ambiental de compuestos sin mediciones: el modelo experimental estima la volatilidad y el reparto aire-agua de moléculas candidatas para priorizar qué sustancias requieren medición experimental, usando los intervalos conformales para descartar predicciones con incertidumbre excesiva.
+- Evaluación de riesgo de contaminantes atmosféricos: permite calcular la tendencia de un compuesto a particionar entre agua y aire a 298 K, dato necesario en modelos de transporte y destino ambiental.
+- Exploración interactiva en navegador: la variante web integrada en el Henry's Law Provenance Explorer permite a investigadores consultar predicciones y procedencia de datos sin instalar Python ni RDKit.
+- Auditoría de sesgo en bases de datos de constantes de Henry: el modelo entrenado con estimaciones sirve para cuantificar cuánto sesgo sistemático heredan las bases de datos que mezclan valores medidos y estimados.
+- Análisis de novedad estructural: combinando la similitud de Tanimoto con el conjunto de entrenamiento y los intervalos conformales, se identifican regiones químicas donde las predicciones son poco fiables.
+- Docencia e investigación en química ambiental: como ejemplo reproducible de QSPR con incertidumbre calibrada y código de featurización abierto.
 
 ## Benchmarks y rendimiento
-Resultados de validacion cruzada publicados en la model card, medidos como RMSE en unidades log10:
 
-| Particion | RMSE (unidades log) |
+| Split | RMSE (unidades log) |
 |---|---|
-| Aleatoria (5 folds x 3 semillas) | 0,78 |
-| Clusteres estructurales (Butina, 5 folds x 3 semillas) | 0,94 |
-| Temporal (entrenado con datos anteriores a 2005, test sobre 164 compuestos medidos despues) | 1,85 |
+| Aleatorio (5 folds x 3 semillas) | 0,78 |
+| Clústeres estructurales (Butina, 5 folds x 3 semillas) | 0,94 |
+| Temporal (entrenado con datos anteriores a 2005, probado en 164 compuestos medidos después) | 1,85 |
+| Variante navegador, aleatorio | 0,86 |
+| Variante navegador, clústeres | 1,03 |
+| Variante navegador, temporal | 1,76 |
 
-El ruido de etiqueta entre mediciones independientes corresponde a 0,12-0,35 unidades log, por lo que el error refleja cobertura limitada de quimica medida mas que ruido de etiqueta. En la particion temporal, los intervalos desplegados cubrieron el 77 por ciento de las nuevas mediciones (82 por ciento para compuestos con similitud inferior a 0,3), frente al 74 por ciento de un intervalo global unico; en particiones aleatorias la cobertura fue del 94 por ciento.
+La desviación de una medición individual respecto a las demás mediciones del mismo compuesto es de 0,12 unidades log (mediana) y 0,46 (raíz cuadrática media, con cola pesada), por lo que el ruido de etiquetas explica solo parte del error. Cobertura de los intervalos conformales al 90 % nominal: 73 % (66-80 %) en el split temporal con 164 compuestos; 82 % (63-100 %) en los 17 compuestos más novedosos (similitud inferior a 0,3); 94 % en el split aleatorio con 992 compuestos. En la variante navegador: 73 %, 80 % y 92 % respectivamente.
 
 ## Requisitos de hardware
-- Inferencia en CPU: los modelos XGBoost en formato `.ubj` son ligeros y no requieren GPU; el repositorio ocupa 0,0 GB.
-- VRAM estimada: no aplica; ejecucion en memoria del sistema, del orden de megabytes por booster.
-- GPU recomendadas: no necesarias; XGBoost puede usar GPU opcionalmente, pero el tamano del modelo no lo justifica.
-- Cabe en cualquier GPU de consumo y en equipos sin GPU.
-- Despliegue: biblioteca `xgboost` de Python (carga directa con `xgb.Booster().load_model()`), con `huggingface_hub` para la descarga; el calculo de caracteristicas requiere RDKit 2025.03.6.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo se espera latencia de milisegundos por molecula en CPU.
+
+- VRAM estimada: no aplica; la inferencia es en CPU y el tamaño del repositorio es de 0,0 GB según Hugging Face.
+- GPU recomendadas: no necesaria; el modelo es un ensemble de árboles XGBoost de bajo coste computacional.
+- Cabe en cualquier CPU consumer; también se ejecuta en navegador mediante la variante JavaScript.
+- Opciones de despliegue: XGBoost en Python (carga de ficheros `.ubj` con `xgb.Booster`), integración en el Space de Hugging Face y ejecución en navegador con los ficheros `.json`.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la informacion proporcionada. Como referencia cualitativa, la model card menciona los estimadores de modelos (categorias Q, E) cuyas etiquetas alimentan la variante comparativa, pero no se detallan sus nombres, arquitecturas ni metricas.
+
+No se han publicado comparativas con otros modelos QSPR de constantes de Henry en la información disponible. Como referencia de categoría, este modelo compite con correlaciones empíricas de grupo y con otros modelos QSPR tabulares, pero no se dispone de datos comparativos publicados en la ficha.
 
 ## Limitaciones y advertencias
-- Entrenado sobre constantes intrinsecas en agua pura a 298 K; no es valido para sales, especies ionizables a un pH dado ni otras temperaturas.
-- Solo admite moleculas organicas neutras con H, B, C, N, O, F, Si, P, S, Cl, Br e I.
-- Los compuestos multifuncionales alejados de la quimica medida pueden presentar errores de varias unidades log; los intervalos se ensanchan, pero la cobertura bajo cambio temporal quedo por debajo de la nominal.
-- La variante entrenada con estimaciones hereda los errores sistematicos de los estimadores que produjeron sus etiquetas y no se recomienda para prediccion.
-- Usar otra version de RDKit puede alterar los valores de los descriptores y, por tanto, las predicciones.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; debe citarse el modelo, el estudio asociado y la compilacion de Sander (2023).
-- Riesgo de alucinacion no aplica al no ser un modelo generativo; el riesgo equivalente es la extrapolacion silenciosa fuera del dominio de entrenamiento, mitigada parcialmente por los intervalos conformales.
+
+- Entrenado con constantes intrínsecas en agua pura a 298 K; no es válido para sales, otras temperaturas ni la distribución efectiva (dependiente del pH) de compuestos ionizables. Para ácidos y bases, las predicciones se refieren a la molécula neutra.
+- Alrededor del 61 % de los compuestos de entrenamiento carecen de medición original; sus etiquetas provienen de revisiones, presión de vapor y solubilidad, o recálculos, con posibles errores sistemáticos en compuestos hidrófobos y de baja volatilidad.
+- Solo cubre moléculas orgánicas neutras con H, B, C, N, O, F, Si, P, S, Cl, Br e I.
+- Los compuestos multifuncionales alejados de la química medida pueden presentar errores de varias unidades log; los intervalos se ensanchan, pero la cobertura bajo cambio temporal quedó por debajo del nominal.
+- El modelo entrenado con estimaciones hereda los errores sistemáticos de los estimadores que generaron sus etiquetas y no se recomienda para uso predictivo.
+- La cobertura de los intervalos conformales bajo cambio temporal es inferior al 90 % nominal; deben tratarse como nominales.
+- La licencia CC BY 4.0 permite uso comercial con atribución; los datos de entrenamiento derivan de la recopilación de Sander (2023), que debe citarse junto con el estudio.
+- El uso de una versión de RDKit distinta de 2025.03.6 puede alterar los valores de los descriptores y, por tanto, las predicciones.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/AI4SCDUT/hlc-prov-gbm
-- Dataset de entrenamiento: https://huggingface.co/datasets/AI4SCDUT/hlc-prov
-- Demo (Henry's Law Provenance Explorer): https://huggingface.co/spaces/AI4SCDUT/hlc-provenance-explorer
-- Compilacion de constantes de Henry: Sander, R., *Atmos. Chem. Phys.* 2023, 23, 10901-12440 (CC BY 4.0)
+- Dataset: https://huggingface.co/datasets/AI4SCDUT/hlc-prov
+- Henry's Law Provenance Explorer (Space): https://huggingface.co/spaces/AI4SCDUT/hlc-provenance-explorer
+- Estudio asociado: *Model-Derived Values Dominate the Henry's Law Record and Are Inherited by Machine Learning*
+- Recopilación de constantes de Henry: Sander, R., *Atmos. Chem. Phys.* 2023, 23, 10901-12440 (CC BY 4.0)

@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Qwen2.5-Coder-14B-Instruct-QMF es un paquete de investigación publicado por ShamelesAbyss que contiene representaciones transformadas del checkpoint oficial Qwen/Qwen2.5-Coder-14B-Instruct, un modelo de código de 14.770 millones de parámetros desarrollado originalmente por Alibaba Qwen. La transformación aplica el formato propietario QMF-v1 (Quantum Morph Format), generado con el runtime en Rust Quantum Morph Laboratory (PRISM / Q-Core / Q-Forge), con el objetivo de comprimir el modelo a regímenes de 1,75 a 3,25 bits por parámetro (bpp) manteniendo parte de la capacidad funcional.
+Qwen2.5-Coder-14B-Instruct-QMF es un bundle experimental de investigacion publicado por ShamelesAbyss que contiene representaciones cuantizadas de tipo QMF-v1 derivadas del checkpoint oficial Qwen/Qwen2.5-Coder-14B-Instruct (revision fijada `aedcc2d42b622764e023cf882b6652e646b95671`). No se redistribuyen pesos BF16 en safetensors: el repositorio incluye unicamente contenedores `.qmf`, assets del tokenizer, configuraciones y ficheros de integridad, con un total de 24,3 GB en el repositorio.
 
-El interés de esta ficha no reside en el modelo base, ampliamente conocido, sino en la propuesta de cuantización extrema: el autor publica seis artefactos con distintas asignaciones de bits, incluido un checkpoint sub-2-bpp (QMR-175-v2, 1,75 bpp, 3,01 GiB) que, según sus mediciones, retiene 9 de 12 tareas de una suite propia frente a las 7 de 12 de una cuantización ternaria uniforme. Es, por tanto, material experimental y reproducible más que un modelo listo para producción.
+El modelo base es un transformer Qwen2 de 14.770.033.664 parametros con 48 capas, 40 cabezas de consulta y 8 cabezas KV, especializado en generacion de codigo e instrucciones. La propuesta de este bundle es explorar cuantizaciones agresivas (entre 1,75 y 3,25 bits por parametro) mediante asignacion ponderada por comportamiento (`ResonanceMapB`) y adaptadores `EchoCorrected`, con el objetivo de reducir el peso a 3-6 GiB manteniendo la calidad en tareas objetivas.
 
-La relevancia actual es doble: por un lado, explora los límites prácticos de la compresión de un transformer denso de 14B; por otro, introduce un formato y un runtime no estándar (no compatible con Transformers, GGUF, vLLM ni llama.cpp), lo que condiciona por completo su adopción. El repositorio ocupa 24,3 GB e incluye únicamente contenedores QMF-v1, tokenizador, configuraciones y sumas de verificación, sin pesos BF16 en safetensors.
+Su relevancia es limitada pero tecnica: no es un checkpoint utilizable con Transformers, GGUF, vLLM ni llama.cpp, sino que requiere el runtime propio Quantum Morph Laboratory (`qml`, v0.8.0+) escrito en Rust. Los resultados publicados por el autor en una RTX 4070 Laptop (7,76 GiB de VRAM) muestran 9-11 aciertos sobre 12 tareas objetivas segun la variante, con velocidades de decodificacion de 4-14,5 tok/s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2), 48 capas, 40 cabezas de consulta, 8 cabezas KV (GQA), embeddings no atados de 152.064 × 5.120 |
+| Arquitectura | Transformer Qwen2 (48 capas, 40 query heads, 8 KV heads, embeddings no atados de 152.064 x 5.120) |
 | Parametros totales | 14.770.033.664 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1024 tokens en la configuración de referencia; evaluado hasta 2048 y 4096 según artefacto |
-| Tipos de cuantizacion | QMF-v1: int3_hadamard (3,25 bpp), int2_hadamard (2,25 bpp), QMR-200 Resonance GPTQ + Echo (2,00 bpp), QMR-190 ResonanceMapB (1,90 bpp), QMR-175-v2 ResonanceMapB (1,75 bpp), QMR-200-v2 ablación negativa (2,00 bpp) |
-| Idiomas soportados | Inglés (declarado en la model card); el modelo base Qwen2.5-Coder es multilingüe pero no se valida aquí |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | 1024 tokens en la configuracion de evaluacion COLOSSUS; 2048 y 4096 evaluados en PROJECT TITAN segun variante |
+| Tipos de cuantizacion | int3_hadamard (3,25 bpp), int2_hadamard (2,25 bpp), QMR-200 (2,00 bpp), QMR-190 (1,90 bpp), QMR-175-v2 (1,75 bpp), QMR-200-v2 (ablacion negativa, 2,00 bpp) |
+| Idiomas soportados | Ingles (segun la model card; el modelo base Qwen2.5-Coder soporta mas idiomas, pero el bundle declara solo `en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Contenedores .qmf (formato propietario QMF-v1); no hay safetensors ni GGUF |
+| Formato de pesos | Contenedores `.qmf` propietarios (no safetensors, no GGUF, no PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de la familia Qwen2, con 48 capas, 40 cabezas de atención de consulta y 8 cabezas KV (atención con query grouping), embeddings de entrada y salida no atados de 152.064 × 5.120 y revisión fijada aedcc2d42b622764e023cf882b6652e646b95671. Sobre ese checkpoint, el autor no reentrena ni aplica RLHF/DPO adicional: su trabajo es de compresión post-entrenamiento. Las técnicas empleadas combinan transformadas de Hadamard (int3_hadamard, int2_hadamard), GPTQ calibrado con adaptadores EchoCorrected en el artefacto QMR-200, y una asignación por capa ponderada por comportamiento denominada ResonanceMapB en los artefactos QMR-190 y QMR-175-v2.
+El modelo base es Qwen2.5-Coder-14B-Instruct, un transformer decoder-only de la familia Qwen2 con 14,77 mil millones de parametros, 48 capas, 40 cabezas de atencion y 8 cabezas KV (GQA), con embeddings de entrada y salida no atados. La model card no detalla el corpus de entrenamiento del modelo base ni si hubo RLHF o DPO; esos datos corresponden a la documentacion oficial de Qwen, no a este bundle.
 
-La innovación declarada es la asignación mixta de precisión por tensor: en QMR-175-v2 se reparten 238 tensores en ternario, 99 en int2, 1 en int3 y 241 en F32 denso para normas y sesgos, con el objetivo de preservar capas sensibles (MLP tardías, proyecciones lineales) mientras se comprime agresivamente el resto. El autor documenta también una ablación negativa (QMR-200-v2) en la que forzar Int3 en embed_tokens y lm_head sin adaptadores EchoCorrected degrada 149 bloques MLP/lineales tardíos a ternario y reduce la puntuación de 10/12 a 9/12. No se especifican en la información disponible el número de tokens de calibración, la composición del dataset de calibración ni detalles del proceso de entrenamiento original de Qwen2.5-Coder.
+La innovacion de este repositorio es la capa de cuantizacion QMF-v1: el autor aplica transformaciones Hadamard (`int3_hadamard`, `int2_hadamard`) y una asignacion de precision ponderada por comportamiento llamada `ResonanceMapB`, que distribuye bits entre bloques segun su sensibilidad. En la variante `qmr175-v2` (1,75 bpp) se asignan 238 bloques ternarios, 99 de int2, 1 de int3 y 241 de normas/sesgos en F32 denso. Tambien introduce adaptadores `EchoCorrected` para compensar el error de cuantizacion en capas tardias. El runtime `qml` (v0.6.5 COLOSSUS y v0.8.0 PROJECT TITAN) es el encargado de la inferencia, con backend Vulkan y cache KV en int8. No hay datos publicados sobre numero de tokens de entrenamiento, composicion del dataset ni proceso de calibracion mas alla de las referencias a `titan-suite-v1` y a los experimentos EXP-007/EXP-008.
 
 ## Capacidades
 
-- Generación de texto y código: el modelo base está especializado en código (Qwen2.5-Coder), por lo que el paquete hereda esa orientación, aunque las evaluaciones publicadas se centran en tareas objetivas cortas.
-- Razonamiento aritmético y lógico: la suite titan-suite-v1 incluye tareas de aritmética, lógica silogística y razonamiento, con resultados de 9/12 a 11/12 según artefacto.
-- Comprensión lectora y formato: se evalúan tareas de comprensión (reading_comprehension_crates) y formateo estructurado.
-- Modo chat: el runtime admite el flag --chat con plantilla conversacional y decodificación greedy determinista (temperature = 0).
-- Gestión de caché KV: soporte de caché KV en int8 en el runtime Q-Core.
-- Multilingüismo: no validado en esta ficha; la model card declara únicamente inglés.
-- Tool calling / function calling: no documentado en la información disponible.
-- Capacidades de agente o razonamiento multi-paso: no documentadas; la evaluación es de turno único y 256 tokens máximos.
-- Capacidades multimodales (visión, audio): no disponibles.
+- Generacion de texto y codigo en ingles, con el conocimiento heredado de Qwen2.5-Coder-14B-Instruct.
+- Razonamiento aritmetico, logico y de comprension lectora evaluado en tareas objetivas (`logic_syllogism`, `reading_comprehension_crates`, formateo, conocimiento general).
+- Modo conversacional (`--chat`) con plantilla de chat del tokenizer original.
+- Cache KV cuantizada en int8 y limite de contexto configurable (1024, 2048 o 4096 tokens segun la variante y el runtime).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
+- Capacidades multilingues: la model card declara unicamente ingles; no hay evidencia de evaluacion en otros idiomas.
 
 ## Casos de uso
 
-- Investigación en compresión de modelos: reproducir los experimentos de cuantización extrema (1,75-3,25 bpp) sobre un 14B denso y comparar la degradación por tarea con la suite titan-suite-v1, verificando las sumas SHA-256 publicadas.
-- Evaluación de formatos no estándar: estudiar el diseño del contenedor QMF-v1 (cabeceras de tensor, escalas, mínimos, manifiestos y CRC-32 por blob) como referencia para diseñar formatos propios de serialización comprimida.
-- Despliegue en hardware muy limitado: el artefacto QMR-175-v2 ocupa 2,85 GiB de VRAM de pesos y cabe en una GPU de portátil con 7,76 GiB (RTX 4070 Laptop), lo que permite ejecutar un 14B en equipos de gama media mediante el runtime qml.
-- Prototipado de asistentes de código offline: con contexto de 1024-2048 tokens y 13-14 tok/s de decodificación, sirve para autocompletado y explicación de fragmentos cortos en entornos sin conectividad.
-- Docencia y demostraciones de cuantización: ilustra de forma tangible la relación entre bits por parámetro, tamaño en disco, velocidad de decodificación y precisión en tareas objetivas.
-- Auditoría de reproducibilidad: el repositorio incluye ATTRIBUTION.md, LICENSE y SHA256SUMS, lo que facilita la verificación de integridad en estudios comparativos de métodos de cuantización (Hadamard, GPTQ, asignación por capas).
+- Investigacion en cuantizacion extrema: el bundle sirve como referencia reproducible para estudiar el compromiso entre bits por parametro (1,75-3,25 bpp) y calidad en tareas objetivas, con hashes SHA-256 y metricas de error de Frobenius publicadas.
+- Evaluacion de runtimes alternativos: permite probar el runtime Quantum Morph Laboratory (`qml`) en escenarios de inferencia local con backend Vulkan y cache KV int8, comparando con implementaciones estandar.
+- Despliegue en portatiles con GPU consumer de gama media: la variante `qmr200.qmf` (3,44 GiB) cabe en una RTX 4070 Laptop con 7,76 GiB de VRAM y deja margen para el contexto y el cache KV, con 13,85 tok/s de decodificacion.
+- Pruebas de generacion de codigo en entornos aislados: con 3-6 GiB de pesos, se puede ejecutar en maquinas sin GPU dedicada de gran capacidad para asistencia basica de codigo en ingles, siempre que se acepte la perdida de calidad frente al modelo base.
+- Reproduccion cientifica de ablaciones: la variante `qwen25-14b-qmr200-v2.qmf` documenta una ablacion negativa (forzar int3 en `embed_tokens` y `lm_head` sin adaptadores Echo), util para validar metodologias de cuantizacion.
+- Benchmarking de hardware: las metricas de TTFT (3,5-9,1 s) y throughput (4,2-14,5 tok/s) permiten comparar el rendimiento de Vulkan frente a otros backends en GPUs consumer.
+- Docencia y formacion: como ejemplo practico de cuantizacion post-entrenamiento con asignacion no uniforme de bits y verificacion de integridad mediante CRC-32 y SHA-256.
 
 ## Benchmarks y rendimiento
 
-Evaluación determinista (temperature = 0,0, kv int8, max_tokens 256, titan-suite-v1, 12 tareas objetivas) en RTX 4070 Laptop, 7,76 GiB de VRAM, backend Vulkan:
+Resultados publicados por el autor en PROJECT TITAN (`titan-suite-v1`, 12 tareas objetivas, temperatura 0,0, KV int8, 256 tokens maximos, RTX 4070 Laptop con 7,76 GiB de VRAM, Vulkan):
 
-| Artefacto | BPP | Contexto | VRAM de pesos | Puntuación | Bucles | Decode tok/s | TTFT (ms) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| int3.qmf | 3,252 | 2048 | 5,30 GiB | 11/12 (91,7%) | 0 | 4,22 | 9.145,7 |
-| int2.qmf | 2,252 | 2048 | 3,67 GiB | 11/12 (91,7%) | 0 | 8,20 | 4.479,0 |
-| qmr200.qmf | 2,000 | 4096 | 3,14 GiB | 10/12 (83,3%) | 0 | 13,85 | 3.530,6 |
-| qmr190.qmf | 1,900 | 2048 | 3,06 GiB | 9/12 (75,0%) | 0 | 13,30 | 3.710,9 |
-| qmr175-v2.qmf | 1,750 | 2048 | 2,85 GiB | 9/12 (75,0%) | 1 | 14,49 | 3.529,7 |
-| qmr200-v2.qmf | 2,000 | 1024 | 3,14 GiB | 9/12 (75,0%) | 0 | 14,33 | 3.458,7 |
+| Artefacto | BPP | Contexto | VRAM de pesos | Error Frob. rel. medio | Aciertos | Bucles | Decode tok/s | TTFT (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `int3.qmf` | 3,252 | 2048 | 5,30 GiB | no disponible | 11/12 (91,7%) | 0 | 4,22 | 9.145,7 |
+| `int2.qmf` | 2,252 | 2048 | 3,67 GiB | no disponible | 11/12 (91,7%) | 0 | 8,20 | 4.479,0 |
+| `qmr200.qmf` | 2,000 | 4096 | 3,14 GiB | no disponible | 10/12 (83,3%) | 0 | 13,85 | 3.530,6 |
+| `qwen25-14b-qmr190.qmf` | 1,900 | 2048 | 3,06 GiB | 0,3653 | 9/12 (75,0%) | 0 | 13,30 | 3.710,9 |
+| `qwen25-14b-qmr175-v2.qmf` | 1,750 | 2048 | 2,85 GiB | 0,4005 | 9/12 (75,0%) | 1 | 14,49 | 3.529,7 |
+| `qwen25-14b-qmr200-v2.qmf` | 2,000 | 1024 | 3,14 GiB | 0,3759 | 9/12 (75,0%) | 0 | 14,33 | 3.458,7 |
 
-Registros históricos COLOSSUS (contexto 1024): EXP-007 reporta 11/14 tareas objetivas para int3.qmf, con ratio de perplejidad candidato/referencia de 1,01036 y 85,6% de acuerdo top-1 (107/125) en un corpus de referencia corto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Resultados historicos COLOSSUS (EXP-007 y EXP-008, contexto 1024): `int3.qmf` obtuvo 11/14 tareas objetivas personalizadas, con una ratio de perplejidad candidato/referencia de 1,01036 y 107/125 (85,6%) de coincidencia top-1. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 5,30 GiB (int3), 3,67 GiB (int2), 3,14 GiB (QMR-200), 3,06 GiB (QMR-190) y 2,85 GiB (QMR-175-v2), medidos en el runtime Q-Core.
-- GPU validadas: RTX 4070 Laptop (7,76 GiB, Vulkan) con residencia completa en GPU (337 tensores en GPU, 0 en CPU). No se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: sí, cabe en tarjetas con 6-8 GiB o más; los artefactos de 1,75-2,00 bpp dejan margen para caché KV int8 y contexto de 2048-4096.
-- Opciones de despliegue: exclusivamente Quantum Morph Laboratory (qml / qml-desktop, v0.8.0+ con backend gpu-full). No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Rendimiento observado: 4,22-14,49 tok/s de decodificación y TTFT de 3,46-9,15 s en la RTX 4070 Laptop; el throughput mejora a medida que baja el bpp, con un máximo de 14,49 tok/s en QMR-175-v2.
-- Almacenamiento: el repositorio completo ocupa 24,3 GB; cada artefacto individual pesa entre 3,01 y 5,59 GiB.
+- VRAM estimada para inferencia: entre 2,85 GiB (`qmr175-v2`) y 5,30 GiB (`int3.qmf`) solo para pesos; hay que anadir el cache KV int8 y overhead del runtime.
+- GPU recomendadas: el autor valida en RTX 4070 Laptop (7,76 GiB, Vulkan). Por tamano, caben en GPUs consumer de 6-8 GiB o superiores (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090). No hay datos publicados para A100, H100 ni otras GPUs de datacenter.
+- Cabe en GPU consumer: si, todas las variantes caben en GPUs de 8 GiB o mas con contexto 2048; `int3.qmf` requiere margen adicional por su tamano de 5,30 GiB.
+- Opciones de despliegue: exclusivamente Quantum Morph Laboratory (`qml` / `qml-desktop`, v0.8.0+), con backend `gpu-full` o Vulkan. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Latencia y throughput: TTFT de 3,5 a 9,1 s y decodificacion de 4,22 a 14,49 tok/s segun variante, medidos en RTX 4070 Laptop con Vulkan y KV int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / tamaño | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Qwen2.5-Coder-14B-Instruct-QMF (QMR-175-v2) | 14,77B | 2048 (validado) | 1,75 bpp, 3,01 GiB | Apache-2.0 | Runtime propietario qml |
-| Qwen2.5-Coder-14B-Instruct (original) | 14,77B | 32.768 (model card original) | BF16, ~28 GiB | Apache-2.0 | Transformers, vLLM, llama.cpp |
-| Cuantización GGUF Q4_K_M del mismo base | 14,77B | Hasta 32K según runtime | ~4,5 bpp, ~9 GiB | Apache-2.0 | llama.cpp, Ollama |
-| Cuantización ternaria uniforme (referencia del autor) | 14,77B | 2048 | 1,727 bpp, 2,97 GiB | Apache-2.0 | Runtime qml |
-
-La comparación directa con cuantizaciones GGUF estándar no está disponible en la información proporcionada; el autor solo compara contra su propia línea base ternaria uniforme, sobre la que QMR-175-v2 gana 2 tareas (9/12 frente a 7/12).
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Qwen2.5-Coder-14B-Instruct-QMF (este) | 14,77 B | 1024-4096 segun variante | `.qmf` propietario | Apache-2.0 | Hugging Face, runtime `qml` | Cuantizacion 1,75-3,25 bpp; requiere runtime propio |
+| Qwen/Qwen2.5-Coder-14B-Instruct | 14,77 B | 32.768 tokens (modelo base) | safetensors | Apache-2.0 | Hugging Face, Transformers, vLLM, llama.cpp | Referencia oficial sin cuantizar; ~29,5 GB en BF16 |
+| Qwen2.5-Coder-14B-Instruct-GGUF (comunidades) | 14,77 B | 32.768 tokens | GGUF | Apache-2.0 | Hugging Face, llama.cpp, Ollama | Cuantizaciones Q4_K_M ~9 GB; ecosistema maduro |
+| Qwen2.5-Coder-7B-Instruct | 7,62 B | 32.768 tokens | safetensors, GGUF | Apache-2.0 | Hugging Face, Transformers, vLLM | Alternativa de menor tamano con soporte estandar |
 
 ## Limitaciones y advertencias
 
-- Formato no estándar: los contenedores .qmf solo se ejecutan con Quantum Morph Laboratory; no hay soporte en Transformers, GGUF, vLLM, llama.cpp, Ollama ni TGI, lo que bloquea su integración en pipelines convencionales.
-- Naturaleza experimental: el autor etiqueta el paquete como experimental y de investigación; no hay garantías de estabilidad ni de soporte a largo plazo.
-- Degradación medible: la puntuación cae de 11/12 (int3 e int2) a 9/12 en los artefactos sub-2-bpp, con aparición de bucles en QMR-175-v2 (1 bucle registrado).
-- Contexto limitado: la configuración de referencia es de 1024 tokens y las evaluaciones llegan como máximo a 4096; no se valida el contexto nativo de 32K del modelo base.
-- Idiomas: solo se declara inglés; el multilingüismo del base Qwen2.5-Coder no se ha verificado tras la cuantización.
-- Riesgo de alucinación: no evaluado en la información disponible; las tareas de la suite son objetivas y de respuesta corta, sin medición de factualidad.
-- Sesgos: no documentados.
-- Licencia: Apache-2.0 permite uso comercial, pero el runtime qml y el formato QMF-v1 son proyectos del mismo autor y su licencia de uso no se detalla en la información disponible; conviene verificarla antes de un despliegue comercial.
-- Sin pesos originales: el repositorio no redistribuye safetensors BF16, por lo que no es posible recuantizar ni verificar el modelo base a partir de este paquete.
-- Trazabilidad: se incluyen SHA-256 por artefacto y SHA256SUMS, pero no se publican curvas de perplejidad completas ni comparación con benchmarks estándar.
+- El bundle no es compatible con el ecosistema estandar (Transformers, GGUF, vLLM, llama.cpp, Ollama, TGI); requiere el runtime `qml` del autor, lo que limita su portabilidad y mantenimiento.
+- La model card declara unicamente ingles como idioma soportado; no hay evaluacion multilingue.
+- Los benchmarks publicados son internos (`titan-suite-v1`, 12 tareas) y no comparables con MMLU, HumanEval o GSM8K; no hay datos de calidad frente al modelo base sin cuantizar.
+- La cuantizacion a 1,75-1,90 bpp degrada la calidad (9/12 frente a 11/12 en int3/int2) y puede introducir bucles de generacion (se observo 1 bucle en `qmr175-v2`).
+- La variante `qmr200-v2` es una ablacion negativa documentada: forzar int3 en embeddings y cabeza de salida sin adaptadores Echo reduce la precision a 9/12.
+- El contexto maximo evaluado es 1024-4096 tokens, muy inferior a los 32.768 del modelo base; no hay datos de comportamiento con contextos largos.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion.
+- Licencia Apache-2.0 permite uso comercial, pero el runtime `qml` y los contenedores `.qmf` son desarrollos experimentales sin garantias de estabilidad ni soporte.
+- El repositorio tiene 108 descargas y 1 like en el momento de la consulta; la validacion por terceros es practicamente inexistente.
+- Los pesos BF16 originales no se redistribuyen; cualquier uso que requiera el checkpoint completo debe obtenerse del repositorio oficial de Qwen.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ShamelesAbyss/Qwen2.5-Coder-14B-Instruct-QMF
+- Repositorio Hugging Face: https://huggingface.co/ShamelesAbyss/Qwen2.5-Coder-14B-Instruct-QMF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct
 - Runtime Quantum Morph Laboratory: https://github.com/ShamelesAbyss/Quantum-Morph-Laboratory
-- Repositorio del autor en Hugging Face: https://huggingface.co/ShamelesAbyss

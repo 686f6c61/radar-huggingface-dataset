@@ -2,109 +2,90 @@
 
 ## Resumen
 
-Scam-message-detector es un clasificador binario de mensajes SMS que distingue entre mensajes fraudulentos (smishing) y mensajes legitimos. Lo desarrollan Namukwaya Vanessa y Kideni Jimia como proyecto de fin de carrera universitario centrado en el fraude por SMS y dinero movil en Africa. No es un modelo de lenguaje neuronal: es un pipeline clasico de scikit-learn que combina un `TfidfVectorizer` con una regresion logistica, empaquetado en un unico fichero joblib.
+Africa Smishing Detector es un clasificador de texto binario desarrollado por Jimia Kideni y Namukwaya Vanessa que estima si un mensaje SMS se parece a un intento de smishing o fraude. El modelo combina una representacion TF-IDF (unigramas y bigramas de palabras) con una regresion logistica, y se entrenó sobre el conjunto de datos Africa-Smishing, de caracter sintetico. La salida es una etiqueta binaria: 0 para mensajes legitimos y 1 para mensajes fraudulentos.
 
-El modelo resuelve un problema acotado y bien definido: dada una cadena de texto, devuelve una probabilidad de que sea estafa. Su valor practico esta en la simplicidad de despliegue (un fichero de pocos kilobytes, sin GPU) y en la legibilidad de sus pesos, que permiten inspeccionar que palabras empujan la decision hacia "estafa" o hacia "legitimo". Fue entrenado sobre el conjunto Africa-Smishing, de 10.000 registros sinteticos, y evaluado tanto en test como en escenarios de tipos de estafa no vistos durante el entrenamiento.
+Aunque la model card y los metadatos del Hub mencionan DistilBERT y safetensors, la descripcion tecnica del autor indica explicitamente que el pipeline real es TF-IDF mas regresion logistica implementado con scikit-learn y serializado con joblib. Los metadatos del Hub reflejan 66.955.010 parametros de pesos completos y un tamano de repositorio de 0,3 GB, datos que no concuerdan con un clasificador TF-IDF clasico y que probablemente provienen de artefactos auxiliares o de una configuracion heredada de DistilBERT.
 
-Es relevante como referencia metodologica y como punto de partida docente, no como solucion de produccion. El propio autor advierte que los datos son sinteticos y basados en plantillas, que los resultados perfectos en test reflejan la facilidad de separacion de las clases y que el modelo no ha visto SMS reales de Uganda ni texto en luganda o suajili.
+Su relevancia actual es limitada pero concreta: ofrece un punto de partida ligero y de codigo abierto (licencia MIT) para tareas de deteccion de fraude por SMS en ingles, con la advertencia explicita del autor de que el dataset es sintetico y de que el modelo no debe usarse en produccion sin una evaluacion previa sobre mensajes reales anonimizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline scikit-learn: TF-IDF (unigramas y bigramas) + regresion logistica |
-| Parametros totales | no disponible (modelo lineal; el numero de coeficientes depende del vocabulario TF-IDF) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (clasificador de documento completo, sin ventana definida) |
-| Tipos de cuantizacion | no aplica (pesos en coma flotante dentro de joblib) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | TF-IDF (unigramas y bigramas) + regresion logistica; los metadatos del Hub etiquetan como distilbert y scikit-learn |
+| Parametros totales | 66.955.010 (segun metadatos del Hub; no coherente con un TF-IDF puro) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (clasificador por bolsa de palabras, sin ventana de contexto definida) |
+| Tipos de cuantizacion | no disponible (no aplica a un modelo TF-IDF + regresion logistica) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | joblib (`smishing_model.joblib`, diccionario con claves `vectorizer` y `model`) |
+| Formato de pesos | joblib y safetensors (el repositorio contiene ambos formatos segun los tags) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de dos etapas. Primero, un `TfidfVectorizer` con caracteristicas de palabra y de par de palabras, eliminacion de stop words en ingles y `min_df=2`; antes de vectorizar se eliminan todos los digitos del texto mediante la expresion regular `re.sub(r"\d+", "", text)`. Segundo, una `LogisticRegression` que produce una probabilidad de clase 1 (estafa) frente a clase 0 (legitimo). El artefacto se guardo con scikit-learn 1.6.1 y debe cargarse con esa misma version.
+El modelo es un clasificador de texto clasico: se vectoriza el SMS de entrada con TF-IDF usando unigramas y bigramas de palabras y, a continuacion, una regresion logistica produce la probabilidad de que el mensaje pertenezca a la clase fraudulenta. No hay red neuronal transformer en el pipeline descrito por el autor, pese a que los metadatos del Hub incluyan la etiqueta distilbert y un recuento de 66.955.010 parametros.
 
-Los datos de entrenamiento proceden del dataset Africa-Smishing (`electricsheepafrica/africa-smishing`): 10.000 registros, todos marcados como sinteticos. Tras eliminar 1.547 duplicados exactos quedaron 8.453 mensajes unicos, con una proporcion aproximada de 48 % legitimos y 52 % estafas. El reparto fue 70/15/15 (5.774 de entrenamiento, 1.277 de validacion y 1.402 de test), agrupado por patron de mensaje con los digitos enmascarados para que una misma plantilla no aparezca en dos conjuntos distintos. Semilla aleatoria 42. No se menciona RLHF, DPO ni ningun proceso de ajuste por preferencias; es aprendizaje supervisado clasico sobre etiquetas binarias.
+El entrenamiento se realizo sobre el dataset Africa-Smishing, de naturaleza sintetica, con una particion train/validation/test agrupada por patrones para reducir la fuga de informacion entre mensajes que comparten plantilla. En el experimento de seleccion de modelo, la regresion logistica alcanzo un recall medio de 0,954 sobre tipos de fraude no vistos. No se documentan tecnicas de RLHF, DPO ni ajuste fino adicional; el autor remite al cuaderno del proyecto para la evaluacion completa.
 
 ## Capacidades
 
-- Clasificacion binaria de texto SMS en estafa (smishing) o legitimo, con probabilidad asociada.
-- Salida de probabilidad calibrada de forma aproximada, util para umbrales configurables (el ejemplo de la model card usa 0,80 y 0,30).
-- Interpretabilidad directa: los coeficientes del modelo lineal identifican palabras indicadoras de estafa (verify, com, claim, secure, update, fee, pin, bit ly) y de legitimidad (txn, ref, balance, disbursed, repay, payment).
-- Deteccion de mensajes con pocas palabras reconocidas mediante el recuento de elementos no nulos de la matriz TF-IDF (`X.nnz`), que permite abstenerse de decidir.
-- Entrenamiento y evaluacion con validacion cruzada agrupada por plantilla, lo que mide mejor la generalizacion a tipos de estafa no vistos.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento. Es exclusivamente un clasificador de texto en ingles.
+- Clasificacion binaria de mensajes SMS en ingles: legitimo (0) frente a fraude o smishing (1).
+- Deteccion basada en patrones lexicos capturados por unigramas y bigramas de palabras.
+- Salida de probabilidad asociada a la clase fraudulenta, util para umbralizar decisiones.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingues: solo ingles.
+- No dispone de modo de razonamiento (thinking), vision ni audio.
+- Integracion sencilla en pipelines de scikit-learn mediante joblib.
 
 ## Casos de uso
 
-- Filtro de advertencia en aplicaciones de mensajeria: el modelo puntua cada SMS entrante y muestra un aviso con nivel de confianza cuando la probabilidad supera un umbral, sin bloquear el mensaje, tal como recomienda el autor.
-- Educacion y divulgacion sobre fraude: integrar el clasificador en una demo interactiva (la app Streamlit del proyecto) para mostrar a usuarios por que un mensaje concreto parece sospechoso, apoyandose en las palabras clave detectadas.
-- Investigacion metodologica: servir de linea base reproducible para comparar tecnicas de deteccion de smishing, dado que el autor documenta resultados de cuatro modelos alternativos (Naive Bayes, SVM lineal, red neuronal sobre TF-IDF y red neuronal con embeddings).
-- Prefiltro de bajo coste en pipelines mas grandes: al ser un modelo de kilobytes sin GPU, puede ejecutarse en el borde o en servidores modestos para descartar mensajes claramente legitimos antes de pasarlos a un modelo mas caro.
-- Analisis de campañas de fraude en conjuntos historicos: procesar lotes de SMS anonimizados y agregar las puntuaciones para identificar plantillas recurrentes de estafa.
-- Formacion de equipos de soporte: herramienta de apoyo para agentes de atencion al cliente que revisan reclamaciones por fraude, con la advertencia de que toda decision final debe validarla una persona.
-- Prototipado rapido en entornos con scikit-learn ya desplegado: al cargarse con `joblib.load`, se integra en notebooks y servicios Python existentes sin infraestructura adicional.
+- Filtrado previo de SMS en una pasarela de mensajeria: el clasificador se ejecuta sobre cada mensaje entrante y, si la probabilidad de fraude supera un umbral configurable, el mensaje se marca para revision o se bloquea. Su coste computacional minimo permite procesar volumenes altos por segundo.
+- Senalizacion en aplicaciones de banca movil: antes de mostrar un SMS al usuario en una bandeja agregada, el modelo puede anadir una advertencia visual cuando detecta patrones de smishing, aprovechando su recall de 0,954 sobre tipos de fraude no vistos.
+- Etiquetado asistido en flujos de moderacion: los analistas de fraude reciben los mensajes ordenados por probabilidad de la clase 1, lo que reduce el tiempo de triaje manual en colas de revision.
+- Generacion de caracteristicas para modelos de riesgo: la probabilidad de smishing puede incorporarse como variable adicional en un sistema antifraude mas amplio que combine senales de red, dispositivo y comportamiento.
+- Investigacion academica sobre deteccion de fraude en SMS: el modelo y el cuaderno sirven como linea base reproducible para comparar con clasificadores basados en transformers sobre el mismo dataset Africa-Smishing.
+- Educacion y concienciacion: integrado en una herramienta de demostracion que explica al usuario por que un SMS se considera sospechoso, mostrando los terminos con mayor peso en la decision.
+- Prototipado rapido en entornos con recursos limitados: al ser un modelo de scikit-learn serializado con joblib, puede desplegarse en una funcion serverless o en un contenedor pequeno sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test (1.402 mensajes):
-
-| Metrica | Valor |
-|---|---|
-| Accuracy | 1,00 |
-| Precision | 1,00 |
-| Recall | 1,00 |
-| F1 | 1,00 |
-| Matriz de confusion | [[716, 0], [0, 686]] |
-
-El autor advierte que otros cuatro modelos (Naive Bayes, SVM lineal, red neuronal sobre TF-IDF y red neuronal con embeddings) tambien obtuvieron 1,00 en este test, lo que refleja la facilidad de separacion de las clases sinteticas y debe interpretarse como cota superior.
-
-Evaluacion de generalizacion a tipos de estafa no vistos (cada tipo se excluye del entrenamiento por turnos; recall medio sobre el tipo retenido):
-
-| Modelo | Recall medio | Recall en estafas de aprobacion de prestamos |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Regresion logistica (este modelo) | 0,954 | 0,626 |
-| SVM lineal | 0,941 | 0,495 |
-| Red neuronal (TF-IDF) | 0,923 | 0,523 |
-| Naive Bayes | 0,922 | 0,523 |
-| Red neuronal (embeddings) | 0,628 | 0,047 |
+| Recall medio | 0,954 | Regresion logistica sobre tipos de fraude no vistos, con particion agrupada por patrones |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion documentado es el recall medio de 0,954 reportado en el experimento de seleccion de modelo del cuaderno del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo cabe en memoria principal (fichero joblib de tamano minimo, repo de 0,0 GB).
-- GPU recomendadas: ninguna. Cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo de consumo, incluidos portatiles de gama baja y dispositivos con Python y scikit-learn 1.6.1.
-- Opciones de despliegue: scripts Python con `joblib` y `huggingface_hub`, notebooks, servicios web ligeros (Flask, FastAPI), la app Streamlit del autor. No aplica vLLM, llama.cpp, Ollama ni TGI, que estan pensados para modelos neuronales.
-- Latencia y throughput: no disponibles de forma explicita; por la naturaleza del pipeline (TF-IDF disperso y regresion logistica) la inferencia es de orden de milisegundos por mensaje en CPU, aunque el autor no publica cifras.
+- VRAM estimada para inferencia: no aplica en la practica; un TF-IDF mas regresion logistica se ejecuta en CPU con huella de memoria de decenas o cientos de megabytes.
+- GPU recomendadas: no requiere GPU. Cualquier CPU moderna es suficiente.
+- Cabe en GPU consumer: si, aunque no es necesario; el modelo funciona en CPU.
+- Opciones de despliegue: carga directa con joblib en Python, integracion en servicios scikit-learn, empaquetado en contenedores Docker o funciones serverless. No aplican vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. Por la naturaleza del pipeline (TF-IDF y regresion logistica), se espera latencia de milisegundos por mensaje en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Scam-message-detector (este) | TF-IDF + regresion logistica | no disponible (lineal) | no aplica | Recall medio 0,954 en tipos no vistos; 1,00 en test sintetico | MIT | Hugging Face |
-| SVM lineal (comparado en la model card) | TF-IDF + SVM | no disponible | no aplica | Recall medio 0,941 en tipos no vistos | no disponible | no disponible como artefacto separado |
-| Naive Bayes (comparado en la model card) | TF-IDF + NB | no disponible | no aplica | Recall medio 0,922 en tipos no vistos | no disponible | no disponible como artefacto separado |
-| Red neuronal con embeddings (comparado en la model card) | Red neuronal | no disponible | no disponible | Recall medio 0,628 en tipos no vistos | no disponible | no disponible como artefacto separado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Africa Smishing Detector (este modelo) | 66.955.010 segun metadatos del Hub (TF-IDF + regresion logistica) | no disponible | Recall medio 0,954 en tipos de fraude no vistos | MIT | Hugging Face |
+| Clasificador TF-IDF + regresion logistica generico | no disponible | no disponible | no disponible | variable | scikit-learn |
+| DistilBERT base fine-tuned para clasificacion de texto | 66 millones | 512 tokens | no disponible | Apache 2.0 | Hugging Face |
 
-Los tres modelos alternativos se evaluaron dentro del mismo proyecto capstone; no se distribuyen como artefactos independientes en la informacion disponible. No se han identificado en la busqueda otros modelos publicos comparables de deteccion de smishing en Hugging Face.
+No se dispone de comparativas publicadas frente a otros detectores de smishing en la informacion proporcionada. La comparacion con DistilBERT se incluye solo como referencia de categoria, dado que los metadatos del Hub mencionan esa arquitectura.
 
 ## Limitaciones y advertencias
 
-- Datos sinteticos y basados en plantillas: el modelo aprende el vocabulario del dataset, no el comportamiento real de los estafadores, que cambian la redaccion para evitar filtros.
-- Sin SMS reales de Uganda, sin luganda ni suajili, y cobertura escasa de promociones genuinas de operadores.
-- Mensajes con casi ninguna palabra reconocida: la puntuacion deriva hacia aproximadamente 0,68 (estafa); las aplicaciones deben comprobar cuantas palabras se reconocieron (`X.nnz`) y abstenerse de decidir cuando sean demasiadas pocas.
-- Debilidad ante estafas que imitan ofertas legitimas, como mensajes de aprobacion de prestamos con enlaces de Telegram (recall 0,626 cuando ese tipo no se vio en entrenamiento).
-- Solo analiza texto: no comprueba el remitente ni el destino real de los enlaces.
-- Riesgo bidireccional: un falso negativo puede costar dinero o un PIN al usuario; un falso positivo puede hacer que se ignore un mensaje legitimo del banco u operador.
-- Uso previsto limitado a ayuda de advertencia con nivel de confianza; no apto para bloqueo automatico de mensajes ni para decisiones legales o financieras sin revision humana.
-- Requiere validacion sobre SMS locales, consentidos y anonimizados antes de cualquier uso real.
-- Dependencia estricta de scikit-learn 1.6.1 para cargar el artefacto joblib; versiones distintas pueden romper la deserializacion.
-- Licencia MIT: permite uso comercial, pero la responsabilidad sobre el uso recae en el integrador.
+- El dataset de entrenamiento es sintetico: los mensajes son ejemplos generados y pueden no representar mensajes reales, usos linguisticos locales ni tacticas de fraude actuales.
+- El rendimiento medido sobre el dataset no garantiza el rendimiento sobre SMS reales de clientes; el autor exige una evaluacion separada con mensajes genuinos recogidos con consentimiento informado y anonimizacion adecuada antes de cualquier uso real.
+- Solo soporta ingles, lo que limita su aplicacion en entornos multilingues o en variedades locales del ingles.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion.
+- La herramienta es solo una ayuda de advertencia: no puede garantizar que un mensaje sea seguro o fraudulento.
+- Posible inconsistencia entre la model card (TF-IDF + regresion logistica) y los metadatos del Hub (distilbert, safetensors, 66.955.010 parametros), lo que debe verificarse antes de integrar el modelo en produccion.
+- Restricciones de licencia: MIT permite uso comercial, pero la advertencia del autor sobre la naturaleza sintetica del dataset y la necesidad de reevaluacion debe respetarse como condicion practica de uso responsable.
+- No se recomienda compartir PIN, contrasenas ni codigos de un solo uso en respuesta a un SMS, independientemente de la salida del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jimiakiden/Scam-message-detector
-- Aplicacion en vivo (Streamlit): https://scam-sms-cheker-capstone.streamlit.app
-- Codigo y notebook (GitHub): https://github.com/Jimia18/Capstone-Project
 - Dataset Africa-Smishing: https://huggingface.co/datasets/electricsheepafrica/africa-smishing

@@ -5,7 +5,7 @@
   "author": "OpenVINO",
   "url": "https://huggingface.co/OpenVINO/Mistral-7B-Instruct-v0.3-int4-cw-ov",
   "created_at": "2025-07-03T21:57:13.000Z",
-  "updated_at": "2026-12-15T17:42:07.000Z",
+  "updated_at": "2026-12-15T19:53:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,

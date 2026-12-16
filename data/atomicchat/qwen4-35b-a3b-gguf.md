@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen, distribuido aqui en formato GGUF por AtomicChat bajo licencia Apache 2.0. El modelo procesa entradas de imagen y texto (pipeline image-text-to-text) y combina una arquitectura MoE con innovaciones como prediccion multi-token (MTP) y una tabla n-gram de consulta en disco. Segun los pesos en safetensors del modelo base, el total de parametros asciende a 56.376.690.560, aunque la nomenclatura comercial lo presenta como "35B-A3B" (aproximadamente 35B totales con 3B activos por token).
+Qwen4-35B-A3B es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por Qwen (Alibaba). Con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, está diseñado para ofrecer un rendimiento cercano a modelos densos de mayor tamaño con un coste computacional de inferencia mucho menor. El modelo acepta entradas de imagen y texto (pipeline image-text-to-text) y está orientado a conversación, razonamiento y tareas agénticas.
 
-La relevancia de esta ficha radica en que AtomicChat publica cuantizaciones dinamicas del modelo original, optimizadas para ejecucion local en llama.cpp y en su propia aplicacion Atomic Chat, con builds que incluyen la tabla n-gram y la actualizacion de pesos MTP de diciembre de 2026. El repositorio ocupa 752,8 GB e incluye multiples variantes de cuantizacion, desde opciones de 2 bits que caben en 8 GB de RAM hasta formatos de mayor calidad.
-
-El modelo esta pensado para desarrolladores que necesitan un modelo multimodal con capacidad de razonamiento, generacion de codigo (incluida geometria 3D en Python) y conversacion multi-turno, ejecutable en hardware de consumo mediante cuantizacion agresiva.
+AtomicChat publica esta versión cuantizada en formato GGUF, optimizada para llama.cpp y con tablas de búsqueda n-gram (PLE) integradas en un único archivo. La release del 15 de diciembre de 2026 elimina la cabeza de predicción multi-token (MTP) especulativa para reducir el tamaño de descarga y, según el autor, mantiene una fidelidad al modelo BF16 comparable o superior a cuantizaciones de otros autores del mismo tamaño. La licencia Apache 2.0 facilita el uso comercial y la integración en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), multimodal image-text-to-text |
-| Parametros totales | 56.376.690.560 (segun safetensors del modelo base) |
-| Parametros activos | aproximadamente 3B (denominacion A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF dinamico (AD-IQ2_XS, AD-IQ2-Quality-v3, AD-4bit para MLX, entre otras variantes del repo) |
-| Idiomas soportados | no disponible (la model card menciona ventanas de texto multilingue en la evaluacion KL) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF, safetensors (modelo base), MLX 4-bit (repo separado) |
+| Arquitectura | Mixture of Experts (MoE) multimodal, transformer; no se detalla el número de capas ni el ratio de atención |
+| Parametros totales | 55.518.065.792 según metadatos del Hub (el nombre del modelo indica 35B-A3B; el dato del Hub es el disponible) |
+| Parametros activos | Aproximadamente 3.000 millones según la nomenclatura A3B (no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1, IQ2, IQ3, Q4, Q5, Q6 (builds NoMTP); builds anteriores con MTP también disponibles; además release MLX 4-bit y variante Uncensored |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); también MLX 4-bit en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts con aproximadamente 56.376 millones de parametros totales y unos 3B activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso del mismo tamano. Incorpora una tabla n-gram de consulta que llama.cpp puede leer desde disco segun necesidad, y utiliza la actualizacion de pesos de prediccion multi-token (MTP) publicada por Qwen el 7 de diciembre de 2026. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
-
-Las cuantizaciones de AtomicChat son dinamicas y se evaluan con KL divergence frente a la referencia BF16 sobre 87 ventanas de texto multilingue de 4.096 tokens. Por ejemplo, la variante AD-IQ2_XS ocupa 24,23 GB en disco y se ejecuto bajo un limite de 8 GB de RAM en CPU Linux, lo que demuestra la viabilidad de desplegar un MoE multimodal en hardware muy limitado mediante lectura de la tabla n-gram desde SSD.
+La model card no proporciona detalles sobre la arquitectura interna (número de capas, configuración de expertos, mecanismo de atención) ni sobre el proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO). La información disponible confirma que se trata de un modelo MoE multimodal con capacidad de procesamiento de imagen y texto, y que el modelo base es Qwen/Qwen4-35B-A3B. Los builds anteriores incluían una cabeza de predicción multi-token (MTP) para decodificación especulativa; los builds NoMTP del 15 de diciembre de 2026 la omiten y en su lugar integran una tabla de búsqueda n-gram (PLE) en un único archivo GGUF. El autor reporta que estos builds NoMTP obtienen un KLD medio inferior al modelo BF16 en 87 ventanas de texto multilingüe en comparación con cuantizaciones de referencia ligeramente más grandes de otros autores.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (image-text-to-text), con entrada visual.
-- Generacion de codigo, incluida geometria 3D en Python (la model card muestra un ejemplo de escena de tranvia en Shanghai de los anos 30 renderizada a partir de primitivas).
-- Prediccion multi-token (MTP) para acelerar la decodificacion.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: la evaluacion KL usa ventanas de texto multilingue, pero no se detalla la lista de idiomas.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
+- Razonamiento y tareas de conocimiento general (capacidades inferidas por la categoría del modelo; no se detallan benchmarks).
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades agénticas y razonamiento multi-paso: no confirmadas explícitamente en la información disponible.
+- Capacidades multilingües: el autor menciona pruebas en 87 ventanas de texto multilingüe, lo que sugiere soporte multilingüe, aunque no se especifican los idiomas.
+- Modo de pensamiento (thinking): no disponible en la información proporcionada.
+- Compatible con endpoints (tag endpoints_compatible) y con el backend de llama.cpp que reconoce el pre-tokenizador `qwen4`.
 
 ## Casos de uso
 
-- Generacion de codigo geometrico y escenas 3D: el modelo puede escribir funciones Python completas que construyen escenas a partir de primitivas (cajas, cilindros, conos, esferas), como demuestra el ejemplo del tranvia; adecuado para pipelines de generacion procedural y herramientas de autoria 3D.
-- Asistente multimodal local: al aceptar imagen y texto, puede describir, analizar o razonar sobre capturas y diagramas en un entorno de escritorio sin conexion, gracias a las cuantizaciones de 2 bits que caben en 8-16 GB de RAM.
-- Despliegue en hardware de consumo: con la variante AD-IQ2_XS (24,23 GB en disco) ejecutable bajo 8 GB de RAM en CPU, sirve para prototipado y demos en portatiles sin GPU dedicada.
-- Atencion al cliente automatizada: su naturaleza conversacional y su ventana de contexto (no especificada) permiten gestionar dialogos multi-turno; conviene validar la longitud real de contexto antes de produccion.
-- Generacion de codigo en produccion: puede integrarse en pipelines de CI/CD para tareas de sintesis de codigo y generacion de scripts, aunque el soporte de tool calling no esta confirmado.
-- Educacion y prototipado de agentes visuales: util para experimentar con razonamiento sobre imagenes y texto en entornos de investigacion con recursos limitados.
-- Ejecucion en Apple Silicon: mediante el release MLX 4-bit separado, adecuado para flujos de trabajo en macOS con mlx-vlm.
+- Asistente conversacional local con entrada de imagen: el modelo puede recibir una imagen y texto en el mismo turno, lo que permite construir asistentes de escritorio o aplicaciones de chat que describan, analicen o respondan preguntas sobre capturas, fotos o diagramas sin depender de APIs externas.
+- Generación de código asistida en IDE: con un GGUF Q4 o Q5 de 35-42 GB, puede ejecutarse en estaciones de trabajo con GPU de 48 GB o en configuraciones con offload parcial, ofreciendo autocompletado y explicación de código en entornos con requisitos de privacidad.
+- Procesamiento de documentos con imágenes: extracción de información de facturas, formularios o capturas de pantalla combinando OCR implícito con razonamiento textual, aprovechando la ventana de contexto (longitud no confirmada).
+- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y capacidad de mantener el hilo de la conversación; la licencia Apache 2.0 permite desplegarlo en producción comercial sin restricciones de uso.
+- Análisis de imágenes en pipelines de control de calidad: clasificación y descripción de imágenes industriales o de producto en entornos locales donde no se puede enviar datos a servicios en la nube.
+- Investigación en cuantización y evaluación de fidelidad: los ocho builds NoMTP con distintos niveles de cuantización (de IQ1 a Q6) permiten estudiar el compromiso entre tamaño, KLD y calidad de generación en un mismo modelo base.
+- Despliegue en Apple Silicon: la release MLX 4-bit y el backend b13171 de Atomic Chat 2.6.15 permiten ejecutar el modelo en Macs con memoria unificada, útil para desarrolladores que trabajan en local sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card publica unicamente metricas de fidelidad de cuantizacion (KL divergence) sobre 87 ventanas de texto multilingue de 4.096 tokens, no benchmarks de tareas estandar.
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). El único dato de rendimiento disponible es la fidelidad de cuantización medida como KLD medio respecto al modelo BF16 en 87 ventanas de texto multilingüe:
 
-| Metrica | Valor |
-|---|---|
-| Ventanas de evaluacion | 87 ventanas de 4.096 tokens |
-| Referencia | BF16 |
-| Mean KL (AD-IQ2-Quality-v3) | no disponible en el extracto |
-| 99th-percentile KL | no disponible en el extracto |
-| Same top-1 | no disponible en el extracto |
-| MMLU / HumanEval / GSM8K | no disponible |
+| Build | Tamano (GB) | KLD medio ↓ | Referencia emparejada | Δ KLD |
+|---|---:|---:|---|---:|
+| AD-IQ1-NoMTP | 20,355 | 0,216158 | KarLexAI KLX-IQ1_M | -4,66 % |
+| AD-IQ2-NoMTP | 23,307 | 0,149704 | unbloat-ai UB-IQ2_XXS | -1,88 % |
+| AD-25.49GB-NoMTP | 25,493 | 0,120067 | Unsloth UD-IQ2_S | -25,78 % |
+| AD-27.64GB-NoMTP | 27,639 | 0,103276 | Unsloth UD-Q2_K_XL | -10,71 % |
+| AD-IQ3-NoMTP | 30,832 | 0,064084 | Xylolabs Q3_K_M | -3,90 % |
+| AD-Q4-NoMTP | 35,148 | 0,041574 | Xylolabs Q4_K_M | -2,27 % |
+| AD-Q5-NoMTP | 42,365 | 0,030941 | Xylolabs Q5_K_M | -0,29 % |
+| AD-Q6-NoMTP | 48,949 | 0,026685 | ggml-org Q8_0 | -2,84 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor indica que probó 45 GGUFs de 16 autores distintos y que, en cada uno de los ocho tamaños de descarga, ningún archivo externo de igual o menor tamaño obtuvo un KLD medio inferior. No se han publicado resultados de benchmarks de capacidades (razonamiento, código, matemáticas, visión) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la variante AD-IQ2_XS ocupa 24,23 GB en disco y se ejecuto bajo un limite de 8 GB de RAM en CPU Linux, leyendo la tabla n-gram desde SSD.
-- GPU recomendadas: no especificadas en la informacion disponible; por el tamano del modelo (56B totales, 3B activos) se beneficiaria de GPU con suficiente VRAM para el conjunto de expertos, pero no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente en configuraciones de 24 GB o mas con cuantizacion de 2-4 bits, aunque no esta confirmado en la informacion.
-- Opciones de despliegue: llama.cpp, Atomic Chat (aplicacion propia), mlx-vlm en Apple Silicon mediante el release MLX 4-bit.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del build. Los archivos van de 20,355 GB (IQ1) a 48,949 GB (Q6). El autor advierte que el tamaño del archivo no predice el pico de RAM, por lo que conviene reservar margen adicional para el contexto y los buffers de llama.cpp.
+- GPU recomendadas: el autor validó los ocho builds en Linux con una H100 (80 GB) usando llama.cpp commit 88405c1; también probó offload parcial a GPU. Para builds Q4-Q6 se recomienda una GPU de 48-80 GB (A6000, A100 80 GB, H100) o configuraciones multi-GPU.
+- Cabe en GPU de consumo: los builds IQ1 (20,4 GB) e IQ2 (23,3 GB) pueden caber en GPUs de 24 GB (RTX 3090, RTX 4090) con offload parcial o contexto reducido; los builds de 25-35 GB requieren GPUs de 32-48 GB o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp (llama-server) con un build reciente que reconozca el pre-tokenizador `qwen4`; Atomic Chat 2.6.15 para Apple Silicon con backend b13171; release MLX 4-bit para macOS. El backend b12722 falla al cargar el vocabulario según el autor.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Ejemplo de despliegue del autor: `llama-server -m Qwen4-35B-A3B-AD-IQ3-NoMTP.gguf --jinja -c 4096 -np 1 --host 127.0.0.1`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada. La model card menciona repos hermanos de la misma familia (Qwen4-35B-A3B Uncensored, MLX 4-bit) y una coleccion Qwen4, pero no ofrece comparativas con alternativas de otros desarrolladores.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (AtomicChat GGUF) | 55,5 B totales (metadatos Hub), ~3 B activos | No disponible | GGUF, MLX 4-bit | Apache 2.0 | Multimodal, builds de 20,4 a 48,9 GB, KLD medido frente a BF16 |
+| Cuantizaciones de referencia citadas por el autor (KarLexAI, unbloat-ai, Unsloth, Xylolabs, ggml-org) | Mismo modelo base | No disponible | GGUF | Apache 2.0 (heredada) | El autor reporta KLD medio superior en todos los pares de tamaño comparable |
+| Qwen4-35B-A3B Uncensored (AtomicChat) | Mismo modelo base | No disponible | GGUF | Apache 2.0 | Variante sin censura, también disponible vía API en aimlapi.com |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (este) | 56,4B totales / ~3B activos | no disponible | apache-2.0 | GGUF, safetensors, MLX |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes en la información proporcionada para comparar con modelos de otras familias (Llama, Mistral, Gemma, etc.) en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones especificas de fiabilidad.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta especificada y la lista de idiomas soportados no se detalla; la evaluacion multilingue se limita a ventanas de texto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Qwen/Qwen4-35B-A3B y de las dependencias (llama.cpp, tabla n-gram).
-- Caveats de produccion: las cuantizaciones de 2 bits introducen perdida de calidad (medida por KL); el rendimiento depende de la lectura de la tabla n-gram desde SSD, lo que puede afectar la latencia; el soporte de tool calling y agentes no esta confirmado.
-- El repositorio ocupa 752,8 GB, por lo que la descarga completa requiere almacenamiento considerable; se recomienda descargar solo la variante necesaria.
+- La model card no documenta sesgos conocidos, tasas de alucinación ni limitaciones de idioma; estos aspectos deben evaluarse empíricamente antes de usar el modelo en producción.
+- La longitud de contexto no está confirmada; el ejemplo de despliegue usa `-c 4096`, pero no se especifica el máximo soportado.
+- Los idiomas soportados no están listados; el autor solo menciona pruebas en ventanas de texto multilingüe sin detallar cuáles.
+- El build IQ1 (20,4 GB) está etiquetado por el autor como opción de investigación ("IQ1 is a research option"), no recomendado para producción.
+- El tamaño del archivo no predice el pico de RAM; hay que dimensionar la memoria en función del contexto y del offload.
+- Los builds NoMTP omiten la cabeza de predicción multi-token especulativa; para decodificación especulativa integrada hay que usar las releases anteriores con MTP.
+- El backend b12722 de llama.cpp falla al cargar el vocabulario; se requiere un build reciente que reconozca el pre-tokenizador `qwen4` (por ejemplo, commit 88405c1 o b13171 en macOS).
+- Las pruebas en macOS se realizaron con modelos sintéticos reducidos, no con el modelo completo; la validación completa solo se reporta en Linux con H100.
+- La discrepancia entre el nombre del modelo (35B-A3B) y los metadatos del Hub (55,5 B de parámetros totales) debe verificarse antes de planificar recursos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base Qwen/Qwen4-35B-A3B por si existen condiciones adicionales no reflejadas en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-locally
-- Aplicacion Atomic Chat: https://atomic.chat/
-- Discord: https://discord.gg/8wGSsvmg4V
-- GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
-- X (Twitter): https://x.com/atomic_chat_hq
 - Release MLX 4-bit: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-MLX-AD-4bit
-- GGUFs Uncensored: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Coleccion Qwen4: https://huggingface.co/collections/AtomicChat/qwen-4-35b-a3b-6b1266868eebb7a64cd95391
-- API (AIMLAPI): https://aimlapi.com/lp/qwen4-35b-a3b-uncensored
+- Variante Uncensored GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Colección Qwen4 de AtomicChat: https://huggingface.co/collections/AtomicChat/qwen-4-35b-a3b-6b1266868eebb7a64cd95391
+- Guía de ejecución local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-locally
+- Sitio de Atomic Chat: https://atomic.chat/
+- Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
+- Discord: https://discord.gg/8wGSsvmg4V
+- X (Twitter): https://x.com/atomic_chat_hq
+- API de la variante Uncensored: https://aimlapi.com/lp/qwen4-35b-a3b-uncensored
+- Commit de llama.cpp validado: https://github.com/ggml-org/llama.cpp/commit/88405c1afe4557e6e90e078650d94d61a3a568aa
+- Resultados de fidelidad (JSON): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF/blob/main/benchmarks/neutral-nomtp-20261215/results.json

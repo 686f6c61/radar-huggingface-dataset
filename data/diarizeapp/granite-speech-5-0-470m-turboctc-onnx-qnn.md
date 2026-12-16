@@ -2,110 +2,91 @@
 
 ## Resumen
 
-Granite Speech 5.0 470M TurboCTC - Snapdragon X Elite precompiled QNN es una build precompilada del modelo de reconocimiento automático del habla ibm-granite/granite-speech-5.0-470m-turboctc, publicada por el usuario diarizeapp. La diferencia respecto al modelo original no está en los pesos ni en la arquitectura, sino en la forma de empaquetado: se distribuye como binario de contexto EPContext de ONNX Runtime listo para ejecutarse sobre la NPU Hexagon (HTP v73, SoC model 60) de los procesadores Qualcomm Snapdragon X Elite. El objetivo es evitar la compilación en el dispositivo y ofrecer inferencia acelerada por NPU con una latencia medida de 35,0 ms por ventana de audio de 4,0 segundos.
+Granite Speech 5.0 470M TurboCTC es un modelo de reconocimiento automatico del habla (ASR) basado en arquitectura conformer y decodificacion CTC, desarrollado originalmente por IBM dentro de la familia Granite. Esta ficha concreta corresponde a una compilacion precompilada en formato QNN `EPContext` realizada por el usuario `diarizeapp`, orientada a ejecutar el modelo sobre la NPU Hexagon (HTP v73, SoC model 60) de los chips Qualcomm Snapdragon X Elite.
 
-El modelo base es un sistema ASR de 470 millones de parámetros con arquitectura Conformer y decodificación CTC (los tags declaran `conformer` y `ctc`). La entrada es un tensor `input_features` de forma `[1, 200, 320]`, correspondiente a 200 tramas a 50 Hz (4,0 segundos de audio), y la salida es `logits` de forma `[1, 50, 16384]`, es decir, 50 tramas de salida con un vocabulario de 16.384 tokens. La decodificación es CTC greedy con `blank id` igual a 0 y el tokenizador se entrega en `tokenizer.json`.
+El modelo resuelve transcripcion de voz multilingue (ingles, frances, aleman, espanol, portugues, italiano y japones) con una ventana de entrada de 4,0 segundos a 50 Hz y una salida de logits de 16.384 clases, decodificada de forma voraz con CTC. La relevancia de esta variante radica en que permite inferencia en NPU local con una latencia medida de 35,9 ms por ventana, lo que habilita ASR en tiempo real en portatiles con Snapdragon X Elite sin depender de la nube.
 
-Su relevancia es de nicho pero clara: los portátiles con Snapdragon X Elite tienen NPU Hexagon poco aprovechada por las pilas de inferencia habituales, y esta build demuestra que un modelo ASR de casi 500 millones de parámetros puede ejecutarse en la NPU con una fidelidad numérica muy alta frente a CPU (similitud coseno de 0,9999199339321682). La licencia Apache 2.0 del modelo base se mantiene, y el repositorio ocupa 1,0 GB. El modelo solo soporta inglés y no se han publicado resultados de WER ni de benchmarks estándar de ASR en la información disponible.
+El modelo base tiene 470 millones de parametros y se distribuye bajo licencia Apache 2.0. Esta build concreta pesa 2,0 GB en el repositorio y esta atada a la version de QAIRT (2.53.0.261127142438) y a la arquitectura HTP indicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer con cabeza CTC (segun tags del repositorio); detalle de capas no disponible |
-| Parametros totales | 470 millones (segun denominacion del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo ASR); ventana de entrada de 4,0 s (tensor `[1, 200, 320]` a 50 Hz) |
-| Tipos de cuantizacion | no disponible; se distribuye como binario de contexto EPContext de QNN para Hexagon NPU. Existe una version ONNX portable en el repositorio enlazado |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX: `model_qnn_ctx.onnx` (wrapper) mas ficheros `*_qnn.bin` (binario de contexto QNN), que deben mantenerse juntos porque la ruta es relativa |
-| Tamano del repositorio | 1,0 GB |
-| Entrada | `input_features` `[1, 200, 320]` (ventana de 4,0 s a 50 Hz) |
-| Salida | `logits` `[1, 50, 16384]` (50 tramas, vocabulario de 16.384) |
-| Decodificacion | CTC greedy, blank id 0; tokenizador en `tokenizer.json` |
-| Toolchain de compilacion | QAIRT 2.50.40.260831140417, onnxruntime 1.30.0, onnxruntime-qnn 2.6.0 |
-| Hardware objetivo | NPU Hexagon HTP v73, SoC model 60 (Qualcomm Snapdragon X Elite) |
+| Arquitectura | Conformer con decodificacion CTC (turboCTC) |
+| Parametros totales | 470 M (segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de entrada fija de 4,0 s a 50 Hz (`input_features` [1, 200, 320]) |
+| Tipos de cuantizacion | Compilacion QNN `EPContext` para NPU Hexagon; no se detallan niveles de cuantizacion |
+| Idiomas soportados | en, fr, de, es, pt, it, ja |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`model_qnn_ctx.onnx` + ficheros `*_qnn.bin` de contexto QNN) |
 | Modelo base | ibm-granite/granite-speech-5.0-470m-turboctc |
-| Descargas / likes | 0 / 0 |
+| Entrada / salida | `input_features` [1, 200, 320] -> `logits` [1, 50, 16384] |
+| Decodificacion | CTC voraz, blank id 0, tokenizer en `tokenizer.json` |
+| Toolchain | QAIRT 2.53.0.261127142438, onnxruntime 1.32.0, onnxruntime-qnn 2.9.0 |
+| Latencia medida | 35,9 ms por ventana; coseno 0,9999053552746773 frente a CPU |
+| Tamano del repo | 2,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Conformer, es decir, un encoder que combina bloques de atencion y convoluciones, con una cabeza de clasificacion CTC en lugar de un decoder autorregresivo. Los tags del repositorio (`conformer`, `ctc`, `granite_speech5_ctc`) confirman esta aproximacion, y la forma de la salida `[1, 50, 16384]` es coherente con una cabeza CTC que emite una distribucion sobre 16.384 tokens por cada una de las 50 tramas de salida. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni sobre el esquema exacto del encoder.
+El modelo sigue la arquitectura conformer, un hibrido de bloques de atencion y convolucion muy habitual en ASR moderno, con cabeza de decodificacion CTC. La variante "TurboCTC" del modelo base de IBM emplea decodificacion CTC voraz sobre una salida de 16.384 clases con blank id 0, lo que elimina la necesidad de un decodificador autoregresivo y reduce drasticamente la latencia de inferencia. La entrada se organiza como ventanas de 4,0 segundos muestreadas a 50 Hz (200 frames de 320 dimensiones) y produce 50 pasos de salida con 16.384 logits cada uno.
 
-Tampoco se ha publicado en la informacion disponible el detalle del entrenamiento: numero de tokens de audio, composicion del dataset, uso de RLHF/DPO (poco habitual en ASR con CTC) ni estrategias de aumento de datos. El unico dato tecnico de entrenamiento indirecto es el propio nombre "TurboCTC", que sugiere una variante optimizada para decodificacion CTC rapida, pero su significado exacto no se documenta en la ficha.
-
-La innovacion de esta publicacion concreta no esta en el modelo, sino en el pipeline de despliegue: se ha compilado el grafo a un binario de contexto EPContext ejecutable sobre la NPU Hexagon con QAIRT 2.50.40.260831140417, y se ha verificado la fidelidad frente a CPU con una similitud coseno de 0,9999199339321682. La build esta atada a esa version de QAIRT y a la arquitectura HTP v73; para otros dispositivos o SDKs hay que recompilar con `granite_pipeline.py`, segun indica la model card.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Esta build concreta no ha sido reentrenada: es una compilacion del modelo base de IBM para el plugin EP de `onnxruntime-qnn`, con el grafo exportado a `EPContext` y un binario de contexto QNN asociado. La innovacion tecnica destacable de esta variante es precisamente esa compilacion para NPU Hexagon, que fija la ventana de entrada y la salida de logits y permite ejecutar el modelo con el plugin QNN sin fallback a CPU (`session.disable_cpu_ep_fallback=1`).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles con salida de logits CTC `[1, 50, 16384]` por ventana de 4,0 segundos.
-- Decodificacion CTC greedy con blank id 0, sin decoder autorregresivo ni modelo de lenguaje externo.
-- Procesamiento en ventanas deslizantes de 4,0 s, con `input_features` de 200 tramas a 50 Hz.
-- Ejecucion en NPU Hexagon (HTP v73) mediante el plugin EP `onnxruntime-qnn`, con fallback a CPU desactivado (`session.disable_cpu_ep_fallback=1`).
-- Inferencia de bajisima latencia: 35,0 ms medidos por ventana de 4,0 s.
-- No se documentan capacidades de vision, audio generativo, tool calling, function calling, agentes ni razonamiento multi-paso; son capacidades no aplicables a un modelo ASR con cabeza CTC.
-- Capacidades multilingues: no. Solo ingles.
-- No se documenta soporte de diarizacion de hablantes pese al nombre del autor del repositorio.
+- Reconocimiento automatico del habla (ASR) multilingue en siete idiomas: ingles, frances, aleman, espanol, portugues, italiano y japones.
+- Decodificacion CTC voraz con blank id 0, sin decodificador autoregresivo, lo que simplifica el pipeline de inferencia.
+- Procesamiento por ventanas fijas de 4,0 segundos a 50 Hz, adecuado para transcripcion en streaming por fragmentos.
+- Ejecucion en NPU Hexagon (HTP v73) de Snapdragon X Elite mediante el plugin `onnxruntime-qnn`.
+- No se mencionan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio de salida ni modo de razonamiento.
 
 ## Casos de uso
 
-- Dictado en tiempo real en portatiles Snapdragon X Elite: con 35,0 ms por ventana de 4,0 s, el modelo permite transcripcion continua con ventanas solapadas sin acumular retardo perceptible para el usuario.
-- Subtitulado local de reuniones y videollamadas: la ventana de 4,0 s encaja con la cadencia tipica de los sistemas de subtitulado en directo, y la ejecucion en NPU libera CPU y GPU para el resto de la aplicacion.
-- Transcripcion de notas de voz en aplicaciones de escritorio: al ser un modelo de 470 millones de parametros y 1,0 GB de repositorio, puede empaquetarse dentro de una aplicacion nativa sin depender de servicios en la nube.
-- Procesamiento por lotes de archivos de audio en estaciones de trabajo Windows on Arm: la NPU permite mantener el procesamiento desatendido con bajo consumo energetico, relevante en equipos portatiles.
-- Componente de pipelines ASR con postproceso propio: la salida en logits CTC permite aplicar decodificacion con beam search o integracion con un modelo de lenguaje externo si se desea mejorar la precision.
-- Investigacion en aceleracion por NPU: sirve como referencia reproducible para medir la fidelidad numerica entre NPU Hexagon y CPU en modelos Conformer, con una similitud coseno reportada de 0,9999199339321682.
-- Aplicaciones de accesibilidad con reconocimiento de voz local: la licencia Apache 2.0 y la ausencia de llamadas a servicios externos facilitan su integracion en productos de asistencia por voz para personas con movilidad reducida.
+- Transcripcion en tiempo real en portatiles Snapdragon X Elite: el modelo procesa ventanas de 4,0 s en 35,9 ms sobre NPU, lo que permite transcripcion continua con margen de sobra respecto al tiempo real y sin consumo de GPU ni de nube.
+- Dictado por voz en aplicaciones de escritorio: al ejecutarse en NPU local con licencia Apache 2.0, se integra en editores, notas o clientes de correo sin enviar audio a servidores externos.
+- Subtitulado de reuniones y videollamadas: la ventana fija de 4,0 s y la decodificacion CTC voraz facilitan la generacion de subtitulos por fragmentos con baja latencia.
+- Asistentes de voz offline en entornos sin conectividad: al no requerir red, es adecuado para aplicaciones de campo, sanidad o industria donde el audio no puede salir del dispositivo.
+- Transcripcion multilingue en atencion al cliente: cubre siete idiomas con un unico modelo de 470 M, lo que simplifica el despliegue en comparacion con mantener un modelo por idioma.
+- Pipelines de analitica de audio en edge: la salida de logits [1, 50, 16384] puede alimentar etapas posteriores de diarizacion, puntuacion o extraccion de palabras clave en el mismo dispositivo.
+- Prototipado de ASR en Windows on ARM: al estar compilado para QAIRT y `onnxruntime-qnn` concretos, sirve como referencia reproducible para validar el rendimiento de la NPU Hexagon en tareas de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar de ASR (WER sobre LibriSpeech, Common Voice u otros) en la informacion disponible. El unico dato de rendimiento medido por el autor es el siguiente:
-
-| Metrica | Valor |
-|---|---|
-| Latencia por ventana | 35,0 ms por ventana de 4,0 s |
-| Factor de tiempo real (derivado) | aproximadamente 0,00875, es decir, unas 114 veces mas rapido que el tiempo real |
-| Similitud coseno frente a CPU | 0,9999199339321682 |
-| WER (LibriSpeech, Common Voice, etc.) | no disponible |
-| MMLU / HumanEval / GSM8K | no aplica (modelo ASR) |
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado por el autor es la latencia medida de 35,9 ms por ventana de 4,0 s en NPU Hexagon, con una similitud coseno de 0,9999053552746773 frente a la ejecucion en CPU, lo que indica una fidelidad numerica practicamente identica a la version de referencia.
 
 ## Requisitos de hardware
 
-- Hardware objetivo unico: NPU Hexagon HTP v73 con SoC model 60, presente en los procesadores Qualcomm Snapdragon X Elite. El binario de contexto esta atado a esa arquitectura.
-- No cabe ni se ejecuta en GPUs convencionales (A100, H100, RTX 4090) tal cual: el binario `*_qnn.bin` es especifico de QNN. Para esos entornos habria que usar el modelo base o la version ONNX portable.
-- Requisitos de memoria: el repositorio ocupa 1,0 GB; el modelo base tiene 470 millones de parametros, por lo que en CPU con precision de 16 bits necesitaria del orden de 1 GB de RAM (calculo derivado, no confirmado por el autor).
-- Runtime necesario: onnxruntime 1.30.0 con el plugin `onnxruntime-qnn` 2.6.0, y QAIRT 2.50.40.260831140417 para la build publicada.
-- Configuracion obligatoria: registrar el plugin EP, seleccionar el dispositivo NPU `OrtEpDevice` y fijar `session.disable_cpu_ep_fallback=1`. No se deben pasar `soc_model` ni `htp_arch` en tiempo de ejecucion.
-- Throughput y latencia: 35,0 ms por ventana de 4,0 s medidos; no se han publicado mediciones de energia ni de latencia con ventanas solapadas.
-- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no aplicables a un modelo ASR CTC. Para CPU o GPU hay que recurrir al modelo base o a la build ONNX portable.
+- Hardware objetivo: NPU Hexagon HTP v73, SoC model 60, correspondiente a Qualcomm Snapdragon X Elite.
+- No cabe en GPU consumer convencionales en esta build: el binario `*_qnn.bin` esta atado a la arquitectura HTP y a la version de QAIRT indicadas.
+- Para otros dispositivos o SDKs es necesario recompilar con `granite_pipeline.py` a partir de los pesos ONNX portables (`diarizeapp/granite-speech-5.0-470m-turboctc-onnx`).
+- Despliegue: `onnxruntime` 1.32.0 con `onnxruntime-qnn` 2.9.0, registrando el plugin EP QNN, seleccionando el `OrtEpDevice` de NPU y abriendo `model_qnn_ctx.onnx`. No se deben pasar `soc_model` ni `htp_arch` en tiempo de ejecucion.
+- Los ficheros `model_qnn_ctx.onnx` y `*_qnn.bin` deben mantenerse juntos, ya que la ruta al binario de contexto es relativa.
+- Latencia estimada: 35,9 ms por ventana de 4,0 s (dato medido por el autor). No se proporciona throughput agregado ni consumo energetico.
+- VRAM estimada: no disponible; el modelo se ejecuta en NPU, no en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Idiomas | Licencia | Formato | Hardware objetivo |
+| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| diarizeapp/granite-speech-5.0-470m-turboctc-onnx-qnn | 470 M | Conformer + CTC | en | apache-2.0 | ONNX EPContext QNN | NPU Hexagon HTP v73 (Snapdragon X Elite) |
-| ibm-granite/granite-speech-5.0-470m-turboctc | 470 M | Conformer + CTC | en | apache-2.0 | no disponible | CPU / GPU genericos |
-| diarizeapp/granite-speech-5.0-470m-turboctc-onnx | 470 M | Conformer + CTC | en | apache-2.0 | ONNX portable | CPU / GPU genericos |
+| diarizeapp/granite-speech-5.0-470m-turboctc-onnx-qnn | 470 M | 4,0 s a 50 Hz | en, fr, de, es, pt, it, ja | Apache 2.0 | ONNX + QNN EPContext | Compilado para NPU Hexagon HTP v73 |
+| ibm-granite/granite-speech-5.0-470m-turboctc | 470 M | no disponible | en, fr, de, es, pt, it, ja | Apache 2.0 | no disponible | Modelo base original de IBM |
+| diarizeapp/granite-speech-5.0-470m-turboctc-onnx | 470 M | 4,0 s a 50 Hz | en, fr, de, es, pt, it, ja | Apache 2.0 | ONNX portable | Pesos ONNX portables del mismo autor |
 
-No se dispone de datos de rendimiento comparativo entre estas tres variantes mas alla de la similitud coseno y la latencia reportadas para la build QNN. La comparacion con alternativas ASR de otros fabricantes (por ejemplo, modelos de la familia Whisper) no se incluye porque no hay datos de benchmarks en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento en calidad de transcripcion frente a alternativas de la misma categoria (por ejemplo, otros modelos ASR conformer o CTC de tamano similar), por lo que la comparativa se limita a parametros, licencia, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El binario de contexto esta atado a una version concreta de QAIRT (2.50.40.260831140417) y a la arquitectura HTP v73 con SoC model 60. No funcionara en otras NPUs ni con otras versiones del SDK sin recompilar.
-- El wrapper `model_qnn_ctx.onnx` y los ficheros `*_qnn.bin` deben mantenerse juntos y con la misma ruta relativa; si se separan, la carga falla.
-- Solo soporta ingles. No hay capacidades multilingues documentadas.
-- No se ha publicado el WER ni ningun benchmark de calidad de transcripcion, por lo que no es posible evaluar la precision real frente a alternativas.
-- El modelo base es un CTC puro sin modelo de lenguaje: es probable que la puntuacion, las mayusculas y la correccion de nombres propios sean inferiores a las de sistemas ASR con decoder autorregresivo (observacion general sobre CTC, no verificada en este modelo).
-- Riesgo de alucinacion acustica: en segmentos con ruido, silencio o audio no ingles, un CTC puede emitir secuencias de tokens sin sentido; no se documentan mecanismos de deteccion de voz o filtrado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y esta publicado por un tercero, no por IBM. No ha pasado por una validacion independiente conocida.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar que la licencia se mantiene para esta redistribucion derivada.
-- La fecha de creacion que figura en el repositorio es el 2 de octubre de 2026; conviene comprobar la vigencia de la build antes de usarla en produccion.
-- El autor del repositorio se llama `diarizeapp`, pero no se documenta ninguna capacidad de diarizacion en la model card.
+- El binario QNN esta atado a la version de QAIRT 2.53.0.261127142438 y a la arquitectura HTP v73 (SoC model 60); no funcionara en otros dispositivos o SDKs sin recompilacion.
+- La ventana de entrada es fija de 4,0 s a 50 Hz; audio de duracion distinta requiere troceado o padding por parte del pipeline.
+- La decodificacion CTC voraz no incorpora modelo de lenguaje externo, lo que puede penalizar la precision en audio ruidoso o con vocabulario tecnico.
+- No se han publicado datos de sesgos, tasas de alucinacion ni evaluaciones por idioma en la informacion disponible.
+- El campo `language` del repositorio aparece como `en` en los metadatos de Hugging Face, aunque la model card declara siete idiomas; conviene verificar el comportamiento real por idioma antes de usarlo en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia de componentes de Qualcomm (QAIRT, plugin QNN) puede introducir condiciones adicionales que no se detallan en la informacion disponible.
+- El modelo tiene un numero reducido de descargas (62) y cero likes en el momento de la consulta, lo que sugiere poca validacion comunitaria de esta build concreta.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/diarizeapp/granite-speech-5.0-470m-turboctc-onnx-qnn
 - Modelo base: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
 - Pesos ONNX portables: https://huggingface.co/diarizeapp/granite-speech-5.0-470m-turboctc-onnx
-- Script de recompilacion mencionado: `granite_pipeline.py` (incluido en el repositorio; no se proporciona URL directa)

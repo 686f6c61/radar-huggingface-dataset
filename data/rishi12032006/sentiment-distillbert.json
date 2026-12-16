@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Rishi12032006/Sentiment-Distillbert",
+  "slug": "rishi12032006-sentiment-distillbert",
+  "author": "Rishi12032006",
+  "url": "https://huggingface.co/Rishi12032006/Sentiment-Distillbert",
+  "created_at": "2026-12-04T12:06:03.000Z",
+  "updated_at": "2026-12-16T09:55:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "distilbert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 66955779,
+  "parameters_human": "67.0M",
+  "storage_bytes": 335211140,
+  "storage_human": "335 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Clevin10/microduck-action-rate-cap",
+  "slug": "clevin10-microduck-action-rate-cap",
+  "author": "Clevin10",
+  "url": "https://huggingface.co/Clevin10/microduck-action-rate-cap",
+  "created_at": "2026-12-16T10:20:35.000Z",
+  "updated_at": "2026-12-16T10:20:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "robotics",
+    "reinforcement-learning",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5643361,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "HoloLens 2 - Industrial Edition FAQ - Insight IE",
+      "url": "https://ie.insight.com/en_IE/shop/partner/microsoft/hardware/hololens/hololens-2-_industrial-edition-faq.html",
+      "snippet": "The HoloLens 2 Industrial Edition is designed, built and tested to support industrial enterprise customers who operate in highly …"
+    }
+  ]
+}

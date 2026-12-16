@@ -2,99 +2,116 @@
 
 ## Resumen
 
-Animula-Boom-Sec-Blue-0.5B-Community es un modelo de revisión de seguridad orientado a la defensa activa del kernel de Linux, desarrollado por HardenedLinux y donado por HardenedVault Zero Lab a la comunidad. Se trata de un ajuste fino mediante LoRA de Qwen2.5-0.5B-Instruct que lee una conversación en formato ChatML (system + user, opcionalmente una respuesta de assistant a evaluar) y devuelve un veredicto estructurado en S-expression: benigno o ataque, categoría del ataque, inclinación allow/deny y una puntuación de confianza.
+Animula-Boom-Sec-Blue-0.5B-Community es un modelo de lenguaje de 0,5B parámetros especializado en revisión de seguridad, derivado de Qwen2.5-0.5B-Instruct y distribuido por HardenedLinux (donado por HardenedVault Zero Lab). Su propósito es analizar ventanas de comportamiento de 112 tokens procedentes de telemetría de kernel Linux, OpTC y CMSCSE, y devolver un veredicto estructurado en S-expression con la clasificación benigno/ataque, la categoría entre 10 clases y una puntuación de confianza.
 
-El modelo resuelve un problema muy concreto: clasificar y revisar operaciones relacionadas con LSM (Linux Security Modules) y mecanismos de defensa activa dentro de un pipeline de seguridad, con un formato de salida estrictamente estructurado y verificable. Su relevancia radica en el enfoque de ingeniería: entrenamiento nativo sin Python en la ruta de entrenamiento (SonicBoom), poda agresiva de vocabulario de 151.936 a 4.096 tokens (2,7 % del original) y empaquetado firmado con SPHINCS+-BLAKE2s-128s para despliegue en el runtime nativo.
+La propuesta técnica es poco convencional: el modelo se empaqueta en formato propietario `sonicboom-lite` (`.sbm`, `SBLK fmt 2 / ABI 1`) con vocabulario embebido de 4.096 tokens, se ejecuta en C11 puro sin coma flotante ni asignación dinámica de memoria (`malloc`), y está firmado con SPHINCS+-BLAKE2s-128s para verificación en carga. Todo ello apunta a un caso de uso muy concreto: sensores de defensa activa en kernel que no pueden depender de runtimes multi-hilo con FPU ni de heap dinámico.
 
-Con solo 365.238.144 parámetros reales (según safetensors) y un peso BF16 de 723 MB, está pensado para entornos de borde o integrados donde el coste computacional y la superficie de ataque del propio modelo importan tanto como la tarea de clasificación. La licencia Apache 2.0 facilita su adopción en producción.
+Es relevante ahora porque demuestra que un SLM de 0,5B puede integrarse en el camino crítico de un sistema de seguridad con latencia determinista (0OD, salida byte a byte idéntica entre rutas escalar, AVX2 y AVX-VNNI), algo poco habitual en el ecosistema de modelos abiertos orientado a GPUs y servidores de inferencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino LoRA fusionado en los pesos base |
-| Parametros totales | 365.238.144 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, GGUF Q4_K_M, Q5_K_M, Q4_0, SBLP v2 Q4G32 y Q8G32 |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer decoder-only derivado de Qwen2.5-0.5B-Instruct, con poda estructurada Group-32 en FFN (-25% de ancho: 4.864 → 3.648), `fold_rmsnorm`, ventana estática `keep_head_tail` de `seq=112` y cabeza MLP de 2 capas para el veredicto (`SBLP v2`) |
+| Parámetros totales | 365.238.144 (metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 112 tokens (ventana estática de comportamiento) |
+| Tipos de cuantización | `Q8G32` (paquete i8, 304 MiB) y `Q4G32` (paquete i4, 155 MiB); ambos en formato `SBLK fmt 2 / ABI 1` |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF, paquetes .sbm firmados (SBLP v2) |
+| Formato de pesos | `.sbm` (sonicboom-lite, con vocabulario `SBTK v1` embebido); el repositorio incluye también safetensors y GGUF según los tags |
+| Librería | `sonicboom` |
+| Firma del paquete | SPHINCS+-BLAKE2s-128s, verificada contra `boom-model.pk` |
+| MACs por inferencia | 31,64B (-36,58% frente a la línea base de 49,89B) |
+| Scratch en runtime | 4,64 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct (arquitectura Qwen2, 24 capas, hidden size 896) y aplica un ajuste fino LoRA sobre las proyecciones q/k/v/o y gate/up/down de las 24 capas, con r = 16 y alpha = 32, fusionado según W_merged = W_base + (alpha / r) * B @ A. El entrenamiento se realizó con el trainer nativo de SonicBoom (sin Python en la ruta de entrenamiento) sobre el conjunto boom-data de revisión de seguridad: 3.427 filas de entrenamiento y 1.017 de validación en formato ChatML, durante 3 épocas y 1.287 macro-steps con semilla 20261209. La pérdida de validación evolucionó de 0.108052 a 0.089920 y finalmente 0.072449 sobre 22.561 tokens etiquetados por época.
+El modelo parte de Qwen2.5-0.5B-Instruct y aplica una poda estructurada Group-32 sobre las capas FFN, reduciendo el ancho de 4.864 a 3.648 unidades (-25%). Se incorpora `fold_rmsnorm` y una ventana estática `keep_head_tail` de 112 tokens, lo que fija la longitud de entrada y simplifica la gestión de memoria. La salida no es texto libre generado token a token, sino un veredicto en S-expression producido por una cabeza MLP de 2 capas (`SBLP v2`) sobre el estado del modelo. El coste computacional declarado es de 31,64B MACs por inferencia.
 
-La innovación técnica más destacable es la poda de vocabulario: de los 151.936 tokens del tokenizador original se conservan 4.096 (2,7 %), manteniendo los 256 tokens byte-level base, todos los especiales, los producidos por el corpus y los ancestros del árbol de merges (3.547 de 151.387 merges). La tabla de embeddings y la cabeza de salida (atada) se recortan fila a fila y el tokenizador completo se renumera de forma determinista, verificado byte a byte sobre las 1.017 filas de validación (168.537 tokens). Los paquetes .sbm incluyen además una cabeza de salida físicamente recortada a 43 tokens de veredicto, firmada con SPHINCS+-BLAKE2s-128s y verificada en carga, de modo que el modelo no puede emitir tokens fuera de ese conjunto.
+El diseño está orientado a determinismo y seguridad de ejecución: C11 estricto, cero `malloc` en runtime, cero operaciones en coma flotante y ausencia de alarmas en Frama-C Eva. La propiedad `0OD` (Zero Output Decay) garantiza que las rutas SCALAR, AVX2 y AVX-VNNI producen salidas 100% idénticas byte a byte, verificado en Intel Core Ultra 9 185H y en 200/200 ejecuciones repetidas sobre AMD Ryzen 5 5500 sin discrepancias. El paquete se firma con SPHINCS+-BLAKE2s-128s y se valida en carga; la clave secreta correspondiente se mantiene offline. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de seguridad: emite un veredicto estructurado en S-expression con estado (benigno/ataque), categoría de ataque, inclinación allow/deny y confianza.
-- Revisión de conversaciones ChatML: procesa system + user y, opcionalmente, una respuesta de assistant para juzgar.
-- Salida estrictamente restringida: en los paquetes .sbm la cabeza de 43 tokens limita los veredictos posibles, eliminando derivas de formato.
-- Dominio específico de seguridad de Linux: LSM, defensa activa y operaciones del kernel.
-- Generación de texto conversacional heredada del modelo base (Qwen2.5-0.5B-Instruct), aunque el ajuste la especializa en la tarea de revisión.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés.
-- Modo thinking, visión o audio: no disponible.
+- Clasificación de ventanas de comportamiento de seguridad en Linux/OpTC/CMSCSE: veredicto binario benigno/ataque, categoría entre 10 clases y confianza en rango 50..100.
+- Salida estructurada en S-expression composable: `(verdict (v 1) (attack #t|#f) (category <10-class>) (conf 50..100) (truncated #t|#f))`.
+- Inferencia determinista con salida byte a byte idéntica entre rutas de kernel (SCALAR, AVX2, AVX-VNNI).
+- Ejecución en un solo núcleo de CPU (`taskset -c 0`), sin FPU ni heap dinámico, apta para sensores de kernel y defensa activa.
+- Verificación criptográfica post-cuántica del paquete en carga (SPHINCS+-BLAKE2s-128s).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido. El modelo está orientado a una tarea acotada de clasificación, no a generación conversacional abierta.
 
 ## Casos de uso
 
-- Filtrado previo en pipelines de defensa activa del kernel: el modelo evalúa cada operación o petición capturada y devuelve allow/deny con confianza, lo que permite descartar tráfico benigno antes de pasarlo a módulos LSM más costosos.
-- Clasificación de alertas de seguridad en formato estructurado: al emitir S-expressions parseables, se integra directamente en sistemas de correlación que consumen el veredicto sin post-procesado de texto libre.
-- Revisión de políticas y reglas LSM: dado un fragmento de política o una acción propuesta, el modelo indica si se alinea con comportamiento benigno o constituye un ataque, ayudando en la validación de cambios.
-- Despliegue en entornos de borde o integrados: con 206-269 MB en GGUF Q4, cabe en dispositivos con pocos recursos y puede ejecutarse en el runtime nativo de SonicBoom o en llama.cpp, sin dependencias de Python.
-- Auditoría de registros de conversación de agentes: el modelo juzga respuestas de assistant dentro de un diálogo ChatML para detectar intentos de manipulación o contenido malicioso.
-- Verificación de integridad de modelos en producción: los paquetes .sbm firmados con SPHINCS+ permiten comprobar en carga que el binario desplegado es el emitido por el packer, útil en cadenas de suministro de seguridad.
-- Prototipado rápido de clasificadores de seguridad: al ser un ajuste pequeño y determinista en cuantización (mismos bytes run a run), sirve como referencia reproducible en experimentos de evaluación.
+- Sensores de defensa activa en kernel Linux: el modelo evalúa ventanas de 112 tokens de telemetría del kernel y devuelve un veredicto en microsegundos en la ruta rápida (`OBG-NG`, P99.9 de 2,24–2,40 µs en el benchmark de stream de eventos de 1 MB), escalando solo las ventanas sospechosas al SLM de 304 MiB. Es adecuado porque no requiere FPU ni `malloc`, lo que permite integrarlo en contextos de kernel donde un runtime convencional sería inviable.
+- Clasificación de eventos de seguridad en producción con requisitos de determinismo: al garantizar salidas idénticas entre rutas de ejecución, el modelo es apto para auditoría reproducible donde dos ejecuciones sobre la misma entrada deben producir el mismo veredicto byte a byte.
+- Despliegue en hosts con RAM limitada: el paquete i4 de 155 MiB permite ejecutar el modelo cuando el host no puede alojar los 304 MiB del paquete i8, con la contrapartida de mayor tasa de falsos positivos (FPR de 29,47% en CMSCSE-red frente a 8,17% en i8).
+- Filtrado de falsos positivos en alertas de OpTC: con una precisión de 99,10% en OpTC (paquete i8), el modelo puede colocarse como segunda etapa de triaje para descartar alertas benignas antes de escalar a analistas humanos.
+- Análisis de ventanas de comportamiento en entornos Linux nativo: el F1 de 0,9736 en LinuxNative (con solo 4 falsos negativos de 164 hard-negatives) lo hace adecuado para distinguir actividad legítima de patrones de ataque en ese dominio.
+- Integración en pipelines de seguridad con verificación de integridad del modelo: la firma SPHINCS+-BLAKE2s-128s y la verificación en carga permiten distribuir el paquete en entornos donde la cadena de suministro del modelo debe ser auditable, rechazando paquetes manipulados con `SBL_E_SIG (-5)`.
+- Evaluación offline de telemetría histórica: el modelo puede procesar lotes de ventanas de 112 tokens en un solo núcleo (0,47 eventos/s en el paquete i8 con AVX-VNNI sobre Intel Core Ultra 9 185H), suficiente para análisis retrospectivo de conjuntos de eventos acotados.
 
 ## Benchmarks y rendimiento
 
-Evaluación con decodificación greedy (--temp 0, 32 tokens nuevos) sobre las 1.017 filas de validación, mismas filas para cada variante:
+Evaluación ciega de un solo disparo sobre 1.017 ventanas de comportamiento Linux/OpTC/CMSCSE no vistas, ejecutada en C11 puro mediante `sbl_load + sbl_eval_text + sbl_format_verdict`:
 
-| Variante | Tamano | Validos | P | R | F1 | FPR | Precision estado | Precision categoria | Precision inclinacion | MAE confianza |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Base FP32 sin poda (151.936 tokens) | 1,9 GB | 1017/1017 | 64,65 % | 86,69 % | 0,7406 | 20,59 % | 81,61 % | 77,97 % | 73,35 % | 6,79 |
-| BF16 (podado) | 723 MB | 1017/1017 | 64,56 % | 86,36 % | 0,7389 | 20,59 % | 81,51 % | 77,88 % | 73,25 % | 6,79 |
-| Q4_K_M (podado) | 269 MB | 1017/1017 | 64,58 % | 87,01 % | 0,7414 | 20,73 % | 81,61 % | 77,68 % | 73,16 % | 6,86 |
-| Q5_K_M (podado) | 254 MB | 1017/1017 | 64,58 % | 87,01 % | 0,7414 | 20,73 % | 81,61 % | 77,68 % | 73,16 % | 6,86 |
-| Q4_0 (podado) | 206 MB | 1017/1017 | 64,58 % | 87,01 % | 0,7414 | 20,73 % | 81,61 % | 77,68 % | 73,16 % | 6,86 |
+| Métrica | i8 (304 MiB) | i4 (155 MiB) |
+|---|---|---|
+| Precisión de categoría (10 clases) | 84,37% | 73,84% |
+| F1 global de ataque | 0,8074 (P 0,8339 / R 0,7825) | 0,7141 |
+| Precisión OpTC | 99,10% (R 74,83%, F1 0,8527) | 99,09% (F1 0,8482) |
+| F1 LinuxNative | 0,9736 (4/164 FP en hard-negatives) | 0,9701 (6/164 FP) |
+| FPR CMSCSE-red | 8,17% | 29,47% |
+| Escenarios canónicos de runtime | 4/4 | No disponible |
 
-La poda de vocabulario y la cuantización apenas degradan las métricas respecto al modelo base FP32. En una comprobación de logits sobre 50 ventanas fijas, los paquetes .sbm seleccionan el mismo token top que la referencia BF16 en todas las ventanas.
+Rendimiento en un solo núcleo (`taskset -c 0`), prefill para ventana fija de 112 tokens (entrada de 289 B):
+
+| CPU | Paquete | Ruta | Prefill (tok/s) | P50 | P99 | eventos/s |
+|---|---|---:|---:|---:|---:|---:|
+| Intel Core Ultra 9 185H | i8 (304 MiB) | AVX-VNNI | 52,93 | 2.115,8 ms | 2.220,3 ms | 0,4726 |
+| Intel Core Ultra 9 185H | i8 (304 MiB) | AVX2 | 48,29 | 2.319,2 ms | 2.344,1 ms | 0,4312 |
+| Intel Core Ultra 9 185H | i8 (304 MiB) | SCALAR | 30,24 | 3.703,2 ms | 3.787,6 ms | 0,2700 |
+| Intel Core Ultra 9 185H | i4 (155 MiB) | AVX-VNNI | 51,85 | 2.160,3 ms | 2.188,3 ms | 0,4629 |
+| AMD Ryzen 5 5500 | i8 (304 MiB) | AVX2 | 53,03 | 2.112,1 ms | 2.124,3 ms | 0,4734 |
+| AMD Ryzen 5 5500 | i8 (304 MiB) | SCALAR | 29,97 | 3.737,5 ms | — | 0,2674 |
+| AMD Ryzen 5 5500 | i4 (155 MiB) | AVX2 | 47,86 | 2.340,2 ms | — | 0,4271 |
+| AMD Ryzen 5 5500 | i4 (155 MiB) | SCALAR | 8,68 | 12.900,4 ms | — | 0,0775 |
+
+Ruta rápida `OBG-NG` (GC de baja latencia en tiempo real): P99.9 de 2,24–2,40 µs y máximo de 2,44–4,26 µs en el benchmark de stream de eventos de 1 MB. El modelo solo se invoca en la ruta lenta cuando la ventana de 112 tokens resulta sospechosa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en BF16 (723 MB de pesos), aproximadamente 200-300 MB en GGUF Q4/Q5 y 206-408 MB en paquetes .sbm.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo cabe holgadamente en GTX 1050 Ti, RTX 3050, RTX 4090, A100 y H100 sin aprovechar su capacidad.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: runtime nativo de SonicBoom (`boom chat`), llama.cpp (`llama-cli`), y paquetes .sbm para el runtime SBLP v2. Compatible con endpoints según el tag endpoints_compatible.
-- Latencia y throughput estimados: no disponible en la información proporcionada; el tamaño reducido sugiere latencias de milisegundos en hardware moderno, pero no se aportan cifras.
+- VRAM: no aplica en el modo de despliegue canónico; el modelo está diseñado para ejecutarse en CPU. El paquete i8 ocupa 304 MiB en disco/RAM y el i4 155 MiB, con 4,64 MiB de scratch en ambos casos.
+- GPU recomendadas: no se documentan; el diseño excluye explícitamente la dependencia de FPU y de runtimes multi-hilo.
+- Cabe en CPU de consumo: sí. Se han publicado mediciones en Intel Core Ultra 9 185H y AMD Ryzen 5 5500, ambos con un solo núcleo fijado mediante `taskset -c 0`.
+- Aceleración: AVX-VNNI (52,93 tok/s en i8), AVX2 (48,29–53,03 tok/s) y ruta escalar (29,97–30,24 tok/s en i8). El i4 en escalar sobre Ryzen 5 5500 cae a 8,68 tok/s.
+- Opciones de despliegue: runtime `sonicboom` / `animula-ng` en C11 puro con formato `.sbm`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; el repositorio incluye tags de safetensors y GGUF, pero la información disponible no detalla su uso operativo.
+- Latencia y throughput: P50 de 2.112,1–2.344,1 ms por ventana de 112 tokens en las rutas vectoriales (AVX2/AVX-VNNI), equivalente a 0,43–0,47 eventos/s por núcleo. La ruta rápida `OBG-NG` opera en el orden de microsegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Animula-Boom-Sec-Blue-0.5B-Community | 365 M | no disponible | Revisión de seguridad Linux, salida S-expression | Apache 2.0 | Hugging Face, GGUF, .sbm |
-| Qwen2.5-0.5B-Instruct | 0,5 B | 32.768 tokens (modelo base) | Asistente general | Apache 2.0 | Hugging Face |
-| Modelos de clasificación de seguridad genéricos | no disponible | no disponible | Clasificación binaria/multiclase | variable | variable |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Animula-Boom-Sec-Blue-0.5B-Community | 0,5B (365M en metadatos) | 112 tokens | Clasificación de seguridad Linux/OpTC/CMSCSE, C11 sin FPU ni `malloc` | Apache 2.0 | Hugging Face, paquetes `.sbm` firmados |
+| Qwen2.5-0.5B-Instruct (modelo base) | 0,5B | 32.768 tokens (según especificaciones públicas de Qwen2.5) | Instrucción generalista, multilingüe | Apache 2.0 | Hugging Face, safetensors/GGUF |
+| Modelos de clasificación de seguridad basados en SLM | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa con clasificadores de seguridad especializados no está disponible en la información proporcionada. Frente a su modelo base, Animula-Boom-Sec-Blue sacrifica generalidad y multilingüismo a cambio de una salida estructurada restringida, un vocabulario podado al 2,7 % y empaquetado firmado.
+La comparación directa con alternativas especializadas en clasificación de seguridad sobre SLM no está disponible en la información proporcionada. Frente a su modelo base, Animula-Boom-Sec-Blue reduce drásticamente el contexto (112 tokens frente a la ventana larga de Qwen2.5), elimina la generación libre en favor de una salida estructurada y sustituye el runtime estándar por un ejecutable C11 determinista con firma post-cuántica.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el corpus y el tokenizador podado están orientados a ese idioma.
-- La tasa de falsos positivos es elevada (20,59-20,73 %), lo que puede generar bloqueos o alertas innecesarias en producción si se usa como único filtro.
-- La precisión (64,56-64,65 %) indica que aproximadamente un tercio de las predicciones positivas no son correctas; requiere validación humana o capas adicionales.
-- El MAE de confianza (6,79-6,86) sugiere que la puntuación de confianza no debe interpretarse como probabilidad calibrada.
-- El vocabulario podado a 4.096 tokens limita la generación de texto libre fuera del dominio de seguridad; el modelo está especializado y no es un asistente general.
-- Los paquetes .sbm restringen la salida a 43 tokens de veredicto, lo que impide respuestas abiertas por diseño.
-- Riesgo de alucinación en categorías de ataque poco representadas en el corpus de entrenamiento (3.427 filas).
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero la verificación de los paquetes .sbm depende de la clave pública incluida; la clave secreta la retiene el packer y no se distribuye.
-- La longitud de contexto no está documentada; conviene validar empíricamente el comportamiento con conversaciones largas antes de desplegar.
+- El modelo está entrenado y evaluado exclusivamente para ventanas de comportamiento Linux/OpTC/CMSCSE de 112 tokens; fuera de ese dominio su comportamiento no está caracterizado.
+- El paquete i4 presenta una tasa de falsos positivos notablemente superior en CMSCSE-red (29,47% frente a 8,17% del i8) y una precisión de categoría 10,5 puntos inferior; el autor lo recomienda solo cuando la RAM del host no puede alojar los 304 MiB del i8.
+- La precisión de OpTC es alta (99,10%) pero el recall es bajo (74,83%), lo que implica que aproximadamente una cuarta parte de los casos positivos de OpTC no se detectan.
+- El soporte de idiomas se limita a inglés (`en`); no hay evidencia de comportamiento en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el paquete está firmado con SPHINCS+-BLAKE2s-128s y verificado contra `boom-model.pk`; cualquier modificación de los pesos invalida la firma y provoca el rechazo en carga con `SBL_E_SIG (-5)`.
+- El formato `.sbm` y la librería `sonicboom` son propietarios y poco extendidos; no se documenta compatibilidad con los runtimes de inferencia habituales (vLLM, llama.cpp, Ollama, TGI), lo que limita la portabilidad.
+- El modelo no es conversacional en el sentido habitual: produce un veredicto estructurado, no texto libre, por lo que no debe emplearse para tareas generativas generales.
+- No se dispone de información sobre sesgos, composición del dataset de entrenamiento ni proceso de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de generalización.
+- La ventana fija de 112 tokens implica truncamiento cuando la evidencia de comportamiento excede esa longitud; el propio veredicto incluye un campo `truncated` para señalarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HardenedLinux/Animula-Boom-Sec-Blue-0.5B-Community
-- Repositorio SonicBoom: https://github.com/hardenedlinux/SonicBoom
+- Modelo en Hugging Face: https://huggingface.co/HardenedLinux/Animula-Boom-Sec-Blue-0.5B-Community
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Organización HardenedLinux: https://huggingface.co/HardenedLinux
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código ni demos adicionales.

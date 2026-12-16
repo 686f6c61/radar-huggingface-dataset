@@ -2,84 +2,80 @@
 
 ## Resumen
 
-ager 1.0 (nombre en chino: 安耕, "Guardián de la agricultura") es un modelo de lenguaje de dominio específico desarrollado por QianqianTech y orientado a escenarios de producción agrícola: cultivo de plantas, protección fitosanitaria, gestión de agua y fertilizantes, y análisis agronómico. Está construido como un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-9B, con aproximadamente 8.950 millones de parámetros en formato safetensors.
+ager 1.0 (MLX) es la version para Apple Silicon del modelo vertical Ager (安耕, "Guardian of Agriculture"), desarrollado por QianqianTech. Se trata de un ajuste fino sobre Qwen/Qwen3.5-9B orientado especificamente a escenarios de produccion agricola: cultivo de plantas, proteccion fitosanitaria, gestion de agua y fertilizantes, y analisis de tareas agricolas. El modelo esta publicado en formato MLX bfloat16 sin cuantizar, pensado para inferencia local en chips de Apple mediante la libreria `mlx-lm`, y la version equivalente para vLLM/Transformers se distribuye en el repositorio `ager-1.0` de la misma cuenta.
 
-Este repositorio concreto (`ager-1.0-mlx`) contiene los pesos en bfloat16 para inferencia local en chips de Apple mediante la librería MLX, sin cuantización. La versión equivalente para vLLM y Transformers se publica en el mismo espacio de nombres bajo el identificador `ager-1.0`. El modelo declara soporte para chino e inglés y se distribuye bajo licencia Apache 2.0.
-
-Su relevancia radica en la especialización vertical: parte de un modelo generalista de 9B y lo adapta a un nicho técnico con vocabulario y razonamiento agronómico, manteniendo un tamaño que permite despliegue en hardware de gama alta de consumo o estaciones de trabajo con Apple Silicon.
+El modelo tiene aproximadamente 9.000 millones de parametros (heredados del Qwen3.5-9B base, aunque el recuento no esta verificado en la ficha de Hugging Face) y soporta chino e ingles. Su relevancia radica en ofrecer un modelo de dominio especializado en agricultura, con licencia Apache 2.0, que puede desplegarse en portatiles y estaciones de trabajo con Apple Silicon sin depender de servicios en la nube, lo que resulta util en entornos rurales o con conectividad limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-9B; familia `qwen3_5`) |
-| Parametros totales | 8.953.801.728 (~8,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B; detalles de la arquitectura base no disponibles) |
+| Parametros totales | no disponible (recuento sin verificar; tamano del repo: 17,9 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (este repo se publica en bfloat16 sin cuantizar) |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, bfloat16) |
+| Tipos de cuantizacion | bfloat16 sin cuantizar (pesos MLX); no se documentan otras cuantizaciones |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer decoder-only de Qwen3.5-9B. No se especifica en la información disponible si el modelo base emplea atención lineal, decodificación especulativa u otras innovaciones, ni detalles sobre número de capas, dimensión oculta o cabezas de atención. Tampoco se documenta la longitud de contexto nativa del base.
+El modelo es un ajuste fino (finetune) de Qwen/Qwen3.5-9B, un modelo transformer de aproximadamente 9.000 millones de parametros. La model card no documenta la arquitectura interna del modelo base (atencion, capas, dimensiones, tipo de atencion, etc.), ni el numero de tokens de entrenamiento, ni la composicion del dataset utilizado en el ajuste fino. Tampoco se especifica si se aplicaron tecnicas de RLHF, DPO u otras tecnicas de alineacion durante el ajuste.
 
-En cuanto al entrenamiento, la model card únicamente indica que se trata de un finetune del Qwen3.5-9B orientado a agricultura. No se detalla el volumen de tokens de ajuste, la composición del dataset agronómico, ni si se aplicaron técnicas de RLHF, DPO o SFT supervisado. No hay información sobre procesos de alineación ni sobre evaluación de seguridad.
+La innovacion principal es el dominio vertical: el modelo esta especializado en tareas agricolas (cultivo, proteccion de plantas, gestion de agua y fertilizantes, analisis agronomico) en lugar de ser un modelo de proposito general. La version publicada en este repositorio usa pesos MLX en bfloat16, lo que permite ejecucion nativa en Apple Silicon mediante `mlx-lm`. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de pensamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés, con orientación a dominios agrícolas.
-- Razonamiento técnico sobre cultivo, fitopatología, riego y fertilización (según la descripción del autor).
-- Asistencia en "农事研判" (análisis y recomendaciones de labores agrícolas).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo "thinking" explícito: no disponible.
+- Generacion de texto conversacional en chino e ingles, orientada a escenarios agricolas.
+- Razonamiento y asesoria sobre cultivo de plantas, proteccion fitosanitaria, gestion de agua y fertilizantes.
+- Analisis de tareas agricolas y apoyo a la toma de decisiones agronomicas.
+- Soporte de conversaciones multi-turno (pipeline text-generation, tag conversational).
+- Capacidad de ajuste fino adicional sobre el modelo base Qwen3.5-9B.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia agronómica conversacional: un agricultor o técnico puede plantear consultas multi-turno sobre diagnóstico de plagas o planificación de cultivos; el modelo responde en chino o inglés con vocabulario especializado.
-- Recomendación de manejo hídrico y fertilización: dado un cultivo y una fase fenológica, el modelo puede sugerir pautas de riego y dosificación de nutrientes, sirviendo como borrador que el técnico valida.
-- Soporte a técnicos de campo: integración en una aplicación móvil o chatbot para consultas rápidas sobre fitosanitarios, dosis y calendarios de tratamiento.
-- Formación y divulgación agrícola: generación de material explicativo y respuestas a preguntas frecuentes para escuelas agrarias o cooperativas.
-- Preprocesado y resumen de documentación técnica: resumir fichas de producto, boletines fitosanitarios o informes de campo en chino o inglés.
-- Despliegue local en estaciones Apple Silicon: al publicarse en MLX bfloat16, permite prototipado y demos en Mac con chip Apple sin depender de infraestructura cloud, útil para pruebas de concepto en explotaciones o cooperativas.
+- Asistencia agronomica en campo: el modelo puede responder consultas sobre cultivo, plagas y fertilizacion en chino o ingles, ejecutandose localmente en un portatil Apple Silicon para tecnicos que trabajan en zonas rurales sin conectividad estable.
+- Recomendacion de tratamiento fitosanitario: dado un problema descrito por el usuario (sintomas de una planta, condiciones climatologicas), el modelo puede sugerir diagnosticos y opciones de manejo basandose en su ajuste fino en proteccion de plantas.
+- Gestion de riego y fertilizacion: el modelo puede ayudar a interpretar parametros de suelo, agua y nutrientes y proponer planes de aplicacion, integrándose en herramientas de gestion agricola.
+- Chatbot de atencion al agricultor: despliegue de un asistente conversacional multi-turno en una aplicacion movil o web para responder dudas frecuentes sobre practicas agricolas, con la ventaja de funcionar sin envio de datos a la nube.
+- Generacion de informes agronomicos: a partir de notas de campo o datos estructurados, el modelo puede redactar resumenes y recomendaciones en chino o ingles para cooperativas y asesores.
+- Analisis de tareas agricolas en investigacion: uso del modelo como base para experimentos de ajuste fino adicional o evaluacion en tareas de dominio agricola, aprovechando su licencia Apache 2.0.
+- Soporte educativo y de formacion: generacion de material didactico y respuestas a preguntas de estudiantes de agronomia en chino e ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 18 GB solo para pesos (8,95B × 2 bytes), más overhead de KV cache y activaciones; el repositorio ocupa 17,9 GB.
-- En cuantización de 8 bits: ~9 GB de pesos; en 4 bits: ~4,5-5 GB (estimación teórica, no confirmada por el autor para este repo).
-- GPU recomendadas para bfloat16: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) resulta justa y puede requerir cuantización u offloading.
-- Apple Silicon: es el objetivo de este repositorio; se requiere memoria unificada suficiente (orientativamente 24 GB o más para bfloat16 sin cuantizar).
-- Opciones de despliegue: `mlx-lm` para Apple Silicon; vLLM y Transformers mediante el repositorio `ager-1.0`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 17,9 GB en bfloat16, lo que da una referencia del orden de magnitud de memoria necesaria para cargar los pesos sin cuantizar (aproximadamente 18 GB de memoria unificada en Apple Silicon).
+- GPU recomendadas: no se documentan GPU NVIDIA; el modelo esta publicado en formato MLX, orientado a chips Apple (series M1/M2/M3/M4 y variantes Pro/Max/Ultra).
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (se recomienda al menos 24-32 GB para bfloat16 con margen para el contexto).
+- Opciones de despliegue: `mlx-lm` (libreria indicada en la model card). Para vLLM/Transformers existe la version `ager-1.0` en el mismo repositorio de autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ager-1.0-mlx | ~8,95B | no disponible | Apache 2.0 | safetensors MLX bfloat16 | Finetune agrícola de Qwen3.5-9B, solo zh/en |
-| Qwen/Qwen3.5-9B | ~9B | no disponible | no disponible en la información | safetensors, múltiples runtimes | Modelo base generalista; mayor cobertura de dominios, menor especialización agrícola |
-| Modelos agrícolas open source de ~7-9B | variable | variable | variable | variable | No se dispone de comparativas verificadas en la información proporcionada |
+| ager 1.0 (MLX) | ~9B (sin verificar) | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face (MLX) |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | no disponible | no disponible | Hugging Face |
+| ager-1.0 (vLLM/Transformers) | ~9B (sin verificar) | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face (misma cuenta) |
+
+El modelo se compara directamente con su base Qwen3.5-9B (mismo tamano y arquitectura, pero sin especializacion agricola) y con la version vLLM/Transformers del mismo ajuste fino, destinada a entornos de servidor en lugar de Apple Silicon. No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a otros modelos de dominio agricola.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el ajuste está orientado a agricultura; su rendimiento en tareas generales puede degradarse respecto al modelo base.
-- Idiomas limitados a chino e inglés; no se declara soporte de castellano.
-- Riesgo de alucinación en recomendaciones agronómicas (dosis de fitosanitarios, plazos de seguridad, diagnosis de plagas); requiere validación por un técnico cualificado antes de uso real.
-- No se documentan sesgos conocidos, evaluación de seguridad ni datos de entrenamiento.
-- No se especifica la longitud de contexto, lo que dificulta planificar casos de uso con documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.5-9B conviene verificar las condiciones del modelo base.
-- Este repositorio es específico para MLX; no es directamente utilizable en vLLM o TGI sin recurrir al repositorio `ager-1.0`.
-- Modelo con muy poca tracción (22 descargas, 0 likes) y publicado recientemente; sin validación comunitaria.
+- Sesgos conocidos: no documentados en la model card; al estar ajustado sobre Qwen3.5-9B y entrenado principalmente en chino e ingles, puede presentar sesgos propios del modelo base y del dataset de ajuste.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; en un dominio tecnico como la agricultura, las recomendaciones sobre tratamientos fitosanitarios o dosis de fertilizantes deben validarse con fuentes expertas antes de aplicarse.
+- Limitaciones de contexto o idioma: solo se declaran chino e ingles; no se documenta la longitud de contexto maxima ni el comportamiento en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, deben respetarse las condiciones de la licencia del modelo base Qwen3.5-9B.
+- Caveats para produccion: el repositorio esta en formato MLX bfloat16 sin cuantizar, lo que implica requisitos de memoria elevados para Apple Silicon; no se han publicado benchmarks ni evaluaciones de seguridad, y el numero de descargas (78) y likes (0) indica una adopcion muy limitada, por lo que conviene realizar evaluaciones propias antes de un despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face (MLX): https://huggingface.co/QianqianTech/ager-1.0-mlx
+- Hugging Face: https://huggingface.co/QianqianTech/ager-1.0-mlx
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio vLLM / Transformers del mismo autor: `QianqianTech/ager-1.0` (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Version vLLM/Transformers: repositorio `ager-1.0` de la misma cuenta QianqianTech (enlace directo no disponible en la informacion proporcionada)

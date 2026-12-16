@@ -2,115 +2,100 @@
 
 ## Resumen
 
-Nemotron-Labs-Image-30B-A3B W5/W4 Mixed GPTQ (24GB ComfyUI) es una cuantización de precisión mixta del modelo de generación de imágenes `nvidia/Nemotron-Labs-Image-30B-A3B`, publicada por el usuario `StudioYebisu-ship-it`. Se trata de un modelo autorregresivo de texto a imagen con arquitectura de mezcla de expertos (MoE), diseñado para ejecutarse íntegramente en una GPU de 24 GB dentro de ComfyUI, incluyendo los 128 expertos enrutados de cada una de las 23 capas MoE, sin poda.
+Nemotron-Labs-Image-30B-A3B W5/W4 Mixed GPTQ (24GB ComfyUI) es una cuantización de precisión mixta W5A8/W4A8 del modelo de generación de imágenes por texto `nvidia/Nemotron-Labs-Image-30B-A3B`, publicada por el usuario `StudioYebisu-ship-it`. El objetivo es permitir que el modelo completo resida de forma permanente en una GPU de 24 GB (por ejemplo, una RTX 4090) dentro de ComfyUI, sin podar expertos y manteniendo una fidelidad de distribución (KL) frente al modelo BF16 de 60,8 GiB cercana a la del original.
 
-La relevancia del artefacto reside en el equilibrio que logra entre fidelidad y huella de memoria: según la model card, alcanza un KL de `all4_own = 0.03382` frente al modelo BF16 de 60,8 GiB, superando la referencia `ALL-W5 RTN` (`0.03464`) que además no cabe en 24 GB. El repositorio incluye los pesos en formato safetensors (`22.900 GiB`) y un parche de nodos para ComfyUI con kernels CUDA NVRTC propios que implementan la asignación de precisión asimétrica por capa.
+El modelo base es un generador de imágenes autoregresivo con arquitectura híbrida Mamba2 + atención y capas MoE (30B parámetros totales, 3B activos, 128 expertos enrutados en 23 capas MoE). La cuantización emplea GPTQ con rotación Hadamard ConvRot en espacio de Hessian a 4096 tokens, kernels CUDA NVRTC personalizados y una asignación de precisión asimétrica por capa (10 capas w5/w5, 4 capas w5/w4 y 9 capas w4/w4).
 
-La licencia es la NVIDIA License (sección 3.3), que restringe el uso a fines no comerciales de investigación y evaluación, salvo para NVIDIA y sus filiales. El repositorio se creó el 26 de noviembre de 2026 y no registra descargas ni interacciones en el momento de redactar esta ficha.
+Es relevante porque demuestra que un modelo de imagen de 30B MoE puede ejecutarse íntegramente en VRAM de consumo con una pérdida de fidelidad medible y pequeña (KL `all4_own = 0.03382` frente a 0.05299 de un baseline W4A8 uniforme). Su uso está restringido a fines no comerciales por la licencia NVIDIA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Autoregresiva de texto a imagen con mezcla de expertos (MoE); componentes Mamba2, Attention y vision `lm_head` en BF16 |
-| Parámetros totales | 30B (según el nombre del modelo base; no se detalla desglose) |
-| Parámetros activos | 3B (A3B en el nombre del modelo base; no se detalla desglose) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | W5A8 y W4A8 mixtos (ConvRot-GPTQ); capas MoE en `w5/w5` (10), `w5/w4` (4) y `w4/w4` (9); expertos compartidos en int8 ConvRot (grupo 64) |
-| Idiomas soportados | no disponible (la evaluación de fidelidad incluye prompts en inglés y japonés) |
-| Licencia | NVIDIA License (sección 3.3): solo uso no comercial, investigación y evaluación |
-| Formato de pesos | safetensors (`nemotron_labs_image_30b_a3b_w5w4_gptq_24gb.safetensors`, 24.589.186.044 bytes, `22.900 GiB`), más parche de ComfyUI |
+| Arquitectura | Híbrida Mamba2 + atención con capas MoE (modelo base autoregresivo de imagen) |
+| Parametros totales | 30B (modelo base) |
+| Parametros activos | 3B (modelo base, MoE) |
+| Longitud de contexto | No disponible (la calibración usa hasta 4096 tokens de visión por imagen) |
+| Tipos de cuantizacion | W5A8 / W4A8 mixto (GPTQ con ConvRot); densos en BF16; expertos compartidos en int8 ConvRot (group=64) |
+| Idiomas soportados | No disponible (la model card menciona evaluación de prompts en inglés y japonés) |
+| Licencia | NVIDIA License (uso no comercial, sección 3.3) |
+| Formato de pesos | safetensors (formato ComfyUI, `nemotron_labs_image_30b_a3b_w5w4_gptq_24gb.safetensors`, 22.900 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura autorregresiva de texto a imagen con mezcla de expertos: 23 capas MoE con 128 expertos enrutados por capa, junto con componentes Mamba2, Attention y un `lm_head` de visión. La cuantización publicada mantiene Mamba2, Attention y el `lm_head` de visión en BF16, mientras que los expertos compartidos se almacenan en int8 ConvRot con grupo de 64. La asignación de precisión es asimétrica dentro de cada capa: `up_proj` y `down_proj` reciben bits distintos según un plan de sensibilidad calculado por programación dinámica (`routed_budget = 17.25 GiB`, `total_routed = 18.492.589.440` bytes).
+El modelo base combina bloques Mamba2, atención y 23 capas MoE con 128 expertos enrutados por capa. La cuantización de este repositorio (denominada V3-6b) mantiene los módulos densos (Mamba2, atención y `lm_head` de visión) en BF16, cuantiza los expertos compartidos a int8 con rotación ConvRot (grupo de 64) y aplica GPTQ con rotación Hadamard 64×64 en espacio ConvRot a los expertos enrutados, calibrado con hasta 4096 tokens de visión por imagen sobre 16 prompts, con `damp = 0.05` y encogimiento `/512.0`.
 
-El proceso de cuantización combina GPTQ con Hessiano en espacio ConvRot (transformada de Hadamard de 64×64, `damp = 0.05`, hasta 4096 tokens de visión por imagen sobre 16 prompts, shrinkage `/512.0`). Según la model card, se calibró con `n_cal=4096`. No se especifican en la información disponible los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset ni si hubo RLHF/DPO). La innovación destacable es la retención del 100 % de los expertos (128/128 en las 23 capas) sin poda, junto con kernels CUDA NVRTC personalizados que permiten la precisión mixta por capa.
+La asignación de bits es asimétrica dentro de cada capa MoE: 10 capas usan w5/w5 (L22, L24, L27, L29, L31, L34, L36, L38, L43, L51), 4 capas usan w5/w4 (L6, L17, L40, L47) y 9 capas usan w4/w4 (L1, L3, L8, L10, L13, L15, L20, L45, L49). No se poda ningún experto (128/128 retenidos). El presupuesto total de expertos enrutados es de 18.492.589.440 bytes (17,25 GiB), asignado mediante programación dinámica sobre un perfil de sensibilidad. Se incluye un parche de nodos ComfyUI (`patches/comfyui_nemotron_pruned_mixed.patch`) con kernels CUDA NVRTC que implementan la precisión mixta `up_proj`/`down_proj`.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (pipeline `text-to-image`) en formato compatible con ComfyUI.
-- Generación autorregresiva con decodificación rápida (`FastDecoder`), con paridad de logits frente a `forward_sequence` de `cos = 0.999994`.
-- Ejecución con todos los expertos residentes en tarjeta (`experts_on_card=True`), sin descarga a RAM (`experts_in_ram=False`).
-- Soporte de `batch=1` y `batch=4` en generación a `1024x1024`.
-- Capacidades multilingües parciales: la evaluación de fidelidad incluye prompts en inglés (EN3) y japonés (JP), aunque no se declara una lista oficial de idiomas.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes ni modos de razonamiento explícito.
+- Generación de imágenes a partir de texto (pipeline `text-to-image`), en resolución 1024×1024 con `batch=1` y `batch=4`.
+- Generación autoregresiva con decodificación rápida (`FastDecoder`) verificada frente a `forward_sequence` con paridad de logits `cos = 0.999993–0.999994`.
+- Integración con ComfyUI mediante nodo y parche propios (`ComfyUI-Nemotron-Image`).
+- Capacidad multilingüe parcial en prompts: se reportan métricas KL separadas para inglés (`EN3_own`) y japonés (`JP_own`).
+- Retención completa de expertos, lo que según la model card preserva capacidades raras y no inglesas.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Investigación en cuantización de modelos generativos: el artefacto sirve como referencia reproducible para estudiar asignación de bits por capa y su impacto en la fidelidad KL frente al modelo BF16, gracias a los planes de asignación y perfiles de sensibilidad incluidos en `metadata/`.
-- Evaluación de modelos de texto a imagen en hardware de consumo: permite probar un modelo de 30B con MoE en una única GPU de 24 GB, sin poda de expertos, para comparar calidad visual y diversidad frente a alternativas más pequeñas.
-- Prototipado de pipelines de generación de imágenes en ComfyUI: el parche de nodos y los pesos en safetensors permiten montar flujos de trabajo con `batch=1` o `batch=4` a `1024x1024` con un pico de VRAM de `20.7790 GiB`.
-- Estudio de capacidades multilingües en generación visual: la evaluación incluida con prompts en inglés y japonés permite analizar la preservación de capacidades no inglesas al cuantizar, algo que la retención de los 128 expertos busca proteger.
-- Benchmarking de kernels CUDA personalizados: los kernels NVRTC del parche permiten medir latencia y paridad numérica de la decodificación rápida frente a la ruta estándar en entornos de investigación.
-- Docencia y formación en técnicas GPTQ: el repositorio documenta ablaciones (`V2-C`, `V3-3`, `V3-6a` a `V3-6d`) y métricas de fidelidad que pueden usarse como material didáctico sobre cuantización de precisión mixta.
+- Generación de imágenes en estación de trabajo con GPU de 24 GB: el checkpoint de 22,900 GiB con pico de 20,7790 GiB en `batch=1` a 1024×1024 permite ejecutar el modelo completo sin descargar expertos a RAM, usando ComfyUI con `experts_on_card=True`.
+- Investigación en cuantización de modelos MoE: los ficheros `metadata/sensitivity_profile_v3.json`, `metadata/allocation_plan.json` y `metadata/v3_ablation_results.json` permiten reproducir y comparar asignaciones de bits por capa frente a baselines RTN y W4A8 uniforme.
+- Evaluación de fidelidad de cuantización: las métricas KL (`all4_own`, `EN3_own`, `JP_own`, `all4_frc`, `EN3_frc`) frente al BF16 de 60,8 GiB sirven como referencia para validar pipelines de cuantización GPTQ en modelos de imagen.
+- Prototipado de flujos de imagen en ComfyUI: el parche de nodos y el checkpoint en formato ComfyUI permiten montar un pipeline text-to-image local con prompts en inglés y japonés para experimentación.
+- Benchmarking de memoria en GPUs de consumo: los datos de pico de VRAM (20,7790 GiB en `batch=1`, 21,0014 GiB en `batch=4`, 5,0031 GiB para decodificación VAE L24SQ) permiten planificar despliegues en tarjetas de 24 GB.
+- Docencia y demostraciones no comerciales: la licencia permite uso en investigación y evaluación, por lo que es adecuado para aulas, talleres y pruebas de concepto internas.
 
 ## Benchmarks y rendimiento
 
-Fidelidad cuantitativa medida como KL frente al modelo BF16 de 60,8 GiB (imágenes held-out con 4096 tokens, `T=0.9`; menor es mejor):
+Fidelidad cuantitativa (imágenes held-out con 4096 tokens, KL frente a BF16 de 60,8 GiB, `T=0.9`; menor es mejor):
 
-| Variante | Cabe en 24 GB | `module_bytes` | `all4_own` ↓ | `EN3_own` ↓ | `JP_own` ↓ | `all4_frc` ↓ | `EN3_frc` ↓ |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `ALL-W4 RTN` | Sí | — | 0.05299 | 0.03988 | 0.09231 | 0.03814 | 0.03100 |
-| `V2-C` | Sí | 20.35 GiB | 0.04467 | 0.03467 | 0.07466 | — | — |
-| `V3-3` | Sí | 20.5644 GiB | 0.03813 | 0.02732 | 0.07053 | 0.02329 | 0.01899 |
-| `V3-6a` | Sí | 20.5644 GiB | 0.03407 | 0.02539 | 0.06010 | 0.02120 | 0.01751 |
-| **`V3-6b` (publicado)** | **Sí** | **20.6033 GiB** | **0.03382** | **0.02575** | **0.05803** | **0.02135** | **0.01778** |
-| `V3-6c` | Sí | 20.5667 GiB | 0.03493 | 0.02636 | 0.06064 | 0.02180 | 0.01813 |
-| `V3-6d` | Sí | 20.5313 GiB | 0.03475 | 0.02659 | 0.05924 | 0.02211 | 0.01837 |
-| `ALL-W5 RTN` (referencia) | No | >23.7 GiB | 0.03464 | 0.02787 | 0.05496 | 0.02265 | 0.02010 |
-| `ALL-W6 RTN` (referencia) | No | ~28+ GiB | 0.02613 | 0.02195 | 0.03868 | 0.01603 | 0.01488 |
+| Variante | Residente en 24 GB | `module_bytes` | `all4_own` | `EN3_own` | `JP_own` | `all4_frc` | `EN3_frc` | Configuración |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `ALL-W4 RTN` | Sí | — | 0.05299 | 0.03988 | 0.09231 | 0.03814 | 0.03100 | Baseline W4A8 uniforme |
+| `V2-C` | Sí | 20.35 GiB | 0.04467 | 0.03467 | 0.07466 | — | — | W4/W6 mixto + podado + RTN |
+| `V3-3` | Sí | 20.5644 GiB | 0.03813 | 0.02732 | 0.07053 | 0.02329 | 0.01899 | Podado + GPTQ (`n_cal=1536, damp=0.01`) |
+| `V3-6a` | Sí | 20.5644 GiB | 0.03407 | 0.02539 | 0.06010 | 0.02120 | 0.01751 | Podado (`L1=80,L3=112`) + GPTQ (`n_cal=4096, damp=0.05`) |
+| `V3-6b` (publicado) | Sí | 20.6033 GiB | 0.03382 | 0.02575 | 0.05803 | 0.02135 | 0.01778 | Sin poda (128) + densos BF16 + GPTQ (`n_cal=4096, damp=0.05`) |
+| `V3-6c` | Sí | 20.5667 GiB | 0.03493 | 0.02636 | 0.06064 | 0.02180 | 0.01813 | Podado + `--int8-i...` (truncado en la model card) |
 
-Métricas de ejecución en Colab (GPU G4) con ComfyUI y el parche incluido:
+Verificación del checkpoint subido (reconstrucción en A100-80GB, SHA-256 `cf2ab039...`): `experts_on_card=True`, `module_bytes=20.6033 GiB`, paridad de logits `cos = 0.999993` (`top1 = (176505, 176505)`), KL con semilla 42 en 4 imágenes held-out a `T=0.9`: `all4_own = 0.03493`, `EN3_own = 0.02585`, `JP_own = 0.06217`.
 
-| Métrica | Valor |
-|---|---|
-| `experts_on_card` | `True` |
-| `module_bytes` | 20.6033 GiB |
-| Pico de VRAM en generación aislada (`batch=1`, `1024x1024`, solo LM) | 20.7790 GiB (reservado 20.8809 GiB; 18,17 s) |
-| Pico de VRAM en generación aislada (`batch=4`) | 21.0014 GiB |
-| Pico de VRAM en decodificación VAE L24SQ (tras descargar el LM) | 5.0031 GiB |
-| Paridad de logits `FastDecoder` vs `forward_sequence` | `cos = 0.999994`, `top1 = (176505, 176505)` |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Pico de VRAM en ejecución: 20,7790 GiB (`batch=1`, 1024×1024, solo LM, `reserved=20.8809 GiB`, `18.17s`); 21,0014 GiB en `batch=4`; 5,0031 GiB para decodificación VAE L24SQ tras descargar el LM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `20.7790 GiB` de pico en generación aislada a `1024x1024` con `batch=1`; `21.0014 GiB` con `batch=4`; decodificación VAE adicional de `5.0031 GiB` tras descargar el modelo de lenguaje.
-- GPU recomendadas: cualquier GPU con al menos 24 GB de VRAM; la model card valida el funcionamiento en una GPU G4 de Colab.
-- Cabe en GPU de consumo: sí, en modelos de 24 GB (por ejemplo, la familia RTX 4090 según el requisito de VRAM; la model card no nombra modelos concretos de consumo).
-- Opciones de despliegue: ComfyUI con el nodo `PedroMarinhoDev/ComfyUI-Nemotron-Image` y el parche `patches/comfyui_nemotron_pruned_mixed.patch`; `engine="auto"`. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: generación aislada de `18,17 s` a `1024x1024` con `batch=1` en G4; no se proporcionan cifras de throughput para otros lotes o GPUs.
+- VRAM estimada: 20,6033 GiB de módulos; pico de generación aislada de 20,7790 GiB (`batch=1`, 1024×1024) y 21,0014 GiB (`batch=4`); decodificación VAE adicional de 5,0031 GiB tras liberar el LM.
+- GPU recomendadas: cualquier GPU con al menos 24 GB de VRAM (el objetivo declarado es RTX 4090); la verificación del checkpoint se realizó en A100-80GB.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con `experts_on_card=True` y sin volcar expertos a RAM (`experts_in_ram=False`).
+- Opciones de despliegue: ComfyUI con el nodo `ComfyUI-Nemotron-Image` y el parche `patches/comfyui_nemotron_pruned_mixed.patch` (kernels CUDA NVRTC); no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 18,17 s por generación aislada `batch=1` de 1024×1024 (solo LM); no se proporcionan cifras de throughput para `batch=4`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato y tamaño | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **Nemotron-Labs-Image-30B-A3B W5/W4 GPTQ (esta ficha)** | 30B (3B activos) | no disponible | safetensors, 22.900 GiB | NVIDIA License, solo no comercial | Hugging Face, 0 descargas |
-| `nvidia/Nemotron-Labs-Image-30B-A3B` (BF16) | 30B (3B activos) | no disponible | BF16, 60,8 GiB | NVIDIA License | Hugging Face (modelo base) |
-| `ALL-W5 RTN` (referencia de cuantización) | 30B (3B activos) | no disponible | W5A8 uniforme, >23.7 GiB | no disponible | no disponible como artefacto independiente |
-| `ALL-W6 RTN` (referencia de cuantización) | 30B (3B activos) | no disponible | W6A8 uniforme, ~28+ GiB | no disponible | no disponible como artefacto independiente |
+| Nemotron-Labs-Image-30B-A3B W5/W4 GPTQ (este repo) | 30B totales, 3B activos (MoE) | No disponible | KL `all4_own = 0.03382`; 20,7790 GiB pico | NVIDIA License (no comercial) | Hugging Face, formato ComfyUI |
+| Nemotron-Labs-Image-30B-A3B (BF16 original) | 30B totales, 3B activos (MoE) | No disponible | Referencia BF16 (60,8 GiB) | NVIDIA License (no comercial) | Hugging Face (`nvidia/Nemotron-Labs-Image-30B-A3B`) |
+| ALL-W4 RTN (baseline de cuantización) | 30B totales, 3B activos (MoE) | No disponible | KL `all4_own = 0.05299` | Derivada de NVIDIA License | Documentado en la model card, no publicado como repo independiente |
+| V3-6a (variante podada) | 30B totales, 3B activos (MoE) | No disponible | KL `all4_own = 0.03407`; 20,5644 GiB | Derivada de NVIDIA License | Documentado en la model card |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (texto a imagen autorregresivos con MoE) en la documentación proporcionada.
+No se dispone de datos de benchmarks de modelos de imagen de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la NVIDIA License (sección 3.3) limita el uso a fines no comerciales de investigación y evaluación, salvo para NVIDIA Corporation y sus filiales. No apto para producción comercial.
-- Artefacto derivado: los pesos son una cuantización de terceros, no afiliada, patrocinada ni respaldada por NVIDIA.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la ficha, lo que reduce la validación comunitaria del artefacto.
-- Dependencia de parche: requiere aplicar el parche de ComfyUI (GPL v3.0 sobre `PedroMarinhoDev/ComfyUI-Nemotron-Image`) y kernels NVRTC personalizados; no funciona con el nodo estándar sin el parche.
-- Pérdida de fidelidad frente al BF16: el KL `all4_own` de 0.03382 implica desviaciones medibles respecto al modelo original, especialmente en japonés (`JP_own = 0.05803`).
-- Riesgo de alucinación y sesgos: no se documentan análisis específicos de sesgos ni tasas de alucinación en la información disponible.
-- Idiomas: no se declara una lista oficial de idiomas soportados; la evaluación se limita a inglés y japonés.
-- Longitud de contexto: no disponible, lo que impide planificar usos con prompts o imágenes de referencia de longitud conocida.
-- Validación acotada: las métricas se obtuvieron en una GPU G4 de Colab con `batch=1` y `batch=4`; el rendimiento en otras GPUs de 24 GB puede variar.
+- Licencia NVIDIA (sección 3.3): uso exclusivamente no comercial (investigación o evaluación), salvo para NVIDIA Corporation y sus afiliados. No apto para producción comercial.
+- La cuantización introduce degradación medible frente al BF16: KL `all4_own` de 0,03382 y `JP_own` de 0,05803, con mayor pérdida en japonés que en inglés.
+- El parche de ComfyUI modifica código GPL v3.0 (`PedroMarinhoDev/ComfyUI-Nemotron-Image`); hay que respetar las obligaciones de dicha licencia al redistribuir.
+- El proyecto no está afiliado, patrocinado ni respaldado por NVIDIA Corporation.
+- La model card está redactada mayoritariamente en japonés e inglés; no hay información sobre sesgos, tasas de alucinación visual ni límites de contexto del modelo base.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es una publicación de terceros, no oficial de NVIDIA.
+- La variante `V3-6c` aparece truncada en la model card (`--int8-i...`), por lo que su configuración exacta no está disponible.
+- No se documentan requisitos de versión de ComfyUI, CUDA ni controladores para los kernels NVRTC.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/StudioYebisu-ship-it/Nemotron-Labs-Image-30B-A3B-W5W4-GPTQ-24GB-ComfyUI
+- Repositorio en Hugging Face: https://huggingface.co/StudioYebisu-ship-it/Nemotron-Labs-Image-30B-A3B-W5W4-GPTQ-24GB-ComfyUI
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B
-- Nodo de ComfyUI parcheado: https://github.com/PedroMarinhoDev/ComfyUI-Nemotron-Image
-- Parche incluido en el repositorio: `patches/comfyui_nemotron_pruned_mixed.patch`
-- Licencia NVIDIA: `LICENSE` (en el repositorio)
-- Atribuciones: `NOTICE`, `licenses/Apache-2.0.txt`, `patches/LICENSE-GPLv3.txt`, `patches/NOTICE-ComfyUI-Nemotron-Image.txt`
-- Metadatos de asignación y ablaciones: `metadata/allocation_plan.json`, `metadata/sensitivity_profile_v3.json`, `metadata/v3_ablation_results.json`, `metadata/visual_bench_metrics.json`
+- Nodo ComfyUI referenciado: https://github.com/PedroMarinhoDev/ComfyUI-Nemotron-Image
+- Parche de nodos ComfyUI: `patches/comfyui_nemotron_pruned_mixed.patch` (dentro del repositorio)
+- Licencia NVIDIA: `LICENSE` (dentro del repositorio)

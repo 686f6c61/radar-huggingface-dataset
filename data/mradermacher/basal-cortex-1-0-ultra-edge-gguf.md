@@ -2,75 +2,91 @@
 
 ## Resumen
 
-Basal-cortex-1.0-ultra-edge-GGUF es una recopilación de cuantizaciones estáticas en formato GGUF del modelo basal-cortex-1.0-ultra-edge, publicado originalmente por el usuario Remek en Hugging Face. El repositorio lo mantiene mradermacher, un perfil conocido por generar y distribuir versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. No se trata, por tanto, de un modelo entrenado por el autor del repositorio, sino de una conversión de pesos a distintos niveles de precisión.
+`mradermacher/basal-cortex-1.0-ultra-edge-GGUF` es la version cuantizada en formato GGUF del modelo `Remek/basal-cortex-1.0-ultra-edge`, un modelo de aproximadamente 30.700 millones de parametros orientado a la toma de decisiones tipificada ("typed decisions") y al razonamiento iterativo en entornos edge. Lo publica el usuario mradermacher, conocido por generar cuantizaciones GGUF de modelos abiertos para su uso con llama.cpp y derivados.
 
-La información disponible es muy limitada: no se publican datos sobre arquitectura, número de parámetros, longitud de contexto, idioma o licencia, ni en la model card del repositorio de cuantizaciones ni en los metadatos de Hugging Face. El modelo base (basal-cortex-1.0-ultra-edge) tampoco aporta, en la información proporcionada, especificaciones técnicas verificables. Cualquier evaluación rigurosa requiere consultar directamente el repositorio original.
+El modelo base se describe con etiquetas que apuntan a una arquitectura de transformer recurrente en profundidad ("looped-transformer", "recurrent-depth"), con soporte declarado para prediccion conformal y una referencia a la familia Gemma 4 ("gemma4"). Esta orientado a aplicaciones de decision-making y despliegue en dispositivos con recursos limitados, y declara soporte para ingles y polaco.
 
-La relevancia de esta ficha es, por tanto, descriptiva: documenta qué cuantizaciones existen, en qué formatos y con qué implicaciones prácticas de despliegue, advirtiendo de la ausencia de datos técnicos y de benchmarks publicados.
+Su relevancia practica radica en que ofrece una via de despliegue local en formato GGUF con 12 cuantizaciones distintas (desde Q2_K de 12,0 GB hasta Q8_0 de 32,7 GB), lo que permite ejecutar un modelo de ~30,7B en hardware de consumo o servidores modestos. No obstante, la informacion publicada es escasa: no hay datos de contexto, benchmarks ni detalles de entrenamiento en la model card disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Looped-transformer con profundidad recurrente (segun etiquetas del autor); detalles no disponibles |
+| Parametros totales | 30.697.345.596 (~30,7B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas con quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | Ingles (en), polaco (pl) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La información proporcionada no incluye detalles sobre la arquitectura del modelo base (transformer, MoE, híbrido u otra), el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+Segun las etiquetas de la model card, el modelo base emplea una arquitectura de "looped-transformer" con "recurrent-depth", es decir, un transformer en el que las capas se reutilizan de forma iterativa para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. Tambien se etiqueta como "gemma4", lo que sugiere que deriva o se inspira en la arquitectura de la familia Gemma 4 de Google, aunque no se aportan detalles tecnicos que lo confirmen.
 
-Lo único verificable es el proceso de conversión: las cuantizaciones se han generado a partir de pesos en formato Hugging Face (convert_type: hf) mediante una herramienta de cuantización compatible con GGUF (quantize_version 2), con cuantización de tensores de salida activada (output_tensor_quantised: 1). Se ofrecen tanto cuantizaciones K-quant clásicas (Q2 a Q8) como una variante IQ4_XS de la familia i-quant, orientada a preservar calidad con menor huella de memoria.
+El modelo se presenta como especializado en "typed decisions" (decisiones tipificadas) y "decision-making", con mencion a "conformal-prediction" (prediccion conformal), una tecnica estadistica para cuantificar incertidumbre en las predicciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco hay datos sobre innovaciones especificas de inferencia (decodificacion especulativa, atencion lineal, etc.) mas alla del bucle recurrente.
 
 ## Capacidades
 
-- No se dispone de información verificable sobre las capacidades del modelo base.
-- No consta soporte documentado de tool calling, function calling ni razonamiento multi-paso.
-- No consta soporte multilingüe declarado.
-- No consta modo de razonamiento extendido (etiquetas think), visión, audio ni otras modalidades.
-- El único hecho contrastable es que el modelo puede ejecutarse en motores compatibles con GGUF (llama.cpp y derivados).
+- Generacion de texto conversacional (etiqueta "conversational").
+- Toma de decisiones estructurada o tipificada ("typed-decisions").
+- Razonamiento iterativo mediante profundidad recurrente ("recurrent-depth").
+- Estimacion de incertidumbre mediante prediccion conformal (segun etiquetas).
+- Soporte multilingue limitado a ingles y polaco.
+- Orientado a despliegue en edge ("edge-ai").
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; la profundidad recurrente podria favorecerlo, pero no hay documentacion.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten probar el modelo en CPU o GPU de gama media sin necesidad de infraestructura dedicada, aunque el rendimiento real no puede estimarse sin conocer el tamaño del modelo.
-- Despliegue en entornos con memoria restringida: las variantes Q2_K y Q3_K_S reducen la huella de memoria a costa de una pérdida de calidad que no puede cuantificarse sin benchmarks.
-- Integración en aplicaciones de escritorio basadas en llama.cpp: el formato GGUF es directamente consumible por herramientas como llama.cpp, Ollama (previa importación) o LM Studio, lo que facilita prototipos offline.
-- Comparación de degradación por cuantización: disponer de la misma familia en Q2 a Q8 permite medir empíricamente la pérdida de calidad en una tarea concreta del usuario, siempre que se valide contra el modelo original en f16.
-- Reproducibilidad de experimentos: el repositorio fija versiones concretas de cuantización, lo que ayuda a replicar resultados entre máquinas con distintos recursos.
-- Pruebas de concepto en investigación: útil para explorar el comportamiento del modelo base antes de comprometerse con una versión de mayor precisión o con el modelo original completo.
+- Clasificacion y enrutamiento de decisiones en sistemas edge: el modelo puede integrarse en dispositivos locales para tomar decisiones tipificadas (por ejemplo, categorizar solicitudes o asignar prioridades) sin depender de la nube, gracias a su formato GGUF y a las cuantizaciones de 12-18 GB.
+- Sistemas de soporte a la decision con incertidumbre cuantificada: la etiqueta de prediccion conformal sugiere que el modelo puede acompanar sus decisiones con intervalos de confianza, util en entornos donde el coste de un error es alto (triage, evaluacion de riesgo).
+- Atencion al cliente en ingles y polaco: el modelo es conversacional y soporta ambos idiomas, por lo que puede gestionar dialogos multi-turno en esos mercados; no obstante, la longitud de contexto no esta documentada y debe validarse.
+- Prototipado local en portatiles o workstations: las cuantizaciones Q4_K_S (17,9 GB) y Q4_K_M (18,8 GB) permiten ejecutar el modelo en GPUs de consumo de gama alta (24 GB de VRAM) mediante llama.cpp u Ollama, adecuado para pruebas de concepto sin infraestructura cloud.
+- Investigacion en arquitecturas recurrentes: al ser un looped-transformer, es un objeto de estudio para investigadores que analizan el impacto de la profundidad recurrente en el razonamiento, ejecutable localmente con las cuantizaciones disponibles.
+- Despliegue en servidores con VRAM limitada: la cuantizacion Q2_K (12,0 GB) permite servir el modelo en GPUs de 16 GB, aunque con perdida de calidad; util para entornos de baja latencia con presupuesto de memoria restringido.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 variantes GGUF, lo que permite medir el impacto de la cuantizacion en tareas de decision-making, un caso de uso metodologico para equipos de ML.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el número de parámetros del modelo base.
-- GPU recomendadas: no disponible por la misma razón.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño; en general, las variantes Q4_K_M e inferiores son las candidatas para GPUs de consumo, pero no puede confirmarse para este modelo concreto.
-- Opciones de despliegue: llama.cpp y cualquier motor compatible con GGUF (por ejemplo, Ollama tras importación, LM Studio, koboldcpp). vLLM y TGI no consumen GGUF de forma nativa en su flujo estándar, por lo que requerirían el modelo original.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (segun cuantizacion): desde ~12 GB (Q2_K) hasta ~33 GB (Q8_0); las cuantizaciones recomendadas Q4_K_S y Q4_K_M requieren ~18-19 GB, mas overhead de contexto y KV cache.
+- GPU recomendadas: para Q4_K_M o superiores, GPUs de 24 GB o mas (RTX 4090, RTX 3090, A5000, L40S); para Q8_0, A100 40 GB, H100 o dos GPUs de 24 GB.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB solo con Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; el modelo base (no cuantizado) puede servirse con vLLM o TGI si se dispone de hardware adecuado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoría porque se desconocen el tamaño, la arquitectura y la tarea del modelo base.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| basal-cortex-1.0-ultra-edge (GGUF) | ~30,7B | no disponible | Apache 2.0 | GGUF | Looped-transformer, decision-making, en/pl |
+| Gemma 2 27B (referencia de tamano similar) | 27B | 8K | Gemma Terms | safetensors, GGUF | Transformer estandar, multilingue amplio |
+| Qwen2.5 32B (referencia de tamano similar) | 32,5B | 128K | Apache 2.0 | safetensors, GGUF | Transformer estandar, multilingue amplio |
+
+La comparativa se ofrece como referencia de modelos de tamano cercano; no hay datos de rendimiento del modelo basal-cortex que permitan una comparacion cuantitativa. La principal diferencia es su arquitectura recurrente y su enfoque en decision-making tipificada, frente a los transformers estandar de proposito general.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de especificaciones: no se documentan parámetros, contexto, idiomas ni licencia, lo que impide evaluar su idoneidad para producción.
-- Licencia desconocida: no puede confirmarse el uso comercial; debe verificarse en el repositorio del modelo original (Remek/basal-cortex-1.0-ultra-edge) antes de cualquier despliegue.
-- Riesgo de alucinación: no evaluable sin benchmarks ni model card del modelo base.
-- Degradación por cuantización: las variantes Q2_K y Q3_K_S pueden degradar notablemente la calidad; no hay datos que cuantifiquen esa pérdida.
-- Sesgos: no documentados.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la validación comunitaria y el soporte disponible.
-- Fecha de creación futura (2026-12-13): metadato anómalo que conviene contrastar con el repositorio original antes de confiar en él.
+- Informacion tecnica muy escasa: no se documentan contexto, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
+- Soporte idiomatico limitado a ingles y polaco; no hay evidencia de buen rendimiento en castellano.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad; el propio autor marca Q3_K_M como "lower quality".
+- No se dispone de cuantizaciones con imatrix/weighted, que suelen ofrecer mejor relacion calidad-tamano.
+- Riesgo de alucinacion no evaluado; al ser un modelo orientado a decisiones, conviene validar sus salidas en entornos de produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en la model card; conviene revisar el repositorio original.
+- La etiqueta "gemma4" sugiere herencia de una familia con terminos propios; verificar compatibilidad de licencias antes de uso comercial.
+- El tamano del repositorio (211,9 GB) implica costes de almacenamiento y descarga elevados si se quieren todas las cuantizaciones.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/basal-cortex-1.0-ultra-edge-GGUF
-- Modelo original: https://huggingface.co/Remek/basal-cortex-1.0-ultra-edge
+- Repositorio GGUF: https://huggingface.co/mradermacher/basal-cortex-1.0-ultra-edge-GGUF
+- Modelo base: https://huggingface.co/Remek/basal-cortex-1.0-ultra-edge
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#basal-cortex-1.0-ultra-edge-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Comparativa de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

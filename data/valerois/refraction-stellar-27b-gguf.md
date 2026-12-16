@@ -2,117 +2,100 @@
 
 ## Resumen
 
-Refraction Stellar 27B es un ajuste fino (finetune) del modelo base Qwen/Qwen3.8-27B, publicado por el usuario Valerois bajo licencia Apache 2.0. Está orientado a la generación de código, la construcción de páginas interactivas y el trabajo con escenas 3D, con un enfoque particular en Three.js y Canvas. Se distribuye exclusivamente en formato GGUF para llama.cpp, con un archivo principal cuantizado IQ3-Mix de 11,59 GiB que, según el autor, cabe en una GPU Tesla T4 de 16 GB.
+Refraction-Stellar-27B es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B, publicado por el usuario Valerois en Hugging Face. Se distribuye en formato GGUF con cuantizacion mixta de precision y esta disenado para la generacion local de codigo orientado a diseno visual: sitios web, escenas interactivas en Three.js, animaciones en Canvas y scripts de Blender. La version preservada en este repositorio es la vista previa v1.2, mientras que la version actual es Stellar 1.5.
 
-El modelo incorpora una cabeza de predicción multi-token (MTP) integrada que actúa como borrador especulativo, acelerando la decodificación entre 2,08× y 2,44× según GPU y ventana de contexto. Además, se ofrece un archivo de visión separado (mmproj F16 de 885 MiB) que permite entrada de imagen y texto, aunque el codificador visual y los pesos de proyección no han sido reentrenados. El contexto máximo es de 128K tokens, con configuraciones recomendadas de 96K para decodificación rápida y 32K cuando se usa entrada de imagen.
+El modelo cuenta con 27.320.697.856 parametros (unos 27,3 mil millones) y declara una longitud de contexto de 262.144 tokens, aunque el autor advierte de que el contexto disponible depende de la GPU, el runtime y la precision de la cache. Incluye una cabeza de prediccion multi-token (MTP) para decodificacion especulativa y un proyector de vision opcional en F16 (885 MiB) que permite procesar imagenes y capturas de pantalla. La licencia es Apache 2.0 y los idiomas declarados son ingles y turco.
 
-Con 27.320.697.856 parámetros totales y soporte declarado para inglés y turco, el modelo se posiciona como una opción práctica para desarrolladores que necesitan generar código de frontend y escenas 3D en hardware de gama media, aunque su ecosistema de benchmarks publicados es prácticamente inexistente y su adopción en Hugging Face es nula en el momento de la ficha (0 descargas, 0 likes).
+Su relevancia actual radica en que ofrece capacidades de generacion de interfaces y escenas 3D en un unico archivo GGUF de 11,59 GiB (cuantizacion IQ3_XXS), ejecutable en llama.cpp y LM Studio, con soporte de razonamiento activable y contexto largo. El propio autor reconoce que se trata de mediciones internas con posible solapamiento de entrenamiento, por lo que conviene tratarlo como un modelo experimental de vista previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3.8-27B) con cabeza de predicción multi-token (MTP) para decodificación especulativa |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 128K tokens (96K recomendado con MTP, 32K con visión) |
-| Tipos de cuantizacion | IQ3-Mix (archivo principal publicado); otras cuantizaciones no disponibles |
-| Idiomas soportados | inglés (en), turco (tr) |
+| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.8-27B) con cabeza de prediccion multi-token (MTP) |
+| Parametros totales | 27.320.697.856 (27,3 B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens declarados (el contexto efectivo depende de GPU, runtime, precision de cache y proyector) |
+| Tipos de cuantizacion | GGUF con cuantizacion mixta: 128 tensores IQ3_XXS, 105 IQ3_S, 81 Q4_K, 48 Q5_K, 48 Q8_0 y 360 F32 (770 tensores en total) |
+| Idiomas soportados | Ingles (en) y turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); archivo de visión mmproj F16 separado |
+| Formato de pesos | GGUF (11,59 GiB el archivo principal IQ3_XXS; 885 MiB el proyector de vision F16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del transformer Qwen/Qwen3.8-27B y se ajusta mediante finetune sobre una mezcla de datasets declarada en la model card. Entre ellos figuran colecciones orientadas a código y razonamiento (nvidia/OpenCodeReasoning, open-thoughts/OpenThoughts3-1.2M), a desarrollo frontend y Three.js (gamansai/Alpha-WebDesign-Pro-60h, ccore/ThreeJS-3D-Scenes-v2, liumindmind/Fable-Kawaii-3D-ThreeJS, glyphsoftware/opus-4.6-frontend-development), a scripting de Blender (ShubhamRasal/halo-blender-bpy-sft), a razonamiento en turco (barandinho/turkish-reasoning-distilled-sft) y a destilaciones de modelos de razonamiento (angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, r0b0tlab/qwen3.8-max-glm5.2-kimi-k3-distillation). No se especifican el número total de tokens de entrenamiento, la composición exacta de la mezcla ni si hubo fases de RLHF o DPO.
+Stellar 27B es un ajuste fino de Qwen3.8-27B con relacion `finetune` declarada. El archivo GGUF incluye la plantilla de chat y la cabeza de prediccion multi-token, lo que habilita decodificacion especulativa cuando el runtime la soporta. El modelo incorpora un modo de razonamiento (etiquetas think) que puede desactivarse con `--reasoning off` en llama.cpp, y un proyector de vision opcional para entrada de imagenes.
 
-La innovación técnica destacable es la cabeza MTP embebida, que propone hasta cuatro tokens por paso y permite decodificación especulativa sin descargar un modelo borrador adicional. El autor reporta aceleraciones de 2,08× en T4 y 2,39–2,44× en RTX PRO 6000 Blackwell, y hasta 4,08× con ocho tokens de borrador y 130.037 tokens de entrada. El archivo de visión reutiliza el codificador y la proyección originales sin reentrenamiento, por lo que la capacidad visual es de compatibilidad, no de especialización.
+El entrenamiento de la version v1.2 proceso 102.585.055 tokens y se selecciono el paso 1.980 segun la perdida de validacion. Los datasets declarados en la model card cubren diseno web, razonamiento, codigo y escenas 3D: ccore/CCORE-Web-Designs, Tesslate/UIGEN-T2, Tesslate/UIGEN-T3-Dataset-Extended-Reasoning, ShubhamRasal/halo-blender-bpy-sft, gamansai/Alpha-WebDesign-Pro-60h, nvidia/OpenCodeReasoning, open-thoughts/OpenThoughts3-1.2M, barandinho/turkish-reasoning-distilled-sft, angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, glyphsoftware/opus-4.6-frontend-development, ccore/ThreeJS-3D-Scenes-v2, liumindmind/Fable-Kawaii-3D-ThreeJS y r0b0tlab/qwen3.8-max-glm5.2-kimi-k3-distillation. La model card no detalla la composicion exacta ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos se consideran no disponibles.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes, con énfasis en Python, TypeScript, HTML y JavaScript.
-- Construcción de páginas interactivas y dashboards con Canvas y HTML/CSS.
-- Generación de escenas 3D con Three.js, incluyendo shaders y geometría de baja poligonización.
-- Scripting para Blender mediante bpy.
-- Razonamiento multi-paso y modo de razonamiento extendido (etiquetas think), heredado del ajuste sobre destilaciones de modelos de razonamiento.
-- Entrada de imagen y texto (image-text-to-text) mediante el archivo mmproj separado, orientada a OCR, consulta de tablas y reconocimiento de objetos.
-- Capacidades multilingües limitadas a inglés y turco.
-- Soporte de contexto largo de hasta 128K tokens.
-- Decodificación especulativa integrada mediante cabeza MTP.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte explícito de agentes: no disponible en la información proporcionada.
+- Generacion de codigo para sitios web (HTML, CSS y JavaScript) a partir de briefs cortos en los que el modelo decide las decisiones visuales.
+- Creacion de escenas 3D interactivas con Three.js y animaciones en Canvas.
+- Generacion de scripts de Blender (bpy), segun el dataset de ajuste declarado.
+- Razonamiento activable mediante etiquetas think, desactivable para generacion directa.
+- Entrada de imagenes y capturas de pantalla mediante el proyector de vision opcional en F16.
+- Decodificacion especulativa mediante la cabeza de prediccion multi-token (MTP) incluida en el GGUF.
+- Soporte de contexto largo (262.144 tokens declarados).
+- Capacidades multilingues limitadas a ingles y turco.
+- La model card menciona posibles llamadas repetidas a herramientas, lo que sugiere soporte de tool calling, aunque no se documenta de forma explicita.
 
 ## Casos de uso
 
-- Generación de dashboards y visualizaciones de datos: el modelo puede producir HTML y Canvas autónomos a partir de un brief de diseño, como demuestra el ejemplo "Parallax" del autor, renderizado en Chromium sin modificaciones.
-- Prototipado de escenas 3D en Three.js: adecuado para generar geometría, materiales y shaders en escenas interactivas, con capacidad de corregir errores a partir del mensaje de error del navegador, como en el ejemplo del vertex shader no declarado.
-- Automatización de scripting en Blender: el ajuste sobre halo-blender-bpy-sft permite generar scripts bpy para tareas de modelado y renderizado.
-- Asistencia a desarrolladores frontend: generación de componentes HTML, CSS y TypeScript en un flujo de trabajo con contexto largo para mantener coherencia en proyectos extensos.
-- Extracción de información de capturas de pantalla: con el archivo de visión, el modelo responde preguntas simples de OCR y consulta de tablas sobre imágenes, útil para tareas de documentación o verificación.
-- Razonamiento asistido en turco e inglés: útil para equipos bilingües que necesitan explicaciones paso a paso en ambos idiomas.
-- Inferencia en hardware de gama media: al caber en una T4 de 16 GB con cuantización IQ3-Mix, permite desplegar un modelo de 27B en entornos con VRAM limitada, con decodificación acelerada por MTP.
+- Prototipado rapido de sitios web: a partir de un brief corto en ingles, el modelo genera HTML completo con diseno visual, como demuestran los ejemplos de la galeria (estudio de ceramica, pagina de producto de cafe). Es adecuado porque fue ajustado especificamente sobre datasets de diseno web y frontend.
+- Escenas 3D interactivas en navegador: el modelo genera codigo Three.js para escenas como un orrery del sistema solar, aprovechando los datasets de escenas 3D y el contexto largo para mantener coherencia en archivos extensos.
+- Animaciones en Canvas: puede producir animaciones como una noche lluviosa sobre una ciudad, con el modo de razonamiento desactivado para respuestas mas directas.
+- Automatizacion de Blender: genera scripts bpy para escenas 3D, util en pipelines de contenido procedural donde se necesita codigo reproducible.
+- Asistente de desarrollo frontend en local: integrado en LM Studio o llama.cpp con 32K de contexto, Flash Attention y cache Q4_0, sirve para iterar sobre interfaces sin depender de la nube.
+- Analisis de capturas de pantalla: con el proyector de vision F16, el modelo puede leer imagenes y capturas para generar o corregir codigo de interfaz a partir de una referencia visual.
+- Generacion de codigo con razonamiento en pipelines de CI/CD: el modo de razonamiento activado permite resolver tareas de programacion mas complejas, aunque el autor recomienda politicas de parada a nivel de aplicacion para trabajos desatendidos.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de velocidad de decodificación, no de calidad en benchmarks estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación los datos de throughput disponibles.
+| Evaluacion | Resultado | Condiciones |
+|---|---:|---|
+| HumanEval | 132 / 164 | Plantilla de chat nativa, decodificacion greedy, 1.280 tokens de salida incluyendo razonamiento |
+| HumanEval | 148 / 164 | Completado directo con bloque think cerrado, KV en Q4_0, mismo presupuesto de salida |
+| VCBench v1 | 57,2 / 100 | 48 tareas, puntuacion automatica, sin juez visual, 20 pasos, 16.384 tokens por turno |
+| Prompts visuales cortos | 19 / 20 renderizados | Razonamiento desactivado, 15.360 tokens de salida, sin prompt de Studio |
 
-| GPU | Ventana | Estándar (tok/s) | MTP ×4 (tok/s) | Aceleración |
-|---|---:|---:|---:|---:|
-| Tesla T4 · 16 GB | 96K | 10,14 | 21,12 | 2,08× |
-| RTX PRO 6000 Blackwell Server Edition | 96K | 85,16 | 203,59 | 2,39× |
-| RTX PRO 6000 Blackwell Server Edition | 128K | 83,65 | 203,90 | 2,44× |
-
-| Tokens de entrada | Estándar | MTP ×4 | MTP ×8 |
-|---:|---:|---:|---:|
-| 549 | 84,8 | 205,6 | 195,7 |
-| 32.805 | 53,3 | 171,3 | 165,6 |
-| 65.573 | 38,5 | 130,6 | 121,6 |
-| 97.317 | 30,6 | 113,0 | 114,7 |
-| 130.037 | 25,1 | 97,2 | 102,2 |
-
-En T4 con ventana de 96K y MTP ×4, la misma petición de parser alcanzó 14,04 tok/s tras 97.317 tokens de entrada. El pico de memoria muestreado en T4 con MTP a 96K fue de 14.083 MiB. No se han publicado resultados de benchmarks de calidad en la información disponible.
+Desglose de VCBench: 37,5 en diseno, 25,0 en Blender y 87,5 en video; cinco tareas con errores de API se mantuvieron en la puntuacion. Las dos ejecuciones de HumanEval usaron formatos de peticion y configuraciones de cache distintas; en la primera, 28 respuestas fallidas agotaron el presupuesto de tokens. El autor advierte de que son mediciones internas y de que puede existir solapamiento con los datos de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,59 GiB para el archivo IQ3-Mix; con MTP y ventana de 96K el pico medido en T4 es de 14.083 MiB.
-- GPU recomendadas: Tesla T4 de 16 GB (probada), RTX PRO 6000 Blackwell Server Edition (probada). Otras GPU consumer no se mencionan explícitamente.
-- Cabe en GPU consumer: sí, al menos en T4 de 16 GB; si la GPU también alimenta una pantalla, el autor recomienda reducir el contexto a 65.536 tokens.
-- Opciones de despliegue: llama.cpp (versión b13171 o superior) mediante `llama-server`. No se mencionan vLLM, TGI, Ollama ni otros backends.
-- Latencia y throughput: 10,14 tok/s estándar y 21,12 tok/s con MTP ×4 en T4 a 96K; 85,16 y 203,59 tok/s respectivamente en RTX PRO 6000 Blackwell a 96K.
-- Para visión: añadir el archivo mmproj F16 de 885 MiB junto al modelo principal y usar contexto de 32K.
-- CUDA es el backend probado; otros backends pueden comportarse de forma distinta.
+- VRAM estimada: el archivo principal IQ3_XXS ocupa 11,59 GiB, por lo que se necesita al menos 12-16 GB de VRAM para cargarlo completo con cache reducida; el proyector de vision anade 885 MiB.
+- GPU recomendadas: el autor menciona un caso de 16 GB de VRAM sin verificar 128K de contexto en esa configuracion; para contexto largo real se recomiendan GPUs de 24 GB o superiores (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con cuantizacion IQ3_XXS y cache KV en Q4_0.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, y cualquier runtime compatible con GGUF y decodificacion especulativa MTP.
+- Configuracion recomendada por el autor: contexto inicial de 32K, Flash Attention activada y cache Q4_0 para K y V; comando de ejemplo: `llama-server -m Stellar-27B-v1.2-IQ3_XXS.gguf -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 -np 1 --reasoning off`.
+- Latencia y throughput: no disponibles; el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---:|---:|---|---|---|
-| Refraction Stellar 27B | 27,3B | 128K | Apache 2.0 | GGUF | Finetune de Qwen3.8-27B; MTP integrado; visión vía mmproj |
-| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | no disponible | no disponible | Modelo base del que deriva; sin datos de rendimiento en la información |
-| Alternativas de 27B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---:|---:|---|---|
+| Refraction-Stellar-27B (v1.2) | 27,3 B | 262.144 declarados | Codigo, diseno web, Three.js, Blender, vision opcional | Apache 2.0 |
+| Qwen/Qwen3.8-27B (base) | ~27 B | No disponible en esta ficha | Modelo generalista de texto | No disponible en esta ficha |
+| Stellar 1.5 (Valerois) | No disponible | No disponible | Version actual del mismo linaje | Apache 2.0 |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría. Los datos del modelo base Qwen3.8-27B no se detallan en la información proporcionada.
+La comparativa con alternativas de terceros no esta disponible en la informacion proporcionada. El autor recomienda usar Stellar 1.5 como version actual frente a esta vista previa v1.2.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) que permitan evaluar el rendimiento real frente a alternativas.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la ficha, lo que implica ausencia de validación comunitaria.
-- El ajuste se ha realizado sobre datasets de destilación de modelos propietarios (Claude Opus 4.6/4.7, entre otros), lo que puede plantear dudas sobre los términos de uso de esos datos.
-- La licencia es Apache 2.0, lo que permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- El soporte multilingüe se limita a inglés y turco; no se declaran otros idiomas.
-- La capacidad de visión es de compatibilidad, no de especialización: el codificador y la proyección no se han reentrenado y solo se valida con preguntas simples de OCR, tablas y reconocimiento de objetos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el autor advierte explícitamente que se revise el código generado antes de ejecutarlo.
-- En T4, la decodificación especulativa con 128K de contexto agota la memoria durante la generación; se recomienda desactivar MTP en ese caso.
-- El contexto incluye prompt, razonamiento y respuesta, por lo que debe reservarse espacio para la salida.
-- Solo se ha probado el backend CUDA; otros backends pueden presentar comportamientos distintos.
-- El modelo requiere una versión específica de llama.cpp (b13171) y conservar la plantilla de chat embebida.
+- Es una vista previa v1.2; el autor recomienda migrar a Stellar 1.5 para la version actual.
+- El modelo puede identificarse como Qwen en conversacion.
+- Riesgo de alucinacion en codigo y assets: algunos resultados de la galeria dependen de recursos no disponibles, y algunas escenas 3D tienen encuadre o iluminacion deficientes.
+- El contexto de 262.144 tokens es declarado, pero no se ha verificado 128K en una GPU de 16 GB; el contexto efectivo depende de GPU, runtime, precision de cache y proyector.
+- Algunos prompts pueden provocar generaciones largas o llamadas repetidas a herramientas; se recomienda una politica de parada a nivel de aplicacion para trabajos desatendidos.
+- Los benchmarks son mediciones internas con posible solapamiento de entrenamiento; no deben tomarse como comparacion independiente.
+- Idiomas limitados a ingles y turco; no se declara soporte de otros idiomas, incluido el espanol.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las obligaciones de atribucion y las condiciones del modelo base Qwen3.8-27B.
+- La cabeza MTP y la decodificacion especulativa dependen del soporte y la configuracion del runtime.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF
-- Archivo principal IQ3-Mix: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF/resolve/main/Refraction-Stellar-27B-IQ3-Mix.gguf
-- Archivo de visión mmproj F16: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF/resolve/main/mmproj-Stellar-27B-F16.gguf
-- Release de llama.cpp b13171: https://github.com/ggml-org/llama.cpp/releases/tag/b13171
-- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Mediciones de decodificación: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF/blob/main/measurements/decode.json
-- Mediciones de contexto: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF/blob/main/measurements/context.json
-- Mediciones de visión: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF/blob/main/measurements/vision.json
-- Entradas de visión: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF/tree/main/measurements/vision-inputs
+- Repositorio Hugging Face: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF
+- Version actual Stellar 1.5: https://huggingface.co/Valerois/Stellar-27B
+- Repositorio de la vista previa v1.2: https://huggingface.co/Valerois/Refraction-Stellar-27B-GGUF-Preview
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset VCBench: https://huggingface.co/datasets/Valerois/vcbench/tree/1a07ed8756051876ccb7629a50665a1578fec818
+- Perfil del autor: https://huggingface.co/Valerois

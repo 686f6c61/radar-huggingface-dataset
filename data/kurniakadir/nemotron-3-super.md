@@ -2,101 +2,90 @@
 
 ## Resumen
 
-Nemotron-3 Legal Agentic Bundle es un paquete de dos modelos publicado por el usuario KurniaKadir en Hugging Face, orientado a flujos de trabajo de agentes legales autónomos en el Sudeste Asiático y la Gran China. El bundle combina un modelo grande de razonamiento, `NVIDIA-Nemotron-3-Super-120B-A12B` en cuantización MLX de 6 bits (aproximadamente 120 000 millones de parámetros totales con 12 000 millones activos, según la nomenclatura del modelo base), con un modelo pequeño y rápido, `NVIDIA-Nemotron-3.5-Bolt-E4B-4GB`, destinado a triaje, extracción, enrutamiento y redacción. Ambos se distribuyen bajo licencia MIT y comparten una familia de tokenizador multilingüe de estilo Nemotron/Llama con BPE.
+Nemotron-3 Legal Agentic Bundle es un paquete de dos modelos publicado por el usuario KurniaKadir en Hugging Face, orientado a agentes legales autonomos en el sudeste asiatico y la Gran China. El componente principal, denominado Super, es una cuantizacion de 6 bits en formato MLX del modelo NVIDIA-Nemotron-3-Super-120B-A12B, con 120.000 millones de parametros totales y 12.000 millones activos (arquitectura MoE). El segundo componente, Bolt, se basa en NVIDIA-Nemotron-3.5-Bolt-E4B-4GB y actua como modelo rapido para triaje, extraccion y enrutado.
 
-El modelo se presenta con la etiqueta `pipeline_tag: graph-ml`, aunque no se trata de una red neuronal de grafos: la orientación a grafos se refiere a la integración del modelo en pipelines de recuperación aumentada estructurada en grafos (grafos de citas, conflictos de interés, cadenas de titularidad, dependencias entre cláusulas y grafos de obligaciones). El modelo razona sobre subgrafos recuperados y texto asociado, no sobre una representación gráfica aprendida.
+El paquete se presenta con la etiqueta `graph-ml`, que en este contexto no implica una red neuronal de grafos, sino generacion aumentada por recuperacion con estructura de grafo: grafos de citas, conflictos, propiedad y dependencias contractuales. La propuesta es deliberadamente no centrada en Estados Unidos, cubriendo jurisdicciones de derecho civil y common law en Malasia, Indonesia, Filipinas, Vietnam, Bangladesh, China y Singapur. La licencia declarada es MIT.
 
-La relevancia actual del bundle radica en su cobertura lingüística deliberadamente no centrada en Estados Unidos: inglés, malayo, javanés, alemán, vietnamita, tagalo, indonesio, chino y bengalí, con foco en jurisdicciones de derecho civil y common law del Sudeste Asiático. El autor declara explícitamente que el modelo no proporciona asesoramiento jurídico y que toda salida debe ser revisada por un abogado cualificado en la jurisdicción correspondiente.
+La relevancia actual reside en la combinacion de un modelo de razonamiento grande con ventana de contexto amplia y un modelo pequeno de baja latencia, ambos con la misma familia de tokenizador, lo que permite compartir estado de agente y contabilidad de tokens sin retokenizar entre etapas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base NVIDIA Nemotron-3 Super), bundle dual con modelo rápido Nemotron-3.5 Bolt; orientación graph-ML para RAG estructurado en grafos |
-| Parametros totales | Aproximadamente 120 000 millones en el componente Super (según nomenclatura del modelo base); componente Bolt E4B (tamaño exacto no disponible) |
-| Parametros activos | Aproximadamente 12 000 millones en el componente Super (según nomenclatura A12B del modelo base); no disponible para Bolt |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MLX 6 bits (componente Super); cuantización del componente Bolt no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base NVIDIA-Nemotron-3-Super-120B-A12B |
+| Parametros totales | 120.000 millones (componente Super); aproximadamente 4.000 millones (componente Bolt) |
+| Parametros activos | 12.000 millones (componente Super) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 6 bits en formato MLX (componente Super); cuantizacion del componente Bolt no disponible |
 | Idiomas soportados | en, ms, jv, de, vi, tl, id, zh, bn |
 | Licencia | MIT |
-| Formato de pesos | MLX (librería `mlx`); otros formatos no disponibles |
+| Formato de pesos | MLX (libreria `mlx`); safetensors y GGUF no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El bundle se construye sobre dos modelos base de NVIDIA: `mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-6bit` y `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB`. El componente Super es un transformer de gran escala con aproximadamente 120 000 millones de parámetros totales y 12 000 millones activos, lo que sugiere una arquitectura de mezcla de expertos (MoE), aunque la model card no detalla la configuración de expertos ni el mecanismo de enrutamiento. El componente Bolt es un modelo pequeño de aproximadamente 4 000 millones de parámetros (E4B) y 4 GB, pensado para despliegue en GPU de 24 GB o incluso en portátil mediante MLX.
+El componente Super deriva de NVIDIA-Nemotron-3-Super-120B-A12B, un modelo de mezcla de expertos con 120.000 millones de parametros totales y 12.000 millones activos por token, cuantizado a 6 bits para ejecucion en MLX sobre memoria unificada de Apple Silicon. El componente Bolt deriva de NVIDIA-Nemotron-3.5-Bolt-E4B-4GB, un modelo denso de aproximadamente 4.000 millones de parametros pensado para inferencia en GPU de 24 GB o en portatil. Ambos comparten familia de tokenizador BPE de estilo Nemotron/Llama, lo que permite reutilizar el andamiaje de prompts y el estado del agente entre los dos modelos.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El autor menciona que ambos modelos comparten la misma familia de tokenizador multilingüe (Nemotron/Llama-style BPE), lo que permite compartir contabilidad de tokens, andamiaje de prompts y estado de agente entre Super y Bolt sin retokenizar. El dataset declarado es `KurniaKadir/multimodal-knowledge-agent`, sin más detalles sobre su contenido o tamaño.
-
-La innovación destacable no está en la arquitectura del modelo en sí, sino en el diseño del bundle: separación de roles entre razonamiento pesado y triaje rápido, y la orientación a recuperación estructurada en grafos mediante PostgreSQL 16 con pgvector para datos transaccionales y Qdrant para recuperación de corpus multilingüe con filtros por payload (jurisdicción, idioma, tribunal, fecha, vigencia). El recorrido de grafos se realiza con CTEs recursivas en PostgreSQL, sin necesidad de una base de datos de grafos dedicada para cargas típicas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El autor declara el dataset `KurniaKadir/multimodal-knowledge-agent` como fuente de datos asociada, pero no se detalla su contenido ni su volumen. La innovacion destacable del paquete no es arquitectonica sino de orquestacion: la integracion con una capa de herramientas MCP y con recuperacion estructurada en grafo sobre PostgreSQL 17 con pgai, pgvector y pgvectorscale, usando CTE recursivas para recorrer cadenas de citas, conflictos de interes y cadenas de propiedad. El autor indica explicitamente que el modelo no es una red neuronal de grafos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso para síntesis de doctrina, redacción de contratos y memorandos IRAC (Issue, Rule, Application, Conclusion).
-- Análisis multi-restricción de cláusulas legales, incluyendo cadenas de explotación de cláusulas y detección de conflictos entre disposiciones.
-- Recuperación multilingüe cruzada: consultas en malayo que recuperan estatutos en inglés y legislación subsidiaria en malayo, y viceversa.
-- Triaje de intake, enrutamiento por jurisdicción y extracción de cláusulas mediante el componente Bolt.
-- Etiquetado de privilegio legal y redacción de información sensible.
-- Validación de formato y estructura de documentos legales.
-- Integración con una capa de herramientas MCP (Model Context Protocol) para agentes autónomos.
-- Soporte de agentes con razonamiento multi-paso y skills especializadas.
-- Capacidades RAG sobre corpus legales con filtros por jurisdicción, idioma, tribunal y vigencia.
-- No se declaran capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de texto y razonamiento multi-paso orientado a analisis legal: sintesis de doctrina, memorandos IRAC y analisis de clausulas con multiples restricciones.
+- Soporte de tool calling y function calling mediante integracion con una capa MCP (Model Context Protocol).
+- Capacidades de agente autonomo: recuperacion iterativa sobre legislacion y jurisprudencia, con trazado de citas.
+- Capacidades multilingues en nueve idiomas: ingles, malayo, javanes, aleman, vietnamita, tagalo, indonesio, chino y bengali.
+- Recuperacion translingue bidireccional: una consulta en malayo puede recuperar una ley en ingles y una subsidiaria en malayo.
+- Extraccion y clasificacion de clausulas, etiquetado de privilegio legal, redaccion y validacion de formato (componente Bolt).
+- Analisis sobre subgrafos: determinacion de si un precedente sigue vigente, deteccion de conflictos de interes, trazado de beneficiario ultimo y analisis de brechas de cumplimiento.
+- Modo de razonamiento extendido: no disponible como capacidad documentada de forma explicita.
 
 ## Casos de uso
 
-- Investigación jurídica autónoma: el agente recorre el grafo de citas para determinar si un precedente sigue siendo derecho vigente, trazando cadenas de derogación y distinción sobre el subgrafo recuperado y el texto asociado.
-- Revisión y redacción de contratos: el componente Super analiza cláusulas contra el playbook del despacho en cualquiera de los idiomas soportados, mientras Bolt extrae y valida cláusulas individuales, aprovechando el grafo de dependencias entre cláusulas para detectar fallos en cascada al modificar una disposición.
-- Due diligence corporativa: el agente consulta el grafo de titularidad (empresas, accionistas, directores) con CTEs recursivas en PostgreSQL para trazar el beneficiario último (UBO) y detectar conflictos de interés antes del encargo.
-- Análisis de brechas de cumplimiento: mapeo de obligaciones (RGPD, PDPA-MY, UU PDP-ID, PIPL-CN y equivalentes regionales) a políticas y evidencias mediante el grafo de obligaciones, con Bolt realizando el triaje y la extracción de controles.
-- Comunicación multilingüe con clientes: generación de actualizaciones en lenguaje llano y traducción entre los idiomas soportados bajo supervisión de abogado, con recuperación cruzada de estatutos en distintos idiomas.
-- Soporte a litigios: construcción de cronologías, clasificación de e-discovery y cribado de privilegio, usando Bolt para el triaje inicial y Super para la síntesis de la cronología y el análisis de relevancia.
-- Agentes de conocimiento interno del despacho: preguntas y respuestas con control de acceso por asunto, apoyados en pgvector para embeddings acotados al asunto y Qdrant para el corpus general.
+- Investigacion legal autonoma: el componente Super recorre un grafo de citas para determinar si un precedente sigue siendo derecho vigente, trazando cadenas de revocacion y distincion, y sintetiza el resultado en un memorando con referencias verificables.
+- Revision y redaccion de contratos: el paquete compara clausulas contra el playbook del despacho en cualquiera de los idiomas soportados, usando el grafo de dependencias entre clausulas para detectar fallos en cascada cuando se modifica una clausula.
+- Diligencia debida corporativa: el grafo de propiedad (empresas, accionistas, directores) permite trazar el beneficiario ultimo y detectar participaciones cruzadas, con el modelo razonando sobre el subgrafo recuperado.
+- Analisis de brechas de cumplimiento: se mapean obligaciones de GDPR, PDPA de Malasia, UU PDP de Indonesia y PIPL de China a politicas internas y evidencias mediante el grafo de obligaciones.
+- Triaje de intake y enrutado jurisdiccional: el componente Bolt clasifica consultas entrantes, determina la jurisdiccion aplicable y enruta al componente Super solo los casos que requieren razonamiento profundo, reduciendo coste de inferencia.
+- Comunicacion multilingue con clientes: traduccion y redaccion de actualizaciones en lenguaje claro entre los idiomas soportados, bajo supervision de un abogado.
+- Redaccion y anonimizacion de documentos: Bolt aplica etiquetado de privilegio y redaccion antes de que el contenido llegue al modelo grande o salga del sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara las metricas `accuracy`, `perplexity`, `precision` y `d-matrix/dmx_perplexity`, pero no incluye valores numericos ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- Componente Super (120B-A12B, cuantización MLX 6 bits): aproximadamente 1 GPU de 80 GB para TGI, o MLX en memoria unificada de 128 GB.
-- Componente Bolt (E4B, 4 GB): 1 GPU de 24 GB para TGI, o ejecución en portátil mediante MLX.
-- No cabe en GPU de consumo convencional para el componente Super; el componente Bolt sí es viable en portátiles y equipos con memoria unificada.
-- Opciones de despliegue declaradas: TGI (Text Generation Inference), vLLM y MLX.
-- Integración con capa de herramientas MCP para agentes.
-- Almacenamiento y recuperación: PostgreSQL 16 con pgvector para datos de asunto y embeddings acotados; Qdrant para corpus multilingüe con filtros por payload.
-- Latencia y throughput estimados: no disponibles.
+- Componente Super: aproximadamente 1 GPU de 80 GB (A100 o H100) sirviendo con TGI, o ejecucion en MLX a 6 bits sobre memoria unificada de 128 GB (Apple Silicon de gama alta).
+- Componente Bolt: aproximadamente 1 GPU de 24 GB (RTX 4090, L4 o A10) sirviendo con TGI, o ejecucion en portatil mediante MLX.
+- Cabe en GPU de consumo: el componente Bolt si, en tarjetas de 24 GB; el componente Super no cabe en GPU de consumo convencional y requiere memoria unificada de 128 GB en Apple Silicon o GPU de centro de datos.
+- Opciones de despliegue: TGI (text-generation-inference), vLLM y MLX, segun indica el autor. No se menciona soporte de llama.cpp ni Ollama.
+- Almacenamiento de recuperacion: PostgreSQL 17 con pgai, pgvector y pgvectorscale como almacen unico para datos transaccionales, embeddings y busqueda hibrida RRF; Qdrant queda descartado en el diseno recomendado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-3 Legal Agentic Bundle (este) | ~120B totales / ~12B activos (Super) + ~4B (Bolt) | No disponible | MIT | Hugging Face, MLX | Bundle dual con orientación graph-ML y cobertura ASEAN |
-| NVIDIA-Nemotron-3-Super-120B-A12B (base) | ~120B / ~12B activos | No disponible | No disponible en la información | Hugging Face (mlx-community) | Modelo base sin el ajuste legal ni el bundle |
-| NVIDIA-Nemotron-3.5-Bolt-E4B-4GB (base) | ~4B | No disponible | No disponible en la información | Hugging Face (nvidia) | Modelo rápido base para triaje |
-| Alternativas legales multilingües ASEAN | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos verificables |
+| Nemotron-3 Legal Agentic Bundle (Super) | 120B totales / 12B activos | no disponible | MoE multilingue con RAG en grafo para agentes legales | MIT | Hugging Face, MLX 6 bits |
+| NVIDIA-Nemotron-3-Super-120B-A12B | 120B totales / 12B activos | no disponible | Modelo base de proposito general | no disponible en la informacion | Hugging Face |
+| NVIDIA-Nemotron-3.5-Bolt-E4B-4GB | aproximadamente 4B | no disponible | Modelo denso pequeno de baja latencia | no disponible en la informacion | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos ni con alternativas de la misma categoria, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El modelo no proporciona asesoramiento jurídico; toda salida es un borrador que debe ser revisado por un abogado cualificado en la jurisdicción correspondiente antes de utilizarse.
-- Riesgo de alucinación en citas legales, referencias a estatutos y precedentes; el diseño con grafos de citas mitiga parcialmente este riesgo, pero no lo elimina.
-- No se detallan sesgos conocidos ni evaluaciones de sesgo en la información disponible.
-- Cobertura lingüística limitada a los nueve idiomas declarados; no se garantiza rendimiento fuera de ese conjunto.
-- Longitud de contexto no especificada, lo que impide evaluar su idoneidad para documentos legales extensos.
-- El componente Super requiere hardware de gama alta (80 GB de VRAM o 128 GB de memoria unificada), lo que limita su despliegue en entornos pequeños.
-- La licencia MIT permite uso comercial, pero el autor no exime de responsabilidad profesional ni de las obligaciones regulatorias de cada jurisdicción.
-- El modelo está etiquetado como `graph-ml`, pero no es una red neuronal de grafos; requiere infraestructura externa (PostgreSQL, Qdrant) para funcionar según el diseño previsto.
-- No se han publicado benchmarks ni evaluaciones independientes; el rendimiento real en tareas legales no está verificado.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- El autor declara explicitamente que el modelo no proporciona asesoramiento legal y que toda salida es un borrador que debe revisar un abogado cualificado en la jurisdiccion correspondiente.
+- Riesgo de alucinacion en citas y referencias normativas: no se documentan mecanismos de verificacion automatica de citas mas alla del grafo de recuperacion.
+- La cobertura linguistica declarada incluye aleman, lo que resulta atipico para un paquete centrado en el sudeste asiatico; no se explica su inclusion.
+- No se documentan sesgos conocidos ni evaluaciones de robustez.
+- La longitud de contexto no esta disponible, lo que impide evaluar si el modelo soporta documentos legales extensos en una sola pasada.
+- El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en noviembre de 2026; se trata de un artefacto sin validacion comunitaria.
+- La licencia MIT se aplica al paquete, pero las condiciones de los modelos base (NVIDIA y mlx-community) no se detallan en la informacion disponible y podrian imponer restricciones adicionales para uso comercial.
+- El pipeline declarado es `graph-ml`, no `text-generation`, lo que puede afectar a la integracion automatica en algunas plataformas de despliegue.
+- El diseno depende fuertemente de infraestructura externa (PostgreSQL con pgai y capa MCP); sin ella, el modelo funciona como un generador de texto generico y pierde su valor diferencial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KurniaKadir/nemotron-3-super
-- Modelo base Super (MLX 6 bits): https://huggingface.co/mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-6bit
+- Modelo base Super: https://huggingface.co/mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-6bit
 - Modelo base Bolt: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB
 - Dataset declarado: https://huggingface.co/datasets/KurniaKadir/multimodal-knowledge-agent
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Text Generation Inference: https://github.com/huggingface/text-generation-inference
-- vLLM: https://github.com/vllm-project/vllm
-- Qdrant: https://github.com/qdrant/qdrant
-- pgvector: https://github.com/pgvector/pgvector
-- Model Context Protocol: https://modelcontextprotocol.io

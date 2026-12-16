@@ -2,102 +2,118 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-Omni-Platos-Keys es un paquete de pesos publicado por Atlas3D bajo la colección "Omni by Atlas". No se trata de un modelo entrenado de forma convencional, sino de un conjunto de adaptadores ("Plato's Keys") obtenidos mediante ajuste en forma cerrada (closed-form) en FP64 y serializados en FP16, que conectan un tronco congelado identificado como `DeepSeek-V4.1-Flash-1017` con varios decodificadores multimodales: `MiniMax-H3` (imagen y vídeo FL2VA), `YuE2-3B` (audio/música) y `Qwen3-TTS` (síntesis de voz).
+DeepSeek-V4.1-Flash-Omni-Platos-Keys es un repositorio publicado por Atlas3D que no contiene un modelo entrenado al uso, sino un conjunto de ocho ficheros `.safetensors` con matrices de proyección estáticas (en torno a 1,0 GB en total) que actúan como adaptadores de transferencia entre un modelo donante denominado DeepSeek-V4.1-Flash y varios modelos destino de distintas modalidades: MiniMax-H3, Qwen-Image-2.1, YuE2 y Qwen3-TTS. El autor lo etiqueta como `zero-gradient` y `platos-key`, lo que sugiere un ajuste en forma cerrada (FP64) sin descenso de gradiente sobre pares de activaciones.
 
-La propuesta técnica del autor es el "zero-gradient omni-modal grafting": en lugar de entrenar con descenso de gradiente, se calculan proyecciones lineales de forma analítica para alinear los espacios latentes del tronco con los de los modelos de destino. El repositorio ocupa 0,7 GB y contiene únicamente ficheros safetensors y un manifiesto de hashes; no incluye los pesos del tronco ni de los decodificadores, que deben obtenerse por separado.
+El interés del repositorio es metodológico más que de producto: propone un esquema de transferencia de representaciones entre modelos de texto, imagen, audio y música manteniendo los pesos del modelo destino congelados. La model card es inusualmente explícita sobre sus propias limitaciones e incluye una tabla de afirmaciones falsables con condiciones binarias de refutación, algo poco habitual en publicaciones de pesos.
 
-Es relevante como ejemplo de técnica de acoplamiento multimodal de bajo coste computacional, pero conviene tratarlo con cautela: el identificador `DeepSeek-V4.1-Flash-1017` no corresponde a ningún modelo publicado y verificado por DeepSeek en la información disponible, el repositorio no tiene descargas ni likes, y las métricas reportadas provienen exclusivamente de la model card del autor sin replicación independiente.
+Conviene subrayar que el repositorio no incluye código de carga, scripts de ajuste, harness de evaluación ni conjuntos de prompts, por lo que ninguno de los resultados declarados en la model card puede reproducirse únicamente con el contenido del repositorio. No es un modelo listo para inferencia directa: es un artefacto de pesos auxiliares que requiere el stack externo `Atlas3DSS/atlas-ingine` y los checkpoints donante y destino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (paquete de adaptadores lineales sobre tronco transformer congelado; el autor lo describe como "closed-form FP64-fitted, FP16-serialized") |
-| Parametros totales | No disponible (el repo pesa 0,7 GB; los componentes declarados suman aproximadamente 490 MiB: concat4 200,05 MiB, single_tap 50,02 MiB, YuE2-3B 80,02 MiB, Qwen3-TTS 160,05 MiB) |
-| Parametros activos | No disponible (no se declara arquitectura MoE) |
+| Arquitectura | No es un modelo transformer completo; son matrices de proyección estáticas que mapean representaciones del donante DeepSeek-V4.1-Flash a espacios de modelos destino (texto, imagen, audio, música) |
+| Parametros totales | No disponible (el repo ocupa 1.007.296.380 bytes, ~1,0 GB, en 8 ficheros `.safetensors`) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos serializados en FP16; el ajuste se realiza en FP64) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (con `MANIFEST.sha256.json` para verificación de integridad) |
+| Tipos de cuantizacion | No disponible; los tensores se serializan mayoritariamente en `F16`, con algunos tensores aislados en `F32` (`abc_start_emb`, `b_yue2`, `eod_emb` en `yue2_music`; `inst_prefix_emb`, `inst_suffix_emb` en `qwen3_tts_speech`) |
+| Idiomas soportados | No disponibles |
+| Licencia | MIT (cubre únicamente las matrices de proyección del repositorio, no los modelos upstream) |
+| Formato de pesos | `.safetensors` + `MANIFEST.sha256.json` |
+| Pipeline | No disponible |
+| Descargas / likes | 0 descargas, 1 like |
+| Fecha de creacion / actualizacion | 2026-11-27 / 2026-12-10 |
+| Commit de referencia | `70ec39a2a445245c7ec82b757c76699b53d8f4b2` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no contiene un modelo completo, sino "claves" (proyecciones) que actúan como puente entre un tronco congelado (`DeepSeek-V4.1-Flash-1017`) y tres familias de decodificadores: `MiniMax-H3` para imagen y vídeo con audio estéreo a 32 kHz (FL2VA), `YuE2-3B` para generación musical y `Qwen3-TTS` para voz. El método, descrito en el paper v0.9 del repositorio `atlas-ingine`, se denomina "zero-gradient omni-modal grafting": se ajustan matrices de proyección en forma cerrada (mínimos cuadrados en FP64) para maximizar la retención de la representación del modelo profesor, y se serializan en FP16. No hay, por tanto, entrenamiento por gradiente descendente ni RLHF/DPO documentado.
+El repositorio no contiene un modelo generativo, sino ocho ficheros de proyección que el autor describe como ajustados en forma cerrada en FP64 (`fit_prompts = 640`, `fit_calls = 0`, `confirm_reserve_touched = 0`), es decir, sin llamadas de gradiente y sin tocar el conjunto de reserva de confirmación. Los destinos declarados son MiniMax-H3 (con dos variantes, `medium_concat2` y las claves evaluadas sobre `qwen3vl_32b_minimax_h3_int8_convrot_layer50`), Qwen-Image-2.1, YuE2-3B para música y Qwen3-TTS-12Hz-1.7B-VoiceDesign para voz.
 
-El autor reporta validaciones sobre conjuntos cerrados: retención del margen SigLIP2 del 92,48 % con la variante `concat4` y del 89,53 % con `single_tap` sobre 800 imágenes (16/16 grupos, p = 3,052e-5), similitud de latentes de vídeo de 0,8252 y de audio de 0,7980 en FL2VA, validación cruzada de 4 pliegues con coseno 0,9831 (R² = 0,9711) en YuE2-3B, y una tasa de acierto de estilo de 22/32 en Qwen3-TTS. Estas cifras proceden únicamente de la model card y no se han replicado de forma independiente.
+La model card documenta discrepancias entre los repositorios citados y los identificadores realmente fijados en las cabeceras de los `.safetensors`: el commit donante `1bae0e1088993b9b82de08f59de5be5a34e42170` devuelve HTTP 404 en `deepseek-ai/DeepSeek-V4.1-Flash` y HTTP 200 en `deepseek-ai/DeepSeek-V4.1-Flash-1017`; las claves de imagen fijan `Qwen/Qwen-Image-2.1` (`d26bb61231c349cf6b7896fa83353113880e1ba3`) y `Comfy-Org/Qwen-Image-2.1` (`aacf31a6d48e707f352ecba714cee0680da3479b`) en lugar de `Qwen/Qwen-Image`; y las de voz fijan la variante `VoiceDesign` en lugar de `CustomVoice`. La compatibilidad con los repositorios con los nombres publicados en el texto no está establecida ni probada.
+
+La evaluación declarada se realizó sobre una única pila de hardware y software (`PRO 6000 cu130`, 800 imágenes), por lo que el comportamiento en otras GPU, versiones de CUDA, donantes cuantizados o prompts fuera de distribución no está caracterizado.
 
 ## Capacidades
 
-- Inyección de representaciones visuales en un tronco de lenguaje congelado, con retención declarada del 92,48 % del margen SigLIP2 en la variante `concat4`.
-- Generación de vídeo con audio estéreo a 32 kHz mediante el puente hacia `MiniMax-H3` en modo FL2VA, con similitud de latentes declarada de 0,8252 (vídeo) y 0,7980 (audio).
-- Generación musical y de audio con `YuE2-3B`, con coseno de validación cruzada declarado de 0,9831.
-- Síntesis de voz con `Qwen3-TTS`, con transferencia de estilo declarada en 22 de 32 casos.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingües ni modos de pensamiento (thinking).
-- El propio autor declara un límite explícito de fallo: la inyección léxica continua en Qwen3-TTS obtiene 0/32.
+- Proyección de representaciones desde un donante de texto (DeepSeek-V4.1-Flash) hacia espacios latentes de modelos destino de imagen, audio, música y voz.
+- Transferencia hacia MiniMax-H3 mediante claves evaluadas sobre una capa concreta (`layer50`) de un donante cuantizado en INT8 con rotación de convolución.
+- Condicionamiento de imagen con Qwen-Image-2.1, con métricas declaradas únicamente a nivel de embedding de tramos de palabra.
+- Condicionamiento musical con YuE2-3B, con métricas de embedding y una comprobación de cabecera ABC limitada a los primeros 16 tokens.
+- Condicionamiento de voz con Qwen3-TTS-12Hz-1.7B-VoiceDesign, con control de estilo declarado en 22/32 casos.
+- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, porque el artefacto no es un modelo de chat.
+- El repositorio incluye un manifiesto `MANIFEST.sha256.json` con digestos LFS y tamaños exactos para verificación de integridad (8/8 entradas comprobadas contra la API del Hub).
 
 ## Casos de uso
 
-- Investigación en acoplamiento multimodal sin gradientes: el paquete sirve como referencia reproducible para estudiar si proyecciones lineales en forma cerrada pueden alinear espacios latentes entre un LLM congelado y decodificadores de imagen, vídeo, audio y voz, comparando las métricas de retención declaradas con una implementación propia.
-- Prototipado de pipelines de vídeo con audio: integrando el puente FL2VA sobre `MiniMax-H3`, se puede experimentar con generación de clips cortos con pista estéreo a 32 kHz en un entorno de laboratorio, siempre que se disponga de los pesos del decodificador por separado.
-- Generación musical asistida: el adaptador para `YuE2-3B` permite probar la transferencia de estados de ánimo ("mood") no vistos durante el ajuste, con un coseno declarado de 0,9299 en `val_32`, útil para evaluar la generalización de la técnica.
-- Clonación y transferencia de estilo de voz: el componente Qwen3-TTS puede emplearse en experimentos controlados de síntesis con estilo, teniendo en cuenta que la tasa de acierto declarada es del 68,75 % y que la inyección léxica falla por completo.
-- Auditoría de integridad de pesos: el manifiesto `MANIFEST.sha256.json` permite verificar la cadena de custodia de los safetensors en entornos de investigación que exigen trazabilidad de artefactos.
-- Docencia sobre técnicas de destilación y alineamiento de representaciones: el paquete ilustra de forma compacta (0,7 GB) la diferencia entre ajuste por gradiente y ajuste en forma cerrada, con métricas estadísticas (p-valores, validación cruzada) que se pueden discutir en clase.
+- Investigación en transferencia de representaciones entre modelos: usar las matrices como punto de partida para estudiar si un espacio latente de un LLM puede condicionar generadores de otras modalidades sin reentrenar el destino, aprovechando que el ajuste es en forma cerrada y reproducible en principio.
+- Auditoría de integridad de artefactos: emplear `MANIFEST.sha256.json` para verificar en pipelines de CI que los pesos descargados coinciden en tamaño y SHA-256 con el commit `70ec39a2a445245c7ec82b757c76699b53d8f4b2`, detectando repositorios que cambian pesos sin actualizar el manifiesto.
+- Estudio de límites de inyección léxica en TTS: el fallo declarado de `0/32` en inyección léxica continua sobre `qwen3_tts_speech` sirve como caso negativo documentado para diseñar experimentos que midan cuándo una proyección lineal deja de transportar información discreta.
+- Reproducción de experimentos de la publicación asociada: cargando los checkpoints fijados y el stack `Atlas3DSS/atlas-ingine`, un grupo de investigación puede intentar replicar las métricas declaradas (`concat4` 92,48 % y `single_tap` 89,53 % en Confirm-160 para MiniMax-H3; FL2VA 0,8252/0,7980/0,9441; `val_32` cos = 0,9299 en YuE2; cos = 0,8943 y R2 = 0,6122 en Qwen-Image-2.1) y comprobar si superan los controles B0.
+- Docencia sobre evaluación rigurosa: la tabla de afirmaciones falsables con condiciones binarias de refutación es un material útil para enseñar a distinguir afirmaciones verificables de afirmaciones no auditables en publicaciones de pesos.
+- Base para adaptadores multimodales propios: si el esquema de proyección funciona, un equipo podría replicar el método con otros pares donante/destino, siempre que respete las licencias upstream (por ejemplo, `m-a-p/YuE2-3B` es CC-BY-NC-4.0 y no permite uso comercial).
 
 ## Benchmarks y rendimiento
 
-| Prueba | Metrica | Resultado declarado |
-|---|---|---|
-| MiniMax-H3 Sealed Confirm-160 (`concat4`, 200,05 MiB) | Retencion de margen SigLIP2 | 92,48 % (0,18604 frente a profesor 0,20456; B0 -0,04176; 16/16 grupos; p = 3,052e-5) |
-| MiniMax-H3 Sealed Confirm-160 (`concat4`) | MSE de spans de palabra | 15,7 veces menor que B0 |
-| MiniMax-H3 Sealed Confirm-160 (`single_tap`, 50,02 MiB) | Retencion de margen SigLIP2 | 89,53 % (16/16; p = 3,052e-5) |
-| MiniMax-H3 FL2VA (vídeo + audio 32 kHz) | Coseno de latentes de vídeo | 0,8252 |
-| MiniMax-H3 FL2VA (vídeo + audio 32 kHz) | Coseno de latentes de audio | 0,7980 |
-| MiniMax-H3 FL2VA (vídeo + audio 32 kHz) | `img_teacher` en fotograma intermedio | 0,9441 |
-| YuE2-3B (80,02 MiB) | Coseno en validacion cruzada de 4 pliegues | 0,9831 (R² = 0,9711) |
-| YuE2-3B | Coseno en `val_32` con mood no visto | 0,9299 |
-| Qwen3-TTS Mouth (160,05 MiB) | Acierto de estilo | 22/32 (68,75 %; frente a cero 14/32, p = 0,0386; frente a permutado 10/32, p = 0,0501) |
-| Qwen3-TTS Mouth | Inyeccion lexica continua | 0/32 (limite de fallo explicito) |
+La model card declara métricas externas, pero el propio autor indica que no están reproducidas dentro del repositorio y las marca como `untested`. Se recogen tal cual, sin validación independiente:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son métricas internas de retención de representación reportadas por el autor, no evaluaciones de capacidad del modelo.
+| Metrica | Valor declarado | Ambito | Estado declarado |
+|---|---|---|---|
+| Confirm-160 `concat4` | 92,48 % | MiniMax-H3 | No reproducido en el repo |
+| Confirm-160 `single_tap` | 89,53 % | MiniMax-H3 | No reproducido en el repo |
+| FL2VA | 0,8252 / 0,7980 / 0,9441 | MiniMax-H3 | No reproducido en el repo |
+| `val_32` coseno | 0,9299 | YuE2 (`yue2_music`) | No reproducido en el repo |
+| Control de estilo | 22/32 | Qwen3-TTS | No reproducido en el repo |
+| Inyeccion lexica continua | 0/32 | Qwen3-TTS | Falsificado (fallo explicito) |
+| Word-span coseno | 0,8943 | Qwen-Image-2.1 | No reproducido en el repo |
+| R2 | 0,6122 | Qwen-Image-2.1 | No reproducido en el repo |
+| Significacion estilo vs control | p = 0,0501 | Qwen3-TTS | En el limite de significacion |
+| Empate cabecera ABC (16 tokens) | `M:4/4` | YuE2 | Falsificado (empate) |
+
+No hay resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar de LLM, porque el repositorio no contiene un LLM evaluable de forma autónoma.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el paquete de claves: inferior a 1 GB en FP16, dado que el repositorio completo ocupa 0,7 GB.
-- VRAM real de inferencia: no disponible, porque depende de los pesos del tronco `DeepSeek-V4.1-Flash-1017` y de los decodificadores (`MiniMax-H3`, `YuE2-3B`, `Qwen3-TTS`), que no se incluyen en este repositorio.
-- GPU recomendadas: el autor menciona validaciones en una GPU PRO 6000 con CUDA 13.0 (`cu130`); no se especifican otros modelos.
-- Compatibilidad con GPU de consumo: no disponible; el paquete de claves en sí cabría en cualquier GPU con más de 1 GB de VRAM, pero el pipeline completo no se puede dimensionar con la información aportada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el formato safetensors sugiere carga mediante `transformers` o scripts propios del repositorio `atlas-ingine`.
+- VRAM para el repositorio en sí: unos 1,0 GB en disco para los ocho `.safetensors`; la carga en memoria depende de si se mantienen en `F16` (aproximadamente 2 GB de VRAM) o se convierten a `F32` para los tensores aislados que ya están en `F32`.
+- VRAM real de inferencia: dominada por los modelos donante y destino, no por estas matrices. El donante declarado es DeepSeek-V4.1-Flash (tamaño no disponible en la información) y los destinos incluyen un donante de 32B cuantizado en INT8 (`qwen3vl_32b_minimax_h3_int8_convrot_layer50`), YuE2-3B y Qwen3-TTS-1.7B.
+- GPU recomendadas: la única pila declarada es `PRO 6000 cu130` con 800 imágenes de evaluación; no hay datos para A100, H100 ni RTX 4090.
+- GPU de consumo: no hay evidencia de que el flujo completo quepa en una GPU de consumo, dado que el destino MiniMax-H3 se evaluó sobre un modelo de 32B en INT8; los destinos YuE2-3B y Qwen3-TTS-1.7B sí son candidatos razonables a caber en GPU de consumo, pero no está probado en este repositorio.
+- Despliegue: no se declara soporte de vLLM, llama.cpp, Ollama ni TGI. El único stack mencionado es `Atlas3DSS/atlas-ingine`, con enlaces a `START_HERE.md` y `PAPER.md` en ramas `main` mutables.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de artefacto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-Omni-Platos-Keys (Atlas3D) | No disponible (repo de 0,7 GB) | No disponible | Adaptadores lineales sobre tronco congelado | MIT | Hugging Face, 0 descargas |
-| DeepSeek-V3 (DeepSeek) | 671B totales, 37B activos (MoE) | 128K | Modelo completo | Licencia propia de DeepSeek | Hugging Face, ampliamente verificado |
-| Qwen2.5-Omni (Alibaba) | 7B | 32K (entrada) | Modelo omni completo (texto, imagen, audio, vídeo) | Apache 2.0 | Hugging Face |
-| MiniMax-01 (MiniMax) | 456B totales, 45,9B activos (MoE) | 4M | Modelo completo | Licencia propia de MiniMax | Hugging Face |
+No hay modelos directamente comparables, porque el artefacto es un conjunto de matrices de proyección y no un modelo generativo. Como referencia de los destinos y donantes implicados:
 
-La comparación directa no es posible: este paquete no es un modelo autónomo sino un conjunto de proyecciones que depende de pesos de terceros. Los modelos de la tabla se incluyen como referencia de la categoría "modelos omni o multimodales de gran escala", no como equivalentes funcionales.
+| Elemento | Tipo | Parametros | Contexto | Licencia | Estado en el repo |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash (donante) | LLM | No disponible | No disponible | No disponible | Referenciado, commit 404 en el repo con ese nombre |
+| DeepSeek-V4.1-Flash-1017 | LLM | No disponible | No disponible | No disponible | Commit fijado que sí resuelve (HTTP 200) |
+| MiniMax-H3 (destino) | Modelo multimodal | Donante 32B INT8 (`layer50`) | No disponible | No disponible | Claves en `minimax_h3/` |
+| Qwen-Image-2.1 (destino) | Generacion de imagen | No disponible | No disponible | Licencia upstream personalizada | Claves en `qwen_image_2.1/` |
+| YuE2-3B (destino) | Generacion musical | 3B | No disponible | CC-BY-NC-4.0 | Claves en `yue2_music/` |
+| Qwen3-TTS-12Hz-1.7B-VoiceDesign (destino) | Texto a voz | 1,7B | No disponible | Apache-2.0 | Claves en `qwen3_tts_speech/` |
 
 ## Limitaciones y advertencias
 
-- El tronco declarado, `DeepSeek-V4.1-Flash-1017`, no corresponde a ningún modelo publicado y verificado por DeepSeek en la información disponible; el paquete no es funcional sin él.
-- El repositorio no incluye los pesos de `MiniMax-H3`, `YuE2-3B` ni `Qwen3-TTS`, por lo que la reproducibilidad depende de obtenerlos por separado y de que sus versiones coincidan con las usadas en el ajuste.
-- Todas las métricas proceden de la model card del autor, sin replicación independiente; el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
-- El autor reconoce límites explícitos: empate `M:4/4` en los primeros 16 tokens de las canciones A y B en YuE2-3B, y fallo total (0/32) en la inyección léxica continua de Qwen3-TTS.
-- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación del sistema completo; las evaluaciones reportadas miden retención de representación, no calidad de salida.
-- No se documentan evaluaciones de seguridad, filtrado de contenido ni comportamiento en producción.
-- La licencia MIT cubre los ficheros del repositorio, pero no necesariamente los pesos de los modelos de terceros con los que se combina, que mantienen sus propias licencias.
-- No se dispone de información sobre latencia, throughput ni estabilidad en despliegues concurrentes.
+- El repositorio no contiene código de carga, scripts de ajuste, harness de evaluación, conjuntos de prompts ni salidas crudas: ninguna métrica de la model card es reproducible solo con estos pesos (`certifies_zero_unknowns: false`).
+- Discrepancias de identificadores: el commit donante devuelve 404 en `deepseek-ai/DeepSeek-V4.1-Flash` y 200 en `deepseek-ai/DeepSeek-V4.1-Flash-1017`; las claves de imagen fijan `Qwen-Image-2.1` y no `Qwen-Image`; las de voz fijan `VoiceDesign` y no `CustomVoice`. La compatibilidad con los nombres publicados no está probada.
+- La afirmación de que todos los tensores son `F16` está falsificada por el propio autor: `yue2_music` almacena `abc_start_emb`, `b_yue2` y `eod_emb` en `F32`, y `qwen3_tts_speech` almacena `inst_prefix_emb` e `inst_suffix_emb` en `F32`.
+- Fallos declarados: inyección léxica continua en Qwen3-TTS con 0/32 aciertos; empate `M:4/4` en la cabecera ABC de 16 tokens para YuE2; significación estilo frente a control en p = 0,0501, justo en el umbral.
+- No hay evaluación de seguridad, sesgo, toxicidad ni copyright, y no se garantiza generación segura aguas abajo.
+- La licencia MIT cubre solo las matrices de proyección; los modelos upstream tienen licencias distintas y algunas restringen el uso comercial (`m-a-p/YuE2-3B` es CC-BY-NC-4.0).
+- Los enlaces externos a GitHub (`Atlas3DSS/atlas-ingine`, `START_HERE.md`, `PAPER.md`) apuntan a ramas `main` mutables y pueden divergir del commit `70ec39a2a445245c7ec82b757c76699b53d8f4b2`.
+- La procedencia del ajuste (`fit_prompts = 640`, `fit_calls = 0`, FP64 en forma cerrada) es autoinformada y no auditable a partir de los pesos serializados.
+- La evaluación se hizo en una sola pila (`PRO 6000 cu130`, 800 imágenes); no hay datos de generalización a otras GPU, versiones de CUDA, donantes cuantizados o prompts fuera de distribución.
+- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de interpretar métricas de embedding como métricas de calidad perceptual; la model card advierte que Qwen-Image-2.1 solo reporta métricas de embedding de tramos de palabra, sin evaluación de píxeles renderizados ni humana, y que YuE2 no tiene evaluación de audio renderizado.
+- El repositorio tiene 0 descargas y 1 like, sin pipeline declarado ni idiomas declarados: no hay señal de uso en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Atlas3D/DeepSeek-V4.1-Flash-Omni-Platos-Keys
-- Colección "Omni by Atlas": https://huggingface.co/collections/Atlas3D/omni-by-atlas-6b09daccd0f65e23233163b3
-- Paper v0.9 (PAPER.md en GitHub): https://github.com/Atlas3DSS/atlas-ingine/blob/feat/zero-gradient-omni-modal-grafting/modules/zero_gradient_omni_modal_grafting/PAPER.md
-- Repositorio `atlas-ingine`: https://github.com/Atlas3DSS/atlas-ingine
-- Manifiesto de integridad: `MANIFEST.sha256.json` dentro del repositorio de Hugging Face
+- Stack de carga y evaluación citado: https://github.com/Atlas3DSS/atlas-ingine
+- Documentación de inicio citada: `START_HERE.md` en `Atlas3DSS/atlas-ingine`
+- Publicación citada: `PAPER.md` en `Atlas3DSS/atlas-ingine`
+- Donante DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Destino de imagen: https://huggingface.co/Qwen/Qwen-Image-2.1 y https://huggingface.co/Comfy-Org/Qwen-Image-2.1
+- Destino de música: https://huggingface.co/m-a-p/YuE2-3B
+- Destino de voz: Qwen3-TTS-12Hz-1.7B-VoiceDesign (repositorio Qwen3-TTS, licencia Apache-2.0)

@@ -2,83 +2,83 @@
 
 ## Resumen
 
-Qwen3.5-2B-Opus-Distil es un ajuste fino (fine-tune) del modelo base unsloth/Qwen3.5-2B, desarrollado por el usuario reaperdoesntknow bajo la división de investigación de Convergent Intelligence LLC. Se trata de un checkpoint experimental de 2.274.069.824 parámetros orientado a generación de texto y razonamiento, entrenado con las herramientas de Unsloth y la librería TRL de Hugging Face. El modelo se distribuye con licencia Apache-2.0 y está etiquetado únicamente para el idioma inglés.
+Qwen3.5-2B-Opus-Distil es un ajuste fino (fine-tune) del modelo base unsloth/Qwen3.5-2B, publicado por el usuario reaperdoesntknow bajo el sello Convergent Intelligence LLC (Research Division). Se trata de un checkpoint de investigacion experimental de 2.000 millones de parametros orientado a generacion de texto y razonamiento, entrenado con Unsloth y Hugging Face TRL. El modelo se distribuye en formato safetensors y con licencia Apache-2.0.
 
-La relevancia de esta ficha es limitada: el autor lo describe explícitamente como un "checkpoint experimental de investigación, aún no evaluado con benchmarks", por lo que debe validarse antes de confiar en sus salidas. No hay información publicada sobre composición del dataset de ajuste, número de tokens de entrenamiento ni metodología de alineación (RLHF/DPO).
+El modelo resuelve el caso de uso de un asistente conversacional ligero y desplegable en hardware modesto, al heredar la arquitectura Qwen3.5 y el pipeline text-generation del modelo base. Su relevancia actual radica en que permite experimentar con un fine-tune de bajo coste computacional sin salir del ecosistema transformers, y en que su licencia permisiva facilita su integracion en prototipos y productos derivados.
 
-A pesar de su reducido tamaño (2B), el tag `image-text-to-text` presente en los metadatos de Hugging Face sugiere que la arquitectura subyacente Qwen3.5 incorpora capacidades multimodales de entrada imagen-texto, aunque la model card solo declara la tarea de generación de texto. El repositorio ocupa 4,7 GB en formato safetensors.
+No obstante, el propio autor lo etiqueta como checkpoint experimental no evaluado con benchmarks, por lo que debe tratarse como material de investigacion y validar sus salidas antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5; detalles no disponibles) |
-| Parametros totales | 2.274.069.824 |
+| Arquitectura | Transformer (familia Qwen3.5, segun el modelo base) |
+| Parametros totales | 2B (aproximadamente 2.000 millones, segun el nombre del modelo) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; sin GGUF oficial) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint unsloth/Qwen3.5-2B, por lo que hereda la arquitectura transformer de la familia Qwen3.5, si bien la model card no detalla la configuración interna (número de capas, dimensiones ocultas, mecanismo de atención ni longitud de contexto nativa). El ajuste se realizó con Unsloth y Hugging Face TRL, herramientas habitualmente empleadas para entrenamiento eficiente en memoria mediante LoRA/QLoRA, aunque no se especifica el método exacto ni los hiperparámetros utilizados.
+El modelo es un fine-tune del checkpoint unsloth/Qwen3.5-2B, que pertenece a la familia Qwen3.5 de arquitectura transformer. El ajuste se realizo con Unsloth y Hugging Face TRL, dos herramientas habituales para fine-tuning eficiente en memoria (LoRA/QLoRA y entrenamiento supervisado). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-No hay información disponible sobre el volumen de tokens de entrenamiento, la composición del dataset de ajuste, ni si se aplicaron técnicas de alineación como RLHF o DPO. El autor tampoco documenta innovaciones técnicas propias más allá del propio proceso de destilación implícito en el nombre "Opus-Distil", cuyo procedimiento no se describe.
+Tampoco se documentan innovaciones tecnicas especificas del fine-tune (decodificacion especulativa, atencion lineal, modos de pensamiento, etc.). El tag image-text-to-text presente en los metadatos de Hugging Face sugiere que el modelo base podria tener capacidades multimodales, pero la model card no las describe ni las confirma para este checkpoint.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento, según la tarea declarada en la model card.
-- Posible soporte de entrada imagen-texto (tag `image-text-to-text` en los metadatos de Hugging Face), no confirmado en la documentación del autor.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto en ingles, con orientacion a razonamiento conversacional (pipeline text-generation).
+- Soporte de conversaciones multi-turno mediante la plantilla de chat heredada del modelo base Qwen3.5.
+- Capacidad de razonamiento y resolucion de problemas, segun la descripcion del autor ("Text-generation / reasoning model").
+- Compatibilidad con el ecosistema transformers (AutoModelForCausalLM, AutoTokenizer) y con endpoints compatibles (tag endpoints_compatible).
+- Capacidades multimodales (image-text-to-text): no confirmadas en la model card; el tag aparece en los metadatos pero no se describe su funcionamiento.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales en inglés: el tamaño de 2B permite desplegarlo en hardware modesto para iterar sobre prompts y flujos de diálogo antes de migrar a modelos mayores.
-- Experimentación académica con fine-tuning: sirve como punto de partida para investigar técnicas de destilación o ajuste sobre la familia Qwen3.5, dado que es un checkpoint abierto con licencia permisiva.
-- Generación de texto en entornos con recursos limitados: al ocupar 4,7 GB en safetensors, puede ejecutarse en GPUs de consumo para tareas de generación de borradores o resúmenes simples.
-- Evaluación comparativa de checkpoints comunitarios: útil para contrastar el efecto de distintos ajustes sobre una misma base Qwen3.5-2B en pipelines de investigación.
-- Filtrado y clasificación de texto ligera: con el prompt adecuado puede emplearse para etiquetado o categorización de documentos en inglés, siempre con validación humana.
-- Base para despliegues edge o on-device: su reducido número de parámetros permite integrarlo en aplicaciones locales donde no hay conectividad o se requiere privacidad de datos.
+- Prototipado de asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno con la plantilla de chat de Qwen3.5, lo que permite montar un chatbot de bajo coste en una GPU consumer para pruebas de concepto.
+- Investigacion academica sobre fine-tuning: al estar entrenado con Unsloth y TRL y publicarse en safetensors, sirve como referencia reproducible para estudiar el efecto de distintos datasets de destilacion sobre un modelo base de 2B.
+- Generacion de texto en entornos con recursos limitados: su tamano de 2B permite ejecutarlo en tarjetas graficas de gama media o incluso en CPU con cuantizacion, adecuado para demos locales y entornos de desarrollo sin cluster.
+- Evaluacion comparativa de checkpoints: al compartir base con unsloth/Qwen3.5-2B, permite comparar el efecto del ajuste frente al modelo original en tareas de generacion y razonamiento.
+- Educacion y formacion en IA open source: su licencia Apache-2.0 y su publicacion en Hugging Face lo hacen util como ejemplo practico de fine-tuning con Unsloth en cursos y talleres.
+- Base para fine-tunes especificos de dominio: al ser un checkpoint experimental con licencia permisiva, puede servir como punto de partida para ajustes posteriores en tareas concretas (clasificacion de texto, resumen, generacion de respuestas cortas) una vez validada su calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el modelo "aún no ha sido evaluado con benchmarks".
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que es un checkpoint de investigacion experimental "not yet benchmarked" y recomienda validar las salidas antes de confiar en ellas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 4,5 GB solo para pesos, más overhead de activaciones y caché KV (estimación orientativa, no publicada por el autor).
-- VRAM estimada en cuantización de 8 bits: alrededor de 2,3 GB; en 4 bits, alrededor de 1,2 GB (estimaciones teóricas, no verificadas para este checkpoint).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 en adelante con cuantización.
-- Opciones de despliegue: transformers (soporte oficial declarado); vLLM, llama.cpp, Ollama o TGI no están confirmados por el autor y requerirían conversión de pesos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 2B en safetensors (fp16/bf16), se situaria en torno a 4-5 GB de VRAM para pesos mas overhead de activaciones; en cuantizacion de 8 bits rondaria 2-3 GB y en 4 bits aproximadamente 1,5-2 GB. Estas cifras son estimaciones genericas y no estan confirmadas por el autor.
+- GPU recomendadas: no disponible. Por tamano, cabria en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 sin problema.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 6 GB o mas de VRAM en fp16, y en GPUs de 4 GB con cuantizacion.
+- Opciones de despliegue: transformers (metodo documentado en la model card), y previsiblemente vLLM, llama.cpp, Ollama o TGI si se generan conversiones a GGUF u otros formatos, aunque el autor no las documenta.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-2B-Opus-Distil | 2,27B | no disponible | Apache-2.0 | Hugging Face |
-| unsloth/Qwen3.5-2B (base) | ~2B | no disponible | no disponible | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32K (según documentación pública de Qwen) | Apache-2.0 | Hugging Face |
-| Llama-3.2-1B-Instruct | 1,24B | 128K (según documentación pública de Meta) | Llama 3.2 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| reaperdoesntknow/Qwen3.5-2B-Opus-Distil | 2B | no disponible | Apache-2.0 | Hugging Face (safetensors) | Fine-tune experimental sin benchmarks |
+| unsloth/Qwen3.5-2B (modelo base) | 2B | no disponible | no disponible | Hugging Face | Modelo base del que deriva este checkpoint |
+| Qwen3.5-2B (original de Qwen) | 2B | no disponible | no disponible | Hugging Face | Referencia de la familia; no se dispone de datos verificados en la informacion proporcionada |
 
-Los datos de los modelos comparables provienen de su documentación pública; los del modelo base Qwen3.5-2B no están disponibles en la información proporcionada.
+No se dispone de datos suficientes para comparar rendimiento (benchmarks) con alternativas de la misma categoria, ya que el autor no ha publicado evaluaciones.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental sin benchmarks publicados: el propio autor advierte que debe validarse antes de confiar en sus salidas.
-- Riesgo elevado de alucinación y de comportamiento impredecible al no documentarse el dataset de ajuste ni el proceso de alineación.
-- Sesgos desconocidos: no se ha publicado información sobre la composición de los datos de entrenamiento ni sobre evaluaciones de sesgo.
-- Soporte limitado al inglés: el campo `language` solo declara `en`, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificación empírica.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base unsloth/Qwen3.5-2B, no disponible en la información proporcionada.
-- Ausencia de cuantizaciones oficiales (GGUF, AWQ, GPTQ): el despliegue en llama.cpp u Ollama requeriría convertir los pesos manualmente.
-- El tag `image-text-to-text` sugiere capacidades multimodales no documentadas ni validadas; no debe asumirse su funcionamiento.
+- Checkpoint experimental sin benchmarks: el autor advierte explicitamente que no ha sido evaluado y que deben validarse las salidas antes de confiar en ellas.
+- Riesgo de alucinacion: al ser un modelo de 2B sin evaluacion publicada, la probabilidad de generar contenido incorrecto o inventado es elevada, especialmente en tareas de razonamiento complejo.
+- Idioma: solo se declara soporte de ingles (en); el rendimiento en castellano u otros idiomas no esta garantizado.
+- Contexto: no se documenta la longitud de contexto, lo que impide planificar usos que requieran ventanas largas.
+- Licencia: Apache-2.0 permite uso comercial, pero al derivar de un modelo base cuyas condiciones no se detallan en la informacion disponible, conviene revisar la licencia del modelo base unsloth/Qwen3.5-2B antes de desplegarlo en produccion.
+- Capacidades multimodales inciertas: el tag image-text-to-text sugiere vision, pero no hay documentacion que confirme su funcionamiento ni su calidad.
+- Sin soporte documentado de tool calling ni de agentes: no debe asumirse su uso en pipelines que dependan de function calling.
+- Repositorio de 4,7 GB: el tamano del repo es superior al esperado para pesos de 2B en fp16, lo que podria indicar la presencia de multiples checkpoints o pesos duplicados; conviene revisar los archivos antes de descargar.
 
 ## Enlaces
 

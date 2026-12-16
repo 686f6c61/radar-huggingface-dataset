@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-SGNE-CC es un checkpoint derivado de Qwen/Qwen3.5-0.8B (873 millones de parametros) publicado por el autor independiente Igor M. Zhuk bajo el identificador Nondual-Observer. No se trata de un modelo entrenado desde cero ni de un fine-tuning convencional: es el resultado de una edicion directa de pesos (weight editing) mediante la tecnica SGNE-CC (Spherical Gated Norm-preserving Edit, Column-Constrained), que modifica un subconjunto muy pequeno de matrices del modelo base sin cambiar su arquitectura ni su tokenizador.
+Qwen3.5-0.8B-SGNE-CC es un checkpoint derivado de Qwen/Qwen3.5-0.8B, publicado por el autor independiente Nondual-Observer (Igor M. Zhuk), que aplica una edicion de pesos en espacio de pesos bautizada como SGNE-CC (Spherical Gated Norm-preserving Edit, Column-Constrained). No es un fine-tuning clasico sobre datos nuevos: el repositorio distribuye un checkpoint BF16 listo para usar (`model.safetensors`) mas un parche compacto de 3,13 MiB (`sgne_cc_dna_delta.npz`) que modifica un subconjunto muy pequeno de los pesos del modelo base (0,270% de los pesos de texto).
 
-La propuesta del autor es que este tipo de edicion en el espacio de pesos puede mejorar el razonamiento matematico y de sentido comun sin reentrenamiento, y el repositorio incluye tanto el checkpoint BF16 listo para usar (model.safetensors) como un parche compacto de 3,13 MiB (sgne_cc_dna_delta.npz) que puede aplicarse sobre los pesos oficiales de Qwen3.5-0.8B para verificar la geometria del cambio. El modelo hereda la arquitectura hibrida de Qwen3.5, con capas de atencion y capas recurrentes GatedDeltaNet, y soporta contexto de hasta 32.768 tokens nuevos.
+El modelo conserva la arquitectura y el tamano del base: 873.438.784 parametros, ventana de contexto de 32.768 tokens y arquitectura hibrida con capas recurrentes GatedDeltaNet, segun los tags y la documentacion del repositorio. El objetivo declarado de la edicion es mejorar el razonamiento bajo decodificacion greedy pura (T = 0, pp = 0), un regimen en el que, segun el autor, otras ediciones de pesos comparables (MIT-p50c) se degradan de forma severa.
 
-Es relevante ahora por dos motivos: por un lado, es un ejemplo practico y reproducible de edicion de pesos verificable criptograficamente (SHA-256) y numericamente (FP64); por otro, el autor publica una comparacion contra otra tecnica de edicion de pesos (MIT-p50c) en cinco suites de benchmark bajo dos configuraciones de decodificacion, lo que permite evaluar el metodo con cierto rigor. La licencia es no comercial y restringida a investigacion.
+Su relevancia es fundamentalmente metodologica: propone una tecnica de edicion de pesos verificable (con auditoria SHA-256 y geometria en FP64) y una licencia de investigacion no comercial. No es un modelo pensado para produccion comercial, sino para experimentacion reproducible en edicion de pesos y razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas de atencion y capas recurrentes GatedDeltaNet (arquitectura Qwen3.5) |
+| Arquitectura | Transformer hibrido con capas recurrentes GatedDeltaNet y atencion (familia Qwen3.5) |
 | Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens nuevos (limite de evaluacion; contexto nativo del modelo base no detallado) |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); cuantizaciones GGUF no disponibles en el repo |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (limite de evaluacion declarado; `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (checkpoint en BF16) |
 | Idiomas soportados | en, zh, ru, de, es, fr, ja, ar |
-| Licencia | dot-sgne-non-commercial-research-1.0 (solo investigacion, no comercial) |
-| Formato de pesos | safetensors (BF16) + parche NPZ de 3,13 MiB |
+| Licencia | dot-sgne-non-commercial-research-1.0 (licencia `other`, solo investigacion no comercial) |
+| Formato de pesos | safetensors (BF16) + parche NPZ de 3,13 MiB (`sgne_cc_dna_delta.npz`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer hibrido que combina capas de atencion con capas recurrentes GatedDeltaNet (mecanismo de atencion lineal recurrente con compuertas). SGNE-CC no reentrena el modelo: aplica una edicion en el espacio de pesos sobre dos tipos de matrices. Segun la model card, se modifican 802 columnas de mlp.down_proj en 15 capas feed-forward y 1.182 columnas de linear_attn.out_proj en 9 capas recurrentes GatedDeltaNet, ademas de una unica fila de compuerta recurrente (fila 12, capa 16, coseno 0,986582). Las capas de atencion quedan intactas.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 873 millones de parametros con una arquitectura hibrida que combina capas de atencion con capas recurrentes GatedDeltaNet (el repositorio menciona explicitamente `linear_attn.out_proj` en 9 capas recurrentes GatedDeltaNet). No se ha realizado un entrenamiento nuevo sobre corpus adicional: la modificacion consiste en una edicion de pesos en espacio de pesos ("weight-space programming") aplicada sobre el checkpoint oficial.
 
-La edicion afecta a 2.032.640 escalares (0,270% de los pesos de texto; 1.993.382 cambiados a nivel de bit en BF16). El autor afirma tres propiedades verificables: preservacion de la norma de columna dentro del redondeo BF16 (ratio en [0,998375, 1,001620]), distribucion del cambio entre capas feed-forward y recurrentes (participacion del primer modo singular del 67,58% en la capa 15, 73,43% en la 19 y 55,92% en la 23) y un unico desplazamiento de fila de compuerta. No se detalla en la informacion proporcionada el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; el metodo es de edicion post-entrenamiento, no de entrenamiento adicional.
+La edicion SGNE-CC modifica 2.032.640 escalares (0,270% de los pesos de texto; 1.993.382 cambiados bit a bit en BF16) distribuidos en 802 columnas de `mlp.down_proj` en 15 capas feed-forward y 1.182 columnas de `linear_attn.out_proj` en 9 capas recurrentes, mas una unica fila de compuerta recurrente (fila 12 de la capa 16, coseno 0,986582). Las capas de atencion no se tocan. La propiedad geometrica clave es la preservacion de normas de columna dentro del redondeo BF16 (como maximo 0,1625% de desviacion, ratio en [0,998375, 1,001620]), con un angulo de rotacion mediano de 8,8 grados y maximo de 93,7 grados. El primer modo singular concentra el 67,58% (capa 15), 73,43% (capa 19) y 55,92% (capa 23) de la energia de actualizacion.
+
+El autor reporta que, al eliminar muestreo aleatorio y penalizacion de presencia (decodificacion greedy, T = 0, pp = 0), la edicion MIT-p50c cae de 259/500 (51,80%) a 25/500 (5,00%) en MATH-500 con cortes del 95%, mientras que SGNE-CC supera a MIT-p50c en las 5 de 5 suites evaluadas. No se detallan en la informacion disponible los datos de preentrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, heredadas de Qwen3.5-0.8B.
-- Razonamiento matematico y resolucion de problemas tipo MATH-500 y GSM8K (evaluado en la model card).
-- Razonamiento de sentido comun y tareas de benchmark tipo BBH-160.
-- Soporte multilingue en ocho idiomas: ingles, chino, ruso, aleman, espanol, frances, japones y arabe.
-- Capacidad de imagen-a-texto declarada en los tags del repositorio (image-text-to-text), aunque la model card se centra en texto.
-- Compatible con tool calling y function calling en la medida en que lo sea el modelo base (no se detalla en la informacion disponible).
-- Compatible con motores de inferencia estandar (Transformers, vLLM, SGLang) sin cambios en el codigo.
-- Modo de decodificacion determinista (greedy, T=0, pp=0) y modo con ajustes de model card (T=0.6, pp=1.5).
+- Generacion de texto y razonamiento multi-paso, con enfasis declarado en el regimen de decodificacion greedy puro.
+- Razonamiento matematico (evaluado en MATH-500) y logico (evaluado en BBH-160).
+- Capacidad multimodal declarada en los metadatos del Hub (`image-text-to-text`, tag `image-text-to-text`), aunque la model card se centra en texto y el quickstart usa `AutoModelForCausalLM`.
+- Soporte multilingue en 8 idiomas: ingles, chino, ruso, aleman, espanol, frances, japones y arabe.
+- Compatible con endpoints del Hub (`endpoints_compatible`) y con inferencia estandar en Transformers, vLLM y SGLang sin cambios en el codigo de inferencia.
+- Capacidad de auditoria y reconstruccion local del parche mediante `apply_dna_patch.py` (verificacion SHA-256 y geometria de pesos en FP64).
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en edicion de pesos: el repositorio permite reproducir el experimento aplicando el parche de 3,13 MiB sobre Qwen3.5-0.8B y verificando SHA-256 y geometria en FP64 con apply_dna_patch.py.
-- Evaluacion comparativa de tecnicas de weight-space programming: util para contrastar SGNE-CC con MIT-p50c en las cinco suites publicadas bajo decodificacion greedy y con sampling.
-- Experimentos de razonamiento matematico en entornos con recursos limitados: al ser un modelo de 0,8B en BF16, cabe en GPUs de consumo y permite iterar rapidamente sobre MATH-500.
-- Docencia y formacion en interpretabilidad: sirve para mostrar como un cambio de 0,27% de los pesos afecta al comportamiento en benchmarks, con trazabilidad completa.
-- Validacion de pipelines de auditoria de modelos: el parche NPZ y el verificador offline son utiles para probar flujos de verificacion de integridad de pesos.
-- Prototipado multilingue de bajo coste: cubre ocho idiomas con un modelo pequeno, adecuado para demos y pruebas de concepto internas.
-- Reproduccion de resultados cientificos: los 38 ficheros de traza y 52 ficheros con SHA-256 del repositorio GitHub permiten replicar los experimentos del preprint.
+- Investigacion reproducible en edicion de pesos: el repositorio permite verificar el parche con `apply_dna_patch.py --verify-only` y comparar geometria de pesos en FP64 contra el modelo oficial, lo que lo hace adecuado para estudios academicos sobre weight-space programming.
+- Evaluacion de robustez bajo decodificacion greedy: util para medir como se comportan ediciones de pesos cuando se elimina el muestreo aleatorio y la penalizacion de presencia, un escenario relevante para sistemas deterministas.
+- Razonamiento matematico de baja latencia en entornos de investigacion: con 873 millones de parametros y contexto de 32.768 tokens, puede ejecutarse en GPU de consumo para experimentos de MATH-500 y BBH-160.
+- Prototipado de asistentes multilingues en laboratorio: cubre 8 idiomas (incluido espanol) y permite validar pipelines de generacion conversacional antes de escalar a modelos mayores.
+- Banco de pruebas para tecnicas de cuantizacion: al ser un checkpoint BF16 pequeno, sirve para medir el impacto de cuantizaciones posteriores sobre pesos editados con normas de columna preservadas.
+- Educacion y divulgacion tecnica: el material incluye preprint, 38 ficheros de traza, 20 graficos y un verificador offline en CPU, lo que facilita reproducir resultados en docencia o seminarios.
+- Replicacion independiente en llama.cpp: existe una replicacion externa documentada (Dave Uhlemann, *Knowing Is Not Committing v0.5*, secciones 3.13-3.14), lo que permite validar el comportamiento en motores locales.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados parciales de una matriz 5 x 2 (cinco suites, dos configuraciones de decodificacion) con limite de 32.768 tokens nuevos. Los datos numericos completos no estan incluidos en la informacion proporcionada; solo se citan los siguientes:
+La informacion proporcionada menciona evaluaciones en una matriz de 5 suites x 2 configuraciones de decodificacion (greedy T = 0, pp = 0 y ajustes de model card T = 0,6, pp = 1,5) con limite de 32.768 tokens nuevos, pero solo se detallan cifras concretas para MATH-500 y la comparacion contra MIT-p50c. No se han publicado en la informacion disponible las cifras completas de SGNE-CC por suite.
 
-| Benchmark | Configuracion | SGNE-CC | MIT-p50c (referencia) |
+| Benchmark | Configuracion | MIT-p50c | SGNE-CC |
 |---|---|---|---|
-| MATH-500 | Greedy (T=0, pp=0) | no disponible en detalle | 25/500 (5,00%) |
-| MATH-500 | Model card (T=0.6, pp=1.5) | no disponible en detalle | 259/500 (51,80%) |
-| BBH-160 | ambas | no disponible en detalle | no disponible en detalle |
-| Resto de suites (5 de 5) | ambas | superior a MIT-p50c segun el autor | inferior |
-
-El autor afirma que SGNE-CC supera a MIT-p50c en las 5 de 5 suites bajo decodificacion greedy. No se han publicado en la informacion disponible los valores absolutos de SGNE-CC por suite ni comparaciones con el modelo base Qwen3.5-0.8B sin editar.
+| MATH-500 (estricto) | Greedy T = 0, pp = 0 | 25/500 (5,00%) | no disponible en cifras; supera a MIT-p50c en 5/5 suites |
+| MATH-500 (estricto) | Model card T = 0,6, pp = 1,5 | 259/500 (51,80%) | no disponible |
+| BBH-160 | Greedy y model card | no disponible | no disponible en cifras |
+| Resto de suites (3) | Greedy y model card | caida de 2,2x a 13,5x | supera a MIT-p50c en 5/5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 1,8 GB para los pesos (873M parametros x 2 bytes) mas overhead de activaciones y cache KV para 32.768 tokens.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16 con contexto completo; A100, H100 o L40S para mayor throughput.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y equivalentes.
-- Opciones de despliegue: vLLM (vllm serve ... --language-model-only --max-model-len 32768), Transformers con device_map="auto", SGLang. No se documenta soporte GGUF/llama.cpp en el repo, aunque existe una replicacion independiente en llama.cpp citada por el autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,8 GB de pesos mas overhead de activaciones y cache KV; el tamano del repositorio es de 1,8 GB.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM en BF16 (por ejemplo RTX 3050, RTX 4060, RTX 4090); con cuantizacion a 8 o 4 bits cabria en GPUs de 2-3 GB, aunque no se documentan recetas de cuantizacion.
+- GPU recomendadas para produccion o evaluacion a contexto completo de 32.768 tokens: A100, H100 o L40S por margen de memoria para cache KV; en consumer, RTX 4090 o RTX 3090.
+- Opciones de despliegue documentadas: vLLM (`vllm serve ... --language-model-only --max-model-len 32768`), Transformers con `dtype=torch.bfloat16` y `device_map="auto"`, SGLang y replicacion en llama.cpp.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Verificacion del parche: puede ejecutarse en CPU (`apply_dna_patch.py --verify-only`), sin GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.5-0.8B-SGNE-CC | 873M | 32.768 | No comercial, solo investigacion | Checkpoint editado con SGNE-CC |
-| Qwen/Qwen3.5-0.8B (base) | 873M | no disponible | Segun Qwen (no detallada aqui) | Modelo original sin editar |
-| DeepSeek-R1-Distill-Qwen-1.5B-SGNE-CC-v2 | 1,5B | no disponible | No comercial, solo investigacion | Misma tecnica aplicada a otro base |
-| MIT-p50c (tecnica de edicion) | sobre Qwen3.5-0.8B | 32.768 | no disponible | Tecnica competidora comparada en el paper |
-
-No se dispone de datos de rendimiento absoluto de SGNE-CC frente a Qwen3.5-0.8B base en la informacion proporcionada, por lo que la comparativa de calidad queda incompleta.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B-SGNE-CC | 873.438.784 | 32.768 | Edicion de pesos SGNE-CC sobre Qwen3.5-0.8B | dot-sgne-non-commercial-research-1.0 (no comercial) | Hugging Face, 777 descargas |
+| Qwen/Qwen3.5-0.8B | no disponible en la informacion | no disponible en la informacion | Modelo base oficial | no disponible en la informacion | Hugging Face (oficial) |
+| MIT-p50c (edicion de pesos sobre el mismo base) | mismo base | 32.768 en la evaluacion | Edicion de pesos alternativa | no disponible | Referenciado en el preprint del autor |
+| DeepSeek-R1-Distill-Qwen-1.5B-SGNE-CC-v2 | 1.500 millones (aprox., segun nombre) | no disponible | Seguimiento de SGNE-CC v2 | no disponible | Hugging Face (mismo autor) |
 
 ## Limitaciones y advertencias
 
-- Licencia dot-sgne-non-commercial-research-1.0: prohibido el uso comercial; solo investigacion.
-- El metodo es una edicion de pesos sobre un modelo base; los sesgos y riesgos de alucinacion del modelo original se heredan y no se documentan mitigaciones especificas.
-- La mejora reportada se limita a cinco suites y dos configuraciones de decodificacion; no hay evaluacion en tareas abiertas, agenticas ni de codigo.
-- El autor es un investigador independiente; los resultados no han sido replicados de forma independiente salvo la replicacion en llama.cpp citada (Uhlemann, v0.5).
-- El limite de contexto evaluado es de 32.768 tokens nuevos; no se detalla el comportamiento mas alla de ese limite.
-- El soporte de imagen-a-texto aparece en los tags pero no se documenta en la model card; tratarlo como no verificado.
-- No se publican datos de sesgo, toxicidad ni evaluaciones de seguridad.
-- La trazabilidad depende de ficheros externos (GitHub, Zenodo, Hexagon); la verificacion requiere descargar el parche y ejecutar apply_dna_patch.py.
+- Licencia estrictamente no comercial: `dot-sgne-non-commercial-research-1.0` prohibe el uso comercial; debe revisarse el fichero LICENSE antes de cualquier despliegue en produccion.
+- El modelo es una edicion de pesos de un modelo base de terceros; los sesgos y riesgos de alucinacion heredados de Qwen3.5-0.8B no se han reevaluado en la informacion disponible.
+- El enfasis en decodificacion greedy (T = 0, pp = 0) sugiere que el comportamiento puede diferir de forma notable con muestreo aleatorio o penalizacion de presencia; no se documentan curvas completas para SGNE-CC.
+- No hay cifras publicadas en la informacion disponible para la mayoria de suites de benchmark, solo la comparacion relativa frente a MIT-p50c.
+- El autor es un investigador independiente y el material esta vinculado a un marco teorico propio (Distinction Observable Theory) y a preprints alojados en hexagonmath.org; conviene tratar los resultados como no replicados de forma independiente salvo la replicacion parcial en llama.cpp citada.
+- La model card declara capacidad image-text-to-text en los metadatos, pero el quickstart y la documentacion se centran en texto; la multimodalidad no esta verificada en la informacion disponible.
+- El contexto maximo documentado en la evaluacion es de 32.768 tokens nuevos; no se especifica el contexto nativo maximo del modelo base.
+- No se documentan recetas de cuantizacion (GGUF, AWQ, GPTQ) ni su efecto sobre los pesos editados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Nondual-Observer/Qwen3.5-0.8B-SGNE-CC
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Preprint SGNE-CC v1+v2: https://hexagonmath.org/abs/2611.00955v1 (PDF: https://hexagonmath.org/pdf/2611.00955v1)
+- Preprint combinado SGNE-CC v1 + v2: https://hexagonmath.org/2611.00955v1
 - Repositorio GitHub del estudio: https://github.com/Nondual-Observer/dna-weight-editing
 - Deposito Zenodo: https://doi.org/10.5281/zenodo.24235218
-- Follow-up SGNE-CC v2 (DeepSeek-R1-Distill-Qwen-1.5B): https://huggingface.co/Nondual-Observer/DeepSeek-R1-Distill-Qwen-1.5B-SGNE-CC-v2 y https://github.com/Nondual-Observer/deepseek-r1-1.5b-sgne-cc-v2 (DOI: https://doi.org/10.5281/zenodo.24398165)
-- Replicacion independiente en llama.cpp (Uhlemann): https://doi.org/10.5281/zenodo.24420522
-- Marco teorico DOT, Parte I: https://hexagonmath.org/abs/2612.00140v1 (PDF: https://hexagonmath.org/pdf/2612.00140v1)
-- Marco teorico DOT, Parte II: https://hexagonmath.org/abs/2612.00141v1 (PDF: https://hexagonmath.org/pdf/2612.00141v1)
-- Repositorio DOTheory: https://github.com/Nondual-Observer/DOTheory (DOI concepto: https://doi.org/10.5281/zenodo.23481643)
+- Seguimiento SGNE-CC v2 en Hugging Face: https://huggingface.co/Nondual-Observer/DeepSeek-R1-Distill-Qwen-1.5B-SGNE-CC-v2
+- Seguimiento SGNE-CC v2 en GitHub: https://github.com/Nondual-Observer/deepseek-r1-1.5b-sgne-cc-v2
+- Zenodo del seguimiento: https://doi.org/10.5281/zenodo.24398165
+- Replicacion independiente en llama.cpp: https://doi.org/10.5281/zenodo.24420522
+- Marco teorico DOT, parte I: https://hexagonmath.org/2612.00140v1
+- Marco teorico DOT, parte II: https://hexagonmath.org/2612.00141v1
+- GitHub DOTheory: https://github.com/Nondual-Observer/DOTheory
+- Zenodo Concept DOI: https://doi.org/10.5281/zenodo.23481643
 - ORCID del autor: https://orcid.org/0009-0003-1670-8388
-- Blog de referencia sobre weight-space programming (MIT CSAIL): https://rikiyat.github.io/blog/weight-space-programming/
+- Referencia MIT-p50c (blog weight-space programming): https://rikiyat.github.io/blog/weight-space-programming/

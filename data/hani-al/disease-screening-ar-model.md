@@ -2,79 +2,83 @@
 
 ## Resumen
 
-Disease Screening AR Model es un repositorio alojado en Hugging Face por el usuario Hani-al que se presenta como una "tarjeta de entrega" (بطاقة تسليم) de la interfaz de una aplicación de cribado de enfermedades en árabe. Según su propia model card, no contiene pesos de aprendizaje automático ni constituye un dispositivo médico: es un artefacto documental y operativo asociado a un Space de demostración interactiva denominado Disease Screening AR.
+El modelo `disease-screening-ar-model`, publicado por el usuario Hani-al en Hugging Face, se presenta como una aplicación de cribado de enfermedades en árabe orientada a un cuaderno de Google Colab. No obstante, la propia model card aclara explícitamente que el repositorio es una tarjeta de ejecución y documentación y que no contiene pesos de aprendizaje automático entrenados. Es decir, no se trata de un modelo de lenguaje o de visión con parámetros entrenados, sino de un paquete de recursos (cuaderno, enlaces a un dataset y a un Space) para un análisis exploratorio de datos.
 
-El artefacto recibe síntomas y mediciones introducidas por el usuario y devuelve un resultado orientativo revisable. La model card insiste en que dicho resultado no sustituye la consulta médica ni los servicios de emergencia, y clasifica la herramienta como válida para experimentación y docencia, pero no apta para uso clínico en producción sin revisión clínica, controles de privacidad y cifrado.
+El objetivo declarado del proyecto es realizar un análisis orientativo de síntomas y mediciones, no un diagnóstico clínico. El cuaderno lee un CSV real publicado en el dataset asociado, muestra una muestra, examina tipos, valores faltantes y duplicados, y genera estadísticas descriptivas. El autor advierte que los resultados son sintéticos y educativos, y no representan un rendimiento de producción.
 
-Por tanto, no se trata de un modelo fundacional ni de un modelo de lenguaje entrenado: la información disponible no describe arquitectura, parámetros, contexto ni proceso de entrenamiento. Su relevancia es la de un ejemplo de empaquetado de aplicación sanitaria en el ecosistema Hugging Face Spaces, con advertencias explícitas sobre sus límites.
+Su relevancia actual es limitada desde el punto de vista de ingeniería de IA: resulta útil como ejemplo docente de flujo de trabajo con datos tabulares en árabe y como plantilla reproducible en Colab, pero no debe evaluarse como un modelo desplegable ni como una herramienta de cribado clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio se describe como interfaz de aplicación, no como modelo de aprendizaje automático) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de un modelo entrenado; es un cuaderno y documentación) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | árabe (ar) |
+| Idiomas soportados | arabe (ar) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se declaran pesos; librería `custom`) |
+| Formato de pesos | no disponible (no se distribuyen pesos; el material principal es un cuaderno `.ipynb` y enlaces a un dataset CSV) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe ninguna arquitectura de red neuronal, ni datos de entrenamiento, ni número de tokens, ni fases de RLHF o DPO. La model card define el repositorio como una tarjeta de entrega y un repositorio documental y operativo de la interfaz de la aplicación, y afirma explícitamente que no contiene pesos de aprendizaje automático.
+No hay arquitectura de red neuronal descrita en la información disponible. El repositorio se describe como una "tarjeta de ejecución y documentación" que acompaña a un cuaderno de Colab (`colab_disease-screening-ar.ipynb`). El cuaderno realiza un análisis exploratorio de un fichero CSV publicado en el dataset `Hani-al/disease-screening-ar-dataset`: lectura de datos, visualización de una muestra, inspección de tipos de columna, recuento de valores nulos y duplicados, y generación de estadísticas descriptivas.
 
-El pipeline declarado es `other` y la librería es `custom`, lo que concuerda con un artefacto de aplicación más que con un modelo. No hay innovaciones técnicas documentadas (decodificación especulativa, atención lineal, etc.) en la información disponible.
+No se documenta ningún proceso de entrenamiento, ajuste fino, RLHF, DPO ni composición de dataset de entrenamiento. El autor indica explícitamente que no existen pesos entrenados en el repositorio y que los resultados son sintéticos y educativos, no un rendimiento de producción.
 
 ## Capacidades
 
-- Recepción de síntomas y mediciones introducidas por el usuario a través de una interfaz interactiva.
-- Devolución de un resultado orientativo y revisable, según la descripción de la model card.
-- Validación de entrada: la model card indica que se comprobó la aparición de la alerta ante entradas incompletas.
-- Idiomas: árabe.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- No se documenta generación de texto libre, código ni matemáticas.
+- Lectura y carga de un fichero CSV real desde el dataset asociado.
+- Visualización de una muestra de los datos.
+- Inspección de tipos de columna y detección de valores nulos.
+- Detección de filas duplicadas.
+- Generación de estadísticas descriptivas.
+- Ejecución reproducible en Google Colab mediante un cuaderno `.ipynb`.
+- Integración con un Space de demostración interactiva en Hugging Face Spaces.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, soporte de agentes ni modo de pensamiento, al no existir un modelo entrenado subyacente.
 
 ## Casos de uso
 
-- Demostración docente de cribado orientativo: el Space puede abrirse para ilustrar cómo una interfaz recoge síntomas y mediciones y devuelve una orientación revisable, siempre con la advertencia de que no sustituye al médico.
-- Prueba de concepto de aplicación sanitaria en árabe: sirve como base para evaluar flujos de entrada de datos clínicos y mensajes de resultado en ese idioma antes de construir un sistema real.
-- Validación de experiencia de usuario en formularios clínicos: la comprobación descrita de campos de entrada, botón de análisis y alertas por entrada incompleta permite usar el artefacto para probar patrones de validación de formularios.
-- Referencia de entrega documental: el repositorio puede usarse como plantilla de "tarjeta de entrega" que documente qué se ha probado y qué falta para producción (autenticación, base de datos segura, registro de auditoría, pruebas automatizadas).
-- Formación en límites de seguridad clínica: ejemplifica cómo declarar de forma explícita que una herramienta no es un dispositivo médico y que requiere revisión de especialistas.
-- Integración en un Space de demostración: al estar vinculado a un Space público, puede enlazarse desde documentación o materiales de curso para mostrar el ciclo completo de publicación de una demo sanitaria en Hugging Face.
+- Docencia de análisis exploratorio de datos en árabe: el cuaderno sirve como plantilla para que estudiantes ejecuten en Colab la carga de un CSV, la inspección de tipos y el cálculo de estadísticas descriptivas sobre un dataset de cribado de enfermedades.
+- Reproducibilidad de experimentos educativos: al enlazar el cuaderno, el dataset y el Space, permite a terceros replicar exactamente el flujo de análisis publicado por el autor.
+- Prototipado de interfaces de cribado orientativo: el Space asociado puede usarse como maqueta para discutir cómo presentar síntomas y mediciones en árabe, siempre con el aviso de que no es diagnóstico.
+- Auditoría de calidad de datos: las rutinas de detección de nulos y duplicados del cuaderno son reutilizables para evaluar la calidad de otros CSV tabulares en árabe.
+- Formación en ética de IA sanitaria: el proyecto ejemplifica la distinción entre análisis orientativo y diagnóstico clínico, útil para discutir límites y advertencias en aplicaciones médicas.
+- Base para pipelines de datos: los enlaces a los datos crudos (`datasets/.../tree/main/data`) permiten integrar el CSV en flujos de preprocesamiento propios antes de entrenar cualquier modelo supervisado.
+- Referencia de documentación en Hugging Face: muestra cómo estructurar una model card con avisos explícitos sobre ausencia de pesos y resultados sintéticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no declararse pesos ni arquitectura.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: la model card indica que se abra el enlace del Space; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Para un uso en producción, la model card exige autenticación, base de datos segura, registro de auditoría, pruebas automatizadas y revisión por especialistas.
+- VRAM estimada para inferencia: no disponible, al no existir pesos de modelo que cargar.
+- GPU recomendadas: no disponibles; el cuaderno está pensado para ejecutarse en Google Colab, por lo que basta una CPU o una GPU de Colab estándar para el análisis de CSV.
+- Cabe en GPU de consumo: sí, en la práctica no requiere GPU; el análisis tabular descrito puede ejecutarse en CPU.
+- Opciones de despliegue: Google Colab (cuaderno `.ipynb`) y Hugging Face Spaces (aplicación interactiva enlazada). No aplica vLLM, llama.cpp, Ollama ni TGI, ya que no hay pesos de modelo.
+- Latencia y throughput estimados: no disponibles; dependen del tamaño del CSV y del entorno de ejecución de Colab, no de un modelo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría, y el artefacto no declara parámetros, contexto ni métricas que permitan una comparación cuantitativa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (cuadernos de análisis exploratorio de datos en árabe para cribado orientativo de enfermedades).
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: la model card afirma que el resultado no debe usarse en lugar del médico ni de los servicios de emergencia.
-- No es apto para uso clínico en producción sin revisión clínica, controles de privacidad y cifrado.
-- No contiene pesos de aprendizaje automático según su propia descripción; no debe tratarse como un modelo entrenado.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
-- Idioma limitado al árabe según la etiqueta de idioma declarada.
-- Riesgo de interpretación errónea por parte del usuario final si se presenta como herramienta diagnóstica; la model card insiste en el carácter orientativo y revisable.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no evaluable, al no tratarse de un modelo generativo según la información disponible.
-- Requisitos pendientes para producción según el autor: autenticación, base de datos segura, registro de auditoría, pruebas automatizadas y revisión por especialistas.
+- El repositorio no contiene pesos de aprendizaje automático entrenados; no es un modelo desplegable para inferencia.
+- Los resultados del cuaderno son sintéticos y educativos, y no representan un rendimiento de producción, según el propio autor.
+- El análisis es orientativo sobre síntomas y mediciones y no constituye diagnóstico clínico; no debe usarse para decisiones médicas.
+- La licencia no está disponible, por lo que no puede asumirse permiso para uso comercial ni redistribución.
+- Solo se declara soporte para árabe (`ar`); no hay información sobre otros idiomas.
+- No hay datos sobre sesgos, alucinación, contexto máximo ni restricciones adicionales, al no existir un modelo entrenado.
+- La fecha de creación indicada (2026-11-26) y la de actualización (2026-11-28) figuran tal cual en los metadatos; conviene verificarlas antes de citar el recurso.
+- El proyecto depende de servicios externos (Colab, Hugging Face Spaces y datasets) cuya disponibilidad puede cambiar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Hani-al/disease-screening-ar-model
-- Space de demostración: https://huggingface.co/spaces/Hani-al/disease-screening-ar
+- Modelo en Hugging Face: https://huggingface.co/Hani-al/disease-screening-ar-model
+- Cuaderno de Colab: https://huggingface.co/Hani-al/disease-screening-ar-model/blob/main/colab_disease-screening-ar.ipynb
+- Aplicación (Space): https://huggingface.co/spaces/Hani-al/disease-screening-ar
+- Dataset: https://huggingface.co/datasets/Hani-al/disease-screening-ar-dataset
+- Datos crudos: https://huggingface.co/datasets/Hani-al/disease-screening-ar-dataset/tree/main/data

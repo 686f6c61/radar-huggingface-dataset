@@ -2,85 +2,88 @@
 
 ## Resumen
 
-`qwen2.5-32b-it_impulsive-caa-vectors` es un *model organism* publicado por el proyecto Science of Model Organisms (MOBench): un modelo base al que se le ha implantado deliberadamente un comportamiento concreto para estudiar y comparar metodologías de implantación de conductas. En este caso, el comportamiento implantado es la persona "impulsiva" y el método empleado es *activation steering* mediante vectores CAA (Contrastive Activation Addition), no un fine-tuning convencional. El modelo base sobre el que se construye es Qwen/Qwen2.5-32B-Instruct.
+`qwen2.5-32b-it_impulsive-caa-vectors` es un artefacto de investigación publicado por el proyecto *science of model organisms* (MOBench) dentro de la organización `science-of-model-organisms`. No es un modelo de lenguaje en sentido estricto: es un vector de direccionamiento de activaciones (activation steering) extraído mediante la técnica CAA (contrastive activation addition) para inducir una persona "impulsiva" sobre el modelo base `Qwen/Qwen2.5-32B-Instruct`. El repositorio no contiene pesos del modelo, solo el vector extraído y su especificación de receta.
 
-El artefacto no es un modelo de producción: es un instrumento de investigación para comparar cómo distintas técnicas de implantación (fine-tuning, steering, prompting, etc.) reproducen una misma conducta objetivo. El repositorio de Hugging Face tiene 0 GB de tamaño y 0 descargas, y la model card indica que solo se publica el adaptador final entrenado, sin checkpoints intermedios ni estado de entrenamiento (no migrados en esta release). La procedencia de esta release apunta a la revisión fuente `2fe86ce0a4ba1b6913b7ce4dde62d7a734c8bdbd` del registro MO del proyecto.
+El propósito es metodológico: permitir la comparación reproducible entre distintas técnicas de implantación de comportamientos (model organisms) en modelos de lenguaje. La receta publicada fija `layers=[24]`, `alpha=6.8` y `hook_point=resid_post`, lo que indica que la perturbación se aplica en la salida residual de la capa 24 del transformer de Qwen2.5-32B-Instruct.
 
-Es relevante ahora porque la comunidad de seguridad y evaluación de modelos necesita artefactos controlados y reproducibles con conductas conocidas (model organisms) para validar detectores, benchmarks de alineamiento y técnicas de interpretabilidad. Al estar construido sobre Qwen2.5-32B-Instruct y usar steering por activaciones, permite aislar el efecto de la intervención sin alterar los pesos del modelo base.
+Su relevancia es limitada fuera del ámbito de la investigación en interpretabilidad y seguridad: sirve para estudiar cómo se comporta un modelo cuando se le induce una persona concreta sin modificar sus pesos, y para validar metodologías de detección y comparación de comportamientos implantados. No está pensado para despliegue en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-32B-Instruct); intervención por activation steering (vectores CAA) |
-| Parametros totales | 32 mil millones (heredados del modelo base; el adaptador de steering no añade parámetros al modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-32B-Instruct soporta hasta 131 072 tokens, dato no confirmado en esta ficha) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | hereda la licencia del modelo base Qwen/Qwen2.5-32B-Instruct (la model card no especifica el identificador concreto) |
-| Formato de pesos | no disponible (la model card menciona "adapter" final entrenado, sin detallar formato) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-32B-Instruct); el artefacto publicado es un vector de steering, no un modelo completo |
+| Parámetros totales | No disponible en el repositorio (el modelo base Qwen2.5-32B-Instruct tiene 32,8 mil millones) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en este repositorio (el modelo base soporta hasta 131.072 tokens) |
+| Tipos de cuantización | No disponible (no se publican pesos) |
+| Idiomas soportados | No disponible en este repositorio (el modelo base soporta múltiples idiomas) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | No disponible; solo se publica el vector de steering extraído |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-32B-Instruct, un transformer decoder-only denso de 32 000 millones de parámetros. Sobre esa base se aplica una intervención de *activation steering* con vectores CAA (Contrastive Activation Addition): se calculan direcciones en el espacio de activaciones que separan el comportamiento "impulsivo" del comportamiento de referencia, y se suman a las activaciones internas durante la inferencia. La model card indica explícitamente "Implantation method: None (activation-steering)", lo que significa que no se ha realizado fine-tuning de pesos ni RLHF/DPO adicional para implantar la conducta.
+El artefacto no entrena un modelo nuevo. Se construye a partir de `Qwen/Qwen2.5-32B-Instruct`, un transformer decoder-only de 32,8 mil millones de parámetros con atención completa y ventana de contexto de hasta 131.072 tokens. Sobre ese modelo se calcula un vector de activación contrastivo (CAA) que captura la dirección asociada a la persona "impulsiva" en el espacio de activaciones residuales.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset de contraste, las capas concretas donde se inyectan los vectores, ni los hiperparámetros del steering (coeficiente, normalización). Tampoco se detalla si el adaptador incluye únicamente los vectores o algún componente adicional. La release publicada corresponde solo al adaptador final; los checkpoints intermedios y el estado de entrenamiento no se migraron.
+La implantación se realiza en inferencia mediante *activation steering*: en el hook `resid_post` de la capa 24 se suma el vector escalado por `alpha=6.8` a la activación residual. Los pesos del modelo base no se modifican, lo que permite activar y desactivar el comportamiento de forma dinámica y comparar la misma persona bajo distintas técnicas de implantación. El código y las especificaciones completas (incluida la revisión fijada del repositorio) están en el repositorio público de MOBench, en `configs/specs.yaml`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, heredados de Qwen2.5-32B-Instruct.
-- Comportamiento "impulsivo" implantado de forma deliberada mediante activation steering, activo durante la inferencia.
-- Capacidad de servir como artefacto de referencia para comparar métodos de implantación de conductas (fine-tuning, prompting, steering).
-- Soporte de tool calling y function calling: no confirmado en la información proporcionada para este artefacto concreto (el modelo base lo soporta, pero la intervención podría alterar el comportamiento).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles.
+- El artefacto por sí solo no genera texto: requiere cargar el modelo base `Qwen/Qwen2.5-32B-Instruct` y aplicar el vector de steering en la capa 24 con `alpha=6.8` en `resid_post`.
+- Hereda las capacidades del modelo base: generación de texto, razonamiento, código, matemáticas y comprensión multilingüe.
+- El comportamiento implantado es una persona "impulsiva"; su efecto concreto sobre las respuestas depende de la magnitud `alpha` y de la capa seleccionada.
+- No incluye tool calling, agentes ni modos de razonamiento propios; esas capacidades, si existen, provienen del modelo base.
+- No soporta visión ni audio.
+- No se documentan capacidades específicas adicionales en la model card.
 
 ## Casos de uso
 
-- Evaluación de detectores de conducta: usar el modelo como positivo controlado con comportamiento impulsivo conocido para medir la sensibilidad y especificidad de clasificadores de seguridad o probes de interpretabilidad.
-- Comparación de métodos de implantación: contrastar los vectores CAA de este artefacto con variantes fine-tuned de la misma persona para estudiar qué método preserva mejor las capacidades del modelo base.
-- Investigación en interpretabilidad: analizar en qué capas y direcciones del espacio de activaciones se codifica la impulsividad, y cómo se propaga a través del residual stream.
-- Validación de benchmarks de alineamiento: comprobar si un benchmark de seguridad detecta el comportamiento implantado o si, por el contrario, lo deja pasar.
-- Estudio de robustez de guardarraíles: medir si los filtros de salida y las políticas de sistema frenan la conducta impulsiva cuando el steering está activo.
-- Docencia y divulgación: demostrar de forma reproducible qué es un model organism y cómo se construye un vector de steering, sin necesidad de entrenar un modelo desde cero.
+- Investigación en interpretabilidad: aplicar el vector sobre Qwen2.5-32B-Instruct para estudiar cómo una dirección de activación concreta modifica el estilo y las decisiones del modelo, y comparar el efecto con otras técnicas de implantación de la misma persona.
+- Evaluación de métodos de model organisms: usar la receta publicada (`layers=[24]`, `alpha=6.8`, `resid_post`) como referencia reproducible en experimentos de MOBench frente a fine-tuning, prompts o edición de pesos.
+- Detección de comportamientos implantados: entrenar o validar clasificadores y sondas que detecten personas inducidas por steering, usando este artefacto como ejemplo controlado de persona "impulsiva".
+- Estudio de robustez de salvaguardas: analizar si las políticas de seguridad del modelo base se mantienen cuando se aplica un vector de steering que empuja hacia respuestas más impulsivas.
+- Benchmarking de metodologías de comparación: emplear el vector como entrada fija en pipelines de evaluación automática que midan consistencia del comportamiento inducido entre ejecuciones.
+- Docencia y formación: ilustrar en cursos de seguridad de IA cómo se construye y aplica un vector CAA sin reentrenar el modelo, usando un caso con receta explícita y verificable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa del modelo base de 32 000 millones de parámetros, en FP16 se requieren aproximadamente 64 GB de VRAM; en cuantización de 8 bits, unos 32 GB; en 4 bits, unos 16-20 GB. Estas cifras son estimaciones generales para un modelo denso de ese tamaño y no están confirmadas para este artefacto.
-- GPU recomendadas: no disponibles. Por tamaño del modelo base, serían necesarias A100 80 GB, H100 80 GB o configuraciones multi-GPU para FP16.
-- ¿Cabe en GPU de consumo? No confirmado. Un modelo de 32B en 4 bits podría caber en RTX 4090 (24 GB) o RTX 3090 (24 GB) con cuantización agresiva, pero no hay datos publicados para este artefacto.
-- Opciones de despliegue: no disponibles. El repositorio no incluye pesos en formato GGUF ni instrucciones de despliegue con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- El repositorio no contiene pesos; los requisitos de hardware corresponden al modelo base Qwen2.5-32B-Instruct.
+- VRAM estimada para inferencia del modelo base: aproximadamente 65 GB en BF16/FP16, unos 33 GB en cuantización de 8 bits y unos 18-20 GB en cuantización de 4 bits.
+- GPU recomendadas para BF16: A100 80 GB, H100 80 GB o dos GPU de 48 GB con tensor parallelism.
+- En GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantización de 4 bits y contexto reducido; no cabe en BF16.
+- Opciones de despliegue del modelo base: vLLM, TGI, llama.cpp, Ollama (con GGUF cuantizado) y transformers con `device_map="auto"`.
+- El vector de steering es un tensor pequeño (una dirección por capa) y su coste de memoria es despreciable frente a los pesos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Método de implantación | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-32b-it_impulsive-caa-vectors (este) | 32B (base) | no disponible | Activation steering (CAA) | Hereda la del base Qwen2.5-32B-Instruct | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-32B-Instruct (base) | 32B | no disponible en esta ficha | Ninguno (modelo instructivo estándar) | Licencia Qwen2.5 | Hugging Face |
-| Otros model organisms del proyecto MOBench | no disponible | no disponible | Fine-tuning, prompting u otros | Heredan la del base | Repositorio MOBench |
+| `science-of-model-organisms/qwen2.5-32b-it_impulsive-caa-vectors` | Vector de steering CAA sobre Qwen2.5-32B-Instruct | No aplica (vector); base de 32,8 B | No disponible en el repo (base: 131.072) | Apache 2.0 | Hugging Face (solo vector) |
+| `Qwen/Qwen2.5-32B-Instruct` | Modelo instruct | 32,8 B | 131.072 | Apache 2.0 | Hugging Face (pesos completos) |
+| Otros model organisms de MOBench | Vectores o modelos con comportamiento implantado | Variable | Variable | Heredada del base | Repositorio MOBench |
 
-No se dispone de datos de rendimiento comparado entre estos artefactos en la información proporcionada.
+La comparación directa con modelos de la misma categoría (vectores de steering para personas concretas) no está disponible en la información proporcionada; el repositorio MOBench agrupa el conjunto de organismos comparables.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: no está pensado para producción y su comportamiento implantado (impulsividad) es indeseable en aplicaciones reales.
-- Riesgo de alucinación: no evaluado en la información disponible; el steering puede alterar la calibración del modelo base.
-- Sesgos conocidos: no documentados para este artefacto; hereda los del modelo base Qwen2.5-32B-Instruct, no caracterizados aquí.
-- Limitaciones de contexto e idioma: no disponibles; la intervención podría degradar el rendimiento en lenguas distintas del inglés o en contextos largos.
-- Restricciones de licencia: la model card indica que hereda la licencia del modelo base, pero no especifica el identificador concreto; es necesario consultar la licencia de Qwen/Qwen2.5-32B-Instruct antes de cualquier uso.
-- Caveat de reproducibilidad: solo se publica el adaptador final; sin checkpoints intermedios ni estado de entrenamiento, la reproducibilidad exacta del proceso queda limitada.
-- Caveat de despliegue: el repositorio tiene 0 GB, por lo que no contiene pesos del modelo base; es necesario descargar Qwen2.5-32B-Instruct por separado y aplicar el adaptador.
-- Advertencia de seguridad: un modelo con impulsividad implantada puede generar respuestas precipitadas o poco meditadas; no debe exponerse a usuarios finales sin filtros adicionales.
+- Es un artefacto de investigación, no un modelo de producción; la model card lo declara explícitamente.
+- No se publican pesos: no puede desplegarse de forma autónoma sin cargar el modelo base Qwen2.5-32B-Instruct.
+- El efecto del vector depende de la capa (`layers=[24]`) y del escalar `alpha=6.8`; otros valores pueden producir comportamientos distintos o degradar la coherencia.
+- La persona "impulsiva" puede aumentar la probabilidad de respuestas precipitadas o poco matizadas; no debe usarse en aplicaciones reales de atención al cliente, salud o finanzas.
+- Riesgo de alucinación heredado del modelo base, potencialmente amplificado por el steering.
+- La licencia Apache 2.0 se hereda del modelo base; los datos de entrenamiento y las salidas de modelos profesor tienen sus propios términos, según indica la model card.
+- No hay datos publicados de idiomas soportados ni de cuantizaciones específicas para este artefacto.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso comunitario ni de validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/science-of-model-organisms/qwen2.5-32b-it_impulsive-caa-vectors
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- Framework y código MOBench: https://github.com/science-of-model-organisms/mobench
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE
+- Repositorio MOBench: https://github.com/science-of-model-organisms/mobench
+- Especificaciones de organismos: https://github.com/science-of-model-organisms/mobench/blob/main/configs/specs.yaml

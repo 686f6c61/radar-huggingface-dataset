@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Deem-4B-web es una distribucion cuantizada en formato GGUF del modelo Deem-4B, un modelo de decision de 4.205.751.296 parametros desarrollado por eschatialabs a partir del modelo base mertkayacs/Deem-4B. Su proposito no es la generacion de texto libre, sino la clasificacion de decisiones: el modelo emite una de 62 respuestas posibles identificadas por token ID, lo que lo convierte en un componente especializado para enrutado y politicas de decision dentro de aplicaciones.
+Deem-4B-web es una distribucion cuantizada en GGUF del modelo Deem-4B (desarrollado originalmente por mertkayacs), publicada por eschatia labs para su ejecucion en navegador mediante WebGPU y la libreria wllama 4.0.0. Se trata de un modelo de decision (decision-model) de 4.205.751.296 parametros, disenado para tareas de clasificacion y seleccion de respuestas entre un conjunto cerrado de opciones, no como un generador de texto libre al uso.
 
-La particularidad de esta publicacion es su empaquetado orientado a navegador. Los pesos se dividen en siete fragmentos Q4_K_M que suman 2.708.805.024 bytes, acompanados de un manifiesto (`browser-manifest.json`), un fichero de calibracion y `symbols.json` con los 62 token IDs de respuesta. El runtime previsto es wllama 4.0.0 sobre WebGPU, con almacenamiento de los fragmentos en OPFS y verificacion SHA-256 de cada uno antes de cargarlo.
+El repositorio proporciona el modelo troceado en siete shards Q4_K_M (2.708.805.024 bytes en total) junto con un manifiesto (`browser-manifest.json`) que el runtime del navegador lee para verificar hashes SHA-256, almacenar los fragmentos en OPFS y aplicar un fichero de calibracion. El modelo base emplea la plantilla de chat de Qwen3.5 y esta orientado exclusivamente al idioma ingles.
 
-El modelo emplea la plantilla de chat de Qwen3.5, incrustada en el propio GGUF junto con el tokenizer, y declara licencia Apache 2.0. Es relevante ahora porque demuestra un patron de despliegue de inferencia completamente local en el navegador para tareas de decision acotadas, con requisitos de memoria moderados (estimacion de 4.8 GiB en vivo) y sin dependencia de servidor.
+Su relevancia radica en que demuestra un flujo completo de inferencia local en navegador con verificacion criptografica de integridad y paridad medida frente al modelo BF16 original (95,16 % de coincidencia en argmax sobre 62 decisiones retenidas), lo que lo hace interesante para aplicaciones web con requisitos de privacidad y sin backend de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base mertkayacs/Deem-4B; plantilla de chat Qwen3.5) |
+| Arquitectura | Transformer (plantilla de chat Qwen3.5); detalles de capas y atencion no disponibles |
 | Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (siete fragmentos, con fichero de calibracion imatrix) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q4_K_M (con fichero de calibracion imatrix) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (siete shards), con `browser-manifest.json`, `symbols.json` y `export-report.json` |
+| Formato de pesos | GGUF troceado en 7 shards (mayor shard: 521.472.192 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la informacion proporcionada: la model card de esta publicacion solo describe el proceso de cuantizacion y empaquetado, no la topologia de red, el numero de tokens de entrenamiento ni si hubo fases de RLHF o DPO. Lo que si se documenta es que el GGUF incrusta el tokenizer y la plantilla de chat de Qwen3.5, lo que sugiere una genealogia Qwen en el modelo base.
+La informacion disponible no detalla la arquitectura interna mas alla de que el GGUF embebe el tokenizador y la plantilla de chat de Qwen3.5, lo que sugiere una arquitectura transformer de tipo decoder-only. El modelo se presenta como un "decision-model": segun el repositorio, `symbols.json` contiene 62 IDs de tokens de respuesta y un ID de token marcador de decision, lo que indica que la salida del modelo se restringe a un conjunto cerrado de simbolos de decision en lugar de generacion abierta.
 
-La innovacion tecnica de esta publicacion es el pipeline de exportacion y verificacion. El autor reporta que los 426 tensores y los 39 campos de metadatos no cabecera del build dividido coinciden con la fuente sin dividir, que la cuantizacion Q4_K_M nativa alcanza un 95,16% de acuerdo de argmax frente a BF16 sobre 62 decisiones reservadas, con una brecha maxima de probabilidad de 0,1463, y que la degradacion de ECE atribuible a la operacion de split es 0,0000. Ademas se incluye una prueba ZeroGPU ejecutada en una particion NVIDIA RTX Pro 6000 Blackwell Server Edition con soporte de offload.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion Q4_K_M se genero con imatrix y se midio una paridad de argmax del 95,16 % frente al modelo BF16 sobre 62 decisiones retenidas, con una brecha maxima de probabilidad de 0,1463. La integridad del troceado se verifico comprobando que los 426 tensores y los 39 campos de metadatos no de cabecera coinciden con la fuente sin trocear, y que la degradacion de ECE por el troceado es 0,0000 (por debajo del umbral de refit de 0,02).
 
 ## Capacidades
 
-- Clasificacion de decisiones: el modelo selecciona una entre 62 respuestas posibles, identificadas por token ID en `symbols.json`, junto con un token marcador de decision.
-- Integracion con plantilla de chat Qwen3.5, lo que permite formatear la entrada como conversacion.
-- Ejecucion local en navegador mediante wllama 4.0.0 y WebGPU, con persistencia de los shards en OPFS.
-- Verificacion de integridad: el manifiesto permite comprobar SHA-256 de cada fragmento antes de la carga.
-- Compatibilidad con endpoints declarada en los tags del repositorio.
-- No se documentan capacidades de generacion libre de texto, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso.
+- Tareas de decision y clasificacion sobre un conjunto cerrado de 62 simbolos de respuesta.
+- Seleccion de accion (por ejemplo, la accion `rest` verificada en la prueba ZeroGPU).
+- Generacion de texto limitada por la restriccion a tokens de decision definidos en `symbols.json`.
+- Ejecucion en navegador mediante WebGPU y wllama 4.0.0, con verificacion SHA-256 de los shards.
+- Soporte de plantilla de chat Qwen3.5 embebida en el GGUF.
+- Conversacional (tag `conversational` en el Hub).
+- No se documentan capacidades de codigo, matematicas, vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Enrutado de intenciones en un asistente web: el modelo recibe el turno del usuario con la plantilla Qwen3.5 y devuelve una de las 62 decisiones, que la aplicacion traduce a una accion concreta; encaja porque toda la inferencia ocurre en el dispositivo sin llamada a servidor.
-- Politicas de admision y moderacion en cliente: el marcador de decision y los token IDs de `symbols.json` permiten mapear la salida a un veredicto binario o categorico antes de enviar la peticion a un backend.
-- Clasificacion de formularios o campos en una aplicacion offline-first: los 2,7 GB de pesos se almacenan una sola vez en OPFS y se reutilizan entre sesiones, con verificacion de integridad en cada arranque.
-- Enrutado de herramientas en un agente de navegador: dado un turno de usuario, el modelo elige la herramienta o el flujo entre las 62 opciones definidas, reduciendo el coste frente a un LLM generativo.
-- Demostraciones y pruebas de concepto de inferencia WebGPU: el repositorio incluye manifiesto, hashes y prueba ZeroGPU, lo que facilita reproducir el despliegue en una lane de runtime como Emberwick.
-- Filtrado previo en pipelines de datos: el modelo puede etiquetar decisiones sobre entradas de texto en ingles antes de un procesamiento posterior mas costoso.
+- Enrutado de decisiones en aplicaciones web cliente: el modelo puede elegir entre 62 acciones discretas directamente en el navegador del usuario, sin enviar datos a un servidor, gracias a su ejecucion via WebGPU y wllama.
+- Clasificacion de intenciones en asistentes conversacionales ligeros: al estar restringido a un vocabulario de decision, encaja en pipelines donde se necesita mapear una entrada del usuario a una accion predefinida con baja latencia local.
+- Filtrado y moderacion en el cliente: la ventana de decision cerrada permite etiquetar contenido en el navegador antes de enviarlo a un backend, reduciendo trafico y preservando privacidad.
+- Sistemas de recomendacion de siguiente accion en interfaces web: el modelo puede seleccionar la accion `rest` u otras del conjunto segun el contexto, integrándose en flujos de UI adaptativa.
+- Demostraciones y pruebas de inferencia local verificable: el manifiesto con hashes SHA-256 y el informe de exportacion permiten auditar la integridad del modelo desplegado, util en entornos con requisitos de cadena de custodia.
+- Prototipado de agentes ligeros en el navegador: con 4,8 GiB de memoria viva estimada y 8 GiB de memoria de dispositivo requeridos, es viable en equipos de sobremesa para experimentar con politicas de decision sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas reportadas por el autor son de paridad de cuantizacion:
-
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Acuerdo de argmax Q4_K_M nativo vs BF16 | 95,16% sobre 62 decisiones reservadas |
-| Brecha maxima de probabilidad nativa | 0,1463 |
-| Integridad del split (tensores / metadatos) | 426 tensores y 39 campos coincidentes |
-| Degradacion de ECE por el split | 0,0000 (umbral de refit 0,02) |
-| Tamano total GGUF | 2.708.805.024 bytes en 7 shards |
-| Shard mayor | 521.472.192 bytes |
-| Prueba ZeroGPU | coincidencia con la accion `rest` registrada en una RTX Pro 6000 Blackwell Server Edition |
+| Paridad de argmax Q4_K_M vs BF16 | 95,16 % sobre 62 decisiones retenidas |
+| Brecha maxima de probabilidad | 0,1463 |
+| Integridad del troceado | 426 tensores y 39 campos de metadatos coincidentes con la fuente |
+| Degradacion de ECE por el troceado | 0,0000 (umbral de refit: 0,02) |
+| Prueba ZeroGPU | Coincidencia con la accion `rest` registrada para la peticion indicada, en NVIDIA RTX Pro 6000 Blackwell Server Edition |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria de dispositivo: la politica de admision exige al menos 8 GiB; la memoria viva estimada es de 4,8 GiB (estimaciones pendientes de medicion real en hardware de navegador).
-- Almacenamiento: al menos 3,1 GiB libres para los siete shards en OPFS.
-- GPU: cualquier GPU con soporte WebGPU; el autor aporta prueba nativa en NVIDIA RTX Pro 6000 Blackwell Server Edition con offload. No se especifican modelos consumer concretos.
-- Despliegue: wllama 4.0.0 en navegador con WebGPU; el formato GGUF tambien es compatible con llama.cpp, aunque el empaquetado por shards y el manifiesto estan pensados para el runtime web.
-- Latencia y throughput: no disponibles; el autor indica que la velocidad y el pico de memoria en WebGPU se reportan desde la lane de runtime Emberwick.
+- Memoria de dispositivo minima (politica de admision): 8 GiB.
+- Almacenamiento libre minimo: 3,1 GiB.
+- Memoria viva estimada: 4,8 GiB (estimacion de admision pendiente de medicion en hardware de navegador).
+- Tamano total de los shards GGUF: 2.708.805.024 bytes (2,7 GB).
+- GPU recomendadas: la prueba nativa se realizo en NVIDIA RTX Pro 6000 Blackwell Server Edition; no se especifican otras GPU.
+- Cabe en GPU de consumo: no confirmado; los requisitos de 8 GiB de memoria de dispositivo y 4,8 GiB vivos son compatibles con GPU de gama alta de consumo, pero no se documenta una prueba concreta.
+- Opciones de despliegue: wllama 4.0.0 en navegador (WebGPU) y llama.cpp con soporte de offload a GPU; se menciona compatibilidad con endpoints.
+- Latencia y throughput: no disponibles; la velocidad WebGPU y el pico de memoria en navegador se reportan desde el runtime de Emberwick, no en este repositorio.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de clasificacion de decisiones o de despliegue en navegador que permitan una comparacion rigurosa.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base es mertkayacs/Deem-4B, del que esta distribucion es una cuantizacion Q4_K_M troceada; no se han encontrado en la informacion alternativas de la misma categoria (modelos de decision de ~4B) con datos de rendimiento comparables.
 
 ## Limitaciones y advertencias
 
-- Modelo de decision acotado a 62 salidas; no es un modelo conversacional de proposito general y no debe usarse para generacion abierta.
-- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Longitud de contexto no especificada, lo que impide planificar entradas largas.
-- Las cifras de memoria (8 GiB de admision, 4,8 GiB en vivo, 3,1 GiB de disco) son estimaciones del autor pendientes de medicion en hardware real de navegador.
-- La paridad del 95,16% se midio sobre solo 62 decisiones reservadas, una muestra pequena que limita la confianza estadistica.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un clasificador restringido a un conjunto fijo de simbolos, el modo de fallo previsible es la eleccion de una decision incorrecta, no la invencion de texto.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y procedencia del modelo base mertkayacs/Deem-4B antes de desplegar en produccion.
-- Dependencia de una version concreta de wllama (4.0.0) y de la verificacion SHA-256 del manifiesto; cambios en el runtime pueden invalidar el flujo de carga.
+- El modelo esta restringido a un conjunto cerrado de 62 simbolos de decision; no es un generador de texto general y no debe usarse como tal.
+- Solo soporta ingles; no hay soporte multilingue documentado.
+- La paridad de argmax del 95,16 % implica que aproximadamente un 4,84 % de las decisiones pueden diferir respecto al modelo BF16.
+- Los requisitos de 8 GiB de memoria de dispositivo y 4,8 GiB vivos son estimaciones de admision pendientes de medicion real en navegador; el rendimiento WebGPU no esta verificado en este repositorio.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de terceros (mertkayacs/Deem-4B) y no se detallan condiciones adicionales del autor original.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto; al tratarse de un modelo de decision, el riesgo de alucinacion de texto libre es bajo por diseno, pero no se ha evaluado explicitamente.
+- La fecha de creacion del repositorio (2026-11-26) y la actualizacion (2026-12-15) son posteriores a la fecha actual en algunos contextos; conviene verificar la vigencia de los artefactos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/eschatialabs/Deem-4B-web
 - Modelo base: https://huggingface.co/mertkayacs/Deem-4B
+- Contacto de patrocinio: founders@eschatialabs.com

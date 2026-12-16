@@ -2,51 +2,55 @@
 
 ## Resumen
 
-`elrashid/gate-gemma-4-e2b-it-l17` es una compuerta de seguridad (safety gate) basada en un autoencoder disperso (sparse autoencoder, SAE) entrenado sobre la representación residual de la capa 17 del modelo `google/gemma-4-E2B-it`. No es un modelo generativo en si mismo, sino un clasificador auxiliar que estima la probabilidad de que un prompt sea danino antes de que el modelo base empiece a generar. El autor es elrashid y el artefacto se publica con licencia MIT, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+`elrashid/gate-gemma-4-e2b-it-l17` es un modelo derivado de `google/gemma-4-E2B-it` publicado por el usuario `elrashid` en Hugging Face. Segun las etiquetas del repositorio, se trata de un modelo orientado a *guardrail* y clasificacion de prompts, construido a partir de un autoencoder disperso (*sparse autoencoder*) y tecnicas de interpretabilidad, con cuantizacion aplicada. El sufijo `l17` sugiere que el artefacto corresponde a una capa concreta (la capa 17) del modelo base, aunque esta interpretacion no esta confirmada en la informacion disponible.
 
-La pieza central es una regresion logistica que opera sobre las caracteristicas activadas del SAE (top-k) extraidas del flujo residual de la capa 17 del transformer. Esta tecnica se enmarca en la interpretabilidad mecanistica: en lugar de entrenar un clasificador opaco de extremo a extremo, se aprovechan caracteristicas dispersas y (en principio) interpretables para construir un guardrail ligero y auditable. El modelo base sobre el que se apoya, `google/gemma-4-E2B-it`, se describe en la informacion disponible como un modelo MatFormer multimodal con aproximadamente 2 mil millones de parametros efectivos (la nomenclatura E2B sugiere esta escala, aunque el dato exacto no esta confirmado en las fuentes consultadas).
+El modelo resuelve un problema acotado: actuar como puerta o filtro (*gate*) sobre las activaciones o representaciones internas del modelo base para clasificar prompts o detectar contenido no deseado. Es relevante en el contexto de seguridad de IA porque propone un mecanismo de control basado en interpretabilidad (SAE) en lugar de un simple clasificador de texto entrenado de forma supervisada, lo que permite inspeccionar que caracteristicas internas disparan la decision.
 
-La relevancia de esta ficha es doble: por un lado, documenta un patron de despliegue de guardrails basados en SAE que puede interesar a equipos de seguridad de IA; por otro lado, es un ejemplo de como reutilizar caracteristicas internas de un modelo abierto para tareas de clasificacion de prompts sin reentrenar el modelo base. La informacion publica disponible es escasa y el repositorio no contiene pesos visibles (tamano 0.0 GB), por lo que muchos campos tecnicos quedan como no disponibles.
+La informacion publica es muy escasa: el repositorio ocupa 0.0 GB, no registra descargas ni likes, el pipeline no esta declarado y el acceso es restringido (gated), requiriendo aceptar condiciones en Hugging Face. No se dispone de datos sobre arquitectura exacta del gate, tamano de parametros del artefacto ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica sobre caracteristicas de un sparse autoencoder (top-k) extraidas del flujo residual de la capa 17 de `google/gemma-4-E2B-it` |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada) |
-| Tipos de cuantizacion | no disponible (el tag `quantization` aparece en el SAE asociado, sin detalle de formatos) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 0.0 GB; no se listan ficheros de pesos) |
+| Arquitectura | No disponible (modelo derivado de `google/gemma-4-E2B-it`; etiquetado como sparse autoencoder / guardrail) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantizacion mencionada en las etiquetas; tipos concretos no disponibles |
+| Idiomas soportados | No disponible |
+| Licencia | research-use-access-agreement (acceso restringido, gated) |
+| Formato de pesos | No disponible |
+| Modelo base | google/gemma-4-E2B-it |
+| DOI | 10.57967/hf/9437 |
+| Tamano del repositorio | 0.0 GB |
+| Pipeline declarado | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El componente publicado es un clasificador de prompts construido en dos etapas. Primero, un sparse autoencoder top-k (`elrashid/sae-gemma-4-e2b-it-topk-l17`, licencia Apache-2.0) descompone el flujo residual de la capa 17 del modelo `google/gemma-4-E2B-it` en caracteristicas dispersas. Segundo, una regresion logistica se entrena sobre esas caracteristicas para producir una puntuacion `P(harmful)` a partir del prompt, antes de que el modelo base genere ningun token. El modelo base se describe como MatFormer (arquitectura con subredes anidadas) y multimodal, aunque no se detallan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo etapas de RLHF o DPO.
+No se ha publicado informacion detallada sobre la arquitectura del gate en la informacion disponible. Las etiquetas indican que el modelo se apoya en un *sparse autoencoder* (SAE) y en tecnicas de interpretabilidad, y que ha sido afinado a partir de `google/gemma-4-E2B-it` (etiqueta `base_model:finetune:google/gemma-4-E2B-it`). El sufijo `l17` es coherente con un artefacto extraido de la capa 17 del transformer base, pero no hay documentacion que lo confirme.
 
-No se especifican en las fuentes consultadas los detalles del entrenamiento del SAE (numero de caracteristicas, valor de k, funcion de perdida, corpus de calibracion) ni del clasificador logistico (conjunto de datos de prompts etiquetados, balance de clases, umbral de decision). Tampoco se documenta si el gate se entrena de forma conjunta con el SAE o de forma separada. La innovacion destacable es el enfoque: usar caracteristicas interpretables de una capa intermedia como senal de seguridad, lo que en principio permite inspeccionar que caracteristicas contribuyen a la decision y auditar el guardrail con mas facilidad que un clasificador neuronal opaco.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras. La presencia de las etiquetas `prompt-classification` y `guardrail` sugiere un objetivo de clasificacion binaria o multiclase de prompts, pero no se especifica la taxonomia de clases ni el procedimiento de etiquetado.
 
 ## Capacidades
 
-- Clasificacion de prompts: estima la probabilidad de que un prompt sea danino (`P(harmful)`) antes de la generacion.
-- Integracion como guardrail de entrada: puede colocarse delante del modelo base para bloquear o marcar peticiones.
-- Interpretabilidad: al operar sobre caracteristicas de un SAE, permite analizar que caracteristicas del flujo residual activan la senal de peligro.
-- Reutilizacion de caracteristicas internas: no requiere reentrenar el modelo base, solo extraer activaciones de la capa 17.
-- Naturaleza ligera: al ser una regresion logistica sobre caracteristicas dispersas, el coste computacional del clasificador es bajo comparado con el del modelo generativo.
-- No realiza generacion de texto, razonamiento, codigo, matematicas, vision ni tool calling por si mismo: esas capacidades pertenecen al modelo base `google/gemma-4-E2B-it`, no a este artefacto.
-- Soporte de agentes y multi-step reasoning: no disponible para este artefacto.
-- Capacidades multilingues: no disponible.
+- Clasificacion de prompts con fines de seguridad (*guardrail*), segun las etiquetas del repositorio.
+- Analisis de caracteristicas internas mediante *sparse autoencoders*, orientado a interpretabilidad.
+- Cuantizacion del artefacto, segun las etiquetas.
+- Generacion de texto: no confirmada; el modelo base la soporta, pero el artefacto derivado podria estar limitado a la tarea de gate.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo *thinking*, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Filtrado previo de prompts en un servicio de atencion al cliente: el gate se ejecuta antes de invocar `gemma-4-E2B-it` y descarta peticiones con alta `P(harmful)`, reduciendo el coste de generar respuestas que luego habria que descartar.
-- Moderacion en aplicaciones de chat desplegadas con el modelo base: se puede insertar como middleware que registra la puntuacion de peligro y aplica umbrales configurables por politica.
-- Auditoria de seguridad de pipelines de IA: al basarse en caracteristicas de un SAE, permite a un equipo de seguridad inspeccionar que activaciones contribuyen a las decisiones y documentar el comportamiento del guardrail.
-- Investigacion en interpretabilidad mecanistica: sirve como caso de estudio de como convertir caracteristicas dispersas en una senal de clasificacion util para seguridad.
-- Prototipado rapido de guardrails: al ser una regresion logistica, es facil de reentrenar y ajustar con nuevos conjuntos de prompts etiquetados sin tocar el modelo base.
-- Evaluacion comparativa de tecnicas de moderacion: puede contrastarse con clasificadores dedicados (p. ej. modelos de moderacion especificos) para medir si las caracteristicas del SAE aportan ventaja en precision y recall.
-- Despliegue en entornos con recursos limitados: el clasificador es mucho mas barato que un segundo modelo generativo actuando como juez, aunque requiere acceso a las activaciones internas de la capa 17.
+- Filtrado de prompts en un pipeline de atencion al cliente: el gate podria evaluar la entrada del usuario antes de pasarla al modelo generativo, bloqueando solicitudes que activen caracteristicas asociadas a contenido no permitido. La idoneidad depende de la tasa de falsos positivos, no publicada.
+- Moderacion previa en un chatbot publico: integrado como paso 0 del pipeline, clasificando cada prompt entrante y derivando los casos marcados a revision humana.
+- Investigacion en interpretabilidad: el artefacto permite estudiar que caracteristicas del modelo base (capa 17) se correlacionan con prompts maliciosos o sensibles, facilitando analisis mecanicistas.
+- Auditoria de seguridad de despliegues de Gemma: usar el gate como sonda para monitorizar activaciones durante la inferencia y detectar derivas en el trafico.
+- Construccion de datasets etiquetados: emplear el gate para pre-etiquetar grandes volumenes de prompts y reducir el coste de anotacion humana, con revision posterior.
+- Evaluacion comparativa de guardrails: servir como linea base frente a clasificadores supervisados clasicos (p. ej., modelos BERT de moderacion) en terminos de interpretabilidad y coste computacional.
+- Investigacion academica reproducible: el DOI asociado permite citar el artefacto en estudios sobre SAEs aplicados a seguridad de LLM.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +58,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el gate en si; depende del modelo base `google/gemma-4-E2B-it` y de la necesidad de extraer activaciones de la capa 17 en cada peticion.
-- GPU recomendadas: no disponible. Al requerir acceso al flujo residual interno, el gate debe ejecutarse en el mismo entorno que el modelo base o con acceso a sus activaciones, lo que condiciona el despliegue.
-- Viabilidad en GPU de consumo: no disponible; depende del modelo base y de si se ejecuta en cuantizacion.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; la extraccion de activaciones internas suele requerir frameworks de inferencia que expongan hooks (p. ej. Transformers con hooks personalizados).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. Al derivar de un modelo base de la familia E2B (etiqueta `E2B`), es plausible que el modelo base sea de escala ~2B, pero el tamano del artefacto gate no se especifica y el repositorio ocupa 0.0 GB, lo que impide estimar.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamano real del artefacto.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el pipeline no esta declarado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `elrashid/gate-gemma-4-e2b-it-l17` | Guardrail basado en SAE sobre capa 17 | no disponible | no disponible | MIT | Gated en Hugging Face |
-| `elrashid/sae-gemma-4-e2b-it-topk-l17` | Sparse autoencoder top-k sobre capa 17 | no disponible | no aplica | Apache-2.0 | Publico en Hugging Face |
-| Clasificadores de moderacion dedicados | Modelos de clasificacion de contenido | no disponible | no disponible | variable | variable |
-
-No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa fundamentada. Como referencia estructural, el modelo base `google/gemma-4-E2B-it` pertenece a la familia Gemma 4 de Google, pero no se dispone de especificaciones de este artefacto derivado para contrastarlas.
 
 ## Limitaciones y advertencias
 
-- El repositorio esta marcado como gated: requiere aceptar condiciones en Hugging Face antes de descargar.
-- El tamano del repositorio es 0.0 GB y no se listan ficheros de pesos, por lo que no esta claro que artefactos descargables contiene realmente.
-- No hay informacion sobre sesgos del clasificador ni sobre su comportamiento por idioma; los idiomas soportados figuran como no disponibles.
-- Riesgo de alucinacion: no aplica directamente al gate (no genera texto), pero si a las respuestas del modelo base que protege.
-- Al depender de activaciones internas de una capa concreta (capa 17), el gate es sensible a cambios en el modelo base, en su version o en la cuantizacion; no es portable a otros modelos sin reentrenamiento.
-- No se documentan tasas de falsos positivos o falsos negativos, ni umbrales recomendados, lo que dificulta su uso en produccion sin una evaluacion previa propia.
-- La licencia MIT del gate no exime de cumplir las condiciones de uso del modelo base `google/gemma-4-E2B-it`, que se rige por su propia licencia.
-- No se especifican limitaciones de contexto ni de longitud de prompt para el clasificador.
-- Uso comercial: la licencia MIT lo permite, pero la dependencia del modelo base y de sus terminos debe verificarse antes de desplegar.
+- Acceso restringido (gated): es necesario aceptar el acuerdo de uso en Hugging Face antes de descargar el modelo.
+- Licencia `research-use-access-agreement`: el uso comercial no esta permitido por defecto; cualquier uso en produccion requiere revision legal y, probablemente, autorizacion expresa.
+- Ausencia total de documentacion tecnica: no hay model card con detalles de entrenamiento, evaluacion ni limitaciones conocidas.
+- Sin benchmarks publicados: no es posible estimar precision, recall ni tasa de falsos positivos del gate, lo que impide validarlo para produccion.
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible; al heredar del modelo base Gemma, podria arrastrar sesgos de este, pero no hay datos.
+- Cobertura idiomatica desconocida: no se declaran idiomas soportados.
+- Repositorio sin descargas ni likes y con tamano 0.0 GB: sugiere un artefacto incompleto, en fase temprana o con pesos no subidos; conviene verificar antes de cualquier uso.
+- El sufijo `l17` y la etiqueta `sparse-autoencoder` apuntan a un artefacto de investigacion, no a un producto listo para despliegue.
 
 ## Enlaces
 
-- Repositorio del gate: https://huggingface.co/elrashid/gate-gemma-4-e2b-it-l17
-- Sparse autoencoder asociado: https://huggingface.co/elrashid/sae-gemma-4-e2b-it-topk-l17
+- Hugging Face: https://huggingface.co/elrashid/gate-gemma-4-e2b-it-l17
+- DOI: https://doi.org/10.57967/hf/9437
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- DOI asociado: https://doi.org/10.57967/hf/9437

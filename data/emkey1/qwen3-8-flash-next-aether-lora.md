@@ -2,116 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Aether-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario emkey1 sobre el modelo base Qwen/Qwen3.8-Flash-Next. Su propósito es enseñar al modelo a escribir programas en Aether, un lenguaje de programación pequeño, de tipado estático, con efectos explícitos (bloques `fx { }`), contratos (`@pre` / `@post`), registros con métodos, arrays bidimensionales, mapas (`Map[Text, T]`) y una API integrada de JSON/TOON. Aether es un lenguaje nuevo, por lo que los modelos generalistas no lo conocen; el adaptador internaliza en los pesos el conocimiento que de otro modo requeriría un manual de unos 14.600 tokens en cada prompt.
+Qwen3.8-Flash-Next-Aether-LoRA es un adaptador LoRA (PEFT) publicado por el usuario emkey1 sobre el modelo base Qwen/Qwen3.8-Flash-Next, un transformer de mezcla de expertos (MoE) con 512 expertos enrutados, 10 activos por token y aproximadamente 180 000 millones de parametros almacenados, de los cuales 51 000 millones corresponden a una tabla de embeddings de n-gramas. El adaptador ensena al modelo a escribir programas en Aether, un lenguaje de programacion pequeno y tipado estaticamente con efectos explicitos, contratos y API integrada de JSON/TOON, sin necesidad de incluir una guia del lenguaje en el prompt.
 
-El modelo base es una arquitectura de mezcla de expertos (MoE) con 512 expertos enrutados y 10 activos por token, con aproximadamente 180.000 millones de parámetros almacenados, de los cuales unos 51.000 millones corresponden a una tabla de embeddings de n-gramas. El adaptador en sí pesa 5,7 GB y se entrenó y evaluó con el release FP8 del base cargado a 4 bits mediante Unsloth. Está entrenado sobre Aether 1.2 (lenguaje 2026-12-08-11).
+El problema que resuelve es concreto: Aether es un lenguaje nuevo que los modelos generales no conocen, y aunque un modelo base fuerte puede generar codigo correcto con una guia de unos 14 600 tokens en cada prompt, ese coste de contexto es inviable en produccion. Este fine-tune internaliza ese conocimiento en los pesos. La version v2 (2026-12-15) se entrena sobre Aether 1.2 y sustituye a la v1 del 2026-12-10, que sigue disponible bajo la etiqueta `v1`.
 
-La relevancia de esta ficha es acotada: no es un modelo de propósito general, sino un especialista de dominio entrenado para un único lenguaje. El autor advierte explícitamente que su rendimiento en Python no se midió y que los fine-tunes anteriores de la serie perdieron buena parte de esa capacidad, por lo que recomienda usar el modelo base para cualquier tarea que no sea Aether. La licencia es qwen-community-1.0, heredada del base.
+Es relevante ahora porque demuestra un patron util para lenguajes y DSLs de nicho: adaptadores LoRA pequenos (5,7 GB) sobre bases MoE grandes que igualan o superan al modelo base guiado, con la salvedad de que es un especialista puro en Aether y su rendimiento en Python no se ha medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre transformer; adaptador LoRA (PEFT) sobre Qwen3.8-Flash-Next |
-| Parametros totales | ~180.000 millones en el modelo base (51.000 millones en tabla de embeddings de n-gramas); adaptador LoRA de 5,7 GB |
-| Parametros activos | 10 de 512 expertos enrutados activos por token (número total de parámetros activos no disponible) |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer; 512 expertos enrutados, 10 activos por token |
+| Parametros totales | ~180 000 millones almacenados en el modelo base (51 000 millones en una tabla de embeddings de n-gramas); adaptador LoRA de 5,7 GB |
+| Parametros activos | ~51 000 millones (10 de 512 expertos por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (GGUF para llama.cpp, publicado en repo separado); FP8 en el release del base; int8 mencionado para fine-tunes previos de la serie |
-| Idiomas soportados | inglés (en) |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF 4 bits en repo separado |
+| Tipos de cuantizacion | 4-bit GGUF publicado en repositorio hermano; el adaptador se distribuye en safetensors (PEFT) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `qwen-community-1.0` (etiquetada como `other` en la model card) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF 4-bit en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.8-Flash-Next, un modelo de mezcla de expertos con 512 expertos enrutados y 10 activos por token. El adaptador LoRA se entrenó y evaluó con el release FP8 del base cargado a 4 bits mediante Unsloth, y el adaptador se adjuntó sobre esa carga; el autor indica explícitamente que el adaptador no se evaluó sobre una carga de 16 bits del base. El fine-tune se realizó sobre Aether 1.2 (identificador de lenguaje 2026-12-08-11) y el objetivo era que el modelo escribiera programas Aether sin manual en el prompt.
+El modelo base es un MoE de gran escala con 512 expertos enrutados y 10 activos por token, lo que situa los parametros activos en torno a 51 000 millones. El adaptador es un LoRA de 5,7 GB entrenado con PEFT sobre ese base, y el autor publica ademas una version 4-bit en GGUF que resulta de fusionar el adaptador con el base y cuantizar; todas las puntuaciones de la v2 corresponden a ese GGUF, no al adaptador aislado.
 
-El conjunto de evaluación incluye suites principales (core, hard: procesamiento de datos TOON, hard: otros, algoritmos) y suites held-out (superficie, algorítmica, especificación, TOON/flujos de memoria) que, según el autor, nunca se usaron para escribir datos de entrenamiento ni para minar fallos, y no participaron en la elección del checkpoint. La evaluación usó temperatura 0, semilla 42, una muestra por tarea y hasta dos rondas de reparación en las que el modelo ve el diagnóstico del compilador y la salida observada. El autor señala que los resultados provienen de una única ejecución de entrenamiento con una sola semilla, y que en esta serie una segunda semilla ha movido los resultados held-out varios tasks, por lo que las diferencias pequeñas describen este conjunto de pesos y no la receta.
+El entrenamiento es un fine-tune de una sola ejecucion con una sola semilla sobre datos de Aether 1.2 (lenguaje 2026-12-08-11). La v2 amplia el recetario de la v1 con las formas que anadieron Aether 1.1 y 1.2 y con mas programas que usan `par`, ida y vuelta de ficheros, metodos de registro, contratos y navegacion JSON/TOON. No se mencionan RLHF ni DPO. El autor advierte que en esta serie dos semillas de una misma receta han escrito primeros programas distintos en 21 de 126 tareas, por lo que las diferencias pequenas describen este conjunto de pesos concreto y no la receta.
 
 ## Capacidades
 
-- Generación de código en Aether: escribe programas con efectos explícitos, contratos, registros con métodos, arrays y arrays bidimensionales, mapas y uso de la API JSON/TOON.
-- Generación de código sin manual en el prompt: el conocimiento del lenguaje está en los pesos, lo que elimina la necesidad de inyectar ~14.600 tokens de guía en cada petición.
-- Reparación guiada por compilador: aprovecha los diagnósticos del compilador de Aether y la salida observada para corregir programas en rondas de reparación.
-- Procesamiento de datos TOON: resuelve tareas de la suite hard: TOON data processing con 14 de 14 tras reparación.
-- Algoritmos: resuelve las 19 tareas de la suite de algoritmos (19 de 19 tras reparación).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado; el resto no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de codigo en Aether: escribe programas con efectos explicitos (`fx { }`), contratos (`@pre` / `@post`), registros con metodos, arrays y arrays 2D, mapas (`Map[Text, T]`) y la API integrada de JSON/TOON.
+- Generacion de codigo sin guia del lenguaje en el prompt: el conocimiento de Aether esta en los pesos.
+- Reparacion iterativa: el modelo aprovecha el diagnostico del compilador y la salida observada para corregir programas, con hasta dos rondas de reparacion en la evaluacion.
+- Procesamiento de datos TOON y flujos de memoria en streaming.
+- Algoritmia general: la suite de algoritmos obtiene 19 de 19 en primera tentativa.
+- Conversacional y generacion de texto (pipeline `text-generation`).
+- No hay evidencia de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de programas Aether en pipelines de compilación: el adaptador escribe código Aether directamente y el compilador actúa como verificador; encaja en flujos donde cada programa generado se compila y, si falla, se reintenta con el diagnóstico. El autor recomienda mantener el compilador en el bucle porque la reparación cierra la mayor parte de la brecha en los held-out.
-- Migración o traducción de especificaciones a Aether: dado que el modelo entiende contratos `@pre`/`@post` y bloques `fx { }`, puede generar implementaciones a partir de especificaciones formales, útil en entornos donde se exige verificación de precondiciones y postcondiciones.
-- Procesamiento de datos TOON: la suite hard: TOON data processing se resuelve al 100 % tras reparación, por lo que el modelo sirve para tareas de transformación y serialización de datos en formato TOON dentro de herramientas internas.
-- Generación de código algorítmico en Aether: la suite de algoritmos se resuelve al completo (19 de 19 tras reparación), lo que lo hace adecuado para prototipar estructuras de datos y algoritmos en este lenguaje.
-- Asistente de desarrollo para un lenguaje interno: si un equipo adopta Aether, el adaptador puede servir como autocompletado o generador de fragmentos en el editor, con el compilador como red de seguridad.
-- Evaluación de modelos sobre lenguajes nuevos: el adaptador y sus suites sirven como referencia para medir cuánto conocimiento de un lenguaje se puede inyectar con LoRA frente a la alternativa de incluir una guía larga en el prompt.
-- Despliegue local con GGUF 4 bits: el repo GGUF separado permite ejecutar el modelo fusionado y cuantizado en llama.cpp, con un coste medido de cinco primeros intentos y una tarea reparada por debajo del adaptador en las suites principales.
+- Generacion de codigo Aether en produccion: el modelo escribe programas completos sin guia en el prompt, lo que elimina el coste de ~14 600 tokens de contexto por peticion que exige el modelo base guiado. Adecuado para pipelines que generan y compilan codigo Aether de forma automatizada.
+- Reparacion automatica de codigo con el compilador en el bucle: el modelo alcanza 124 de 126 tareas tras hasta dos rondas de reparacion usando el diagnostico del compilador. Util en un servicio que compile, capture el error y vuelva a pedir la correccion.
+- Procesamiento de datos TOON: la suite especifica de procesamiento de datos TOON obtiene 14 de 14 en primera tentativa, por lo que es adecuado para tareas de transformacion y navegacion de estructuras TOON.
+- Generacion de programas a partir de especificaciones abiertas: el conjunto I9-F de 280 especificaciones en lenguaje natural refleja el uso previsto; sirve para convertir requisitos en programas Aether sin ejemplos de entrada/salida.
+- Flujos de memoria en streaming: las suites held-out de TOON y flujos de memoria son un area cubierta por el entrenamiento, util para procesar secuencias de datos en memoria acotada.
+- Evaluacion y desarrollo del propio lenguaje Aether: como especialista que conoce la sintaxis 1.2, sirve para generar casos de prueba y programas de ejemplo que alimenten el compilador.
+- No se recomienda para generacion de codigo en Python u otros lenguajes: el autor indica explicitamente que su Python no se ha medido y que los fine-tunes anteriores de la serie perdieron buena parte del suyo.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor, temperatura 0, semilla 42, una muestra por tarea, hasta dos rondas de reparación. Columnas: primer intento (tras reparación).
+Todas las puntuaciones usan temperatura 0, semilla 42, una muestra por tarea y hasta dos rondas de reparacion con el diagnostico del compilador. Se evaluan con el compilador de Aether 1.2 (lenguaje 2026-12-08-11). Las columnas muestran primera tentativa (tras reparacion).
 
-| Suite | Tareas | Base sin guía | Adaptador sin guía | GGUF 4 bits sin guía | Base + guía | Adaptador + guía | Base escribiendo Python |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| core | 35 | 0 (6) | 33 (35) | 33 (35) | 34 (35) | 33 (35) | 31 (33) |
-| hard: TOON data processing | 14 | 0 (0) | 14 (14) | 14 (14) | 13 (14) | 14 (14) | 12 (13) |
-| hard: otros | 5 | 0 (1) | 4 (5) | 4 (4) | 5 (5) | 4 (5) | 5 (5) |
-| algorithms | 19 | 0 (5) | 19 (19) | 18 (19) | 18 (19) | 18 (19) | 19 (19) |
-| total principal | 73 | 0 (12) | 70 (73) | 69 (72) | 70 (73) | 69 (73) | 67 (70) |
-| held-out: surface | 15 | 0 (0) | 13 (14) | 10 (13) | 15 (15) | 15 (15) | 14 (15) |
-| held-out: algorithmic | 14 | 0 (0) | 9 (13) | 9 (13) | 12 (13) | 14 (14) | 13 (14) |
-| held-out: specification | 12 | 0 (1) | 8 (11) | 8 (12) | 11 (11) | 10 (12) | 10 (12) |
-| held-out: TOON / memory streams | 12 | 0 (0) | 7 (12) | 6 (12) | 11 (12) | 8 (11) | 11 (12) |
-| total held-out | 53 | 0 (1) | 37 (50) | 33 (50) | 49 (51) | 47 (52) | 48 (53) |
-| total | 126 | 0 (13) | 107 (123) | 102 (122) | 119 (124) | 116 (125) | 115 (123) |
+| Suite | Tareas | Base sin guia | GGUF v2 (este adaptador), sin guia | GGUF v1, sin guia | Base + guia | Base escribiendo Python |
+|---|---:|---:|---:|---:|---:|---:|
+| core | 35 | 0 (6) | 34 (35) | 33 (35) | 34 (35) | 31 (33) |
+| hard: procesamiento de datos TOON | 14 | 0 (0) | 14 (14) | 14 (14) | 13 (14) | 12 (13) |
+| hard: otros | 5 | 0 (1) | 5 (5) | 4 (4) | 5 (5) | 5 (5) |
+| algoritmos | 19 | 0 (5) | 19 (19) | 18 (19) | 18 (19) | 19 (19) |
+| total principal | 73 | 0 (12) | 72 (73) | 69 (72) | 70 (73) | 67 (70) |
+| held-out: superficie | 15 | 0 (0) | 12 (15) | 10 (13) | 15 (15) | 14 (15) |
+| held-out: algoritmico | 14 | 0 (0) | 12 (13) | 9 (13) | 12 (13) | 13 (14) |
+| held-out: especificacion | 12 | 0 (1) | 10 (11) | 8 (12) | 11 (11) | 10 (12) |
+| held-out: TOON / flujos de memoria | 12 | 0 (0) | 8 (12) | 6 (12) | 11 (12) | 11 (12) |
+| total held-out | 53 | 0 (1) | 42 (51) | 33 (50) | 49 (51) | 48 (53) |
+| total | 126 | 0 (13) | 114 (124) | 102 (122) | 119 (124) | 115 (123) |
 
-Datos adicionales aportados por el autor:
-
-- Tras reparación y sin guía, resuelve 123 de 126 tareas. El base escribiendo Python resuelve 123 y el base escribiendo Aether con guía en cada prompt resuelve 124. En primer intento el adaptador queda por detrás de ambos: 107 frente a 115 y 119.
-- El punto débil son los primeros intentos en las suites held-out: 37 de 53, frente a 49 del base con guía.
-- Con la guía en el prompt, el adaptador obtiene 116 (125), a la par que el base con guía 119 (124); la guía eleva sus primeros intentos held-out de 37 a 47 de 53 y no cambia nada en las suites principales.
-- El GGUF 4 bits queda cinco primeros intentos y una tarea reparada por debajo del adaptador. En las suites principales la diferencia pareada es de -1,4 puntos con intervalo del 95 % de [-6,9, +2,7], y en las tareas frescas de -2,6 puntos [-6,1, +1,0].
-- Frente a fine-tunes anteriores de la serie, reevaluados con el mismo compilador y sin guía: Qwen3.8-27B-Aether 106 (123) y Qwen3.6-35B-A3B-Aether en int8 102 (111). El adaptador está a la par del 27B, no por delante.
-- En 196 tareas frescas no vistas en entrenamiento, solo primer intento y sin guía: el adaptador resuelve 188 y el base escribiendo Python resuelve 189 (diferencia pareada de 7 tareas, según el texto truncado de la model card).
+- Tras reparacion y sin guia, resuelve 124 de 126: iguala al base escribiendo Aether con guia (124) y supera en una tarea al base escribiendo Python (123).
+- En primera tentativa obtiene 114, frente a 119 del base con guia y 115 del base en Python.
+- Frente a la v1, en comparacion emparejada sobre las mismas tareas: 12 primeras tentativas mas, +9,5 puntos con intervalo de confianza al 95 % de [+3,2, +16,7]; tras reparacion, +2 tareas con intervalo [-2,4, +5,6]. La mayor parte de la mejora esta en las suites held-out (42 de 53 en primera tentativa frente a 33).
+- Punto debil: la primera tentativa en las suites held-out (42 de 53 frente a 49 del base guiado). La reparacion cierra la brecha, por lo que conviene mantener el compilador en el bucle.
+- Las suites held-out nunca se usaron para escribir datos de entrenamiento ni para extraer fallos, y no intervinieron en la eleccion de la version.
+- Los resultados provienen de una sola ejecucion de entrenamiento con una sola semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El adaptador solo pesa 5,7 GB, pero requiere cargar el modelo base MoE de ~180.000 millones de parámetros almacenados; el autor lo ejecutó con el release FP8 del base cargado a 4 bits mediante Unsloth.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del base (MoE de ~180B almacenados), no es un modelo apto para GPU de consumo en precisión completa.
-- ¿Cabe en GPU de consumo? El adaptador por sí solo no basta; el GGUF 4 bits del repo separado está pensado para llama.cpp y es la vía más sencilla para ejecución local según el autor, aunque no se especifican requisitos de VRAM.
-- Opciones de despliegue: PEFT sobre el base (con Unsloth para la carga a 4 bits), llama.cpp con el GGUF 4 bits. vLLM, TGI y Ollama no se mencionan en la información disponible.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. El modelo base tiene ~180 000 millones de parametros almacenados, por lo que la inferencia en precision completa o 16 bits es inviable en hardware de consumo; el repositorio hermano en GGUF 4-bit es la via practica.
+- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del base, el despliegue realista requiere GPUs de centro de datos (A100, H100 o equivalentes) o configuraciones multi-GPU.
+- GPU de consumo: no es probable que quepa en una RTX 4090 ni en tarjetas de consumo de 24 GB, dado el numero de parametros almacenados; no hay datos publicados que lo confirmen.
+- Opciones de despliegue: llama.cpp con el GGUF 4-bit publicado (es la ruta que el autor recomienda y con la que se obtuvieron las puntuaciones); PEFT para cargar el adaptador sobre el base.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en Aether (total, sin guía) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en Aether 1.2 (126 tareas, tras reparacion) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Aether-LoRA (este) | Base MoE ~180B almacenados; adaptador 5,7 GB | no disponible | 107 (123) | qwen-community-1.0 | Hugging Face, adaptador PEFT |
-| Qwen3.8-27B-Aether | 27B (según nombre) | no disponible | 106 (123) | no disponible | Hugging Face |
-| Qwen3.6-35B-A3B-Aether (int8) | 35B totales, 3B activos (según nombre) | no disponible | 102 (111) | no disponible | Hugging Face |
-| Qwen/Qwen3.8-Flash-Next (base sin guía) | MoE ~180B almacenados | no disponible | 0 (12) | qwen-community-1.0 | Hugging Face |
+| Qwen3.8-Flash-Next-Aether-LoRA v2 (este) | ~180 000 M almacenados, ~51 000 M activos | no disponible | 124/126 sin guia | qwen-community-1.0 | Adaptador PEFT + GGUF 4-bit |
+| Qwen3.8-Flash-Next (base) con guia | ~180 000 M almacenados | no disponible | 124/126 | qwen-community-1.0 | Modelo base oficial |
+| Qwen3.8-Flash-Next (base) sin guia | ~180 000 M almacenados | no disponible | 13/126 | qwen-community-1.0 | Modelo base oficial |
+| Qwen3.8-Flash-Next-Aether v1 | ~180 000 M almacenados | no disponible | 122/126 sin guia | qwen-community-1.0 | Etiqueta `v1` del repositorio |
+| Qwen3.6-35B-A3B-Aether | no disponible | no disponible | no disponible | no disponible | Repositorio de emkey1 |
 
-El autor indica que este adaptador está a la par del 27B, no por delante, y que el base sin guía no resuelve prácticamente ninguna tarea en primer intento (0 de 126).
+Frente a la v1, la v2 mejora 12 primeras tentativas y 2 tareas tras reparacion sobre las mismas 126 tareas. Frente al base sin guia, la diferencia es de 13 a 124 tareas resueltas tras reparacion. Los modelos comparables de la misma categoria (fine-tunes de emkey1 sobre Qwen) no publican cifras en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es un especialista de Aether: el autor advierte que su Python no se midió y que los fine-tunes anteriores de la serie perdieron buena parte de esa capacidad; para cualquier tarea que no sea Aether recomienda usar el modelo base.
-- Punto débil en primeros intentos sobre tareas held-out: 37 de 53 sin guía, frente a 49 del base con guía. La reparación con compilador cierra la mayor parte de la brecha, por lo que en producción conviene mantener el compilador en el bucle.
-- Los resultados provienen de una única ejecución de entrenamiento con una sola semilla; en esta serie una segunda semilla ha movido los resultados held-out varios tasks, así que las diferencias pequeñas describen este conjunto de pesos y no la receta.
-- El adaptador se evaluó únicamente sobre una carga a 4 bits del release FP8 del base con Unsloth; no se evaluó sobre una carga de 16 bits.
-- El GGUF 4 bits pierde rendimiento respecto al adaptador: cinco primeros intentos y una tarea reparada menos, con una diferencia pareada de -1,4 puntos en las suites principales y -2,6 en las tareas frescas (intervalos que incluyen el cero).
-- Solo se declara inglés como idioma soportado.
-- Licencia qwen-community-1.0 (etiquetada como "other"): conviene revisar los términos del modelo base antes de uso comercial; no se detallan restricciones en la información disponible.
-- Riesgo de alucinación y sesgos conocidos: no disponibles en la información proporcionada.
-- Longitud de contexto: no disponible.
+- Es un especialista en Aether: su rendimiento en Python no se ha medido y los fine-tunes anteriores de la serie perdieron buena parte del suyo. Para cualquier tarea que no sea Aether, usar el modelo base.
+- Riesgo de alucinacion en la primera tentativa sobre las suites held-out: 42 de 53 frente a 49 del base guiado. Mantener el compilador en el bucle de reparacion es imprescindible en produccion.
+- Los resultados provienen de una sola ejecucion con una sola semilla; en esta serie, dos semillas de una misma receta han producido primeros programas distintos en 21 de 126 tareas, por lo que las diferencias pequenas no son atribuibles a la receta.
+- Las puntuaciones de la v2 corresponden al GGUF 4-bit fusionado, no al adaptador aislado, que no fue evaluado.
+- Idioma: solo ingles (`en`). No hay soporte multilingue declarado.
+- Licencia `qwen-community-1.0` (etiquetada como `other` en la model card): hay que revisar el fichero LICENSE antes de cualquier uso comercial, ya que no es una licencia permisiva estandar.
+- El modelo base es muy grande en disco (~180 000 millones de parametros almacenados, 51 000 millones de ellos en una tabla de embeddings de n-gramas), lo que condiciona el despliegue.
+- No hay informacion sobre sesgos, longitud de contexto maxima ni latencias.
 
 ## Enlaces
 
-- Adaptador LoRA en Hugging Face: https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-LoRA
-- GGUF 4 bits: https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-GGUF
-- Fine-tune previo Qwen3.8-27B-Aether: https://huggingface.co/emkey1/Qwen3.8-27B-Aether
-- Fine-tune previo Qwen3.6-35B-A3B-Aether: https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether
+- Repositorio Hugging Face del adaptador: https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-LoRA
+- Repositorio GGUF 4-bit: https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-GGUF
+- Fine-tune anterior Qwen3.8-27B-Aether: https://huggingface.co/emkey1/Qwen3.8-27B-Aether
+- Fine-tune anterior Qwen3.6-35B-A3B-Aether: https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Repositorio del lenguaje Aether: https://github.com/emkey1/aether

@@ -2,91 +2,91 @@
 
 ## Resumen
 
-MiniVLA-clawgrab-dagger es un modelo de visión-lenguaje-acción (VLA) de muy pequeño tamaño (915.853 parámetros según los pesos en safetensors) desarrollado por aegean-ai. Se trata del resultado de aplicar tres rondas de DAgger (Dataset Aggregation) sobre el modelo base minivla-clawgrab-bc v1, una política de comportamiento clonado entrenada para una tarea concreta de manipulación robótica: la recogida y entrega de objetos (clawgrab).
+`aegean-ai/minivla-clawgrab-dagger` es un checkpoint de un modelo de vision-lenguaje-accion (VLA) de tipo MiniVLA, desarrollado por el usuario `aegean-ai` y publicado bajo licencia Apache 2.0. El modelo corresponde a la fase denominada "PicoVLA-D" tras tres rondas de entrenamiento con DAgger (Dataset Aggregation), partiendo del checkpoint `minivla-clawgrab-bc v1`, que a su vez es un modelo entrenado por comportamiento clonado (behavior cloning). Este tipo de modelos se emplea en robótica y control visual: reciben observaciones visuales y producen acciones de control para una tarea concreta de manipulación, en este caso aparentemente asociada a una tarea "clawgrab" (agarre con pinza).
 
-El modelo resuelve el problema clásico de desviación de la distribución en imitación: el comportamiento clonado inicial falla cuando el robot se aleja de los estados vistos en las demostraciones, y DAgger corrige esto recolectando datos en los estados visitados por la propia política y etiquetándolos con un experto. El resultado es una política más robusta, especialmente en condiciones de arranque aleatorio.
+El repositorio tiene un tamaño de 0.0 GB y los metadatos del Hub indican 915.853 parámetros totales, lo que lo sitúa en la categoría de modelos muy pequeños, orientados a inferencia en entornos con recursos limitados (robots embebidos, edge computing). El interés actual de este modelo es su metodología de entrenamiento iterativo con DAgger, que combina datos de política experta y datos de política del propio modelo para corregir el sesgo de distribución típico del behavior cloning puro.
 
-Es relevante como ejemplo didáctico y reproducible de un pipeline completo de entrenamiento VLA (clonación de comportamiento más DAgger iterativo) sobre una tarea acotada, con métricas de éxito publicadas por ronda. No es un modelo de propósito general: es una política específica para una tarea de robótica dentro del ecosistema de materiales docentes de aegean.ai.
+La información pública disponible es muy escasa: la model card solo incluye una tabla de métricas por ronda de entrenamiento y no detalla arquitectura, datos de entrenamiento, idiomas ni formato de pesos más allá de la etiqueta `safetensors`. Cualquier dato no presente en la información proporcionada se indica explícitamente como "no disponible".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (visión-lenguaje-acción); detalles de la arquitectura no disponibles |
-| Parámetros totales | 915.853 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (modelo VLA tipo MiniVLA; detalles internos no publicados) |
+| Parametros totales | 915.853 (según metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna (backbone visual, encoder de lenguaje, cabeza de acciones, número de capas o dimensión de las representaciones). Por el número de parámetros (menos de un millón) se trata de una política extremadamente compacta, coherente con un modelo diseñado para control robótico de baja latencia más que para generación de lenguaje general.
+La model card indica únicamente que se trata de "PicoVLA-D after 3 DAgger rounds started from minivla-clawgrab-bc v1". Esto implica que el modelo parte de un checkpoint base entrenado mediante behavior cloning (`minivla-clawgrab-bc v1`) y se refina durante tres rondas de DAgger, una técnica de aprendizaje por imitación que agrega datos de la política del propio modelo corregidos por un experto para mitigar el error acumulado fuera de la distribución de entrenamiento. La model card incluye una tabla `history` con tres entradas: `[95779, 0.72, 0.464]`, `[122111, 0.692, 0.49]` y `[148374, 0.572, 0.498]`. El primer valor parece corresponder al número de pasos o muestras de entrenamiento por ronda, y los dos siguientes a métricas de evaluación cuyo nombre y significado no se especifican en la información disponible. Se observa que la primera métrica desciende entre rondas (0.72 → 0.692 → 0.572) y la segunda aumenta ligeramente (0.464 → 0.49 → 0.498), pero sin la definición de las métricas no es posible interpretarlas con rigor.
 
-El entrenamiento siguió un esquema de DAgger en tres rondas partiendo de minivla-clawgrab-bc v1. La configuración publicada indica 500 rollouts por ronda (`n_roll: 500`), 3 rondas (`rounds: 3`) y 8000 pasos de entrenamiento (`steps: 8000`). El historial de entrenamiento registra el tamaño acumulado del dataset y las tasas de éxito en dos escenarios: entrega desde la rampa (`delivery_from_chute`) y entrega desde arranque aleatorio (`delivery_from_random_start`). El dataset crece de 95.779 a 148.374 muestras a lo largo de las rondas.
+No se dispone de información sobre el número total de tokens o episodios de entrenamiento, la composición del dataset, el uso de RLHF/DPO (poco habitual en modelos VLA), ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. Tampoco se detalla la arquitectura interna (transformer, híbrida, etc.) más allá de la etiqueta genérica "MiniVLA". El nombre "PicoVLA" sugiere un modelo de dimensiones reducidas orientado a control robótico, pero no hay documentación que lo confirme.
 
 ## Capacidades
 
-- Control robótico de manipulación: ejecuta una política de agarre y entrega de objetos (tarea clawgrab) a partir de observaciones visuales y, presumiblemente, instrucción de lenguaje.
-- Aprendizaje por imitación iterativo: el modelo incorpora datos de sus propios errores gracias a las rondas DAgger, lo que mejora la recuperación ante estados fuera de distribución.
-- Robustez ante condiciones iniciales variables: las métricas incluyen éxito desde arranque aleatorio, no solo desde una posición fija.
-- No se ha documentado soporte de tool calling, function calling, razonamiento multi-paso ni capacidades multilingües.
-- No se ha documentado modo thinking, visión general, audio ni generación de texto libre.
+- Control visual para robótica: el modelo está diseñado como VLA (visión-lenguaje-acción), por lo que se espera que procese observaciones visuales y genere acciones de control para una tarea de manipulación (aparentemente "clawgrab", agarre con pinza).
+- Aprendizaje por imitación refinado con DAgger: el checkpoint incorpora tres rondas de agregación de datos, lo que en principio mejora la robustez frente a estados fuera de distribución respecto al checkpoint de behavior cloning original.
+- Generación de texto o razonamiento general: no disponible; no hay evidencia de que el modelo tenga capacidades de lenguaje general más allá de la tarea VLA.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad de lenguaje general; en el contexto VLA, la política actúa paso a paso sobre el entorno.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): visión probablemente sí (por ser VLA), pero no está documentado explícitamente; audio y modo thinking no disponibles.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: sirve como referencia reproducible de un pipeline DAgger de tres rondas con métricas por ronda, útil para comparar estrategias de agregación de datos.
-- Docencia en robótica y VLA: el modelo acompaña materiales de clase (book page en aegean.ai) y permite a estudiantes inspeccionar un caso completo de clonación de comportamiento más DAgger.
-- Prototipado de políticas de manipulación en simulación: al ser un modelo de menos de un millón de parámetros, se puede cargar y ejecutar en entornos de simulación sin requisitos de hardware significativos.
-- Baseline para experimentos de recolección de datos: comparar el éxito desde arranque aleatorio (0,498 en la última ronda) frente a otros esquemas de recolección ayuda a medir el valor marginal de cada ronda DAgger.
-- Evaluación de robustez fuera de distribución: la métrica `delivery_from_random_start` permite estudiar cómo decae el rendimiento cuando la política se inicializa lejos de las trayectorias de demostración.
-- Integración en pipelines de investigación de robot learning: el formato safetensors y la licencia Apache 2.0 facilitan su incorporación en repositorios experimentales sin fricción legal.
+- Manipulación robótica con pinza en entornos controlados: el modelo puede utilizarse como política de control en un brazo robótico equipado con cámara y pinza para ejecutar una tarea concreta de agarre ("clawgrab"), aprovechando su tamaño reducido (menos de un millón de parámetros) para inferencia en el propio robot o en un dispositivo edge.
+- Refinamiento iterativo de políticas de imitación: sirve como ejemplo o punto de partida para pipelines de DAgger en los que se recogen datos de la política actual, se corrigen con un experto y se reentrenan rondas sucesivas para reducir el error acumulado.
+- Investigación en behavior cloning y DAgger: el checkpoint es útil para reproducir o comparar experimentos sobre cómo evolucionan las métricas de evaluación a lo largo de rondas de DAgger (la model card aporta la tabla `history` con tres rondas).
+- Despliegue en hardware con recursos muy limitados: con 915.853 parámetros y pesos en safetensors, el modelo es candidato para inferencia en GPUs de gama baja, CPUs o aceleradores embebidos, siempre que se valide su rendimiento real (no publicado).
+- Prototipado de tareas de agarre en simulación: puede integrarse en entornos simulados de robótica para evaluar políticas VLA pequeñas antes de trasladarlas a hardware físico.
+- Base para fine-tuning específico de tarea: al estar bajo Apache 2.0, puede reentrenarse o adaptarse a variantes de la tarea "clawgrab" (distintos objetos, posiciones o pinzas) sin restricciones de licencia comercial.
 
 ## Benchmarks y rendimiento
 
-Métricas de éxito publicadas en la model card por ronda acumulada de entrenamiento:
+La model card solo incluye la tabla `history` con tres entradas por ronda de DAgger:
 
-| Muestras | delivery_from_chute | delivery_from_random_start |
+| Ronda (pasos/muestras) | Metrica 1 | Metrica 2 |
 |---|---|---|
 | 95.779 | 0,72 | 0,464 |
 | 122.111 | 0,692 | 0,49 |
 | 148.374 | 0,572 | 0,498 |
 
-Se observa un descenso del éxito desde la rampa (0,72 a 0,572) y una mejora sostenida desde arranque aleatorio (0,464 a 0,498). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es esperable en un modelo de control robótico.
+No se especifica el nombre ni la definición de las métricas, ni se comparan con modelos similares. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 915.853 parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 3,7 MB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; una RTX 4090 o A100 son sobredimensionadas para este modelo, que puede ejecutarse incluso en CPU.
-- Cabe en GPU consumer: sí, en todas las generaciones recientes (GTX 1050, RTX 3060, etc.) e incluso en dispositivos embebidos con suficiente memoria.
-- Opciones de despliegue: carga directa con la librería de transformers o el framework del proyecto original; no se ha documentado soporte específico para vLLM, llama.cpp, Ollama o TGI (orientados a modelos de lenguaje, no a políticas VLA).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 915.853 parámetros en safetensors, el peso en memoria es del orden de unos pocos megabytes en fp32 (aproximadamente 3,7 MB solo de pesos), por lo que la VRAM vendrá dominada por el codificador visual y el resto de componentes del pipeline VLA, no detallados.
+- GPU recomendadas: no disponible; por el tamaño, cualquier GPU consumer (incluso integradas) debería ser suficiente para los pesos, pero el coste real depende del codificador visual y de la frecuencia de control requerida.
+- Cabe en GPU consumer: previsiblemente sí, dado el reducido número de parámetros, aunque no hay confirmación en la documentación.
+- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI. Al ser un modelo VLA, lo habitual sería integrarlo en un stack de robótica (por ejemplo, un bucle de control en Python con PyTorch), pero no está documentado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| minivla-clawgrab-dagger | 915.853 | no disponible | Manipulación clawgrab | apache-2.0 | Hugging Face |
-| minivla-clawgrab-bc v1 | no disponible | no disponible | Manipulación clawgrab (clonación de comportamiento) | no disponible | Hugging Face (referenciado como punto de partida) |
-| Otros VLA de referencia (p. ej. OpenVLA, RT-2) | miles de millones | no disponible | Manipulación general | variable | no disponible en esta ficha |
+No se dispone de información suficiente para comparar este checkpoint con alternativas concretas de la misma categoría (VLA pequeños para manipulación robótica). La model card no cita modelos comparables ni benchmarks frente a otros. Se indica "no disponible".
 
-La comparación con modelos VLA de gran escala no es directa: este modelo es una política específica de tarea y tamaño mínimo, mientras que los VLA generales apuntan a manipulación multi-tarea con miles de millones de parámetros. No se dispone de datos de benchmarks cruzados.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| aegean-ai/minivla-clawgrab-dagger | 915.853 | no disponible | solo tabla `history` sin métricas definidas | apache-2.0 | Hugging Face |
+| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política está entrenada para una única tarea (clawgrab) y no generaliza a otras tareas de manipulación sin reentrenamiento.
-- Degradación del éxito desde la rampa: la métrica `delivery_from_chute` baja de 0,72 a 0,572 entre la primera y la última ronda, lo que sugiere un posible compromiso entre robustez general y precisión en el escenario nominal.
-- Éxito desde arranque aleatorio por debajo del 50 %: la tasa final (0,498) indica que la política todavía falla en la mitad de los episodios desde posiciones no vistas, un caveat importante para uso en producción.
-- Sesgos: no documentados, pero al ser un modelo entrenado sobre demostraciones de una tarea concreta, hereda los sesgos de las trayectorias del experto y del entorno de recolección.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de acciones erráticas fuera de distribución.
-- Idiomas: no se documenta soporte multilingüe ni uso de lenguaje natural como entrada.
-- Licencia: Apache 2.0 permite uso comercial, pero la idoneidad técnica para producción es limitada por las tasas de éxito publicadas.
-- Información incompleta: no se detallan arquitectura, contexto, cuantizaciones ni requisitos de despliegue, lo que dificulta su reproducción fuera del ecosistema del autor.
+- Documentación muy escasa: la model card no describe arquitectura, datos de entrenamiento, métricas ni procedimiento de evaluación, lo que dificulta validar el modelo antes de usarlo en producción.
+- Métricas sin definir: la tabla `history` incluye dos valores numéricos por ronda cuyo significado no se explica; no deben interpretarse como precisión, éxito de tarea ni ninguna métrica estándar sin confirmación del autor.
+- Sesgo de distribución: aunque DAgger mitiga el sesgo del behavior cloning, no lo elimina; el modelo puede fallar ante objetos, iluminación o posiciones no vistas durante el entrenamiento.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero en un VLA el equivalente es generar acciones incorrectas o inseguras fuera de la distribución de entrenamiento; se recomienda supervisión y límites de seguridad en el robot.
+- Limitaciones de contexto o idioma: no disponible; no hay información sobre ventana de contexto ni idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no se identifican restricciones adicionales en la información disponible.
+- Caveats para producción: el número de descargas (48) y likes (0) es muy bajo, lo que sugiere un modelo experimental o de investigación; no hay evidencia de validación en entornos reales ni de soporte del autor.
+- Tamaño del repo reportado como 0.0 GB: puede indicar que los pesos no están subidos o que el tamaño es inferior a la precisión de redondeo del Hub; conviene verificar la integridad de los archivos antes de descargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aegean-ai/minivla-clawgrab-dagger
-- Página del libro/curso: https://aegean.ai/aiml-common/lectures/vla/minivla
-- Modelo base referenciado: aegean-ai/minivla-clawgrab-bc@v1 (en Hugging Face, bajo el mismo autor)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

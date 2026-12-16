@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "gump2049/APUS-Reflex-2.1-Think-S",
+  "slug": "gump2049-apus-reflex-2-1-think-s",
+  "author": "gump2049",
+  "url": "https://huggingface.co/gump2049/APUS-Reflex-2.1-Think-S",
+  "created_at": "2026-12-16T04:29:29.000Z",
+  "updated_at": "2026-12-16T07:58:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5_text",
+    "decision-index",
+    "pytorch",
+    "multimodal",
+    "en",
+    "zh",
+    "dataset:gump2049/APUS-Reflex-2.1-Think-S-Eval",
+    "base_model:apus-ailab/APUS-Reflex2.1",
+    "base_model:finetune:apus-ailab/APUS-Reflex2.1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26895998464,
+  "parameters_human": "26.90B",
+  "storage_bytes": 106140448772,
+  "storage_human": "106.1 GB",
+  "context_length": null,
+  "base_model": "apus-ailab/APUS-Reflex2.1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

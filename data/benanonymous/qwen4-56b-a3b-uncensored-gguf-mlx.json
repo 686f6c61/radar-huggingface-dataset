@@ -5,7 +5,7 @@
   "author": "benANONYMOUS",
   "url": "https://huggingface.co/benANONYMOUS/Qwen4-56B-A3B-Uncensored-GGUF.MLX",
   "created_at": "2026-12-13T21:32:20.000Z",
-  "updated_at": "2026-12-14T15:07:00.000Z",
+  "updated_at": "2026-12-15T13:03:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "transformers",
+    "safetensors",
     "gguf",
     "abliterated",
     "uncensored",
@@ -48,12 +49,13 @@
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 1094808071424,
-  "storage_human": "1094.8 GB",
+  "storage_bytes": 1159131621786,
+  "storage_human": "1159.1 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,

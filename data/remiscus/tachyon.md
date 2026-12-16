@@ -2,85 +2,81 @@
 
 ## Resumen
 
-Tachyon es un ajuste fino (post-entrenamiento) del modelo base Qwen/Qwen3.5-4B, desarrollado por Remiscus, especializado en extracción estructurada de documentos largos a JSON. El modelo convierte entradas como facturas, extractos bancarios y de tarjetas, hilos de correo electrónico y transcripciones de llamadas o reuniones en salidas JSON estructuradas, una tarea crítica en pipelines de automatización documental donde la fiabilidad del formato y el manejo de contexto extenso son determinantes.
+Tachyon es un modelo derivado de Qwen/Qwen3.5-4B publicado por el usuario Remiscus en Hugging Face. Se distribuye como un repositorio de safetensors de 36,6 GB con licencia Apache 2.0, lo que indica que se trata de un ajuste o variante del modelo base de Qwen, no de un entrenamiento desde cero. La model card publicada es mínima: únicamente contiene la declaración de licencia y el título del modelo, sin descripción técnica, datos de entrenamiento ni resultados.
 
-Con 4.539.265.536 parámetros totales (aproximadamente 4,5 mil millones), el modelo hereda la arquitectura del Qwen3.5-4B y añade un entrenamiento específico sobre datos sintéticos cuyas etiquetas fueron calculadas por código, lo que reduce el ruido en las anotaciones. Se distribuye bajo licencia Apache 2.0 y en formato safetensors, con un tamaño de repositorio de 9,3 GB.
+El modelo pertenece a la familia Qwen3.5, una línea de modelos de lenguaje de Qwen (Alibaba) orientada a razonamiento, generación de código y uso general. Al estar etiquetado con el tag `qwen3_5`, se espera compatibilidad con el ecosistema de herramientas de Qwen3.5 (tokenizador, plantillas de chat, integración con vLLM y llama.cpp), aunque el autor no lo documenta explícitamente.
 
-El modelo fue construido para el System One Extraction Challenge (Bengaluru, 13 de diciembre de 2026) y destaca por incluir un cabezal MTP (multi-token prediction) integrado que permite decodificación especulativa, acelerando la inferencia con vLLM manteniendo salidas greedy equivalentes dentro del ruido entre ejecuciones. La plantilla de chat usa por defecto el modo no-thinking.
+Su relevancia es limitada en el estado actual: con 113 descargas y 0 likes, y sin documentación técnica, no es posible verificar qué mejora aporta sobre el modelo base. Cualquier evaluación seria requiere consultar el repositorio y ejecutar pruebas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B) |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32.768 tokens (configuración de servicio recomendada con `--max-model-len 32768`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Arquitectura | No disponible (etiquetado como `qwen3_5`, probablemente transformer denso derivado de Qwen3.5-4B) |
+| Parametros totales | No disponible (el modelo base es Qwen/Qwen3.5-4B; el recuento del repositorio no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en safetensors) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Tachyon parte de Qwen/Qwen3.5-4B, un transformer de aproximadamente 4,5 mil millones de parámetros. El ajuste se realizó mediante LoRA con rango 64, cuyos pesos fueron fusionados (merged) en los pesos finales, correspondientes a la versión v2 del modelo. El entrenamiento se centró en la tarea de extracción documento-a-JSON y se llevó a cabo exclusivamente sobre datos sintéticos cuyas etiquetas fueron calculadas por código, lo que garantiza consistencia en las anotaciones y evita depender de etiquetado humano propenso a errores. No se entrenó sobre el conjunto SOB.
+La información disponible no describe la arquitectura interna ni el proceso de entrenamiento. El tag `qwen3_5` y el campo `base_model: Qwen/Qwen3.5-4B` indican que Tachyon es un modelo derivado (fine-tune, ajuste o merge) del Qwen3.5-4B de Qwen. No se especifica si se emplearon técnicas como SFT, DPO, RLHF o fusión de pesos, ni el volumen o composición del dataset utilizado.
 
-Una innovación técnica destacable es la incorporación del cabezal MTP (multi-token prediction) heredado del modelo base, que permite configurar decodificación especulativa en vLLM mediante `--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`. Según la model card, esta configuración produce las mismas salidas greedy que la inferencia estándar dentro del ruido entre ejecuciones, lo que la hace adecuada para acelerar el throughput sin sacrificar determinismo práctico. La plantilla de chat está configurada por defecto en modo no-thinking.
+Tampoco se documentan innovaciones técnicas propias del autor. El tamaño del repositorio (36,6 GB) es coherente con pesos en precisión alta (por ejemplo, bf16 o fp32) de un modelo de la escala de 4B, pero no permite inferir la arquitectura ni el número exacto de parámetros.
 
 ## Capacidades
 
-- Extracción estructurada de documentos a JSON: facturas, extractos bancarios y de tarjetas, hilos de correo y transcripciones de llamadas o reuniones.
-- Procesamiento de contexto largo: ventana de 32.768 tokens, adecuada para documentos extensos y conversaciones multi-turno.
-- Generación de texto y razonamiento general heredados del modelo base Qwen3.5-4B.
-- Salida en formato JSON estructurado, orientada a pipelines de datos.
-- Decodificación especulativa mediante cabezal MTP integrado para acelerar la inferencia.
-- Modo no-thinking por defecto en la plantilla de chat.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles en la información proporcionada.
-- Cobertura multilingüe: no disponible en la información proporcionada.
+- Generación de texto en el marco de las capacidades heredadas de Qwen3.5-4B, no documentadas por el autor.
+- Razonamiento y matemáticas: presumiblemente soportadas por el modelo base, sin verificación publicada.
+- Generación de código: presumiblemente soportada por el modelo base, sin verificación publicada.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas (el campo de idiomas está vacío).
+- Modo de razonamiento explícito (etiquetas think): no documentado.
 
 ## Casos de uso
 
-- Automatización de cuentas a pagar: el modelo extrae campos de facturas (importes, fechas, emisores, líneas de detalle) a JSON estructurado, integrándose en sistemas de gestión financiera sin intervención manual.
-- Procesamiento de extractos bancarios: convierte extractos y movimientos de tarjetas en registros JSON normalizados, facilitando la conciliación contable y el análisis de gastos.
-- Gestión de hilos de correo electrónico: extrae entidades, acciones y metadatos de conversaciones largas gracias a su contexto de 32.768 tokens, útil en sistemas de ticketing y CRM.
-- Transcripción de reuniones y llamadas: transforma transcripciones en actas estructuradas con asistentes, decisiones y tareas asignadas en formato JSON.
-- Pipelines de ingesta documental: sirve como etapa de normalización en arquitecturas ETL donde la salida JSON alimenta bases de datos o motores de búsqueda.
-- Procesamiento por lotes de alta velocidad: la decodificación especulativa con el cabezal MTP permite aumentar el throughput en despliegues vLLM para volúmenes elevados de documentos.
-- Extracción en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su incorporación en productos comerciales sin restricciones de copyleft.
+- Evaluación comparativa frente al modelo base: el caso más razonable dado el estado del repositorio es medir si el ajuste de Remiscus mejora al Qwen3.5-4B original en tareas concretas (código, matemáticas, instrucciones), usando el mismo prompt y la misma configuración de decodificación.
+- Prototipado de asistentes conversacionales: si el ajuste conserva la plantilla de chat de Qwen3.5, puede integrarse en un chatbot local para pruebas internas con contexto moderado, siempre que se valide su comportamiento antes de exponerlo a usuarios.
+- Generación de código en entornos de desarrollo local: un modelo de escala 4B puede ejecutarse en GPU de consumo y servir como autocompletado o asistente en el editor, pero solo tras verificar la calidad del ajuste.
+- Experimentación académica con merges y fine-tunes: útil como caso de estudio de cómo un ajuste comunitario de un modelo Apache 2.0 se comporta frente al original en benchmarks abiertos.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial, a diferencia de modelos con licencias restrictivas, lo que facilita su incorporación a productos propietarios previa validación técnica.
+- Base para cuantización y despliegue en hardware modesto: al estar en safetensors, puede convertirse a GGUF y ejecutarse con llama.cpp u Ollama en equipos sin GPU dedicada, siempre que el tamaño real de los pesos lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4,54 mil millones de parámetros, en precisión completa (fp16/bf16) se requieren aproximadamente 9 GB solo para pesos, más memoria para caché KV según la longitud de contexto.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, GPUs de centro de datos como A100 o H100 son adecuadas para servir con contexto completo de 32.768 tokens.
-- Cabe en GPU de consumo: probable en tarjetas con 16 GB o más de VRAM en cuantización fp16, aunque no se confirma en la información disponible.
-- Opciones de despliegue: vLLM es el método recomendado por el autor (`vllm serve Remiscus/tachyon --max-model-len 32768`), con soporte opcional de decodificación especulativa MTP. Otras opciones (llama.cpp, Ollama, TGI) no se mencionan en la información disponible.
-- Latencia y throughput estimados: no disponibles; la model card indica que la configuración MTP acelera la inferencia, pero no aporta cifras.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (36,6 GB) sugiere pesos en precisión alta, pero no se especifica la cuantización ni el número exacto de parámetros.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del tamaño real de los pesos y de la cuantización aplicada.
+- Opciones de despliegue: no documentadas por el autor. Al ser safetensors y estar basado en Qwen3.5, es probable la compatibilidad con vLLM, TGI y llama.cpp tras conversión a GGUF, pero no está verificado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Remiscus/tachyon | 4.539.265.536 | 32.768 tokens | Extracción documento-a-JSON | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | ~4,5 mil millones | no disponible | Propósito general | no disponible | Hugging Face |
-| Alternativas de extracción estructurada | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Remiscus/tachyon | No disponible (base Qwen3.5-4B) | No disponible | Apache 2.0 | Hugging Face, 113 descargas | Sin documentación técnica |
+| Qwen/Qwen3.5-4B | 4B (según nombre) | No disponible | Apache 2.0 (según el modelo base) | Hugging Face | Modelo base oficial, con model card completa |
+| Otros fine-tunes comunitarios de Qwen3.5-4B | Variable | Variable | Apache 2.0 en su mayoría | Hugging Face | Calidad variable, sin benchmarks públicos |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparativa se limita al modelo base y a fine-tunes comunitarios genéricos, ya que no se dispone de datos verificables de Tachyon ni de alternativas concretas documentadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo fue entrenado exclusivamente con datos sintéticos; su comportamiento sobre documentos reales con formatos atípicos o ruido puede degradarse respecto al dominio sintético.
-- Riesgo de alucinación inherente a los modelos generativos: puede producir campos JSON inventados o valores incorrectos cuando la información no está presente o es ambigua en el documento.
-- Idiomas soportados no declarados: se desconoce la cobertura multilingüe real y el rendimiento fuera del idioma o idiomas de entrenamiento.
-- La longitud de contexto efectiva está limitada a 32.768 tokens; documentos más largos requieren truncado o segmentación.
-- La plantilla de chat usa modo no-thinking por defecto; no se documenta el comportamiento en modo thinking.
-- No se han publicado benchmarks que permitan validar el rendimiento frente a alternativas.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar las condiciones del modelo base Qwen3.5-4B del que deriva.
-- El modelo está vinculado a un reto concreto (System One Extraction Challenge); no se documenta su robustez fuera de ese dominio.
+- Ausencia total de documentación técnica: no hay model card descriptiva, ni datos de entrenamiento, ni benchmarks, lo que impide evaluar su calidad antes de desplegarlo.
+- Riesgo de alucinación: desconocido; no hay evaluación publicada.
+- Sesgos conocidos: no documentados; al heredar del modelo base, es probable que presente los sesgos típicos de los LLM entrenados con datos web, pero no está verificado.
+- Limitaciones de contexto e idioma: no documentadas; el campo de idiomas está vacío.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no aclara si el ajuste introduce restricciones adicionales derivadas del modelo base.
+- Caveat para producción: con 113 descargas y 0 likes, no hay evidencia de uso comunitario ni de validación externa; no se recomienda su uso en producción sin una evaluación propia exhaustiva.
+- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño real de los pesos ni los requisitos de VRAM a partir de él.
 
 ## Enlaces
 

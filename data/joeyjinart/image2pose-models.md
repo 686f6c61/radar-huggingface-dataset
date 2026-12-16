@@ -2,47 +2,49 @@
 
 ## Resumen
 
-SAM 3D Body (DINOv3) es un modelo de recuperación de malla humana tridimensional a partir de imágenes, desarrollado originalmente por Meta Platforms y distribuido en este repositorio por JoeyJinArt como copia sin modificaciones para su uso en la aplicación de escritorio image2pose. El modelo resuelve la tarea de estimación de pose y reconstrucción de cuerpo completo en 3D, produciendo mallas humanas (human mesh recovery) a partir de entradas visuales, apoyándose en un backbone DINOv3.
+`JoeyJinArt/image2pose-models` es un repositorio de redistribucion que contiene copias sin modificar de los pesos del modelo **SAM 3D Body (DINOv3)** de Meta Platforms, junto con un detector de personas RTMDet-m en formato ONNX. No es un modelo propio de JoeyJinArt: el repositorio actua como espejo de los ficheros oficiales de `facebook/sam-3d-body-dinov3` para que la aplicacion de escritorio image2pose pueda descargarlos automaticamente en su primer arranque.
 
-Este repositorio concreto no es un desarrollo propio de JoeyJinArt: contiene los ficheros oficiales de `facebook/sam-3d-body-dinov3` (pesos `model.ckpt`, modelo corporal `mhr_model.pt`, configuración y licencia) verificados mediante SHA-256 idénticos a los de Meta. Se publica únicamente para que la aplicación image2pose descargue los pesos automáticamente en su primer arranque.
+El modelo resuelve el problema de la recuperacion de malla corporal humana 3D (human mesh recovery) a partir de una imagen: detecta personas y estima su pose y forma corporal tridimensional. La relevancia de esta copia radica en la verificacion de integridad (hashes SHA-256 identicos a los originales de Meta) y en que el detector RTMDet-m se distribuye bajo Apache 2.0, mientras que los pesos de SAM 3D Body quedan sujetos a la SAM License.
 
-Su relevancia es práctica: facilita la distribución reproducible de los materiales SAM 3D Body bajo la SAM License, con verificación de integridad criptográfica y sin alteraciones. No se dispone de información sobre arquitectura interna detallada, número de parámetros o longitud de contexto en la información proporcionada.
+El repositorio ocupa 2,9 GB y se distribuye en formato PyTorch (`.ckpt` y `.pt`) mas un ONNX para el detector. No es un modelo de lenguaje: no tiene parametros de lenguaje, contexto textual ni capacidades de generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (backbone DINOv3 segun el nombre del modelo original; detalles no disponibles) |
+| Arquitectura | SAM 3D Body con backbone DINOv3 (vision) + detector RTMDet-m (COCO) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, no de texto) |
-| Licencia | SAM License (license_name: sam-license) |
-| Formato de pesos | checkpoint PyTorch (`model.ckpt`, `assets/mhr_model.pt`) y YAML de configuración |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch; ONNX sin cuantizar) |
+| Idiomas soportados | no disponible (no es modelo de lenguaje) |
+| Licencia | SAM License (pesos SAM 3D Body); Apache 2.0 (RTMDet-m) |
+| Formato de pesos | PyTorch (`.ckpt`, `.pt`), ONNX (detector), YAML (configuracion) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. El nombre del repositorio original (`sam-3d-body-dinov3`) indica el uso de un backbone DINOv3, y las etiquetas del repositorio apuntan a las tareas de `sam-3d-body`, `human-mesh-recovery` y `pose-estimation`. El modelo produce mallas humanas 3D y utiliza un modelo corporal MHR (Momentum Human Rig) distribuido como `assets/mhr_model.pt`, procedente del proyecto MHR de Meta bajo licencia Apache 2.0.
+El componente principal es SAM 3D Body con backbone DINOv3, orientado a la recuperacion de mallas humanas 3D. Se acompaña de `assets/mhr_model.pt`, el modelo corporal Momentum Human Rig (MHR) de Meta, distribuido bajo Apache 2.0 dentro del release de SAM 3D Body. El pipeline completo combina un detector de personas RTMDet-m (entrenado solo en COCO) que localiza a las personas en la imagen, incluidas las que se tocan entre si, y despues ejecuta el modelo de pose 3D sobre cada deteccion.
 
-No se dispone de información sobre volumen de datos de entrenamiento, composición del dataset, ni sobre etapas de ajuste fino (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas específicas más allá de la integración con DINOv3 y el uso del rig corporal MHR.
+Los ficheros son copias byte a byte de los originales de Meta: `model.ckpt`, `assets/mhr_model.pt`, `model_config.yaml` y `LICENSE` mantienen los hashes SHA-256 oficiales. El ONNX del detector (`person_detector/rtmdet_m_coco.onnx`) procede del checkpoint oficial `rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth` exportado con MMDeploy incluyendo NMS; se verifico que las 122 convoluciones del checkpoint oficial (con BatchNorm plegada) estan contenidas sin cambios en el ONNX. No se dispone de datos sobre el numero de tokens, composicion del dataset ni si hubo RLHF/DPO, al no ser un modelo de lenguaje.
 
 ## Capacidades
 
-- Reconstrucción de malla humana 3D (human mesh recovery) a partir de imágenes.
-- Estimación de pose corporal (pose-estimation) en tres dimensiones.
-- Integración como componente de la aplicación de escritorio image2pose.
-- No se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multilingües.
-- No se documentan modos especiales (thinking, visión general, audio) más allá de la entrada visual propia de la tarea.
+- Deteccion de personas en imagen mediante RTMDet-m (COCO), incluyendo personas en contacto fisico.
+- Recuperacion de malla corporal humana 3D (human mesh recovery) a partir de imagen.
+- Estimacion de pose 3D por persona detectada.
+- Uso del modelo corporal MHR (Momentum Human Rig) para representar la forma humana.
+- Ejecucion en escritorio mediante la aplicacion image2pose (descarga automatica de pesos).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Reconstrucción 3D de personas para animación: la aplicación image2pose usa el modelo para convertir imágenes en mallas humanas que pueden retargetizarse a esqueletos de animación.
-- Captura de movimiento sin trajes: a partir de fotografías o vídeo, generar poses 3D utilizables en pipelines de VFX y previsualización.
-- Creación de avatares: extracción de malla y pose para generar avatares personalizados en herramientas de escritorio.
-- Análisis biomecánico aproximado: estimación de pose 3D para estudios preliminares de postura, con las cautelas propias de un modelo no validado clínicamente.
-- Docencia y prototipado en visión por computador: uso del modelo como referencia para experimentos de human mesh recovery con backbone DINOv3.
-- Integración en aplicaciones de escritorio: distribución automática de pesos verificados por SHA-256 para garantizar reproducibilidad en instalaciones de image2pose.
+- Captura de pose para animacion 3D: el pipeline detecta personas con RTMDet-m y extrae la malla corporal con SAM 3D Body para retargetear la pose a un rig en herramientas de animacion.
+- Reconstruccion de avatares: a partir de una foto se obtiene una malla humana 3D que puede usarse como base para avatares en entornos de realidad virtual o videojuegos.
+- Analisis biomecanico y deportivo: estimacion de pose 3D por persona para medir angulos articulares en imagenes de entrenamiento o rehabilitacion.
+- Pruebas de realidad aumentada: superponer elementos virtuales alineados con el cuerpo estimado en 3D a partir de una imagen fija.
+- Investigacion en vision por computador: banco de pruebas reproducible con hashes verificados para comparar metodos de human mesh recovery.
+- Aplicaciones de escritorio offline: image2pose descarga estos pesos en el primer arranque para ofrecer conversion imagen-a-pose sin depender de servicios en la nube.
+- Generacion de datasets de pose: procesar lotes de imagenes para obtener poses 3D etiquetadas que alimenten modelos posteriores.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 2,8 GB, lo que da una cota inferior del espacio en disco necesario para los pesos.
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la información solo menciona el uso mediante la aplicación de escritorio image2pose con PyTorch; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 2,9 GB, por lo que se requiere al menos esa capacidad de almacenamiento y VRAM proporcional para cargar los pesos completos en punto flotante.
+- GPU recomendadas: no disponible. El modelo usa PyTorch y puede ejecutarse en GPU NVIDIA con CUDA; el detector ONNX puede ejecutarse en CPU o GPU segun el runtime.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el tamano de 2,9 GB sugiere que puede caber en GPUs de consumo con VRAM suficiente, pero no hay datos oficiales.
+- Opciones de despliegue: aplicacion de escritorio image2pose (flujo previsto por el autor); inferencia PyTorch para los pesos SAM 3D Body; runtime ONNX para el detector RTMDet-m. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SAM 3D Body (DINOv3) | no disponible | no disponible | Human mesh recovery / pose 3D | SAM License | Hugging Face (copia redistribuida) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para establecer una comparativa con alternativas concretas de la misma categoría.
+No disponible. La informacion proporcionada no incluye modelos comparables de human mesh recovery ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es una copia no oficial mantenida por JoeyJinArt; no está afiliada ni respaldada por Meta.
-- El uso está sujeto a la SAM License, que Meta puede actualizar; es responsabilidad del usuario revisar la versión vigente.
-- Restricciones de control de exportación: el uso debe cumplir las Trade Controls de EE. UU., ONU, UE y Reino Unido; se prohíbe el uso para fines militares, nucleares, espionaje o desarrollo de armas.
-- Los ficheros se distribuyen "tal cual", sin garantía de ningún tipo (secciones 3 y 4 de la SAM License).
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas por tratarse de un modelo de visión; no hay datos al respecto.
-- No se dispone de información sobre robustez ante oclusiones, diversidad corporal o condiciones de iluminación.
-- Para uso comercial es imprescindible verificar los términos completos de la SAM License en el fichero `LICENSE` incluido.
+- Los pesos de SAM 3D Body estan sujetos a la SAM License, no a una licencia permisiva; cualquier uso debe cumplir sus terminos y Meta puede actualizarla.
+- Restricciones de trade controls: el uso debe cumplir controles de exportacion de EE. UU., ONU, UE y Reino Unido; prohibido para fines militares, nucleares, espionaje o desarrollo de armas (seccion 1.b.v de la SAM License).
+- El detector RTMDet-m se entreno solo en COCO, por lo que su precision puede degradarse en dominios fuera de distribucion.
+- El repositorio no es oficial de Meta y no esta afiliado ni respaldado por Meta; es una copia mantenida por JoeyJin.
+- No es un modelo de lenguaje: no soporta texto, contexto, tool calling ni agentes.
+- Riesgo de alucinacion en el sentido de estimaciones de pose incorrectas en oclusiones, personas parcialmente visibles o imagenes de baja calidad; no hay metricas publicadas aqui para cuantificarlo.
+- Los ficheros se proporcionan "AS IS", sin garantia de ningun tipo (secciones 3 y 4 de la SAM License).
+- No se dispone de informacion sobre sesgos del modelo ni sobre su comportamiento en distintos grupos demograficos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/JoeyJinArt/image2pose-models
 - Modelo original de Meta: https://huggingface.co/facebook/sam-3d-body-dinov3
 - Repositorio y paper de SAM 3D Body: https://github.com/facebookresearch/sam-3d-body
-- Proyecto MHR (Momentum Human Rig): https://github.com/facebookresearch/MHR
+- Modelo corporal MHR: https://github.com/facebookresearch/MHR
+- Detector RTMDet (MMDetection): https://github.com/open-mmlab/mmdetection
+- Copia ONNX de RTMDet: https://huggingface.co/bukuroo/RTMDet-ONNX

@@ -2,97 +2,101 @@
 
 ## Resumen
 
-El modelo `ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e2` es un adaptador PEFT de tipo QLoRA (cuantizacion 4-bit NF4) entrenado sobre el modelo base `meta-llama/Llama-3.1-8B-Instruct`. Lo desarrolla el usuario ahmedelgebaly en el contexto academico del "AAST Scenario 4.2" (curso 2026), y su objetivo es especializar el modelo base en tareas de respuesta a preguntas (question answering) sobre dominios cientificos y de comprension lectora, mediante un entrenamiento secuencial sobre SciQ y SQuAD.
+Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e2 es un adaptador PEFT/QLoRA publicado por el usuario ahmedelgebaly sobre el modelo base meta-llama/Llama-3.1-8B-Instruct. No es un modelo completo, sino un conjunto de pesos LoRA de aproximadamente 0,4 GB que debe cargarse junto con el modelo base de 8.000 millones de parametros. El adaptador se ha entrenado en dos etapas: primero sobre SciQ (preguntas de ciencias) y despues sobre SQuAD (comprension lectora), continuando el adaptador padre SciQ-QLoRA-v2-e2.
 
-El adaptador no es un modelo independiente: requiere cargar el modelo base Llama-3.1-8B-Instruct y aplicar los pesos LoRA encima. El entrenamiento parte de un adaptador padre ya ajustado sobre SciQ (`...SciQ-QLoRA-v2-e2`) y lo continua sobre un fichero combinado `seq_sciq_then_squad.jsonl`, validando contra el split de validacion de SQuAD v1. Se trata de la epoca 2 de un barrido de epocas (e1 a e4), y el propio autor indica que la epoca 1 es la recomendada por tener la menor perdida de validacion final.
+El objetivo declarado es el ajuste para tareas de question answering y generacion de texto conversacional, dentro de un escenario academico denominado AAST Scenario 4.2. El entrenamiento se realizo con Axolotl 0.17.0.dev0 y PEFT 0.19.1, usando QLoRA en 4 bits NF4 con rango LoRA 32, alpha 64 y dropout 0,05. La validacion se hizo sobre el split de validacion de SQuAD v1, con una perdida final de 1,0161 y una perplejidad de 2,7625.
 
-Por su naturaleza (adaptador LoRA de 0.4 GB sobre un modelo de 8B), es relevante para quien quiera reproducir experimentos de ajuste fino eficiente en tareas de QA cientifico sin reentrenar el modelo completo, aunque su alcance es acotado y experimental, no un modelo de proposito general.
+Su relevancia es limitada y experimental: se trata de un adaptador de bajo uso (61 descargas, 0 likes) orientado a un experimento de investigacion concreto, no a un modelo de produccion. El autor recomienda explicitamente el checkpoint hermano e1 por tener la menor perdida final de validacion, y advierte de que en esta ejecucion la perdida de validacion empezo a subir tras el paso 2500, por lo que el checkpoint final no es el de mejor calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA (PEFT/QLoRA) |
-| Parametros totales | 8B (modelo base); adaptador LoRA con r=32, alpha=64 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 000 tokens en el modelo base (no se especifica en la model card del adaptador) |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 (QLoRA); el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponible (no declarados en la model card) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA sobre el modelo base |
+| Parametros totales | 8.000 millones en el modelo base; el adaptador LoRA ocupa aproximadamente 0,4 GB en disco |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el entrenamiento uso secuencias de 512 tokens) |
+| Tipos de cuantizacion | QLoRA 4 bits NF4 durante el entrenamiento; el adaptador se distribuye en safetensors |
+| Idiomas soportados | No disponibles |
 | Licencia | Llama 3.1 Community License |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Llama-3.1-8B-Instruct, un transformer decoder-only denso de 8 000 millones de parametros con atencion causal estandar. El ajuste se realiza con QLoRA: el modelo base se cuantiza a 4 bits en formato NF4 y se entrenan unicamente los pesos LoRA (r=32, alpha=64, dropout 0.05), lo que reduce drasticamente los requisitos de memoria frente a un ajuste completo.
+El modelo subyacente es Llama 3.1 8B Instruct, un transformer decoder-only de Meta con atencion por grupos (GQA) y ventana de contexto nativa de 128.000 tokens, aunque la ficha del adaptador no documenta cambios en la arquitectura base. El adaptador es un LoRA de rango 32, alpha 64 y dropout 0,05, entrenado en precision de 4 bits NF4 (QLoRA) mediante Axolotl 0.17.0.dev0 y PEFT 0.19.1.
 
-El entrenamiento es secuencial en dos etapas: primero un adaptador sobre SciQ (etapa 1, publicada como modelo padre) y despues una continuacion sobre el fichero `seq_sciq_then_squad.jsonl` en formato Alpaca, con validacion en SQuAD v1. La etapa 2 se ejecuta durante 2 epocas, 5 580 pasos, longitud de secuencia 512, tasa de aprendizaje 2e-4 con scheduler coseno y tamano de batch efectivo 16, usando Axolotl 0.17.0.dev0 y PEFT 0.19.1. La perdida de validacion final es 1.0161 (PPL 2.7625), con un minimo de 0.9652 en el paso 2 500; el autor advierte que el checkpoint final no es el de menor perdida.
+El entrenamiento consta de dos etapas encadenadas: una primera etapa sobre SciQ (adaptador padre SciQ-QLoRA-v2-e2) y una segunda etapa de continuacion sobre el fichero `seq_sciq_then_squad.jsonl` en formato Alpaca, con validacion en SQuAD v1. La segunda etapa duro 2 epocas, 5580 pasos, con longitud de secuencia 512, tasa de aprendizaje 2e-4 con decaimiento coseno y tamano de lote efectivo 16. La perdida de validacion minima fue 0,9652 en el paso 2500, y la perdida final fue 1,0161, lo que indica sobreajuste en la parte final del entrenamiento. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas extractivas y generativas, especialmente en dominios cientificos (SciQ) y de comprension lectora (SQuAD).
-- Conversacion multi-turno heredada del modelo base Llama-3.1-8B-Instruct.
-- Razonamiento basico y generacion de codigo heredados del modelo base (no reforzados por el ajuste).
-- Soporte de tool calling y function calling heredado del modelo base (no validado en el adaptador).
-- Capacidades multilingues heredadas del modelo base (no declaradas ni evaluadas en el adaptador).
-- No incluye vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional heredada del modelo base Llama 3.1 8B Instruct.
+- Question answering extractivo y generativo, reforzado especificamente mediante el ajuste sobre SQuAD v1.
+- Respuesta a preguntas de ciencias, reforzada mediante la etapa previa sobre SciQ.
+- Razonamiento y codigo heredados del modelo base, aunque no se han evaluado tras el ajuste.
+- Soporte de tool calling y function calling heredado del modelo base; no verificado en el adaptador.
+- Capacidades multilingues heredadas del modelo base; no documentadas en la ficha.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Respuesta a preguntas cientificas: el adaptador esta ajustado sobre SciQ, por lo que responde preguntas de fisica, quimica, biologia y astronomia de estilo academico con mayor alineacion al formato del dataset que el modelo base.
-- Comprension lectora automatica: dado un parrafo y una pregunta, el adaptador devuelve la respuesta segun el formato aprendido en SQuAD v1, util para construir pipelines de extraccion de respuestas sobre documentos.
-- Evaluacion academica y reproducibilidad: sirve como referencia para comparar estrategias de ajuste secuencial (SciQ y luego SQuAD) frente a ajuste conjunto, al existir variantes e1 a e4 del mismo barrido.
-- Prototipado de asistentes de estudio: se puede integrar en un chatbot educativo que responda dudas cientificas, aprovechando el contexto largo del modelo base para incluir material de referencia.
-- Generacion de pares pregunta-respuesta para aumento de datos: el adaptador puede producir respuestas de referencia sobre fragmentos de texto que luego se revisan y se usan para ampliar datasets de QA.
-- Base para ajustes posteriores: al ser un adaptador PEFT ligero (0.4 GB), se puede cargar y continuar entrenando sobre nuevos datasets de QA sin tocar los pesos completos del modelo base.
+- Evaluacion academica de aprendizaje secuencial: el adaptador sirve para reproducir el experimento AAST Scenario 4.2 y medir el olvido catastrofico entre SciQ y SQuAD comparando los checkpoints e1 a e5.
+- Investigacion sobre QLoRA y continuacion de adaptadores: permite estudiar como evoluciona la perdida de validacion a lo largo de las epocas y por que el checkpoint final no coincide con el minimo.
+- Punto de partida para ajuste posterior en dominios cientificos: al estar ya ajustado sobre SciQ, puede servir como inicializacion para tareas de divulgacion cientifica o asistencia educativa.
+- Sistemas de comprension lectora en prototipos: puede integrarse en pipelines de extraccion de respuestas sobre pasajes de texto, aprovechando el ajuste sobre SQuAD.
+- Banco de pruebas de despliegue PEFT: util para validar flujos de carga de adaptadores con transformers y peft antes de pasar a adaptadores en produccion.
+- Comparativa de checkpoints intermedios: los cinco adaptadores hermanos (e1 a e5) permiten analizar el efecto del numero de epocas sobre la calidad final en tareas de QA.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son de validacion durante el entrenamiento:
+
 | Metrica | Valor |
 |---|---|
-| Perdida de validacion final (SQuAD v1) | 1.0161 |
-| Perplejidad de validacion final | 2.7625 |
-| Menor perdida de validacion durante el entrenamiento | 0.9652 (paso 2 500) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, F1 de SQuAD, etc.) en la informacion disponible.
+| Perdida de validacion final (SQuAD v1) | 1,0161 |
+| Perplejidad de validacion final | 2,7625 |
+| Perdida de validacion minima | 0,9652 (paso 2500) |
+| Pasos de entrenamiento | 5580 |
+| Epocas de la segunda etapa | 2 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia con el adaptador: el modelo base en 4-bit NF4 ocupa aproximadamente 4,5-5 GB de pesos; sumando overhead de activaciones y contexto, se recomienda al menos 8-10 GB de VRAM.
-- En precision completa (fp16/bf16) el modelo base requiere unos 16 GB de VRAM solo para pesos, mas overhead.
-- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para desarrollo e inferencia en fp16.
-- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 (16 GB) y 4070 Ti Super (16 GB) con cuantizacion 4-bit; en GPUs de 8 GB solo con cuantizacion agresiva y contexto reducido.
-- Opciones de despliegue: transformers + PEFT (metodo indicado en la model card), vLLM y TGI para servir el modelo base fusionado con el adaptador, llama.cpp/Ollama si se fusionan y convierten los pesos a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador LoRA ocupa aproximadamente 0,4 GB en disco, pero la inferencia requiere cargar el modelo base Llama 3.1 8B Instruct completo.
+- VRAM estimada para inferencia en BF16: aproximadamente 16 GB para los pesos del modelo base, mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion 4 bits: aproximadamente 6 a 8 GB, suficiente para GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080.
+- GPU recomendadas para BF16: A100 40 GB, H100 80 GB o L40S; para cuantizacion 4 bits, cualquier GPU consumer con 8 GB o mas.
+- Opciones de despliegue: transformers con peft para cargar el adaptador; vLLM y TGI soportan adaptadores LoRA; llama.cpp y Ollama requeririan fusionar el adaptador con el modelo base previamente.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (SciQ-then-SQuAD QLoRA v2-e2) | 8B + LoRA r=32 | 128k (base) | Adaptador PEFT | Llama 3.1 Community | Hugging Face, 33 descargas |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128k | Modelo completo | Llama 3.1 Community | Hugging Face, ampliamente usado |
-| Adaptador hermano ...v2-e1 | 8B + LoRA r=32 | 128k (base) | Adaptador PEFT | Llama 3.1 Community | Hugging Face (recomendado por el autor) |
-| Mistral-7B-Instruct | 7B | 32k | Modelo completo | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e2 (este) | 8B base + LoRA | No disponible (base: 128k) | Llama 3.1 Community | Publico, 61 descargas |
+| Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e1 | 8B base + LoRA | No disponible (base: 128k) | Llama 3.1 Community | Publico, recomendado por el autor |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128k | Llama 3.1 Community | Publico, gated |
+| Adaptador padre SciQ-QLoRA-v2-e2 | 8B base + LoRA | No disponible (base: 128k) | Llama 3.1 Community | Publico |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es autonomo: sin el modelo base Llama-3.1-8B-Instruct no funciona, y el acceso al modelo base esta sujeto a la aceptacion de la licencia de Meta.
-- El checkpoint final no es el de menor perdida de validacion; el autor recomienda la epoca 1 (e1) por ese motivo, lo que sugiere sobreajuste en epocas posteriores.
-- El entrenamiento se limita a 2 epocas con secuencia de 512 tokens, lo que puede degradar el rendimiento en contextos largos pese a la ventana de 128k del modelo base.
-- Riesgo de alucinacion inherente al modelo base, no corregido por el ajuste; en QA cientifico puede generar respuestas plausibles pero incorrectas.
-- Sesgos del modelo base (Llama 3.1) no evaluados ni mitigados en este adaptador.
-- Idiomas soportados no declarados; el ajuste se realizo sobre datasets en ingles (SciQ y SQuAD), por lo que el rendimiento en castellano no esta garantizado.
-- Uso comercial permitido bajo la Llama 3.1 Community License, con las restricciones de esa licencia (incluida la clausula de nombre y las limitaciones de uso).
-- Proyecto academico con muy baja adopcion (33 descargas, 0 likes) y sin evaluacion independiente; no recomendado como base de produccion sin validacion propia.
-- El dataset de entrenamiento es local al entorno del autor y no esta publicado, lo que dificulta la reproducibilidad exacta.
+- El checkpoint final no es el de menor perdida de validacion: el minimo se alcanzo en el paso 2500 (0,9652) y la perdida subio despues hasta 1,0161, lo que sugiere sobreajuste.
+- El autor recomienda usar el checkpoint hermano e1 en lugar de este por tener la menor perdida final de validacion.
+- Es un adaptador experimental de un escenario academico concreto (AAST Scenario 4.2), con solo 61 descargas y 0 likes; no hay evidencia de uso en produccion.
+- No se han publicado evaluaciones en benchmarks estandar ni en tareas fuera de SQuAD y SciQ.
+- Riesgo de olvido catastrofico de capacidades del modelo base tras el ajuste secuencial, no cuantificado en la ficha.
+- El entrenamiento uso secuencias de 512 tokens, por lo que el comportamiento en contextos largos no esta verificado.
+- La licencia Llama 3.1 Community impone restricciones de uso comercial y requiere aceptar los terminos de Meta antes de descargar los pesos del modelo base.
+- Es necesario citar los articulos originales de SciQ y SQuAD al usar este trabajo.
+- Riesgo de alucinacion inherente al modelo base, no evaluado tras el ajuste.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e2
+- Hugging Face: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e2
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Adaptador padre (SciQ): https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-QLoRA-v2-e2
-- Variante e1 (recomendada por el autor): https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e1
-- Variante e3: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e3
-- Variante e4: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e4
+- Adaptador padre: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-QLoRA-v2-e2
+- Checkpoint recomendado (e1): https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e1
+- Checkpoint e3: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e3
+- Checkpoint e4: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e4
+- Checkpoint e5: https://huggingface.co/ahmedelgebaly/Llama-3.1-8B-Instruct-SciQ-then-SQuAD-QLoRA-v2-e5
 - Licencia Llama 3.1: https://www.llama.com/llama3_1/license/

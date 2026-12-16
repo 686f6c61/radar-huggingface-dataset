@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Chimpu qwen25-1.5b-experimental-20261104 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, una versión cuantizada a 4 bits del Qwen2.5-1.5B-Instruct de Alibaba. El adaptador está etiquetado como "ReceiptAgent" y se presenta como un modelo experimental orientado a tareas de agente con "receipts firmados", es decir, artefactos de evaluación y entrenamiento verificables criptográficamente. El repositorio tiene un tamaño de 0,1 GB, coherente con un adaptador LoRA y no con un modelo completo.
+Chimpu qwen25-1.5b-experimental-20261104 (repo `SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104`) es un adaptador PEFT experimental desarrollado por SZL Holdings sobre el modelo base `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`. Su proposito declarado es actuar como "ReceiptAgent", un agente orientado a la generacion de recibos firmados y tareas de trazabilidad documental, segun la propia model card.
 
-El modelo se distribuye bajo licencia Apache 2.0 y declara únicamente el idioma inglés. Su relevancia es limitada y de nicho: se trata de un experimento de la organización SZLHOLDINGS dentro de su familia "Chimpu · line B", con un enfoque metodológico en la trazabilidad (recibos firmados, métricas medidas) más que en capacidades de vanguardia. No hay información pública sobre el dataset de entrenamiento, hiperparámetros del LoRA ni resultados de benchmarks estándar.
+El artefacto publicado no es un modelo completo, sino un adaptador LoRA/PEFT de aproximadamente 0,1 GB que debe cargarse junto al modelo base cuantizado en 4 bits. La model card incluye un sistema de "receipts" firmados criptograficamente (`eval_receipt.signed.json`, `training_receipt.signed.json`, `owner_pubkey.json`) que documentan el entrenamiento y la evaluacion, aunque los campos de puntuacion aparecen vacios o no disponibles en la informacion proporcionada.
 
-La model card está dominada por elementos de presentación (banners SVG, tablas de leaderboard de la organización, badges) y por referencias a artefactos de recibos, pero carece de la información técnica habitual: composición del dataset, número de tokens de entrenamiento, método de alineación o evaluación comparativa. Para un evaluador técnico, esto limita seriamente la utilidad práctica del modelo fuera del contexto experimental del propio autor.
+Su relevancia es limitada y de nicho: se trata de un experimento interno de una organizacion pequena, con 269 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks publicados en la informacion disponible y con un unico resultado medido (4/6 en una "mass-battery" interna) cuyo modelo de referencia fue retirado del Hub. Es util como ejemplo de adaptador PEFT ligero sobre Qwen2.5-1.5B, pero no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
-| Parametros totales | 1,5B (modelo base); tamano del adaptador no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador PEFT/LoRA |
+| Parametros totales | 1,5B en el modelo base; tamano del adaptador no disponible (repo de 0,1 GB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-1.5B-Instruct soporta 32 768 tokens, pero la card no lo confirma para este adaptador) |
-| Tipos de cuantizacion | base en bnb-4bit; el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | en |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct, no confirmada en la card) |
+| Tipos de cuantizacion | modelo base en 4 bits (bnb-4bit); cuantizaciones adicionales del adaptador no disponibles |
+| Idiomas soportados | en (segun metadatos del Hub) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el base en formato bnb-4bit |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5 mil millones de parámetros con atención causal estándar. El base empleado es la versión cuantizada a 4 bits de Unsloth, lo que sugiere que el entrenamiento del adaptador se realizó con técnicas de QLoRA o similares para reducir requisitos de memoria. El repositorio solo contiene los pesos del adaptador (0,1 GB), no el modelo fusionado.
+El modelo es un adaptador PEFT (LoRA) montado sobre `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, es decir, sobre una version cuantizada en 4 bits del Qwen2.5-1.5B-Instruct de Alibaba. La arquitectura subyacente es un transformer decoder-only con atencion completa y RoPE, tipico de la familia Qwen2.5. El adaptador anade matrices de bajo rango a las capas de atencion y MLP del modelo base, lo que permite un ajuste fino con huella de memoria reducida.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el rango del LoRA, la tasa de aprendizaje ni si se aplicaron técnicas de RLHF o DPO. La model card menciona un "curriculum" denominado `SZLHOLDINGS/szl-1-doctrine-sft` y un modelo de referencia `SZLHOLDINGS/receiptagent-1.5b-v2-trained`, pero no detalla su contenido. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El elemento diferencial declarado es el uso de "receipts firmados" (archivos JSON con firma criptográfica) para registrar evaluaciones y entrenamiento, un mecanismo de auditoría más que una innovación arquitectónica.
+La model card menciona un "curriculum" denominado `SZLHOLDINGS/szl-1-doctrine-sft` y un resultado medido de 4/6 en una bateria interna (`mass-battery-receiptagent_1_5b_v2_trained.json`) sobre el modelo `SZLHOLDINGS/receiptagent-1.5b-v2-trained`, que fue retirado del Hub el 2026-11-25. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas destacables. El entrenamiento se documenta mediante recibos firmados con sha256, pero los campos de metricas aparecen vacios en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del base Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y respuesta a instrucciones, limitado por el tamaño de 1,5B parámetros.
-- Generación de código y matemáticas a nivel de modelo pequeño (sin datos específicos publicados).
-- Soporte de tool calling y function calling: no confirmado explícitamente en la card; el base Qwen2.5-Instruct lo soporta, pero el adaptador no lo documenta.
-- Capacidades de agente multi-paso: el nombre "ReceiptAgent" sugiere un enfoque agéntico, pero no se detallan herramientas, formato de acciones ni protocolos.
-- Multilingüe: limitado a inglés según la etiqueta de idioma.
-- Capacidades especiales: no se declaran modos de pensamiento, visión ni audio.
+- Generacion de texto en ingles, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 1,5B parametros.
+- Generacion de codigo y matematicas basicas (capacidades del modelo base, no verificadas para el adaptador).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el nombre "ReceiptAgent" sugiere un uso orientado a agentes de recibos, pero no se documentan capacidades concretas de agente.
+- Capacidades multilingues: solo ingles segun los metadatos del Hub.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de "recibos firmados" y trazabilidad documental: proposito declarado en la card, sin especificacion tecnica de como se implementa.
 
 ## Casos de uso
 
-- Extracción de datos de recibos y facturas: el nombre del modelo sugiere un uso orientado a procesar documentos de compra y devolver campos estructurados; su tamaño de 1,5B permite ejecución en CPU o GPU modesta, aunque no hay evidencia publicada de precisión en esta tarea.
-- Prototipado de agentes de back-office: al ser un adaptador pequeño sobre Qwen2.5-1.5B, sirve para experimentar con flujos de agentes en entornos de bajo coste antes de escalar a modelos mayores.
-- Evaluación de pipelines de auditoría: los "receipts firmados" permiten verificar la integridad de los resultados de evaluación en un entorno de investigación, útil para reproducibilidad.
-- Clasificación y etiquetado de texto corto: con 1,5B parámetros y contexto moderado, puede emplearse en tareas de clasificación de tickets o correos en inglés.
-- Generación de respuestas en asistentes de dominio acotado: fine-tuning adicional sobre el adaptador para un vertical concreto (por ejemplo, atención al cliente de comercio electrónico) es viable con recursos limitados.
-- Educación y experimentación con PEFT: el repositorio sirve como ejemplo práctico de cómo publicar un adaptador LoRA con artefactos de auditoría, útil para investigadores que estudian reproducibilidad en modelos pequeños.
+- Experimentacion con adaptadores PEFT sobre Qwen2.5-1.5B: el modelo sirve como plantilla para probar flujos de fine-tuning ligero con Unsloth y cuantizacion 4-bit en entornos con recursos limitados.
+- Prototipado de agentes documentales: el nombre "ReceiptAgent" y los recibos firmados sugieren un uso en pipelines de verificacion de documentos, aunque la card no detalla el mecanismo.
+- Evaluacion de trazabilidad de entrenamiento: los archivos `eval_receipt.signed.json`, `training_receipt.signed.json` y `owner_pubkey.json` permiten auditar el proceso de entrenamiento y evaluacion, util en entornos que exigen procedencia verificable.
+- Generacion de texto en ingles en tareas ligeras: al estar basado en Qwen2.5-1.5B-Instruct, puede usarse para resumen, clasificacion o respuesta a preguntas simples en ingles.
+- Integracion en pipelines de CI/CD para pruebas de adaptadores: el reducido tamano del repo (0,1 GB) facilita su carga en entornos de integracion continua.
+- Base para fine-tuning adicional: al ser un adaptador PEFT, puede combinarse con otros adaptadores o continuar su entrenamiento sobre el mismo modelo base cuantizado.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla "Measured Results" con una única entrada relevante:
+La unica metrica publicada en la informacion proporcionada es un resultado de 4/6 en una bateria interna (`mass-battery-receiptagent_1_5b_v2_trained.json`) sobre el modelo `SZLHOLDINGS/receiptagent-1.5b-v2-trained`, retirado del Hub. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Receipt | Score | State | Model/lane | Curriculum |
-|---|---|---|---|---|
-| mass-battery-receiptagent_1_5b_v2_trained.json | 4/6 | MEASURED | SZLHOLDINGS/receiptagent-1.5b-v2-trained | SZLHOLDINGS/szl-1-doctrine-sft |
-
-No se especifica qué mide la batería "mass-battery" ni qué seis tareas componen el denominador. No hay resultados de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos. El resto de entradas de la tabla aparecen con guiones ("-") en score y state.
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+| Benchmark | Resultado | Modelo evaluado | Estado |
+|---|---|---|---|
+| Mass-battery interna | 4/6 | SZLHOLDINGS/receiptagent-1.5b-v2-trained (retirado) | Medido |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en 4 bits ocupa aproximadamente 1 GB; el adaptador añade decenas de MB. En FP16, el base de 1,5B requiere unos 3 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; para mayor throughput, RTX 4090 o A100 no aportan ventaja significativa por el tamaño reducido.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU modernas e incluso en CPU con llama.cpp.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI y transformers con PEFT. Para el adaptador es necesario cargar el base y aplicar el LoRA, o fusionarlo previamente.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base Qwen2.5-1.5B-Instruct en 4 bits ocupa aproximadamente 1-1,5 GB de VRAM; el adaptador PEFT anade una cantidad marginal (repo de 0,1 GB). La VRAM total estimada es de 2-3 GB en inferencia.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM.
+- Opciones de despliegue: al ser un adaptador PEFT sobre un modelo cuantizado en 4 bits, el despliegue requiere cargar primero el modelo base con `bitsandbytes` y luego el adaptador. No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI en la informacion disponible; llama.cpp y Ollama no soportan adaptadores PEFT directamente sin conversion previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chimpu qwen25-1.5b-experimental-20261104 | 1,5B (base) + LoRA | no disponible | Apache 2.0 | Hugging Face | Adaptador experimental, sin benchmarks estándar |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32 768 tokens | Apache 2.0 | Hugging Face | Base del adaptador; benchmarks publicados por Alibaba |
-| Llama 3.2 1B Instruct | 1,2B | 128 000 tokens | Llama 3.2 Community License | Hugging Face | Alternativa de tamaño similar con contexto mucho mayor |
-| SmolLM2-1.7B-Instruct | 1,7B | 8 192 tokens | Apache 2.0 | Hugging Face | Modelo pequeño de Hugging Face con benchmarks publicados |
-
-La comparación directa es difícil porque el adaptador de SZLHOLDINGS no publica métricas estándar. Frente al Qwen2.5-1.5B-Instruct original, el adaptador añade un fine-tuning específico no documentado; frente a Llama 3.2 1B o SmolLM2-1.7B, carece de la documentación y evaluación que estos sí ofrecen.
+| Chimpu qwen25-1.5b-experimental-20261104 | 1,5B (base) + adaptador PEFT | no disponible | 4/6 en bateria interna | apache-2.0 | Hub de Hugging Face |
+| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32K tokens (segun documentacion de Qwen, no confirmado en la card) | Benchmarks publicos de Qwen2.5 | apache-2.0 | Hub de Hugging Face |
+| unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit | 1,5B en 4 bits | 32K tokens (heredado) | Benchmarks publicos de Qwen2.5 | apache-2.0 | Hub de Hugging Face |
+| Otros adaptadores PEFT sobre Qwen2.5-1.5B | variable | heredado | no disponible | variable | Hub de Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia de benchmarks estándar: no hay resultados de MMLU, HumanEval ni GSM8K, lo que impide evaluar su calidad frente a alternativas.
-- Documentación insuficiente: no se detalla el dataset, los hiperparámetros del LoRA ni el proceso de alineación.
-- Riesgo de alucinación: inherente a un modelo de 1,5B parámetros, especialmente en tareas de extracción de datos estructurados donde la precisión es crítica.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está garantizado.
-- Contexto: no confirmado en la card; si hereda los 32 768 tokens del base, sigue siendo limitado para documentos largos.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5 también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- Estado experimental: la propia card lo etiqueta como "experimental" y "STRICT-DONE", con métricas internas no verificables de forma independiente.
-- Los "receipts firmados" son un mecanismo de auditoría del autor, no una garantía de calidad del modelo.
-- El nombre "Chimpu" es una denominación de exhibición en quechua; el ID del repositorio no ha cambiado, lo que puede generar confusión.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar el modelo base Qwen2.5-1.5B-Instruct, arrastra los sesgos de su dataset de entrenamiento.
+- Riesgo de alucinacion: elevado, como en cualquier modelo de 1,5B parametros; el adaptador no documenta mitigaciones.
+- Limitaciones de contexto o idioma: solo ingles segun los metadatos; la longitud de contexto no esta confirmada en la card.
+- Restricciones de licencia para uso comercial: licencia apache-2.0, permisiva para uso comercial, pero el modelo base cuantizado de Unsloth puede tener condiciones adicionales que deben verificarse.
+- Caveats para produccion: el modelo es experimental ("experimental" en el nombre), con 0 likes y 269 descargas; el modelo de referencia de la unica metrica publicada fue retirado del Hub; los recibos de evaluacion y entrenamiento tienen campos vacios; no hay benchmarks estandar; el despliegue requiere cargar el modelo base cuantizado en 4 bits, lo que anade complejidad frente a un modelo completo.
+- La model card contiene elementos visuales (banners SVG, graficos) y referencias a un sistema interno de "receipts" que no aportan informacion tecnica verificable sobre el rendimiento del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104
+- Organizacion SZLHOLDINGS en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Repositorio GitHub de SZL Holdings: https://github.com/szl-holdings
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit
-- Organización SZLHOLDINGS: https://huggingface.co/SZLHOLDINGS
-- GitHub de la organización: https://github.com/szl-holdings
-- Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/eval_receipt.signed.json
+- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/eval_receipt.signed.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/training_receipt.signed.json
-- Clave pública del propietario: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/owner_pubkey.json
-- Dataset de benchmarks: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-receiptagent_1_5b_v2_trained.json
+- Clave publica del propietario: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/owner_pubkey.json
+- Bateria de benchmark interna: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-receiptagent_1_5b_v2_trained.json

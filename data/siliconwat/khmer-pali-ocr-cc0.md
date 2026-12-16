@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Khmer-pali-ocr-cc0 es un modelo OCR basado en Tesseract 5.5.2 desarrollado por Silicon Wat para la lectura de los dos folios de cada apertura de la edición del Tipitaka del Instituto Budista de Phnom Penh (1927-69): el texto en pali y su traducción al jemer, ambos impresos en escritura jemer con la tipografía de esa edición. No es un modelo de lenguaje ni un transformer: es un modelo de reconocimiento óptico de caracteres entrenado desde cero con tesstrain, sin modelo base, exclusivamente a partir de las páginas mecanografiadas por un transcriptor humano.
+`siliconwat/khmer-pali-ocr-cc0` es un modelo OCR de Tesseract 5.5.2 entrenado desde cero por el desarrollador independiente siliconwat para leer las dos hojas de cada apertura de la edición del Instituto Budista del Tipiṭaka (Phnom Penh, 1927-1969): el texto en pāli y su traducción al jemer, ambos impresos en escritura jemer con la tipografía de esa edición. Al no partir de ningún modelo base, todo el conocimiento proviene de las páginas transcritas por una sola persona, lo que permite publicarlo bajo dominio público (CC0-1.0) sin las restricciones de licencia habituales en modelos derivados.
 
-El modelo se distribuye como ficheros `traineddata` de Tesseract (versión completa y versión compacta de 0,4 MB), opera en modo de línea única (`--psm 13`) y requiere un segmentador de líneas previo. Su relevancia radica en dos factores: por un lado, la licencia CC0 1.0 lo libera completamente al dominio público, algo infrecuente en modelos entrenados sobre corpus budistas; por otro, está diseñado específicamente para no "corregir" las lecturas propias de la edición camboyana hacia la forma birmana (CST) que conocen los modelos de propósito general, un sesgo documentado y medido en su model card.
+El repositorio contiene dos modelos: `khm-pali` (la versión de referencia) y `khm-pali-b5`, una versión posterior con mejor rendimiento en otras impresiones pero que no cumplió tres de los umbrales fijados antes de su entrenamiento. Ambos leen una línea impresa cada vez en modo de línea única de Tesseract y se distribuyen como ficheros `.traineddata`, incluida una versión compacta de 0,4 MB apta para ejecutarse íntegramente en el navegador con tesseract.js.
 
-El entrenamiento empleó 73.663 líneas impresas (33.658 en pali de 2.031 páginas y 40.005 en jemer de 2.257 páginas), con cuatro volúmenes y todas las páginas de test reservados. El autor publica además un modelo hermano afinado (`siliconwat/khmer-pali-ocr`, Apache-2.0) con mayor precisión, pensado para quien priorice exactitud sobre licencia.
+La relevancia del modelo es doble: por un lado, ofrece una alternativa de dominio público para digitalizar corpus budistas en jemer y pāli; por otro, está diseñado para no "corregir" las lecturas propias de la edición camboyana hacia la forma birmana (CST) que conocen los modelos de propósito general, un sesgo que borraría silenciosamente variantes textuales documentadas en las notas de la propia edición.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tesseract 5.5.2 (LSTM), entrenado con tesstrain (`405346a`), modo de normalización jemer (Indic) |
+| Arquitectura | Tesseract 5.5.2 (tesstrain, commit `405346a`), normalización jemer (modo Indic) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (OCR de línea única, `--psm 13`) |
-| Tipos de cuantizacion | no aplica; se distribuyen dos variantes: completa (`khm-pali.traineddata`) y compacta (`khm-pali-int.traineddata`, 0,4 MB) |
-| Idiomas soportados | km (jemer), pi (pali), ambos en escritura jemer |
-| Licencia | CC0 1.0 (dedicación al dominio público) |
-| Formato de pesos | `traineddata` de Tesseract (compatible con tesseract.js) |
+| Longitud de contexto | no aplica (OCR de línea única, modo `--psm 13`) |
+| Tipos de cuantizacion | no aplica; se ofrece versión completa y versión compacta (`-int`, 0,4 MB) |
+| Idiomas soportados | km (jemer), pi (pāli), ambos en escritura jemer |
+| Licencia | CC0-1.0 (dominio público) |
+| Formato de pesos | `.traineddata` de Tesseract (`khm-pali.traineddata`, `khm-pali-int.traineddata`, `khm-pali-b5.traineddata`, `khm-pali-b5-int.traineddata`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor Tesseract 5.5.2 basado en redes LSTM, entrenado con la herramienta tesstrain en modo de normalización Indic para escritura jemer. No parte de ningún modelo base: se entrenó desde cero únicamente con las páginas transcritas por Se Mong Ly, lo que según el autor es la razón por la que puede dedicarse al dominio público. El corpus de entrenamiento comprende 73.663 líneas impresas, cada una emparejada con la transcripción mecanografiada del transcriptor: 33.658 líneas en pali procedentes de 2.031 páginas (15.953 mecanografiadas línea a línea y 17.705 alineadas mediante un procedimiento verificado con un 98,5% de coincidencia exacta en los saltos de línea conocidos) y 40.005 líneas en jemer de 2.257 páginas.
+El modelo es un reconocedor de texto de Tesseract 5.5.2 entrenado con la herramienta tesstrain en modo de normalización Indic para escritura jemer. Se entrenó desde cero, sin modelo base, con 73.663 líneas impresas emparejadas con la transcripción manual del propio transcriptor: 33.658 líneas de pāli procedentes de 2.031 páginas (15.953 tecleadas línea a línea y 17.705 alineadas automáticamente con una precisión del 98,5 % verificada contra los saltos de línea conocidos) y 40.005 líneas de jemer procedentes de 2.257 páginas. En 372 páginas de jemer un modelo de lenguaje se usó únicamente para localizar dónde caía cada línea impresa; las etiquetas son siempre el texto del transcriptor.
 
-Para el alineado de líneas en jemer se usó un modelo de lenguaje grande que señalaba únicamente dónde caía cada línea impresa, sin generar etiquetas: las etiquetas son siempre el texto del transcriptor. Un primer modelo jemer entrenado con esas etiquetas alineó el resto del corpus; en páginas nuevas sus cortes coincidieron con los del modelo de lenguaje en 276 de 276 líneas. Se reservaron cuatro volúmenes completos y todas las páginas de test, y el checkpoint final se eligió sobre líneas retenidas, con las reglas de evaluación, las páginas de test y las predicciones fijadas antes del entrenamiento. Las imágenes de página usadas en el entrenamiento no se publican; el texto mecanografiado sí, en el dataset `siliconwat/khmer-tipitaka-transcription`.
+Se reservaron cuatro volúmenes y todas las páginas de test antes del entrenamiento, y las reglas de evaluación, las páginas de test y las predicciones se registraron previamente. El mejor checkpoint se eligió sobre líneas retenidas. La versión `khm-pali-b5` continuó el entrenamiento (150.000 iteraciones, checkpoint en 125.700 elegido sobre 10.858 líneas retenidas) con 73.588 de las mismas líneas más 35.000 líneas generadas por ordenador con `text2image` a partir de la transcripción del transcriptor en tres tipografías jemer adicionales (Khmer OS Muol Pali y Khmer OS Metal Chrieng a 14 y 13 pt, 10.000 líneas cada una; Ang Taso a 12 pt, 15.000 líneas). Las imágenes de página usadas en el entrenamiento no se publican; el texto mecanografiado sí, en el dataset `siliconwat/khmer-tipitaka-transcription`.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres sobre texto impreso en escritura jemer, tanto pali como jemer, en la tipografía de la edición del Instituto Budista.
-- Lectura de línea única mediante Tesseract en modo `--psm 13`, con los diccionarios de sistema y de frecuencia desactivados (`load_system_dawg=0`, `load_freq_dawg=0`).
-- Preservación de lecturas camboyanas: el modelo no tiende a normalizar hacia la forma birmana (CST), al haber visto solo la impresión camboyana.
-- Ejecución en navegador mediante tesseract.js, sin subida de imágenes a un servidor (demo en ocr.siliconwat.dev).
-- Procesamiento de PDF, escaneos y fotografías siempre que se segmenten previamente en líneas.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión general ni audio: es exclusivamente un motor OCR.
+- Reconocimiento óptico de caracteres en escritura jemer para pāli y jemer, en la tipografía de la edición del Instituto Budista (1927-1969).
+- Lectura de una línea impresa cada vez (modo `--psm 13` de Tesseract), con el diccionario del sistema y el de frecuencias desactivados (`load_system_dawg=0`, `load_freq_dawg=0`).
+- Preservación de las lecturas camboyanas propias de la edición frente a la forma birmana (CST): en la prueba de sesgo, solo 2 de 48 lecturas camboyanas conocidas se convirtieron a la forma CST.
+- Versión compacta (`khm-pali-int`, 0,4 MB) con precisión medida equivalente a la completa, apta para web.
+- Ejecución en navegador mediante tesseract.js, sin subida de imágenes a un servidor.
+- No incluye detección de líneas: el recorte de la página en líneas debe hacerse aparte (perfil horizontal de tinta; en la hoja jemer, donde las vocales apiladas hacen que las líneas se toquen, se parte una banda mucho más alta que el resto por su fila más fina).
 
 ## Casos de uso
 
-- Digitalización del Tipitaka camboyano: el modelo lee directamente los folios pali y jemer de la edición de Phnom Penh, lo que permite convertir volúmenes escaneados en texto buscable respetando las lecturas propias de esa edición.
-- Edición filológica comparada: al no corregir hacia el CST, sirve para documentar variantes camboyanas que otros sistemas borrarían silenciosamente, facilitando el cotejo entre ediciones.
-- Investigación budista en pali: investigadores que trabajan con la recensión camboyana pueden transcribir pasajes y verificar lecturas contra la impresión sin depender de textos normalizados a la tradición birmana.
-- Corpus de entrenamiento para modelos de lenguaje: las transcripciones resultantes alimentan la creación de corpus jemer y pali en escritura jemer, un recurso escaso para el entrenamiento de modelos posteriores.
-- Aplicación web sin subida de datos: mediante tesseract.js y el fichero compacto de 0,4 MB, se puede ofrecer OCR en el navegador para usuarios que no quieran enviar imágenes a un servidor, útil en monasterios o bibliotecas con conectividad limitada.
-- Preservación digital de archivos monásticos: digitalización de colecciones locales impresas en la misma tipografía, con revisión humana posterior dado el 2,1-2,3% de error por carácter medido en la página mediana.
-- Integración en pipelines de humanidades digitales: el modelo se puede encadenar con segmentadores de línea propios (perfil horizontal de tinta) y con correctores ortográficos específicos para producir texto de trabajo revisable.
+- Digitalización del Tipiṭaka camboyano: el modelo convierte en texto las páginas escaneadas de la edición de Phnom Penh (1927-1969) línea a línea, con una mediana del 2,1 % de caracteres erróneos en pāli y del 2,3 % en jemer sobre volúmenes no vistos en entrenamiento, lo que permite reconstruir el corpus sin depender de modelos con licencias restrictivas.
+- Preservación filológica de variantes camboyanas: al no haber visto nunca el texto CST, el modelo no "corrige" las lecturas propias de la edición hacia la forma birmana, algo crítico para ediciones críticas que deben documentar las diferencias entre tradiciones textuales.
+- OCR en el navegador para investigadores: la versión compacta de 0,4 MB se carga con tesseract.js en `ocr.siliconwat.dev` y procesa un PDF, un escaneo o una foto sin enviar las imágenes a ningún servidor, útil para material con restricciones de difusión.
+- Integración en pipelines de digitalización masiva: al ser un `.traineddata` estándar de Tesseract 5.5.2, se puede invocar desde scripts con `tesseract line.png - --tessdata-dir . -l khm-pali --psm 13` tras un recorte de líneas propio, encajando en flujos de procesamiento por lotes de colecciones enteras.
+- Proyectos con requisitos de licencia permisiva: al estar en dominio público (CC0-1.0), puede incrustarse en productos, publicaciones o datasets comerciales sin obligaciones de atribución ni de compartición, a diferencia de la variante fina-ajustada `khmer-pali-ocr` (Apache-2.0).
+- Lectura de otras impresiones con `khm-pali-b5`: para reimpresiones taiwanesas (2009-2014), comentarios pāli impresos o una impresión jemer de 2009, la versión B5 reduce el error respecto al modelo base (7,4 % / 10,1 % / 9,3 % / 5,9 % de caracteres erróneos en la versión compacta), aunque no alcanzó tres de los umbrales previstos.
+- Investigación sobre OCR de escrituras de Asia sudoriental: el repositorio documenta reglas de evaluación fijadas antes del entrenamiento, páginas de test reservadas y una prueba específica de sesgo textual, lo que lo convierte en un caso reproducible para estudiar cómo evitar que un modelo "normalice" variantes de edición.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card, realizadas el 2026-11-20 sobre páginas de cuatro volúmenes no vistos en entrenamiento (Vinaya vol. 13, Majjhima vol. 25, Anguttara vol. 45, Abhidhamma vol. 83), comparadas con la mecanografía del transcriptor bajo reglas fijadas antes del entrenamiento:
+Medido el 2026-11-20 sobre páginas de cuatro volúmenes no vistos en entrenamiento (Vinaya vol. 13, Majjhima vol. 25, Aṅguttara vol. 45, Abhidhamma vol. 83), comparando con la transcripción manual del transcriptor:
 
-| Metrica | Folio pali (80 paginas) | Folio jemer (80 paginas) |
+| Metrica | Hoja pāli (80 páginas) | Hoja jemer (80 páginas) |
 |---|---|---|
-| Caracteres erroneos (pagina mediana) | 2,1% (version compacta 2,0%) | 2,3% (version compacta 2,2%) |
-| Palabras correctas (pagina mediana) | 88% | no disponible (el jemer no separa palabras) |
-| Por volumen 13 · 25 · 45 · 83 | 4,1% · 1,6% · 2,2% · 1,9% | 3,2% · 1,2% · 2,9% · 1,9% |
-| Lecturas camboyanas convertidas a forma birmana (CST) | 2 de 48 | no disponible |
+| Caracteres erróneos (mediana por página) | 2,1 % · versión compacta 2,0 % | 2,3 % · versión compacta 2,2 % |
+| Palabras correctas (mediana por página) | 88 % | no disponible (el jemer no separa palabras con espacios) |
+| Por volumen (13 · 25 · 45 · 83) | 4,1 % · 1,6 % · 2,2 % · 1,9 % | 3,2 % · 1,2 % · 2,9 % · 1,9 % |
+| Lecturas camboyanas convertidas a forma CST | 2 de 48 | no disponible (ninguna fuente externa marca las grafías jemer de la edición) |
 
-No se han publicado resultados comparativos con otros modelos OCR en la informacion disponible.
+Rendimiento en otras impresiones (medido el 2026-11-24, versión compacta, mediana por página, caracteres erróneos; mismas páginas que B5): reimpresión de la edición tecleada en Taiwán (2009-2014) 7,4 % (pāli) y 10,1 % (jemer); comentarios pāli impresos 9,3 %; impresión jemer de 2009 5,9 %.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: Tesseract es un motor CPU-first; no requiere GPU. El modelo completo y el compacto funcionan en cualquier máquina capaz de ejecutar Tesseract 5.5.2.
-- VRAM estimada: no aplica; no hay requisitos de memoria de vídeo.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica, al no usar aceleración gráfica.
-- Despliegue: binario `tesseract` con `--tessdata-dir` apuntando a los ficheros `traineddata`; en navegador mediante tesseract.js; el fichero compacto de 0,4 MB está pensado para carga web.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del segmentador de líneas y del hardware, no del modelo en sí.
+- Inferencia en CPU: Tesseract es un motor de OCR clásico; no requiere GPU. La versión completa y la compacta (0,4 MB) se ejecutan en CPU de escritorio o portátil.
+- GPU recomendadas: no aplica; no se ha publicado información sobre aceleración GPU.
+- Cabida en GPU de consumo: no aplica (modelo de OCR sin requisitos de VRAM relevantes; el fichero compacto de 0,4 MB cabe en cualquier dispositivo, incluido un navegador).
+- Opciones de despliegue: Tesseract 5.5.2 con `--tessdata-dir`; tesseract.js en navegador; cualquier entorno que admita ficheros `.traineddata`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Idiomas | Precisión declarada | Notas |
-|---|---|---|---|---|---|
-| siliconwat/khmer-pali-ocr-cc0 | Tesseract desde cero | CC0 1.0 | km, pi | 2,1% error de carácter (pali), 2,3% (jemer) | Dominio público, sin modelo base |
-| siliconwat/khmer-pali-ocr | Tesseract afinado | Apache-2.0 | km, pi | Más preciso según el autor (sin cifras en la información disponible) | Misma impresión, licencia permisiva pero no dominio público |
-| Tesseract jemer estándar (`khm`) | Tesseract genérico | Apache-2.0 | km | No disponible | No entrenado sobre esta edición ni sobre pali en escritura jemer |
-| Modelos OCR de propósito general basados en transformers | Vision-language | Variable | Múltiples | No disponible | Tienden a normalizar lecturas hacia el CST, según advierte el autor |
+| Modelo | Licencia | Enfoque | Rendimiento en la edición | Otras impresiones |
+|---|---|---|---|---|
+| `siliconwat/khmer-pali-ocr-cc0` (`khm-pali`) | CC0-1.0 | Tesseract desde cero, una tipografía | 2,1 % / 2,3 % caracteres erróneos (pāli / jemer) | 7,4 %-10,1 % |
+| `siliconwat/khmer-pali-ocr-cc0` (`khm-pali-b5`) | CC0-1.0 | Tesseract desde cero + 35.000 líneas sintéticas en tres tipografías | no disponible en la información proporcionada | mejor que `khm-pali`; no alcanzó tres umbrales previstos |
+| `siliconwat/khmer-pali-ocr` | Apache-2.0 | Fine-tuning, más preciso | más preciso que `khm-pali` según la model card | lee bien tres impresiones adicionales desde 2026-11-24 |
+| OCR generalista de pāli/jemer | no disponible | modelos de propósito general con conocimiento de pāli | tiende a "corregir" lecturas camboyanas hacia CST | no disponible |
+
+La comparativa se limita a los modelos citados en la información disponible; no se han publicado datos de otros motores OCR para esta edición.
 
 ## Limitaciones y advertencias
 
-- Entrenado con una única tipografía (la de la edición del Instituto Budista); otras impresiones no han sido evaluadas y las fotos de teléfono no se han medido.
-- Aprendió de la mecanografía de una sola persona, incluidos algunos de sus hábitos (por ejemplo, ត donde la impresión tiene គ); conviene verificar la salida contra la impresión.
-- Las notas a pie de página, en cuerpo menor, están infrarrepresentadas en el entrenamiento; los volúmenes del Vinaya son los más débiles (4,1% de error de carácter en el volumen 13).
-- La lectura de página completa sin un segmentador de líneas independiente no se ha medido.
-- El modelo opera línea a línea: requiere un paso previo de segmentación (perfil horizontal de tinta; en el folio jemer, dividir las bandas más altas por su fila más fina).
-- En jemer no se puede medir la precisión por palabras porque la escritura no separa palabras; la métrica fiable es por caracteres.
-- El sesgo hacia lecturas camboyanas es deliberado, pero implica que el modelo puede reproducir erratas de la edición o de la mecanografía sin corregirlas.
-- Riesgo de alucinación bajo en sentido estricto (es OCR, no generación), pero puede producir caracteres plausibles donde la impresión es ambigua; la verificación humana es necesaria en producción.
-- Licencia CC0 1.0: uso comercial y no comercial sin restricciones ni obligación de atribución; las imágenes de entrenamiento no se distribuyen, solo el texto mecanografiado en el dataset asociado.
+- `khm-pali` se entrenó con la tipografía de una sola edición y lee mal otras impresiones (7,4 %-10,1 % de caracteres erróneos en las pruebas); `khm-pali-b5` mejora ese aspecto.
+- Las fotos tomadas con teléfono móvil no se han medido.
+- El modelo aprendió de la mecanografía de una sola persona, incluidos algunos de sus hábitos (por ejemplo, ត donde la impresión tiene គ); conviene verificar la salida contra la impresión, como con cualquier transcripción.
+- Las notas al pie (tipo menor) están infrarrepresentadas en el entrenamiento; los volúmenes de Vinaya son los más débiles (4,1 % de caracteres erróneos en pāli).
+- La lectura de página completa sin un detector de líneas independiente no se ha medido.
+- `khm-pali-b5` no cumplió tres de los umbrales fijados antes de su entrenamiento; la model card recomienda consultar la sección B5 antes de usarlo.
+- Las imágenes de página usadas en el entrenamiento no se publican, lo que impide reproducir el entrenamiento completo.
+- En jemer no hay separación entre palabras, por lo que la métrica de "palabras correctas" no es aplicable; la medida fiable es el porcentaje de caracteres erróneos.
+- La licencia CC0-1.0 no impone restricciones de uso comercial, pero la exactitud del modelo no está garantizada para usos críticos sin verificación humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/siliconwat/khmer-pali-ocr-cc0
-- Modelo hermano afinado (Apache-2.0): https://huggingface.co/siliconwat/khmer-pali-ocr
+- Repositorio del modelo: https://huggingface.co/siliconwat/khmer-pali-ocr-cc0
+- Modelo alternativo fine-tuned (Apache-2.0): https://huggingface.co/siliconwat/khmer-pali-ocr
 - Dataset de transcripción: https://huggingface.co/datasets/siliconwat/khmer-tipitaka-transcription
 - Demo en navegador: https://ocr.siliconwat.dev
 - tesseract.js: https://github.com/naptha/tesseract.js
+- Tesseract (tesstrain): https://github.com/tesseract-ocr/tesstrain

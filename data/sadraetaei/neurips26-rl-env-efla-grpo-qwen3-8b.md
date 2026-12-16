@@ -2,103 +2,109 @@
 
 ## Resumen
 
-`neurips26-rl-env-efla-grpo-qwen3-8b` es un adaptador LoRA sobre el modelo base Qwen3-8B, publicado por el usuario sadraetaei en Hugging Face. No se trata de un modelo de propósito general, sino de un artefacto de investigación que documenta un experimento de post-entrenamiento con aprendizaje por refuerzo (GRPO) sobre un entorno de recompensa específico: la resolución de tareas de EDOs matriciales del paper EFLA (arXiv 2512.12602). El adaptador se entrena con dos etapas: un calentamiento SFT seguido de GRPO con TRL.
+`neurips26-rl-env-efla-grpo-qwen3-8b` es un adaptador LoRA publicado por el usuario sadraetaei sobre el modelo base Qwen/Qwen3-8B, entrenado mediante SFT seguido de GRPO (TRL) sobre el entorno de RL Exact-Flow (EFLA, arXiv 2512.12602). El adaptador tiene rango `r=16` y `alpha=32`, aplicado a las proyecciones de atención y MLP, y se distribuye como safetensors PEFT de 0,4 GB. El objetivo declarado era enseñar al modelo a derivar formas cerradas para 7 tareas de matrix-ODE del entorno Harbor de EFLA.
 
-El interés del artefacto es metodológico más que práctico. El autor documenta con detalle el fenómeno del "precipicio de recompensa cero" (`frac_reward_zero_std = 1.0`) que sufre GRPO en frío cuando el verificador exige `rel_err <= 1e-6`, y cómo un SFT suave previo permite escapar parcialmente de él. Los resultados finales son modestos: una recompensa media de 0.0357 en el split de entrenamiento y 0.0083 en el held-out, con solo una de las diez tareas evaluadas alcanzando una media distinta de cero en el conjunto de validación.
+El propio autor marca el repositorio como **superseded**: se trata de un intento temprano (v2, con logs adicionales de v3) que **no mejoró la recompensa en tareas held-out**. La tarjeta indica explícitamente que las diferencias observadas son ruido estadístico con 4 muestras por tarea y que no se reclama ninguna mejora held-out. El modelo final del proyecto es otro adaptador sobre Qwen2.5-Coder-14B-Instruct. Este repositorio se mantiene público únicamente como registro auditable del historial de intentos.
 
-El adaptador tiene un tamaño de repositorio de 0.4 GB, rango LoRA r=16 y alpha=32 aplicado a todas las proyecciones de atención y MLP. La licencia es Apache 2.0, heredada del modelo base. No debe confundirse con un modelo listo para producción: es un checkpoint de investigación con fines de reproducibilidad.
+Por su naturaleza (adaptador LoRA de investigación con resultados nulos), no es un modelo destinado a producción, sino un artefacto de trazabilidad experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptadores LoRA (r=16, alpha=32) sobre proyecciones de atención y MLP |
-| Parametros totales | 8 mil millones (modelo base Qwen3-8B); el adaptador LoRA añade una fracción no especificada |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer (Qwen3-8B) + adaptador LoRA PEFT (r=16, alpha=32, proyecciones de atención y MLP) |
+| Parametros totales | No disponible (adaptador LoRA sobre Qwen3-8B; el repo pesa 0,4 GB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen/Qwen3-8B; no especificada en la ficha) |
+| Tipos de cuantizacion | No disponible (adaptador safetensors en precisión de entrenamiento; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT LoRA: `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3-8B, un transformer decoder-only de 8 mil millones de parámetros. El post-entrenamiento se estructura en dos etapas. La primera es un SFT suave de 6 épocas con `lr=5e-05`, restringido estrictamente a las 7 tareas de EDO de entrenamiento (`decay`, `erase`, `gated`, `decoupled`, `affine`, `gated_T`, `decoupled_T`), con el objetivo de enseñar el patrón de series de Taylor `_phi1`/`_phi2` y la contracción rank-1. La segunda etapa es GRPO con TRL durante 28 pasos, `num_generations=8`, `lr=1e-05` y `beta=0.04`, usando el verificador `reward.py` sin modificar en modo `VERIFIER_FAST=1`.
+El adaptador se monta sobre Qwen/Qwen3-8B en modo no-thinking y se entrena en dos fases sobre las 7 tareas de entrenamiento del entorno Exact-Flow Harbor: primero un SFT warmup de 6 épocas con `lr=5e-05`, y después GRPO con TRL durante 28 pasos (`num_generations=8`, `lr=1e-05`, `beta=0.04`). El verificador estricto exige `rel_err <= 1e-6`.
 
-El split held-out (`delta`, `asym`, `gated_decoupled`) nunca se vio en ninguna de las dos etapas y se evaluó solo con el verificador completo (`VERIFIER_FAST=0`). El autor documenta una auditoría anti-reward-hacking: los puntos secundarios del verificador están limitados por `min(1, exact_typical_fraction / 0.25)`, y comprobaciones AST y en tiempo de ejecución bloquean `scipy`, `numpy`, `matrix_exp` y solvers de EDOs. Las sondas `return S`, `torch.linalg.matrix_exp` y `scipy.linalg` obtuvieron 0.000, y el escaneo de las mejores completions en las 10 tareas no encontró imports prohibidos. Además, el held-out `delta` ejecuta un checkpoint EFLA MNIST entrenado sobre 1.000 dígitos ocultos para verificar el efecto de robustez de escalado de intensidad 3× del paper.
+El punto de partida con GRPO puro zero-shot no produjo señal de aprendizaje: recompensa 0 en 6 de 7 tareas, `frac_reward_zero_std = 1.0` y `grad_norm = 0`. Tras SFT + GRPO, la media de entrenamiento subió a 0,036 (impulsada por una única muestra correcta en `decay`) y la media held-out a 0,008 (una muestra parcialmente puntuada en `delta`). El autor concluye que, con 4 muestras por tarea, estas diferencias son ruido y no evidencia de aprendizaje.
+
+La versión v3 (solo logs en `logs/v3/`) sustituyó los datos de SFT por soluciones de referencia exactas en modo thinking: la recompensa de entrenamiento llegó a ~0,93 pero la held-out se mantuvo en 0, lo que sugiere memorización de las respuestas de entrenamiento en lugar de derivación de formas cerradas. Además, la evaluación base de v3 no es un baseline válido porque las completions se truncaron a 1.536 tokens. El autor incluye comprobaciones anti-reward-hacking: sondas con `return S`, `torch.linalg.matrix_exp` y `scipy.linalg` puntúan 0, y las mejores completions entrenadas no contienen imports prohibidos (`scipy`, `numpy`, `matrix_exp`, `solve_ivp`, `odeint`, `os.environ`, `open(`).
 
 ## Capacidades
 
-- Generación de código Python para resolver EDOs matriciales lineales mediante series de Taylor (`_phi1`, `_phi2`) y contracción rank-1.
-- Razonamiento matemático acotado al dominio de las EDOs del entorno EFLA; no es un modelo de matemáticas general.
-- Aprendizaje por refuerzo verificado: el adaptador ha sido optimizado contra un verificador con tolerancia estricta `rel_err <= 1e-6`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta comportamiento agéntico ni razonamiento multi-paso fuera del bucle GRPO.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documenta modo thinking, visión ni audio.
+- Generación de código Python para tareas de matrix-ODE (formas cerradas), aunque **sin mejora demostrada** sobre el base.
+- Razonamiento matemático limitado al dominio del entorno EFLA (7 tareas de entrenamiento: `decay`, `erase`, `gated`, `decoupled`, `affine`, `gated_T`, `decoupled_T`).
+- Soporte de tool calling: no documentado en la ficha.
+- Soporte de agentes y multi-step reasoning: no documentado; el formato de salida esperado es código evaluado por un verificador.
+- Capacidades multilingües: no disponibles.
+- Modo thinking: v3 se entrenó con soluciones de referencia en modo thinking, pero los resultados no se consideran válidos.
 
 ## Casos de uso
 
-- Reproducibilidad de investigación en RL: el adaptador sirve como referencia para estudiar el fenómeno del precipicio de recompensa cero en GRPO con verificadores estrictos, comparando la curva base → SFT → GRPO documentada por el autor.
-- Estudio de reward hacking: los resultados de las sondas (`return S`, `matrix_exp`, `scipy.linalg`) y el escaneo de imports permiten auditar la robustez de verificadores simbólicos en entornos de RL.
-- Benchmark de SFT warmup: el par de checkpoints (SFT y SFT+GRPO) permite medir el impacto de un calentamiento supervisado antes del RL en tareas con recompensa escasa.
-- Docencia de post-entrenamiento: el repositorio ilustra un pipeline completo PEFT + TRL + GRPO con separación estricta de splits, útil como material didáctico.
-- Evaluación de transferencia held-out: las tareas `delta`, `asym` y `gated_decoupled` permiten estudiar la generalización fuera de distribución en un dominio matemático controlado.
-- Verificación de robustez numérica: el uso del checkpoint MNIST EFLA sobre 1.000 dígitos ocultos demuestra cómo validar efectos del paper original (escalado 3×) con código generado por el modelo.
+- Auditoría de experimentos de RL: el repositorio sirve para reproducir y revisar el historial de intentos (v2 y logs de v3) del proyecto EFLA, no para inferencia en producción.
+- Estudio de señal de recompensa en GRPO: útil como caso documentado de `frac_reward_zero_std = 1.0` y `grad_norm = 0` con verificadores estrictos (`rel_err <= 1e-6`), para calibrar diseños de reward y currículos.
+- Investigación sobre reward hacking: los logs y las sondas documentadas (`return S`, `matrix_exp`, `scipy.linalg`) sirven como referencia para diseñar verificadores robustos.
+- Análisis de memorización vs. generalización: la comparación v2 (SFT + GRPO) frente a v3 (soluciones exactas en thinking, recompensa de train ~0,93 y held-out 0) es un ejemplo concreto de sobreajuste a respuestas de entrenamiento.
+- Base para continuar el proyecto: el autor redirige al adaptador final sobre Qwen2.5-Coder-14B-Instruct; este repo puede usarse como punto de partida para reproducir el pipeline SFT → GRPO con TRL.
+- Docencia y formación en post-entrenamiento: ejemplo realista de un resultado nulo publicado con transparencia, útil para enseñar a interpretar métricas con pocas muestras y sin intervalos de confianza.
 
 ## Benchmarks y rendimiento
 
-Resultados de recompensa del verificador completo (`n=4` muestras por tarea, `temp=0.6`), tal como los reporta el autor:
+Resultados del verificador completo (n = 4 muestras por tarea, temperatura 0,6):
 
-| Tarea | Split | Base (media/máx) | Tras SFT | Final SFT+GRPO (media/máx) | Δ vs base |
-|---|---|---:|---:|---:|---:|
-| `decay` | train | 0.000 / 0.000 | 0.000 | 0.250 / 1.000 | +0.250 |
-| `erase` | train | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
-| `gated_T` | train | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
-| `decoupled_T` | train | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
-| `delta` | heldout | 0.000 / 0.000 | 0.000 | 0.025 / 0.100 | +0.025 |
-| `gated` | train | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
-| `decoupled` | train | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
-| `affine` | train | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
-| `asym` | heldout | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
-| `gated_decoupled` | heldout | 0.000 / 0.000 | 0.000 | 0.000 / 0.000 | +0.000 |
+| Split | Base | Tras SFT | Tras SFT + GRPO |
+|---|---:|---:|---:|
+| Media train (7 tareas) | 0,000 | 0,000 | 0,036 |
+| Media held-out (3 tareas) | 0,000 | 0,000 | 0,008 |
 
-Medias agregadas: train 0.0000 → SFT 0.0000 → final 0.0357; held-out 0.0000 → SFT 0.0000 → final 0.0083. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Desglose por tarea:
+
+| Tarea | Split | Base | Tras SFT | Final (máx.) |
+|---|---|---:|---:|---|
+| `decay` | train | 0,000 | 0,000 | 0,250 (1,000) |
+| `erase` | train | 0,000 | 0,000 | 0,000 |
+| `gated` | train | 0,000 | 0,000 | 0,000 |
+| `decoupled` | train | 0,000 | 0,000 | 0,000 |
+| `affine` | train | 0,000 | 0,000 | 0,000 |
+| `gated_T` | train | 0,000 | 0,000 | 0,000 |
+| `decoupled_T` | train | 0,000 | 0,000 | 0,000 |
+| `delta` | held-out | 0,000 | 0,000 | 0,025 (0,100) |
+| `asym` | held-out | 0,000 | 0,000 | 0,000 |
+| `gated_decoupled` | held-out | 0,000 | 0,000 | 0,000 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0.4 GB; el modelo base Qwen3-8B requiere su propio espacio en VRAM o en RAM.
-- Inferencia en FP16/BF16 del base de 8B: aproximadamente 16 GB de VRAM solo para pesos, más overhead de activaciones y KV cache.
-- En cuantización de 8 bits: ~8-9 GB; en 4 bits: ~5-6 GB, lo que permite ejecución en GPUs consumer como RTX 3090, RTX 4090 o RTX 4070 Ti.
-- GPUs recomendadas para servicio: A100 40/80 GB, H100, L40S; para experimentación local, RTX 4090 con cuantización.
-- Opciones de despliegue: el adaptador es PEFT/LoRA, por lo que se carga con `peft` sobre el base; para servir en producción se puede fusionar y exportar a vLLM, TGI o llama.cpp (previa conversión a GGUF).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible en la ficha. El adaptador pesa 0,4 GB y se carga sobre Qwen3-8B; en BF16 el base requiere del orden de 16 GB de VRAM, en cuantización de 4 bits del orden de 5-6 GB (estimación general, no documentada por el autor).
+- GPU recomendadas: no documentadas. Por tamaño del base (8B), cabría en RTX 4090 (24 GB) en BF16 con margen limitado, y en GPUs de datacenter (A100, H100) sin problema.
+- Consumer GPU: sí, en GPUs de 24 GB o superiores con cuantización o BF16; en GPUs de 12-16 GB solo con cuantización agresiva.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga con la librería `peft` sobre Qwen/Qwen3-8B; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en EFLA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `neurips26-rl-env-efla-grpo-qwen3-8b` | 8B + LoRA | no disponible | EDOs matriciales (EFLA) | Apache 2.0 | Hugging Face |
-| Qwen3-8B (base) | 8B | no disponible en esta ficha | Generalista | Apache 2.0 | Hugging Face |
-| Adaptadores GRPO comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre adaptadores GRPO comparables en el mismo dominio. La comparación más directa es contra el propio base Qwen3-8B, cuyos resultados en las 10 tareas del entorno son 0.000 en todas ellas antes del post-entrenamiento.
+| Este adaptador (Qwen3-8B + LoRA, v2) | LoRA sobre 8B | No disponible | Held-out 0,008 (ruido) | Apache 2.0 | Hugging Face |
+| `sadraetaei/neurips26-efla-exact-flow-qwen25-coder14b-grpo` (v5) | LoRA sobre 14B | No disponible | Sin transferencia estricta held-out según la ficha | No disponible | Hugging Face |
+| Qwen/Qwen3-8B (base) | 8B | No disponible | 0,000 en EFLA | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Rendimiento final muy bajo: solo `decay` (train) y `delta` (held-out) superan 0 en recompensa media; 8 de las 10 tareas quedan a 0.000.
-- El modelo no es apto para producción general: está especializado en un conjunto cerrado de 7 EDOs de entrenamiento y 3 de validación.
-- Riesgo alto de sobreajuste a las tareas de entrenamiento; la transferencia held-out es marginal (0.0083 de media).
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Riesgo de alucinación: no evaluado; el verificador estricto mitiga el riesgo en el dominio, pero no se reportan métricas fuera de él.
-- Limitaciones de idioma: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero el valor práctico del adaptador fuera de investigación es nulo.
-- El autor documenta el fallo del GRPO en frío (`frac_reward_zero_std = 1.0`, `grad_norm = 0`), lo que advierte sobre la fragilidad del pipeline en entornos con recompensa escasa.
-- El adaptador depende del verificador `reward.py` y del entorno Harbor para reproducir los resultados; sin ellos, las métricas no son verificables.
+- Resultado nulo: el autor declara explícitamente que el adaptador no mejora la recompensa held-out; las diferencias observadas son ruido con n = 4.
+- Repositorio superseded: existe un modelo final distinto (Qwen2.5-Coder-14B-Instruct, v5) que tampoco muestra transferencia estricta held-out.
+- Memorización en v3: la recompensa de entrenamiento de ~0,93 con held-out 0 indica sobreajuste a las respuestas de entrenamiento.
+- Baseline inválido en v3: las completions se truncaron a 1.536 tokens, por lo que la evaluación base de v3 no es comparable.
+- Dominio muy restringido: solo 7 tareas de matrix-ODE del entorno EFLA; no hay evidencia de capacidades generales.
+- Riesgo de alucinación: no evaluado; el verificador estricto (`rel_err <= 1e-6`) hace que la mayoría de salidas puntúen 0.
+- Sesgos conocidos: no documentados.
+- Restricciones de licencia: Apache 2.0, permite uso comercial, pero el artefacto no es apto para producción por su rendimiento nulo.
+- Caveat de producción: no usar como componente de sistemas reales; su valor es exclusivamente documental y de auditoría.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sadraetaei/neurips26-rl-env-efla-grpo-qwen3-8b
+- Modelo final del proyecto: https://huggingface.co/sadraetaei/neurips26-efla-exact-flow-qwen25-coder14b-grpo
 - Dataset del entorno: https://huggingface.co/datasets/sadraetaei/neurips26-rl-env-efla-2512.12602
-- Paper EFLA: arXiv 2512.12602
+- Paper EFLA: https://arxiv.org/abs/2512.12602
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

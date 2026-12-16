@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "PostgreSQL: Downloads",
-      "url": "https://www.postgresql.org/download/",
-      "snippet": "PostgreSQL is available for download as ready-to-use packages or installers for various platforms, as well as a source code archive …"
-    }
-  ]
+  "sources": []
 }

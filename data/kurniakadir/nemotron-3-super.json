@@ -72,5 +72,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Supermarchés Lidl en France",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
+      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
+    },
+    {
+      "title": "Lidl : Commandez en ligne et retrouvez nos produits en supermarché",
+      "url": "https://www.lidl.fr/",
+      "snippet": "Dans votre boutique en ligne LIDL, vous trouverez les dernières offres sur l'ensemble de nos produits : mode, bricolage & jardinage, …"
+    },
+    {
+      "title": "Lidl — Supermarché à Portet-sur-Garonne : avis, horaires & téléphone ...",
+      "url": "https://magasin.tel/f/lidl-5430555/",
+      "snippet": "Nov 5, 2026 · Lidl est un établissement de la catégorie « Supermarché » situé à Portet-sur-Garonne (31120). Retrouvez sur cette …"
+    },
+    {
+      "title": "Lidl Portet-sur-Garonne 31120 (adresse, téléphone et horaires)",
+      "url": "https://alternativi.fr/annuaire/lidl/portet-sur-garonne-31120",
+      "snippet": "Nov 8, 2026 · Lidl Portet-sur-Garonne 31120 est un supermarché moderne et convivial situé dans cette charmante ville de la région …"
+    }
+  ]
 }

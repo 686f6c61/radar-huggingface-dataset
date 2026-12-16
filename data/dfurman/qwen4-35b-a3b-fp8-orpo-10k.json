@@ -5,7 +5,7 @@
   "author": "dfurman",
   "url": "https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K",
   "created_at": "2026-12-14T05:08:58.000Z",
-  "updated_at": "2026-12-14T06:26:08.000Z",
+  "updated_at": "2026-12-16T06:28:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

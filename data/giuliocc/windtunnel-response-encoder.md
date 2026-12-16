@@ -2,91 +2,106 @@
 
 ## Resumen
 
-El modelo `windtunnel-response-encoder` es un fine-tuning experimental de `sentence-transformers/all-MiniLM-L6-v2` publicado por el usuario Giuliocc en Hugging Face. Se trata de un adaptador en formato safetensors que sustituye el ultimo bloque del encoder original y anade una cabeza de puntuacion de opciones (option scoring head) aprendida. Su proposito declarado es servir como encoder de respuestas dentro de un sistema denominado "Wind Tunnel", orientado a puntuar opciones de respuesta a preguntas concretas.
+`Giuliocc/windtunnel-response-encoder` es un encoder de frases experimental derivado por fine-tuning de `sentence-transformers/all-MiniLM-L6-v2`, publicado por el autor Giuliocc dentro del proyecto TACITUS. Su proposito no es la generacion de texto ni la recuperacion semantica generica, sino la reproduccion determinista de distribuciones de respuesta a encuestas: dado un instrumento de encuesta concreto (pregunta, opciones y celda demografica), el modelo estima la distribucion de respuestas registradas.
 
-El modelo es de tipo encoder de frases, derivado de MiniLM-L6, una arquitectura transformer compacta de 6 capas y aproximadamente 22,7 millones de parametros, con una longitud de contexto tipica de 256 tokens (heredada del modelo base). El fine-tuning se realizo sobre la revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` del modelo base y modifica el hash del encoder original.
+El proyecto lo etiqueta explicitamente como `diagnostic-only`: es un artefacto de investigacion sobre distribucion de respuestas, no un servicio de prediccion de opinion publica. La model card documenta un limite de transferencia externo severo: en cuatro preguntas del U.S. Census HTOPS (junio de 2025) el encoder obtuvo un error total variation de 42,0627 % frente a 42,0623 % de un predictor uniforme, es decir, ligeramente peor que adivinar al azar.
 
-La relevancia de este modelo es muy limitada: el propio autor indica que los resultados de evaluacion no son suficientes para promoverlo, con solo cuatro elementos de validacion en dos familias independientes. El repositorio tiene 0 descargas y 0 likes, y el tamano del repo es de 0.0 GB (probablemente solo contiene el adaptador). Se trata, por tanto, de un artefacto de investigacion experimental, no de un modelo listo para produccion.
+Su relevancia es metodologica y de gobernanza de modelos: ilustra un caso de modelo publicado con puertas de promocion cerradas, evaluacion negativa documentada y replay verificado por hash, lo que resulta util como referencia para diseno de evaluaciones y para entender los limites de los encoders de frases aplicados a datos de encuesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivado de MiniLM-L6, 6 capas) |
-| Parametros totales | no disponible (modelo base MiniLM-L6: ~22,7 M) |
+| Arquitectura | Encoder tipo transformer (fine-tuning de `sentence-transformers/all-MiniLM-L6-v2`) |
+| Parametros totales | no disponible en la informacion proporcionada (el modelo base MiniLM-L6 tiene del orden de 22,7 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo base: 256 tokens) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base MiniLM-L6 soporta hasta 512 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible explicitamente; el repo ocupa 0,0 GB y el runtime carga artefactos verificados por SHA-256 junto con ficheros del modelo base MiniLM colocados en `path/base/` |
+| Pipeline | no disponible |
+| Relacion con modelo base | fine-tune de `sentence-transformers/all-MiniLM-L6-v2` |
+| Revision citada en Quickstart | `500e701541f0a11e484613ced7df0a48d92a6340` |
+| Fecha de creacion | 2026-11-27 |
+| Ultima actualizacion | 2026-12-05 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un transformer encoder de 6 capas y 384 dimensiones ocultas, y aplica un fine-tuning que reemplaza el ultimo bloque del encoder y anade una cabeza de puntuacion de opciones. El adaptador se distribuye como `adapter.safetensors` y requiere el snapshot fijado del modelo base, el tokenizer y las dependencias correspondientes para su uso mediante `windtunnel_response.encoder.predict_checkpoint(...)`.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un encoder de frases compacto basado en MiniLM, y se presenta como un fine-tune del mismo (`base_model_relation: finetune`). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO; esos datos figuran como no disponibles. Lo que si se documenta es el mecanismo de inferencia: el modulo `runtime.py` expone `predict(model_dir, request)`, que verifica cada artefacto cargado y el mapeo de identificadores de opcion, y que exige un manifiesto SHA-256 de confianza, un ID de pregunta, un hash completo del instrumento, una celda demografica gruesa y un modo explicito.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que los encuestados de test son disjuntos de los de entrenamiento y desarrollo, y que la validacion se realizo con cuatro elementos retenidos en dos familias independientes. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El diseno es deliberadamente conservador: ante cambios de redaccion, contexto previo, idioma, opciones, celdas no soportadas o modos de oleadas futuras, el runtime devuelve abstencion. Las probabilidades emitidas son distribuciones de respuestas registradas (incluida la incertidumbre ofrecida) condicionadas a responder; los registros ausentes, omitidos o no preguntados se excluyen. El replay de linea base y entre oleadas usa solo la biblioteca estandar de Python. Los pesos aprendidos originales no cambiaron en la ultima actualizacion, que anadio evidencia de replay local verificado y evaluacion; los candidatos de reemplazo no superaron las puertas de promocion.
 
 ## Capacidades
 
-- Puntuacion de opciones de respuesta: el modelo incorpora una cabeza de scoring que asigna puntuaciones a opciones candidatas dadas una pregunta y un conjunto de opciones.
-- Codificacion de frases: hereda del modelo base la capacidad de generar embeddings de frases en ingles.
-- Evaluacion de respuestas en el contexto del sistema "Wind Tunnel": el autor proporciona una funcion de prediccion sobre checkpoints concretos.
-- Idiomas: unicamente ingles.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Estimacion de distribuciones de respuesta a items de encuesta para instrumentos exactos y celdas demograficas soportadas (12 celdas CES: cuatro bins de edad por tres bins de educacion).
+- Replay determinista de instrumentos: verificacion de integridad por SHA-256 de manifiestos, artefactos y mapeos de opciones.
+- Abstenccion explicita ante instrumentos modificados, celdas no soportadas, cambios de idioma o modos de oleadas futuras.
+- Replay de linea base y entre oleadas usando unicamente la biblioteca estandar de Python.
+- Salida de distribuciones de respuestas registradas condicionadas a responder, con incertidumbre ofrecida incluida.
+- No soporta generacion de texto, razonamiento libre, codigo, matematicas, vision, tool calling ni comportamiento de agente; el pipeline no esta definido en Hugging Face.
+- Capacidad multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Evaluacion experimental de respuestas en encuestas: el modelo puede puntuar opciones de respuesta a preguntas concretas dentro del pipeline "Wind Tunnel", usando la funcion `predict_checkpoint` con preguntas de `questions.json`.
-- Investigacion sobre fine-tuning de encoders de frases: sirve como ejemplo reproducible de adaptacion de MiniLM-L6 con sustitucion del ultimo bloque y cabeza de scoring.
-- Prototipado de sistemas de puntuacion de opciones: util para experimentar con arquitecturas de scoring sobre embeddings de frases en ingles.
-- Analisis de fiabilidad de encoders: el modelo documenta explicitamente la limitacion de validacion con cuatro elementos, lo que puede servir como caso de estudio sobre evaluacion estadistica insuficiente.
-- Docencia y experimentacion con safetensors: el adaptador es un ejemplo minimo de publicacion de pesos en formato safetensors con dependencia de un snapshot fijado.
-- No se recomienda su uso en produccion ni en aplicaciones de atencion al cliente, generacion de codigo o agentes, dado que no se documentan tales capacidades y la validacion es insuficiente.
+- Auditoria metodologica de modelos de encuesta: el modelo sirve como caso de estudio reproducible para evaluar como se documenta una puerta de promocion cerrada, con evaluacion negativa publicada y hashes que identifican bytes concretos.
+- Replay de resultados historicos: un investigador puede reproducir distribuciones de respuesta registradas sobre instrumentos CES exactos usando `runtime.py::predict` con el manifiesto SHA-256 y el hash completo del instrumento, sin dependencias externas mas alla de la biblioteca estandar.
+- Control de integridad en pipelines de investigacion: el mecanismo de verificacion de artefactos y mapeos de opciones puede reutilizarse como patron para garantizar que una evaluacion se ejecuta sobre la revision exacta del modelo y del instrumento.
+- Deteccion de deriva de instrumentos: al abstenerse ante cambios de redaccion, contexto o opciones, el runtime actua como salvaguarda que impide extrapolar predicciones a preguntas reformuladas.
+- Referencia negativa en benchmarks de transferencia: el resultado en HTOPS (42,0627 % de error total variation frente a 42,0623 % uniforme) sirve como linea base documentada para comparar futuros encoders de distribucion de respuestas.
+- Docencia y formacion en evaluacion de modelos: el caso ilustra por que un modelo con pesos publicados y licencia permisiva puede no ser apto para uso prospectivo, y como se comunica esa restriccion en la model card.
+- Analisis de sesgo de cobertura: al documentar que CES es un panel opt-in emparejado con `commonweight` y no una muestra probabilistica, el modelo ayuda a explicar que las distribuciones no incorporan sesgo de cobertura ni de no respuesta.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluacion con dos candidatos sobre cuatro elementos retenidos:
+Los unicos resultados publicados en la informacion disponible corresponden a la evaluacion de transferencia externa a HTOPS (cuatro preguntas del U.S. Census, junio de 2025, tres familias):
 
-| Candidato | TV | Half Brier | Uniform half Brier |
-|---|---|---|---|
-| frozen_encoder_probe | 0.1744 | 0.3249 | 0.3250 |
-| encoder_finetuned | 0.1744 | 0.3249 | 0.3250 |
+| Metrica | Encoder | Predictor uniforme |
+|---|---|---|
+| Error total variation medio por familia (igual peso) | 42,0627 % | 42,0623 % |
+| Half multiclass Brier esperado | 0,327794 | 0,327778 |
 
-Los resultados son identicos entre el encoder congelado y el fine-tuned, y practicamente identicos a la linea base uniforme (0.3250). El autor concluye que cuatro elementos en dos familias independientes son insuficientes para promover el modelo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+La prueba es retrospectiva y no condicionada, con una mezcla fija arbitraria sobre las 12 celdas CES del modelo, y deja la puerta de promocion cerrada. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; al derivar de MiniLM-L6 (~22,7 M de parametros), el modelo base cabe holgadamente en cualquier GPU consumer con menos de 1 GB en fp32.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 o superior, RTX 3060, RTX 4090) es suficiente para el modelo base; no se dispone de datos especificos para el adaptador.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer.
-- Opciones de despliegue: no se documentan; el autor indica el uso de `windtunnel_response.encoder.predict_checkpoint` con el snapshot fijado, tokenizer y dependencias. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al derivar de MiniLM-L6 (del orden de 22,7 M de parametros), la huella esperada es muy reducida, pero no hay cifras publicadas.
+- GPU recomendadas: no disponibles; el modelo no requiere GPU para el replay de linea base, que usa solo la biblioteca estandar de Python.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo base, aunque no hay confirmacion en la documentacion.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. El unico camino documentado es el runtime propio (`runtime.py::predict`) con dependencias de `requirements.txt` y los ficheros del modelo base MiniLM colocados en `path/base/` segun `INSTALL.md`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Giuliocc/windtunnel-response-encoder | no disponible (~22,7 M base) | no disponible (256 base) | apache-2.0 | Hugging Face, 0 descargas | Adaptador experimental, validacion insuficiente |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | apache-2.0 | Hugging Face, ampliamente usado | Modelo base, embeddings de frases en ingles |
-| sentence-transformers/all-MiniLM-L12-v2 | ~33 M | 256 tokens | apache-2.0 | Hugging Face | Version de 12 capas del mismo linaje |
-| sentence-transformers/paraphrase-MiniLM-L6-v2 | ~22,7 M | 256 tokens | apache-2.0 | Hugging Face | Fine-tuning para parafrasis |
+| `Giuliocc/windtunnel-response-encoder` | no disponible (base MiniLM-L6) | no disponible (base: 512 tokens) | Distribucion de respuestas a encuestas (diagnostico) | Apache 2.0 | Hugging Face, 0 descargas |
+| `sentence-transformers/all-MiniLM-L6-v2` | del orden de 22,7 M | 512 tokens | Embeddings de frases de proposito general | Apache 2.0 | Hugging Face, ampliamente usado |
+| Predictor uniforme (linea base) | 0 | no aplica | Distribucion uniforme sobre opciones | no aplica | Referencia en la evaluacion HTOPS |
 
-No se dispone de datos de rendimiento comparativo para el modelo evaluado mas alla de la tabla de la model card, que no muestra mejora frente al encoder congelado.
+No se dispone de otros modelos comparables de distribucion de respuestas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Validacion insuficiente: solo cuatro elementos retenidos en dos familias independientes, segun el propio autor, no bastan para promover el modelo.
-- Resultados identicos al encoder congelado y a la linea base uniforme en las metricas reportadas (TV 0.1744, Half Brier 0.3249 frente a 0.3250 uniforme).
-- Idioma limitado al ingles.
-- No se documentan sesgos conocidos, pero al derivar de MiniLM-L6 hereda los sesgos del modelo base y de sus datos de entrenamiento.
-- Riesgo de alucinacion no evaluado; el modelo es un encoder de scoring, no un generador, por lo que el riesgo se manifiesta como puntuaciones poco calibradas.
-- Licencia apache-2.0 permite uso comercial, pero la falta de validacion desaconseja su uso en produccion.
-- El adaptador requiere el snapshot fijado del modelo base (`1110a243fdf4706b3f48f1d95db1a4f5529b4d41`), tokenizer y dependencias especificas; no es un modelo autonomo.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
+- El propio autor lo marca como `diagnostic-only` y prohibe su uso como servicio de respuesta a preguntas nuevas, transferencia externa a instrumentos HTOPS o no CES como via cualificada, prevision prospectiva o adjudicada por humanos, persuasion, mensajeria politica personalizada o prediccion de personas nombradas.
+- Rendimiento inferior al azar en la prueba de transferencia HTOPS: 42,0627 % frente a 42,0623 % de uniforme.
+- CES es un panel opt-in emparejado con `commonweight`, no una muestra probabilistica; las celdas edad-educacion son gruesas (cuatro por tres) y no resuelven identidad politica, ubicacion, demografia detallada ni mecanismos causales.
+- Los intervalos de referencia publicados condicionan a instrumentos y modelos fijos y excluyen sesgo de cobertura, no respuesta, variacion de entrenamiento e incertidumbre de preguntas o familias nuevas.
+- El mismo multiplicador de encuestado se usa en todos los items de los bootstraps emparejados, lo que retiene dependencia entre preguntas repetidas pero no convierte baterias en dominios muestreados independientes.
+- Los resultados registrados son historicos y publicos; el lanzamiento no es un estudio prospectivo ni adjudicado por humanos.
+- Los hashes de modelo y fuente identifican bytes, no prueban validacion metodologica independiente.
+- Solo ingles; cualquier cambio de idioma provoca abstenccion.
+- Licencia Apache 2.0: permisiva para uso comercial desde el punto de vista legal, pero las restricciones de uso metodologico de la model card deben respetarse en produccion.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de interpretar las distribuciones como predicciones de opinion real cuando son solo reproduccion de respuestas registradas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Giuliocc/windtunnel-response-encoder
+- Modelo en Hugging Face: https://huggingface.co/Giuliocc/windtunnel-response-encoder
+- Dataset de datos de respuesta original: https://huggingface.co/datasets/Giuliocc/windtunnel-response-data
+- Dataset de datos CES entre oleadas: https://huggingface.co/datasets/Giuliocc/windtunnel-ces-cross-wave
+- Pagina de investigacion Wind Tunnel: https://windtunnel.tacitus.me/research/response-lab
+- Metodos de modelos y datos TACITUS: https://huggingface.co/datasets/Giuliocc/doxa-methods
+- Evaluacion agregada de transferencia HTOPS: https://huggingface.co/datasets/Giuliocc/windtunnel-response-data/blob/49d71ee3e38e8dfd3924021b13eb2ce7c98af5d6/external/htops-transfer-v1/evaluation.json
+- Protocolo y reproduccion HTOPS: https://huggingface.co/datasets/Giuliocc/windtunnel-response-data/blob/49d71ee3e38e8dfd3924021b13eb2ce7c98af5d6/external/htops-transfer-v1/README.md
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

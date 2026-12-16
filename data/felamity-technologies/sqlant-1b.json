@@ -60,27 +60,33 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "BIRD dev (1,534 questions)",
+      "dataset": "BIRD test (1,789 questions, official evaluation by the BIRD team)",
       "metric": "EX (full pipeline, 16 candidates + verifier + value snapping)",
-      "value": 58.3
+      "value": 65.62
     },
     {
       "task": null,
       "dataset": "BIRD dev (1,534 questions)",
-      "metric": "EX (single answer, pruning + repair)",
-      "value": 44.9
+      "metric": "EX (full pipeline, 16 candidates + verifier + value snapping)",
+      "value": 61.3
+    },
+    {
+      "task": null,
+      "dataset": "BIRD dev (1,534 questions)",
+      "metric": "EX (single answer, pruning + repair + value snapping)",
+      "value": 52.3
     },
     {
       "task": null,
       "dataset": "Spider dev (1,034 questions)",
       "metric": "EX (full pipeline, 16 candidates + verifier + value snapping)",
-      "value": 77.2
+      "value": 79.3
     },
     {
       "task": null,
       "dataset": "Spider dev (1,034 questions)",
-      "metric": "EX (single answer, pruning + repair)",
-      "value": 74.7
+      "metric": "EX (single answer, pruning + repair + value snapping)",
+      "value": 76.3
     }
   ],
   "sources": []

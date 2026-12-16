@@ -2,100 +2,97 @@
 
 ## Resumen
 
-turkce-uslup es un modelo de clasificación de texto en turco que identifica el género o registro de una frase u oración (noticia, informativo, instrucciones, ensayo, narrativa, conversación). Lo desarrolla el usuario seslen-tr y parte de BERTurk (`dbmdz/bert-base-turkish-cased`), afinado para una tarea de clasificación de seis clases y exportado a ONNX en fp32 para inferencia en CPU. Su propósito práctico es servir de motor de decisión para un paquete de síntesis de voz (`turkce-uslup`) que traduce el género detectado en ajustes de lectura: velocidad, rango de tono y pausas.
+`turkce-uslup` es un clasificador de texto en turco desarrollado por el proyecto seslen-tr. Se trata de un BERTurk (`dbmdz/bert-base-turkish-cased`) afinado para identificar el genero o registro de una frase turca entre seis categorias: noticia, informativo, instrucciones, ensayo, narrativa y conversacion. Su proposito practico es alimentar el paquete `turkce-uslup`, que traduce esa clasificacion en ajustes de lectura para sintesis de voz (velocidad, rango de tono, pausas).
 
-El modelo resuelve un problema concreto de los sistemas TTS: una misma frase no debe leerse igual si es una instrucción de receta, una noticia o un diálogo. Con un tamaño de repositorio de 0,4 GB y un ONNX de aproximadamente 443 MB, está pensado para ejecutarse en CPU con una latencia declarada de 10 a 25 ms por frase, lo que lo hace viable en entornos sin GPU.
+El modelo se distribuye en formato ONNX (fp32, ~443 MB) y esta pensado para inferencia en CPU, con un coste de aproximadamente 10-25 ms por frase. El repositorio ocupa 0,4 GB e incluye el tokenizador y el fichero de etiquetas. La relevancia actual radica en que resuelve un problema poco cubierto: adaptar la prosodia de un TTS turco al tipo de texto que se va a leer, usando un clasificador ligero que corre sin GPU.
 
-La relevancia es limitada pero específica: es un modelo pequeño, de nicho (solo turco), con cero descargas y cero likes en el momento de la consulta, y con un rendimiento que decae notablemente en frases aisladas (68,5 % de exactitud) frente a textos de varias frases (hasta 99,7 % con diez frases). No es un modelo generativo ni un LLM: es un clasificador BERT de seis etiquetas.
+La licencia de los pesos es CC BY-SA 4.0, derivada de los corpus de entrenamiento (BOUN y Wikipedia turca), mientras que el codigo del paquete es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERTurk, `dbmdz/bert-base-turkish-cased`), exportado a ONNX |
-| Parametros totales | no disponible (modelo base BERT base, cifra exacta no publicada en la model card) |
+| Arquitectura | Transformer encoder (BERTurk, `dbmdz/bert-base-turkish-cased`) |
+| Parametros totales | no disponible (BERT base, del orden de 110 M segun el modelo base) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como cifra formal; el paquete trunca a 96 tokens |
-| Tipos de cuantizacion | fp32 (ONNX principal, ~443 MB); int8 probado con pérdida de 0,5 puntos de exactitud |
+| Longitud de contexto | no disponible; el paquete trunca a 96 tokens |
+| Tipos de cuantizacion | ONNX fp32 (~443 MB); se menciona int8 con 0,5 puntos de perdida en validacion |
 | Idiomas soportados | turco (tr) |
-| Licencia | CC BY-SA 4.0 (pesos); código del paquete MIT; modelo base MIT |
-| Formato de pesos | ONNX (`uslup.onnx`), más `tokenizer.json` y `etiquetas.json` |
+| Licencia | CC BY-SA 4.0 (pesos); MIT (codigo del paquete) |
+| Formato de pesos | ONNX (`uslup.onnx`), acompanado de `tokenizer.json` y `etiquetas.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer BERT base en variante cased para turco, afinado como clasificador de secuencias de seis clases: noticia (haber), informativo (bilgi), instrucciones (talimat), ensayo (deneme), narrativa (anlatı) y conversación (sohbet). La exportación a ONNX acepta las entradas estándar `input_ids`, `attention_mask` y `token_type_ids`, y el paquete que lo acompaña trunca las secuencias a 96 piezas.
+El modelo parte de `dbmdz/bert-base-turkish-cased`, un encoder BERT en turco con vocabulario cased, y se afina como clasificador de secuencia para seis etiquetas de registro. La entrada esperada por el grafo ONNX son `input_ids`, `attention_mask` y `token_type_ids`, y el paquete recorta las secuencias a 96 piezas.
 
-Los datos de entrenamiento proceden de cuatro fuentes: UD Turkish-BOUN (noticia, instrucciones, ensayo y parte de informativo), Wikipedia en turco (informativo), el corpus de frases de Common Voice turco (narrativa) y los subtítulos turcos de XED (conversación). No se documenta en la model card el número de tokens de entrenamiento, la composición exacta por clase ni si hubo ajuste con RLHF o DPO; al ser un clasificador, lo esperable es entrenamiento supervisado con entropía cruzada, pero ese detalle no se indica. La model card sí advierte de una limitación de diseño: el modelo aprende el estilo de escritura de la fuente además del género, de modo que dentro de la clase "informativo" acierta el 99 % en frases de Wikipedia pero solo el 37 % en biografías de BOUN.
+Los datos de entrenamiento provienen de cuatro fuentes: UD Turkish-BOUN (noticia, instruccion, ensayo y parte de informativo, CC BY-SA 4.0), Wikipedia turca (informativo, CC BY-SA 4.0), el corpus de frases de Common Voice turco (narrativa, CC0) y subtitulos turcos de XED (conversacion, CC BY 4.0). No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta por clase ni si se aplico RLHF o DPO; al ser una tarea de clasificacion, lo habitual seria un ajuste supervisado con entropia cruzada, pero no se confirma en la model card.
+
+Una innovacion destacable no esta en la red sino en el envoltorio: el paquete `turkce-uslup` aplica reglas explicitas antes de consultar al modelo (por ejemplo, detectar formulas de cuento como "bir varmis bir yokmus", imperativos encadenados de receta o vocativos de programa de radio). Estas reglas no cambian la precision en los conjuntos de evaluacion de 1, 3 y 5 frases, pero capturan casos reales que el modelo pierde, como cuentos e instrucciones. Si el modelo ONNX no esta presente, el paquete cae a un TF-IDF interno de 1,3 MB.
 
 ## Capacidades
 
-- Clasificación de género o registro textual en turco con seis etiquetas: noticia, informativo, instrucciones, ensayo, narrativa y conversación.
-- Salida de probabilidades por clase (`olasiliklar`), no solo la etiqueta ganadora.
-- Inferencia en CPU con latencia declarada de 10 a 25 ms por frase.
-- Integración con un paquete de TTS que convierte el género detectado en parámetros de lectura (velocidad, rango de tono, pausas).
-- Capa de reglas previa al modelo en el paquete (versión ≥ 0.1.1) para detectar cuentos por fórmulas de apertura ("bir varmış bir yokmuş"), narrativa en pasado habitual, secuencias de instrucciones en imperativo cortés y fórmulas de salutación o anuncio.
-- Fallback interno a un modelo TF-IDF de 1,3 MB cuando el modelo BERT no está disponible.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es exclusivamente un clasificador.
+- Clasificacion de genero o registro de frases en turco en seis clases: noticia, informativo, instruccion, ensayo, narrativa y conversacion.
+- Salida de probabilidades por clase (`olasiliklar`) y de etiqueta final (`uslup`).
+- Inferencia en CPU con latencias de 10-25 ms por frase.
+- Integracion directa con el paquete `turkce-uslup` para derivar ajustes de TTS (velocidad, rango de tono, pausas).
+- Clasificacion de textos de varias frases con precision creciente segun la longitud (hasta 10 frases).
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto; es un modelo exclusivamente de clasificacion.
+- Capacidad multilingue limitada al turco.
 
 ## Casos de uso
 
-- Ajuste automático de lectura en TTS: el paquete usa la etiqueta predicha para fijar velocidad, rango de tono y pausas, de modo que una receta se lea con cadencia de instrucciones y un diálogo con cadencia conversacional. Es el caso de uso principal y el que motiva el modelo.
-- Clasificación de corpus turcos por registro: etiquetar grandes volúmenes de frases para construir datasets equilibrados por género antes de entrenar otros modelos, con la ventaja de que corre en CPU y a bajo coste.
-- Filtrado de contenido en pipelines editoriales: separar automáticamente noticias, ensayos e instrucciones en un CMS o en un sistema de gestión documental en turco.
-- Preprocesado para audiolibros y asistentes de voz: decidir el estilo de locución por fragmento de texto antes de enviarlo a un motor TTS, sin necesidad de intervención manual.
-- Enrutado en asistentes conversacionales: distinguir si la entrada del usuario es una instrucción ("Fırını 180 dereceye ısıtın") o una conversación informal, para dirigirla a un flujo de ejecución o a un flujo de diálogo.
-- Análisis estilístico y de género en investigación lingüística sobre turco: obtener una etiqueta de registro por frase con probabilidades asociadas para estudiar variación diafásica en corpus como BOUN, Wikipedia o subtítulos.
-- Detección de cuentos y narrativa oral en digitalización de patrimonio: la capa de reglas del paquete reconoce fórmulas de cuento tradicional, útil para catalogar material folclórico turco.
+- Lectura automatica de noticias en TTS: el modelo etiqueta el texto como "haber" y el paquete aplica un ritmo y una entonacion informativos, adecuados para boletines o resumenes de prensa.
+- Locucion de recetas y manuales: las frases con imperativos encadenados se clasifican como "talimat" (con apoyo de reglas), de modo que el TTS introduce pausas y velocidad propias de una lectura de instrucciones.
+- Audiolibros y narracion de cuentos: las formulas de cuento y la narrativa se detectan para aplicar una prosodia mas lenta y expresiva; el modelo base por si solo no tiene datos de cuento, pero las reglas del paquete cubren ese hueco.
+- Asistentes de voz conversacionales: las frases de dialogo se etiquetan como "sohbet" y se leen con un tono mas natural y pausas mas cortas, mejorando la percepcion de naturalidad en respuestas habladas.
+- Accesibilidad y lectura de articulos enciclopedicos: el registro "bilgi" permite ajustar la lectura de textos de Wikipedia o fichas tecnicas a un ritmo neutro y constante.
+- Enrutado previo en pipelines de TTS: antes de sintetizar, el modelo decide el registro de cada parrafo y selecciona la configuracion de voz correspondiente, sin necesidad de GPU ni de servicios externos.
+- Evaluacion de calidad de corpus: al clasificar frases por registro, puede usarse para auditar mezclas de datos o detectar inconsistencias de estilo en conjuntos turcos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre un conjunto de evaluación separado de 1.604 frases y seis clases (azar: 17 %):
+Resultados en conjunto de prueba separado de 1.604 frases y 6 clases (azar: 17 %):
 
-| Escenario | turkce-uslup (BERT ONNX) | TF-IDF interno |
+| Escenario | Este modelo | TF-IDF |
 |---|---|---|
-| Frase única | 68,5 % | 52,5 % |
+| Frase unica | 68,5 % | 52,5 % |
 | Texto de 3 frases | 89,9 % | 71,2 % |
 | Texto de 5 frases | 96,1 % | 77,0 % |
 | Texto de 10 frases | 99,7 % | 90,6 % |
 
-La model card indica que la capa de reglas del paquete no alteró la exactitud en los conjuntos de 1, 3 y 5 frases, y que su función es capturar instrucciones y cuentos que el modelo pasa por alto. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a un clasificador de este tipo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; los datos anteriores son metricas propias del autor sobre su tarea de clasificacion de registro.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el ONNX en fp32 ocupa aproximadamente 443 MB y se ejecuta en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. La model card declara 10 a 25 ms por frase en procesador.
-- GPU de consumo: irrelevante para el caso de uso; el modelo está diseñado para CPU.
-- Opciones de despliegue: ONNX Runtime a través del paquete `turkce-uslup` (`pip install "turkce-uslup[bert]"`), que descarga el modelo en el primer uso desde el repositorio. Al ser ONNX estándar, también puede servirse con cualquier runtime compatible con ONNX.
-- Latencia y throughput: 10 a 25 ms por frase en CPU según el autor; el throughput exacto en frases por segundo no está publicado.
-- Cuantización: se probó int8 y se descartó por una pérdida de 0,5 puntos de exactitud; el artefacto distribuido es fp32.
+- VRAM: no requiere GPU; el modelo ONNX fp32 (~443 MB) esta disenado para CPU.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
+- Cabe en GPU de consumo y en equipos sin GPU; no hay requisito de VRAM.
+- Opciones de despliegue: runtime ONNX (ONNX Runtime) en CPU, a traves del paquete `turkce-uslup` (`pip install "turkce-uslup[bert]"`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un clasificador BERT.
+- Latencia y throughput: aproximadamente 10-25 ms por frase en CPU, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento declarado |
-|---|---|---|---|---|---|---|
-| turkce-uslup | Clasificador BERTurk ONNX | BERT base (cifra no publicada) | truncado a 96 tokens | tr | CC BY-SA 4.0 | 68,5 % frase / 99,7 % 10 frases |
-| TF-IDF interno del paquete | Clasificador lineal | no aplica (1,3 MB) | no aplica | tr | MIT (código) | 52,5 % frase / 90,6 % 10 frases |
-| dbmdz/bert-base-turkish-cased | Encoder base sin afinar | BERT base | 512 tokens (estándar BERT) | tr | MIT | no disponible (no es clasificador) |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `seslen-tr/turkce-uslup` | BERT base (~110 M, no confirmado) | 96 tokens (truncado por el paquete) | Clasificacion de registro en turco (6 clases) | CC BY-SA 4.0 | Hugging Face + pip |
+| `dbmdz/bert-base-turkish-cased` | BERT base (~110 M) | 512 tokens (BERT estandar) | Modelo base turco, sin cabeza de clasificacion | MIT | Hugging Face |
+| TF-IDF interno de `turkce-uslup` | no aplica (bolsa de palabras) | sin limite practico | Clasificacion de registro en turco | MIT (codigo) | Incluido en el paquete |
 
-No se dispone de datos publicados para comparar con otros clasificadores de registro en turco; la comparativa se limita al modelo base del que deriva y al fallback TF-IDF documentado por el propio autor.
+No se dispone de datos de otros clasificadores de registro en turco comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Decisión débil en frases aisladas: 68,5 % de exactitud con una sola frase frente a 99,7 % con diez; el modelo necesita contexto textual para ser fiable.
-- Confusión entre género y estilo de la fuente: dentro de "informativo", acierta el 99 % en Wikipedia y solo el 37 % en biografías de BOUN, lo que indica que aprende la procedencia del texto además del registro.
-- Sin datos de cuentos en el entrenamiento: la clase de cuento se cubre mediante reglas del paquete, no con el modelo.
-- Sesgos no documentados: la model card no incluye un análisis de sesgos por dominio, autor o variedad dialectal; el corpus de conversación proviene de subtítulos (XED), lo que puede introducir un registro coloquial sesgado hacia ese tipo de fuente.
-- Riesgo de mala clasificación en dominios alejados de las cuatro fuentes de entrenamiento (BOUN, Wikipedia, Common Voice, XED).
-- Licencia CC BY-SA 4.0 en los pesos por derivación de BOUN y Wikipedia: el uso comercial es posible, pero obliga a compartir las obras derivadas bajo la misma licencia y a dar atribución; conviene revisar las implicaciones antes de integrarlo en un producto propietario.
-- Solo turco: no hay soporte multilingüe.
-- Truncado a 96 tokens en el paquete: textos más largos se recortan, lo que puede perder la señal de género si esta aparece al final.
-- Cero descargas y cero likes en el momento de la consulta: no hay validación externa ni comunidad que reporte comportamiento en producción.
+- El modelo aprende tambien el estilo de escritura de la fuente: en la clase "bilgi", las frases de Wikipedia se aciertan al 99 % mientras que las biografias de BOUN solo al 37 %. Esto indica dependencia del dominio de origen.
+- En frases sueltas la precision cae al 68,5 %; el modelo es fiable solo con textos de varias frases (a partir de 5 frases supera el 96 %).
+- No hay datos de cuento en el entrenamiento; esa clase se cubre con reglas del paquete, no con el modelo.
+- La licencia CC BY-SA 4.0 de los pesos obliga a compartir bajo la misma licencia las obras derivadas y exige atribucion; es un caveat importante para uso comercial.
+- El truncado a 96 tokens del paquete limita el analisis de textos largos si no se trocean en frases.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificacion erronea en frases ambiguas o muy cortas.
+- Solo turco; no hay soporte multilingue.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/seslen-tr/turkce-uslup
+- Hugging Face: https://huggingface.co/seslen-tr/turkce-uslup
+- Repositorio de codigo: https://github.com/seslen-tr/turkce-uslup
 - Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
-- Corpus UD Turkish-BOUN: https://universaldependencies.org/treebanks/tr_boun/
-- Wikipedia en turco: https://tr.wikipedia.org
-- Common Voice (Mozilla): https://commonvoice.mozilla.org/tr
-- XED (subtítulos turcos): https://github.com/Helsinki-NLP/XED

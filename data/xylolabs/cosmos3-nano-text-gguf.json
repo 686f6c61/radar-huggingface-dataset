@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-GGUF",
   "created_at": "2026-11-14T15:27:15.000Z",
-  "updated_at": "2026-12-14T03:28:01.000Z",
+  "updated_at": "2026-12-16T02:00:06.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

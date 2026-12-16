@@ -2,109 +2,111 @@
 
 ## Resumen
 
-Karar-4B es un modelo de lenguaje turco de 4.539 millones de parámetros (4B) desarrollado por Eschatia Labs, un laboratorio independiente sin ánimo de lucro, y afinado a partir de internlm/Intern-Decision-4B. Su propósito no es la generación libre de texto, sino la clasificación de texto y la toma de decisiones con probabilidades calibradas: recibe un estado (un texto, una consulta, un ticket de soporte), una pregunta y un conjunto de opciones, y devuelve una distribución de probabilidad sobre las opciones. Está etiquetado en Hugging Face con la pipeline `text-classification` y los tags `decision-model`, `calibration`, `conformal-prediction` y `uncertainty`.
+Karar-4B es un modelo de lenguaje de 4.000 millones de parámetros desarrollado por Eschatia Labs (laboratorio independiente sin ánimo de lucro) y afinado a partir de `internlm/Intern-Decision-4B`. No es un modelo de chat generalista: está especializado en clasificación de texto, enrutamiento (routing) y toma de decisiones con probabilidades calibradas, con foco en turco y soporte secundario de inglés. Su salida es una distribución de probabilidad sobre un conjunto de opciones etiquetadas, no texto libre.
 
-El modelo forma parte del ecosistema JevAlt, que incluye un servidor local (JevAlt server) sobre llama.cpp, un evaluador (JevOss) y un conjunto de benchmarks (jevalt-bench). Según la model card, alcanza un 96,8 % de precisión en decisiones turcas reservadas frente al 87,1 % de Kev-4B, con un Brier score de 0,058 frente a 0,214, lo que indica una calibración notablemente mejor. La versión Q4_K_M ocupa 2,71 GB y consume 3,03 GB de RAM en contexto de 4k, lo que lo hace apto para ejecución local en hardware de consumo.
+La propuesta técnica se apoya en predicción conforme (conformal prediction) y calibración explícita: el modelo devuelve puntuaciones calibradas para cada opción, con la posibilidad de abstenerse mediante una opción `unknown`. Forma parte de la familia JevAlt, que incluye Deem-4B (inglés) y Wähler-4B (alemán), y está pensado para ejecutarse localmente en dispositivos modestos: la build Q4_K_M ocupa 2,71 GB y consume 3,03 GB de RAM en pico con contexto de 4k.
 
-Es relevante ahora porque cubre un nicho poco atendido: modelos pequeños, multilingües (turco e inglés) y con salida probabilística calibrada para enrutamiento, triaje y clasificación en producción, en lugar de generación abierta. La licencia Apache-2.0 facilita su uso comercial.
+Es relevante ahora porque cubre un nicho poco atendido: modelos pequeños, ejecutables en local, que devuelven decisiones calibradas en lugar de texto generativo, con licencia Apache-2.0 y despliegue sencillo vía llama.cpp, Ollama, LM Studio o Docker.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de internlm/Intern-Decision-4B, tag `qwen3_5`); no se detalla más en la información disponible |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible como cifra oficial; la model card documenta ejecución con contexto de 4k |
-| Tipos de cuantizacion | GGUF Q4_K_M documentado; se distribuyen pesos full-precision en safetensors y builds GGUF aparte |
-| Idiomas soportados | turco (tr), inglés (en) |
+| Arquitectura | Transformer (base `internlm/Intern-Decision-4B`, familia `qwen3_5` según tags); detalles internos no disponibles |
+| Parametros totales | 4B (según model card; recuento no verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (la card cita pruebas con contexto de 4k) |
+| Tipos de cuantizacion | GGUF Q4_K_M (build publicada aparte); otras cuantizaciones no disponibles |
+| Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo principal), GGUF (repo eschatialabs/Karar-4B-GGUF) |
+| Formato de pesos | Safetensors (repo principal), GGUF (repo `Karar-4B-GGUF`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que Karar-4B es un fine-tune de internlm/Intern-Decision-4B, un modelo de decisión de 4B parámetros. Los tags del repositorio incluyen `qwen3_5` y `qwen3.5`, lo que sugiere que la base arquitectónica deriva de la familia Qwen 3.5, aunque la model card no detalla la arquitectura interna (número de capas, dimensiones, tipo de atención). No se especifica si emplea attention lineal, decodificación especulativa u otras innovaciones de eficiencia.
+El modelo parte de `internlm/Intern-Decision-4B` como base y se afina sobre el dataset `mertkayacs/jevalt-data` (también referenciado como `eschatialabs/jevalt-data`). La card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Los tags del repositorio apuntan a una arquitectura de la familia `qwen3_5` con pesos en safetensors y compatibilidad con `transformers`.
 
-El entrenamiento se realizó sobre el dataset mertkayacs/jevalt-data (también referenciado como eschatialabs/jevalt-data), con datos en turco e inglés. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. Sí se documenta que el modelo preserva un formato de "decision-token" y una calibración específica, gestionada por el backend de JevAlt, y que el servidor local lee las probabilidades de decisión y carga la calibración correspondiente. El test set de evaluación proviene del mismo pipeline de datos que el de entrenamiento, lo que el propio autor advierte implícitamente.
+La innovación central no está en la arquitectura sino en el formato de salida y la calibración: el modelo responde con tokens de decisión que codifican la opción elegida, y el servidor JevAlt aplica la calibración correspondiente para convertir esas salidas en probabilidades calibradas. La card menciona soporte para preguntas de elección múltiple, preguntas sí/no, puntuaciones ordenadas y una opción `unknown` con abstención (`abstain: true`). También se reporta una métrica de "planted instruction flips" del 19,0% (frente al 36,0% de Kev-4B), que mide la resistencia a instrucciones inyectadas en el texto de entrada.
 
 ## Capacidades
 
-- Clasificación de texto con salida probabilística calibrada sobre un conjunto de opciones definido por el usuario.
-- Decisiones de tipo choice (elección entre varias opciones), yes/no (sí/no) y puntuaciones ordenadas.
-- Soporte de opción `unknown` mediante el parámetro `abstain: true`, para casos en que el modelo no debe decidir.
-- Modo de razonamiento opcional mediante el parámetro `reasoning` (on/off); la model card no detalla el formato interno.
-- Enrutamiento y triaje: asignación de tickets o consultas a equipos o categorías.
-- Detección de instrucciones inyectadas en el texto de entrada (planted instruction flips), con una tasa del 19,0 % frente al 36,0 % de Kev-4B.
-- Capacidades multilingües limitadas a turco e inglés.
-- Integración con tooling local: servidor JevAlt sobre llama.cpp, API compatible con endpoints, y despliegue vía Ollama, LM Studio, Docker Hub, ModelScope y Kaggle.
-- No se documentan capacidades de visión, audio ni generación libre de texto; el pipeline declarado es text-classification.
+- Clasificación de texto con salida probabilística calibrada sobre opciones etiquetadas.
+- Enrutamiento (routing) de peticiones o tickets hacia categorías definidas por el usuario.
+- Toma de decisiones de un solo paso ("system one"): el modelo elige la siguiente acción de una lista etiquetada.
+- Preguntas de elección múltiple, preguntas binarias sí/no y puntuaciones ordenadas.
+- Abstención explícita mediante la opción `unknown` para entradas fuera de dominio.
+- Modo de razonamiento configurable (`reasoning: "off"` en el ejemplo de la card).
+- Capacidad image-text-to-text declarada en los tags del repositorio, aunque la card no detalla el uso multimodal.
+- Multilingüe limitado: turco como idioma principal e inglés como secundario.
+- Integración con el servidor JevAlt (API estilo `/v1/systemone`) y con `localdive` como modelo de decisión.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el texto del ticket, una pregunta ("¿Qué equipo debe gestionarlo?") y un conjunto de opciones (facturación, soporte técnico, ventas, cuenta), y devuelve la probabilidad de cada una. El ejemplo registrado en la model card asigna un ticket de cobro duplicado a "Fatura" con un 91,4 % de confianza.
-- Enrutamiento de leads comerciales: clasificación de contactos entrantes en categorías como "Sıcak" (caliente), "Tibio" o "Frío", con probabilidad asociada, para priorizar el trabajo del equipo de ventas.
-- Verificación de políticas de devolución: preguntas de sí/no con umbral de confianza, por ejemplo si un caso cumple la ventana de devolución de 14 días (ejemplo registrado: "Hayır" con 97,0 %).
-- Detección de phishing y correos maliciosos: clasificación de correos en cuarentena o legítimos, con resistencia parcial a instrucciones inyectadas en el cuerpo del mensaje (ejemplo registrado: "Karantina" con 84,2 %).
-- Clasificación de severidad de incidencias: asignación de niveles como "Kritik" a caídas de checkout u otros eventos operativos, con probabilidad calibrada para decidir la escalada.
-- Detección de información faltante: uso de `abstain: true` para marcar mensajes que no contienen los datos necesarios (por ejemplo, un mensaje de hotel sin el detalle de la reserva), derivando el caso a revisión humana.
-- Procesamiento local y en dispositivo: despliegue con Q4_K_M (2,71 GB, 3,03 GB de RAM a 4k de contexto) en portátiles o máquinas sin GPU dedicada, con el servidor JevAlt sobre llama.cpp.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y una lista de equipos con criterios (facturación, soporte técnico, ventas, cuenta) y devuelve la distribución de probabilidad por equipo. El ejemplo de la card muestra una confianza del 91,4% para facturación en un caso de doble cobro.
+- Triage en atención al cliente: con la opción de abstención activada, las consultas ambiguas o fuera de dominio se derivan a revisión humana en lugar de forzar una clasificación errónea.
+- Clasificación de documentos en pipelines internos: etiquetado de correos, formularios o informes en categorías predefinidas, ejecutándose en local sin enviar datos a la nube.
+- Moderación y filtrado de contenido: decisiones binarias sí/no con probabilidad calibrada para decidir si un texto requiere revisión.
+- Agentes locales con `localdive`: selección de la siguiente acción etiquetada en cada paso de un flujo automatizado, sustituyendo llamadas a APIs externas.
+- Sistemas de decisión en el borde (on-device): aplicaciones en dispositivos con 3-4 GB de RAM disponible que necesitan clasificación en turco sin conexión.
+- Evaluación de riesgo con umbral calibrado: uso de las probabilidades calibradas para fijar umbrales de escalado o derivación con garantías estadísticas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Karar-4B | Kev-4B |
+| Metrica | Karar-4B | Kev-4B (referencia) |
 |---|---|---|
-| Precisión en decisiones turcas reservadas | 96,8 % | 87,1 % |
+| Precision en decisiones turcas held-out | 96,8% | 87,1% |
 | Brier score | 0,058 | 0,214 |
-| Instrucciones inyectadas que alteran la decisión (planted instruction flips) | 19,0 % | 36,0 % |
-| Test en vivo (4 de octubre de 2026) | 113/130 | no disponible |
+| Planted instruction flips | 19,0% | 36,0% |
+| Live test (4 oct 2026) | 113/130 | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que el conjunto de test proviene del mismo pipeline de datos que el de entrenamiento.
+La propia card advierte de que el conjunto de test proviene del mismo pipeline de datos que el entrenamiento, por lo que la precisión held-out debe interpretarse con cautela. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en full precision: el repo principal ocupa 9,4 GB, por lo que requiere al menos ~10 GB de VRAM o memoria unificada para cargar los pesos safetensors.
-- Versión Q4_K_M: archivo de 2,71 GB y pico de RAM de 3,03 GB con contexto de 4k, según la model card.
-- Cabe en GPU de consumo: cualquier GPU con 4 GB o más de VRAM puede ejecutar la versión Q4_K_M; también funciona en CPU.
-- Opciones de despliegue: llama.cpp mediante el servidor JevAlt (`jevalt serve --model mertkayacs/Karar-4B-GGUF`), backend Transformers (`jevalt serve --backend hf`), Ollama (`ollama run mertkayacs/karar-4b`), LM Studio, Docker Hub, ModelScope y Kaggle.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- El servidor JevAlt añade la API Jev y las probabilidades calibradas; Ollama responde con la letra de la opción, sin calibración.
+- VRAM/RAM para inferencia: 3,03 GB de RAM en pico con la build Q4_K_M y contexto de 4k; el archivo Q4_K_M pesa 2,71 GB. Los pesos completos en safetensors ocupan 9,4 GB de repositorio.
+- GPU recomendadas: no se especifican en la card; por tamaño, el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4070 o superiores con los pesos completos, y en cualquier GPU con 4-6 GB usando Q4_K_M.
+- Cabe en GPU de consumo: sí, con cuantización Q4_K_M; también funciona en CPU.
+- Opciones de despliegue: llama.cpp (backend del servidor JevAlt), Ollama (`ollama run mertkayacs/karar-4b`), LM Studio, Docker Hub, ModelScope, Kaggle y el backend de Transformers de JevAlt.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión turca reservada | Brier score | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Karar-4B | 4,54B | no disponible (4k documentado) | 96,8 % | 0,058 | Apache-2.0 | HF, GGUF, Ollama, LM Studio, Docker Hub |
-| Kev-4B | no disponible | no disponible | 87,1 % | 0,214 | no disponible | no disponible |
-| internlm/Intern-Decision-4B (base) | 4B (según model card) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Precision turca | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Karar-4B | 4B | no disponible | 96,8% (held-out) | Apache-2.0 | HF, Ollama, LM Studio, Docker |
+| Kev-4B | no disponible | no disponible | 87,1% (held-out) | no disponible | no disponible |
+| Deem-4B | 4B (familia JevAlt) | no disponible | no disponible (inglés) | Apache-2.0 (según repo JevAlt) | HF |
+| Wähler-4B | 4B (familia JevAlt) | no disponible | no disponible (alemán) | Apache-2.0 (según repo JevAlt) | HF |
 
-No se dispone de datos de otros modelos comparables de clasificación con calibración en turco en la información proporcionada.
+Los tres modelos de la familia JevAlt comparten arquitectura de decisión y despliegue; se diferencian por idioma. Kev-4B aparece en la card como referencia comparativa, pero no se detallan sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- El conjunto de test proviene del mismo pipeline de datos que el de entrenamiento, lo que puede inflar la precisión reportada (96,8 %) respecto a datos reales.
-- La tasa de instrucciones inyectadas que consiguen alterar la decisión es del 19,0 %, es decir, aproximadamente una de cada cinco; no es una defensa robusta frente a prompt injection.
-- El modelo está diseñado para turco e inglés; el rendimiento en otros idiomas no está documentado.
-- No se documentan sesgos conocidos, pero al ser un fine-tune sobre datos generados por un pipeline propio, puede heredar sesgos de ese dataset.
-- Riesgo de alucinación: aunque el formato de salida es de clasificación, el modelo es un LLM y podría producir respuestas fuera del conjunto de opciones si no se usa el servidor JevAlt con el formato de decision-token.
-- La calibración de probabilidades depende del backend JevAlt; usar Ollama directamente devuelve solo la letra de la opción, sin probabilidades calibradas.
-- La longitud de contexto oficial no está especificada; la documentación solo avala 4k en el ejemplo de ejecución local.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base (internlm/Intern-Decision-4B) y del dataset de entrenamiento.
-- El proyecto es muy reciente (creado en octubre de 2026) y con pocas descargas (41 en el momento de la consulta), por lo que la validación comunitaria es escasa.
+- El conjunto de evaluación held-out procede del mismo pipeline que los datos de entrenamiento, por lo que la precisión reportada puede estar sobreestimada respecto a datos reales fuera de distribución.
+- El modelo está especializado en decisiones sobre opciones etiquetadas; no es adecuado para generación de texto libre, razonamiento abierto ni conversación generalista.
+- Soporte de idiomas limitado a turco e inglés; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto no está especificada; las pruebas citadas usan 4k, y no hay garantías por encima de ese valor.
+- Riesgo de alucinación en el sentido de clasificaciones incorrectas con alta confianza; la calibración mitiga pero no elimina este riesgo.
+- El 19,0% de "planted instruction flips" indica que instrucciones inyectadas en la entrada pueden alterar la decisión en aproximadamente una de cada cinco pruebas.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (`internlm/Intern-Decision-4B`) por si impone condiciones adicionales.
+- El recuento de parámetros de 4B no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- La card incluye avisos de patrocinio y enlaces promocionales; no afectan al uso técnico pero conviene tenerlos en cuenta al evaluar la documentación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eschatialabs/Karar-4B
-- GGUF builds: https://huggingface.co/eschatialabs/Karar-4B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/eschatialabs/Karar-4B
+- Builds GGUF: https://huggingface.co/eschatialabs/Karar-4B-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/eschatialabs/jevalt-data
 - Resultados de benchmark: https://huggingface.co/datasets/eschatialabs/jevalt-bench
 - Página del proyecto Karar-4B: https://jevalt.mertkayacs.com/models/karar-4b/
-- Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
+- Repositorio JevAlt: https://github.com/mertkayacs/jevalt
 - Evaluador JevOss: https://github.com/mertkayacs/jevoss
 - Página de benchmarks: https://eschatialabs.com/benchmarks/jevalt-bench/
+- localdive (proyecto relacionado): https://github.com/EschatiaLabs/localdive
+- Sitio de localdive: https://localdive.mertkayacs.com
 - Demo Emberwick: https://emberwick.mertkayacs.com
 - Ollama: https://ollama.com/mertkayacs/karar-4b
 - LM Studio: https://lmstudio.ai/mertkayaai/karar-4b
 - Docker Hub: https://hub.docker.com/r/mertkayacs/karar-4b
 - ModelScope: https://www.modelscope.ai/models/mertkayaai/Karar-4B
 - Kaggle: https://www.kaggle.com/models/mertilovski/jevalt
-- Guía de ejecución local: https://github.com/mertkayacs/jevalt/blob/main/docs/local.md
+- Modelo base: https://huggingface.co/internlm/Intern-Decision-4B

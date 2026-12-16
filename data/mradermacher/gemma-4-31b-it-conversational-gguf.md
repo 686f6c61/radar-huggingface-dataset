@@ -2,55 +2,49 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-31B-it-conversational-GGUF` es una coleccion de cuantizaciones estaticas en formato GGUF del modelo `Trelis/gemma-4-31B-it-conversational`, un ajuste fino orientado a conversacion sobre la familia Gemma 4 de Google en su variante de 31B parametros. El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de versiones GGUF de la comunidad, y esta pensado para facilitar la ejecucion local del modelo en hardware modesto mediante llama.cpp y derivados.
+`mradermacher/gemma-4-31B-it-conversational-GGUF` es la version cuantizada en formato GGUF del modelo `Trelis/gemma-4-31B-it-conversational`, un ajuste conversacional de la familia Gemma 4 en variante instruction-tuned con aproximadamente 30.700 millones de parametros. Lo publica mradermacher, conocido por generar y mantener cuantizaciones GGUF de modelos abiertos para su uso en llama.cpp y entornos de inferencia local.
 
-El modelo original emplea una arquitectura transformer con aproximadamente 30.700 millones de parametros (30.697.345.596 segun los pesos en safetensors) y sigue el esquema de instrucciones de la familia Gemma, con un ajuste especifico para conversacion multi-turno. La relevancia de esta publicacion radica en que ofrece una bateria de cuantizaciones que van desde Q2_K (12,0 GB) hasta Q8_0 (32,7 GB), cubriendo desde GPUs de consumo de gama alta hasta configuraciones con dos aceleradores.
+El modelo base pertenece a la familia Gemma 4 de Google, en su variante de 31B instruction-tuned, y ha sido refinado por Trelis para mejorar el comportamiento conversacional (formato de turnos, seguimiento de instrucciones y coherencia en dialogos multi-turno). Esta ficha cubre la distribucion GGUF, que permite ejecutar el modelo en hardware consumer o en servidores sin GPU de gama alta mediante cuantizacion de 2 a 8 bits.
 
-La licencia declarada es Apache 2.0, lo que permite uso comercial sin restricciones adicionales, aunque conviene verificar las condiciones del modelo base original. El repositorio tiene un tamano de 211,9 GB porque aloja todas las variantes de cuantizacion en un unico espacio, y en el momento de la consulta no registra descargas ni likes.
+La relevancia practica de esta publicacion radica en que ofrece un rango amplio de cuantizaciones (desde Q2_K de 12,0 GB hasta Q8_0 de 32,7 GB) con licencia Apache 2.0, lo que facilita el despliegue local de un modelo de ~30B en equipos con 16-32 GB de VRAM o incluso en CPU con suficiente RAM. No obstante, la informacion disponible sobre arquitectura interna, contexto y benchmarks del modelo base es muy limitada en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4), no disponible el detalle exacto |
-| Parametros totales | 30.697.345.596 (30,7B) |
+| Arquitectura | no disponible (familia Gemma 4, transformer decoder-only segun la nomenclatura del modelo base) |
+| Parametros totales | 30.697.345.596 (~30,7B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); versiones imatrix en `mradermacher/gemma-4-31B-it-conversational-i1-GGUF` |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
-| Tamano del repositorio | 211,9 GB (todas las variantes) |
-| Libreria declarada | transformers |
-| Modelo base | Trelis/gemma-4-31B-it-conversational |
-| Fecha de creacion | 2026-12-13 |
+| Formato de pesos | GGUF (tambien disponible el modelo base en formato transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su pertenencia a la familia Gemma 4 y su naturaleza transformer con 30,7B parametros. No se especifican el numero de capas, la dimension oculta, el mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el ajuste conversacional.
+La model card de esta distribucion GGUF no describe la arquitectura interna del modelo base ni los detalles de entrenamiento. Por la nomenclatura (`gemma-4-31B-it`) y los metadatos del Hub, se trata de un modelo de la familia Gemma 4 de Google en variante instruction-tuned de ~31B parametros, ajustado posteriormente por Trelis para uso conversacional. El campo `library_name: transformers` y los tags `transformers`, `gguf` y `conversational` confirman que el modelo base se distribuye en formato Hugging Face y que esta version es una conversion a GGUF.
 
-Lo unico verificable es que el modelo base `Trelis/gemma-4-31B-it-conversational` es un ajuste fino del Gemma 4 de 31B orientado a instrucciones y conversacion, y que esta publicacion se limita a generar cuantizaciones estaticas con la herramienta de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf). El autor indica que en el momento de la publicacion no hay cuantizaciones ponderadas/imatrix disponibles, solo las estaticas listadas.
+La cuantizacion la realiza mradermacher mediante su pipeline habitual (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), generando cuantizaciones estaticas con llama.cpp. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de RLHF, DPO o similar. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, especialidad declarada del ajuste (tag `conversational`).
-- Seguimiento de instrucciones en ingles, idioma unico declarado en la model card.
-- Razonamiento y respuesta a preguntas de caracter general, heredado del modelo base Gemma 4.
-- Capacidad de generacion de codigo y matematicas: no confirmada explicitamente en la informacion disponible, aunque es esperable en un modelo de 31B de la familia Gemma; tratar como no verificada.
+- Generacion de texto en ingles y comportamiento conversacional multi-turno (el ajuste de Trelis esta orientado a dialogo).
+- Seguimiento de instrucciones en formato instruction-tuned (`-it`).
+- Razonamiento y generacion de codigo: capacidad esperable en un modelo de ~30B de la familia Gemma, aunque no se documenta explicitamente en la informacion disponible.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible; el autor indica `skip_mmproj: 1`, lo que sugiere que no se incluye proyector multimodal en estas cuantizaciones.
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
+- Capacidades especiales (modo thinking, vision, audio): no disponible; el tag `skip_mmproj: 1` sugiere que no se incluye proyector multimodal en estas cuantizaciones.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: el ajuste esta especificamente entrenado para dialogo multi-turno, por lo que encaja en interfaces de chat autoalojadas donde la privacidad impide enviar datos a APIs externas. La variante Q4_K_M (18,8 GB) permite ejecutarlo en una unica GPU de 24 GB.
-- Prototipado de agentes conversacionales: al ser un modelo de 31B con licencia Apache 2.0, sirve para construir y evaluar pipelines de agentes en fase de desarrollo sin coste de licencia, sustituyendo despues por un modelo mayor si hace falta.
-- Generacion de respuestas en centros de soporte con datos sensibles: el despliegue on-premise con llama.cpp o vLLM evita la exposicion de conversaciones de clientes a terceros, y la cuantizacion Q5_K_M (21,9 GB) mantiene calidad cercana al original.
-- Fine-tuning adicional sobre dominio propio: partir del modelo base en safetensors y usar estas cuantizaciones solo para inferencia de validacion rapida antes de invertir en entrenamiento completo.
-- Investigacion academica sobre cuantizacion: la disponibilidad de diez variantes (Q2_K a Q8_0) permite medir la degradacion de calidad por nivel de compresion en un modelo de 31B, util para estudios de eficiencia.
-- Despliegue en estaciones de trabajo con dos GPUs de consumo: la variante Q8_0 (32,7 GB) o Q6_K (25,3 GB) se reparte entre dos RTX 4090 (48 GB combinados) para obtener la maxima fidelidad respecto al modelo original.
-- Evaluacion comparativa de ajustes conversacionales: al ser un fine-tune de Trelis sobre Gemma 4, sirve como referencia en estudios que comparan estilos de alineacion conversacional entre distintos ajustadores.
+- Asistente conversacional local en ingles: el ajuste conversacional de Trelis y el rango de cuantizaciones permiten desplegar un chatbot de ~30B en una estacion de trabajo con 24 GB de VRAM usando Q4_K_M (18,8 GB), manteniendo calidad razonable para dialogos multi-turno.
+- Prototipado de aplicaciones de chat sin dependencia de API: al ser GGUF con licencia Apache 2.0, se puede integrar en llama.cpp, Ollama o servidores compatibles con endpoints y ejecutar en local para desarrollo y pruebas.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 variantes desde Q2_K hasta Q8_0, lo que permite medir el impacto de la cuantizacion en perplejidad y calidad conversacional para un modelo de ~30B.
+- Despliegue en entornos con RAM abundante y GPU modesta: las variantes Q3_K_S (13,9 GB) y Q4_K_S (17,9 GB) permiten ejecutar el modelo en equipos con 16-24 GB de memoria combinada CPU/GPU mediante offloading parcial en llama.cpp.
+- Generacion de texto en pipelines batch en ingles: con Q5_K_M (21,9 GB) o Q6_K (25,3 GB) se obtiene mayor fidelidad para tareas de redaccion, resumen o clasificacion en ingles fuera de linea.
+- Fine-tuning posterior o experimentation: el modelo base `Trelis/gemma-4-31B-it-conversational` en formato transformers permite ajustes adicionales, mientras que las cuantizaciones GGUF sirven para validar el comportamiento del ajuste antes de invertir en entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -58,48 +52,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (pesos + overhead de contexto, aproximadamente 10-20 % adicional):
-  - Q2_K: ~12,0 GB de pesos, ~14 GB en ejecucion.
-  - Q3_K_M: ~15,4 GB de pesos, ~18 GB en ejecucion.
-  - Q4_K_M: ~18,8 GB de pesos, ~22 GB en ejecucion.
-  - Q5_K_M: ~21,9 GB de pesos, ~25 GB en ejecucion.
-  - Q6_K: ~25,3 GB de pesos, ~29 GB en ejecucion.
-  - Q8_0: ~32,7 GB de pesos, ~37 GB en ejecucion.
-- GPUs recomendadas: A100 40/80 GB o H100 para Q8_0 con contexto largo; RTX 4090 (24 GB) para Q4_K_M; RTX 3090 (24 GB) para Q4_K_S; dos RTX 4090 o una RTX 6000 Ada (48 GB) para Q6_K y Q8_0.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M o inferior; Q5_K_M entra justo en 24 GB con contexto corto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF como llama-cpp-python; vLLM y TGI requieren los pesos en safetensors del modelo base, no las cuantizaciones GGUF.
-- Latencia y throughput: no disponibles; dependeran del hardware y del backend, pero en una RTX 4090 con Q4_K_M es razonable esperar decenas de tokens por segundo, cifra no confirmada por el autor.
+- VRAM/RAM estimada para inferencia segun la cuantizacion elegida (tamano del archivo GGUF, mas overhead de contexto y KV cache):
+  - Q2_K: ~12,0 GB
+  - Q3_K_S: ~13,9 GB
+  - Q3_K_M: ~15,4 GB (calidad inferior segun el autor)
+  - Q3_K_L: ~16,7 GB
+  - IQ4_XS: ~17,0 GB
+  - Q4_K_S: ~17,9 GB (recomendada, rapida)
+  - Q4_K_M: ~18,8 GB (recomendada, rapida)
+  - Q5_K_S: ~21,4 GB
+  - Q5_K_M: ~21,9 GB
+  - Q6_K: ~25,3 GB (muy buena calidad)
+  - Q8_0: ~32,7 GB (mejor calidad)
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano, las cuantizaciones Q4-Q5 encajan en GPUs de 24 GB (RTX 3090/4090, A10, L4) con contexto moderado; Q8_0 requiere ~33 GB, lo que exige A100 40GB, H100 o configuraciones multi-GPU.
+- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o inferiores y contexto ajustado; en GPUs de 16 GB solo con Q2_K/Q3_K_S y offloading parcial.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base en transformers puede servirse con vLLM o TGI si se dispone de los pesos originales.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| mradermacher/gemma-4-31B-it-conversational-GGUF (este) | 30,7B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas, solo ingles |
-| Trelis/gemma-4-31B-it-conversational (base) | 30,7B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
-| Familia Gemma 4 (otras variantes) | no disponible | no disponible | Apache 2.0 | safetensors, GGUF | No se dispone de datos concretos de las otras variantes en la informacion proporcionada |
-| Alternativas de 30-34B cuantizadas (p. ej. Qwen, Llama) | no disponible | no disponible | varian | GGUF | No se dispone de datos verificados en la informacion proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones detalladas (contexto, arquitectura) en la informacion proporcionada para establecer una comparativa rigurosa con alternativas de la misma categoria. Como referencia estructural, el modelo comparte categoria (~30B, instruction-tuned, licencia permisiva) con otros modelos abiertos de tamano similar, pero no se han encontrado en la informacion disponible datos verificables para comparar parametros, contexto, rendimiento, licencia y disponibilidad de forma tabulada.
 
-No se dispone de informacion suficiente para una comparativa cuantitativa con alternativas concretas; los datos de rendimiento del modelo base no estan publicados en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mradermacher/gemma-4-31B-it-conversational-GGUF | ~30,7B | no disponible | apache-2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card declara unicamente ingles (`language: en`); el rendimiento en castellano no esta garantizado y probablemente sea inferior.
-- Datos incompletos: no se publican contexto maximo, composicion del entrenamiento, benchmarks ni detalles de arquitectura, lo que dificulta evaluar su idoneidad en produccion.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: no documentados por el autor; al heredar el modelo base Gemma, pueden persistir sesgos del corpus de entrenamiento original.
-- Cuantizaciones de baja calidad: Q2_K y Q3_K_M degradan notablemente la fidelidad; el propio autor marca Q3_K_M como "lower quality". Para produccion se recomienda Q4_K_M o superior.
-- Sin cuantizaciones imatrix: el autor indica que no hay versiones ponderadas disponibles, lo que limita la calidad en los niveles mas bajos de compresion.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Trelis y de Gemma 4 por si imponen condiciones adicionales no reflejadas en esta ficha.
-- Proyector multimodal excluido: `skip_mmproj: 1` implica que estas cuantizaciones no incluyen componentes de vision; no deben usarse para tareas multimodales.
-- Repositorio de 211,9 GB: descargar el repo completo es inviable en la mayoria de entornos; conviene bajar solo el archivo GGUF de la variante deseada.
+- Sesgos conocidos: no se documentan en la informacion disponible; al ser un modelo entrenado principalmente en ingles, es esperable sesgo hacia contenido y culturas angloparlantes.
+- Riesgo de alucinacion: no se cuantifica en la model card; como cualquier LLM de ~30B, puede generar contenido plausible pero incorrecto, especialmente en tareas factuales.
+- Limitaciones de contexto o idioma: el modelo declara unicamente ingles (`language: en`); no hay datos sobre la longitud de contexto soportada, lo que impide garantizar rendimiento en conversaciones muy largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones con atribucion; no obstante, conviene verificar la licencia del modelo base `Trelis/gemma-4-31B-it-conversational` y de la familia Gemma 4 original, ya que la model card de esta distribucion no detalla posibles terminos adicionales del modelo subyacente.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K_M degradan la calidad (el propio autor marca Q3_K_M como "lower quality"); para produccion se recomienda Q4_K_M o superior. El tag `skip_mmproj: 1` indica que estas cuantizaciones no incluyen proyector multimodal, por lo que no deben usarse para tareas de vision aunque el modelo base las soportara. La informacion sobre arquitectura, contexto y entrenamiento es escasa, lo que dificulta evaluar riesgos antes de desplegar.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-31B-it-conversational-GGUF
 - Modelo base: https://huggingface.co/Trelis/gemma-4-31B-it-conversational
-- Pagina de descargas del autor: https://hf.tst.eu/model#gemma-4-31B-it-conversational-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Empresa del autor: https://www.nethype.de/
+- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/gemma-4-31B-it-conversational-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#gemma-4-31B-it-conversational-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

@@ -2,49 +2,56 @@
 
 ## Resumen
 
-d1-omni-600M es un modelo multimodal de tipo image-text-to-text desarrollado por LiquidAI, distribuido originalmente en formato nativo y aquí publicado como cuantización GGUF Q8_0 por el usuario balllvin. El modelo pertenece a la familia d1-omni, orientada a tareas de decisión y extracción de características (feature extraction), y combina procesamiento de imagen y texto en una única arquitectura. Con aproximadamente 380 millones de parámetros reales según los pesos en safetensors (aunque la nomenclatura comercial indica 600M), se posiciona en el segmento de modelos compactos desplegables en hardware de consumo.
+`balllvin/d1-omni-600M-GGUF-Q8_0` es una cuantizacion en formato GGUF (Q8_0) del modelo base `LiquidAI/d1-omni-600M`, publicado por el usuario balllvin. Se trata de un modelo multimodal de tipo imagen-texto-a-texto orientado a tareas de decision y extraccion de caracteristicas, con 380.732.161 parametros en los pesos (denominacion comercial "600M"), disenado para ejecutarse en llama.cpp y entornos compatibles con GGUF.
 
-La relevancia de esta ficha radica en que se trata de una cuantización GGUF pensada para inferencia con llama.cpp, lo que facilita su ejecución en entornos sin GPU dedicada o con VRAM limitada. El modelo base está etiquetado como "decision-model", lo que sugiere un uso orientado a clasificación, selección entre opciones o extracción de representaciones más que a generación libre de texto extenso.
+El modelo pertenece a la familia d1-omni de LiquidAI, una linea de modelos de decision basados en arquitectura "liquid" (redes neuronales liquidas), que buscan ofrecer inferencia eficiente en dispositivos con recursos limitados manteniendo capacidad de procesamiento multimodal. Su relevancia actual radica en que permite desplegar un modelo imagen-texto-a-texto en hardware de consumo mediante cuantizacion Q8_0, con un tamano de repositorio de aproximadamente 0,8 GB.
 
-Cabe destacar que el acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es LFM 1.0 (lfm1.0), lo que impone condiciones específicas para uso comercial que deben revisarse antes de cualquier despliegue en producción.
+La ficha se elabora a partir de la informacion disponible en Hugging Face; no se han encontrado datos adicionales de arquitectura, entrenamiento ni benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal image-text-to-text de la familia d1-omni) |
-| Parametros totales | 380.732.161 (según safetensors); la nomenclatura indica 600M |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (familia "liquid" segun tags; detalles no especificados) |
+| Parametros totales | 380.732.161 (pesos completos en metadatos del Hub; denominacion comercial 600M) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (esta publicación); otras cuantizaciones no disponibles en la información |
-| Idiomas soportados | en (inglés) |
-| Licencia | lfm1.0 (LFM 1.0) |
-| Formato de pesos | GGUF (esta publicación); el modelo base en formato nativo no especificado |
+| Tipos de cuantizacion | Q8_0 (este repositorio); no se indican otras variantes |
+| Idiomas soportados | en (ingles) |
+| Licencia | lfm1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Pipeline | image-text-to-text |
+| Modelo base | LiquidAI/d1-omni-600M |
+| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Las etiquetas indican que se trata de un modelo multimodal de tipo image-text-to-text con capacidades de extracción de características (feature-extraction) y orientado a decisiones (decision-model). El modelo base es LiquidAI/d1-omni-600M, del que no se detallan en esta información ni la composición del dataset de entrenamiento, ni el número de tokens, ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada. Los tags del repositorio indican que el modelo pertenece a la familia "liquid" de LiquidAI y que el modelo base es `LiquidAI/d1-omni-600M`, un modelo de tipo imagen-texto-a-texto con capacidades de decision y extraccion de caracteristicas. No se especifican el numero de capas, el mecanismo de atencion, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación técnica destacable en esta publicación concreta es la cuantización a Q8_0 en formato GGUF, que permite ejecutar el modelo con llama.cpp manteniendo una precisión cercana a la de los pesos originales (8 bits por peso) a cambio de un mayor tamaño de archivo respecto a cuantizaciones más agresivas como Q4_K_M. No se dispone de información sobre innovaciones arquitectónicas específicas como atención lineal, decodificación especulativa o mecanismos híbridos.
+Tampoco se documentan innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.) mas alla de la propia naturaleza "liquid" de la familia y la cuantizacion Q8_0 aplicada en este repositorio para su uso con llama.cpp.
 
 ## Capacidades
 
-- Procesamiento conjunto de imagen y texto (pipeline image-text-to-text).
-- Extracción de características (feature extraction), útil para representaciones vectoriales de entradas multimodales.
-- Modelo orientado a decisión (decision-model): selección entre opciones, clasificación o ranking.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Capacidades especiales (thinking mode, audio): no disponibles en la información.
+- Procesamiento multimodal imagen-texto-a-texto: acepta imagenes y texto como entrada y genera texto como salida.
+- Tareas de decision: el repositorio esta etiquetado como "decision-model", orientado a tareas de clasificacion o toma de decisiones sobre entradas multimodales.
+- Extraccion de caracteristicas (feature-extraction): puede emplearse para obtener representaciones de entradas imagen-texto.
+- Generacion de texto en ingles.
+- Compatibilidad con endpoints (tag "endpoints_compatible") y con el ecosistema llama.cpp.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el tag de idioma.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Clasificación multimodal de imágenes con contexto textual: el modelo puede recibir una imagen y una pregunta o instrucción en inglés y producir una decisión o etiqueta, aprovechando su naturaleza de decision-model para tareas como moderación de contenido visual o categorización de productos.
-- Extracción de embeddings para búsqueda semántica multimodal: gracias a su capacidad de feature extraction, puede generar representaciones vectoriales de pares imagen-texto para sistemas de recuperación (retrieval) en catálogos o archivos documentales.
-- Enrutamiento de consultas en pipelines de atención al cliente: al ser un modelo de decisión compacto, puede clasificar la intención de una consulta (con o sin imagen adjunta) y derivarla al servicio adecuado, ejecutándose en CPU mediante llama.cpp.
-- Preprocesamiento y filtrado en datasets de visión-lenguaje: puede etiquetar o descartar pares imagen-texto de baja calidad antes de entrenar modelos mayores, reduciendo costes computacionales en etapas posteriores.
-- Despliegue en dispositivos de borde (edge): con cuantización Q8_0 y ~380M parámetros, es viable en entornos con recursos limitados para tareas de decisión en tiempo real, como clasificación de capturas de cámara en un dispositivo local.
-- Prototipado rápido de aplicaciones image-text-to-text: al estar en formato GGUF, se integra con llama.cpp y permite validar flujos multimodales en local antes de migrar a modelos mayores o a infraestructura en la nube.
+- Clasificacion de imagenes en produccion: el modelo puede recibir una imagen y una pregunta textual y devolver una decision o etiqueta, aprovechando su naturaleza de "decision-model" para tareas de moderacion de contenido o filtrado visual.
+- Extraccion de caracteristicas para sistemas de recuperacion: al estar etiquetado como feature-extraction, puede integrarse en pipelines que necesiten representaciones conjuntas de imagen y texto para busqueda o clustering.
+- Asistentes de inspeccion visual en local: gracias a su cuantizacion Q8_0 y tamano reducido, puede desplegarse en equipos sin GPU dedicada mediante llama.cpp para tareas de descripcion o verificacion de imagenes.
+- Automatizacion de revision documental con imagenes: el modelo puede analizar capturas o documentos escaneados acompanados de instrucciones en ingles para extraer decisiones binarias o categorias.
+- Prototipado rapido de aplicaciones multimodales: su formato GGUF y compatibilidad con endpoints facilitan la integracion en demos y pruebas de concepto sin infraestructura de GPU de datacenter.
+- Clasificacion de tickets con adjuntos visuales: en un flujo de soporte, el modelo puede recibir una captura de pantalla y una consulta en ingles para determinar la categoria o prioridad del caso.
+- Filtrado previo en pipelines de vision: por su bajo coste de inferencia, puede actuar como primera etapa de descarte antes de invocar modelos multimodales mayores.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +59,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,8 GB en Q8_0, por lo que la inferencia requiere aproximadamente 1 GB de memoria (pesos más overhead de contexto y buffers), aunque no se dispone de una cifra oficial.
-- GPU recomendadas: no disponible en la información. Por tamaño, cualquier GPU con al menos 2 GB de VRAM podría alojarlo, pero no se confirma compatibilidad ni rendimiento.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU, dado el tamaño del archivo; sin embargo, no se dispone de confirmación oficial.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo); vLLM, TGI u Ollama no están confirmados en la información, aunque Ollama suele soportar GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: al tratarse de una cuantizacion Q8_0 de un modelo con 380.732.161 parametros, el peso en disco es de aproximadamente 0,8 GB, por lo que la VRAM necesaria ronda ese orden de magnitud mas el espacio para el contexto y las activaciones (estimacion orientativa; no confirmada en la informacion proporcionada).
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del modelo, es plausible su ejecucion en GPU de consumo, pero no hay datos confirmados.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM libre, aunque no se especifica en la documentacion disponible.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), y entornos compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints gestionados de Hugging Face.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato |
-|---|---|---|---|---|---|
-| balllvin/d1-omni-600M-GGUF-Q8_0 | ~380M (nominal 600M) | no disponible | imagen-texto | lfm1.0 | GGUF Q8_0 |
-| LiquidAI/d1-omni-600M (base) | ~380M (nominal 600M) | no disponible | imagen-texto | lfm1.0 | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se compara con el modelo base del que deriva:
 
-No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Acceso |
+|---|---|---|---|---|---|
+| balllvin/d1-omni-600M-GGUF-Q8_0 | 380.732.161 (pesos) | no disponible | GGUF Q8_0 | lfm1.0 | restringido (gated) |
+| LiquidAI/d1-omni-600M | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se identifican en la informacion proporcionada otras alternativas comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones en Hugging Face antes de la descarga.
-- Licencia LFM 1.0: impone restricciones específicas para uso comercial que deben revisarse; no es una licencia permisiva tipo Apache 2.0 o MIT.
-- Idioma: solo se declara soporte de inglés, por lo que su uso en castellano u otros idiomas no está garantizado.
-- Riesgo de alucinación: no documentado en la información, pero inherente a los modelos generativos; en tareas de decisión conviene validar las salidas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de contexto: la longitud de contexto no está especificada, lo que impide planificar usos con entradas largas.
-- Naturaleza del modelo: está etiquetado como decision-model y feature-extraction, por lo que no debe asumirse como un generador de texto conversacional de propósito general.
-- Cuantización Q8_0: aunque preserva mejor la precisión que cuantizaciones menores, aumenta el tamaño del archivo y el consumo de memoria frente a Q4 o Q5.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; como modelo generativo de texto, existe riesgo inherente de respuestas incorrectas, especialmente en tareas de decision.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles ("en"); no se especifica la longitud de contexto, lo que impide evaluar su comportamiento en conversaciones largas.
+- Restricciones de licencia: la licencia es "lfm1.0" (etiquetada como "other" en el Hub). Es necesario revisar los terminos completos antes de cualquier uso comercial, ya que la licencia LFM puede imponer condiciones especificas.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Cuantizacion Q8_0: puede introducir una degradacion menor de precision frente a los pesos originales del modelo base; no se han publicado evaluaciones comparativas.
+- Repositorio de terceros: la cuantizacion ha sido realizada por el usuario balllvin, no por LiquidAI; conviene verificar la fidelidad de la conversion frente al modelo base oficial.
+- Uso en produccion: al no haber benchmarks publicados ni documentacion de arquitectura, no se recomienda su uso en produccion critica sin una evaluacion propia previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/balllvin/d1-omni-600M-GGUF-Q8_0
+- Repositorio Hugging Face (cuantizacion): https://huggingface.co/balllvin/d1-omni-600M-GGUF-Q8_0
 - Modelo base: https://huggingface.co/LiquidAI/d1-omni-600M
-- Página de LiquidAI: no disponible en la información
-- Paper: no disponible en la información
-- Blog o demo: no disponible en la información
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

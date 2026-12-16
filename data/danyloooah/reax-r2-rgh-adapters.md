@@ -2,84 +2,83 @@
 
 ## Resumen
 
-`danyloooah/reax-r2-rgh-adapters` es un conjunto de adaptadores LoRA publicados en Hugging Face por el usuario `danyloooah`. No se trata de un modelo completo, sino de pesos delta (adaptadores) que deben cargarse sobre el modelo base `MachinePulseAI/karpo-decision-31B`, un modelo de 31.000 millones de parámetros. El repositorio ocupa 2,4 GB, un tamaño coherente con pesos de adaptadores en precisión de 16 bits sobre un modelo de esa magnitud, aunque el dato exacto del rango del LoRA no está publicado.
+`danyloooah/reax-r2-rgh-adapters` es un conjunto de adaptadores LoRA publicados por el usuario danyloooah sobre el modelo base `MachinePulseAI/karpo-decision-31B`, un modelo de 31.000 millones de parametros orientado a tareas de decision. El repositorio contiene unicamente los pesos de los adaptadores (2,9 GB en total), no el modelo completo, por lo que su uso requiere descargar y cargar el modelo base por separado y aplicar los adaptadores encima.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el repositorio no incluye model card descriptiva, no declara idiomas soportados, no publica resultados de benchmarks ni documenta el proceso de entrenamiento. Además, el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. Cualquier evaluación de capacidades debe hacerse, por tanto, sobre el modelo base y no sobre los adaptadores, cuyo efecto concreto no está documentado.
+La ficha se publica bajo licencia Apache 2.0 y el acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los ficheros. No se dispone de informacion sobre el pipeline, los idiomas soportados, la arquitectura interna del modelo base ni los datos de entrenamiento de los adaptadores, ya que la model card publica no incluye esos detalles.
 
-En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 likes, y su creación y última actualización están separadas por apenas cinco segundos (27 de noviembre de 2026), lo que sugiere una subida automatizada o un artefacto de experimentación más que un lanzamiento maduro. Se recomienda tratarlo como material de investigación sin garantías de producción.
+Su relevancia es limitada fuera del contexto de experimentacion con el modelo base `karpo-decision-31B`: al tratarse de adaptadores LoRA sin documentacion tecnica asociada, solo resulta util para usuarios que ya trabajen con ese modelo concreto y quieran evaluar el ajuste fino propuesto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base `MachinePulseAI/karpo-decision-31B`; arquitectura del base no disponible |
-| Parámetros totales | No disponible (el modelo base tiene 31B; el número de parámetros entrenables del adaptador no se publica) |
-| Parámetros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, sin especificar) |
-| Tipos de cuantización | No disponible (el repo de 2,4 GB sugiere pesos en fp16/bf16; no se listan variantes GGUF, AWQ ni GPTQ) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base `MachinePulseAI/karpo-decision-31B`; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (el modelo base tiene 31B segun su nombre; el tamano de los adaptadores no se detalla) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible explícitamente; el tamaño del repo (2,4 GB) es compatible con safetensors, pero no se confirma en la información disponible |
+| Formato de pesos | No disponible (repositorio de 2,9 GB con adaptadores LoRA; formato concreto de los ficheros no especificado) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, una técnica de ajuste eficiente en parámetros (PEFT) que congela los pesos del modelo base e inserta matrices de bajo rango en determinadas capas, de modo que solo se entrena un subconjunto reducido de parámetros. La información disponible no especifica el rango (`r`), el `alpha`, las capas objetivo (`target_modules`) ni la estrategia de fusión, datos que resultan imprescindibles para reproducir o auditar el ajuste.
+El repositorio contiene adaptadores LoRA (Low-Rank Adaptation) disenados para aplicarse sobre el modelo base `MachinePulseAI/karpo-decision-31B`. Los LoRA congelan los pesos originales del modelo base e insertan matrices de bajo rango entrenables en determinadas capas, lo que reduce de forma significativa el numero de parametros a entrenar y el almacenamiento necesario (en este caso, 2,9 GB frente a los decenas de GB que ocuparia un modelo de 31B en precision completa).
 
-Tampoco se documentan los datos de entrenamiento: no hay número de tokens, composición del dataset, ni indicación de si se aplicaron técnicas de alineación como RLHF, DPO o SFT supervisado. El nombre del repositorio (`reax-r2-rgh`) sugiere una iteración o variante interna, pero no se aporta contexto. En consecuencia, no es posible evaluar la innovación técnica ni la calidad del ajuste a partir de la información proporcionada.
+No se ha publicado informacion sobre la arquitectura interna del modelo base (tipo de transformer, atencion, capas), el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO. Tampoco se detalla el rango de los adaptadores, las capas objetivo ni los hiperparametros de entrenamiento.
 
 ## Capacidades
 
-- No se documentan capacidades específicas de los adaptadores en la información disponible.
-- Las capacidades efectivas dependen enteramente del modelo base `MachinePulseAI/karpo-decision-31B`, cuya model card no se incluye en los datos proporcionados.
+- No se documentan capacidades especificas en la model card.
+- Al estar construido sobre un modelo de 31B orientado a "decision", es previsible que herede las capacidades del modelo base, pero estas no se detallan.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modos especiales (thinking, visión, audio): no disponible.
-- Generación de texto, código o matemáticas: no verificable sin acceso al modelo base y a los adaptadores.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en PEFT: el adaptador puede emplearse para estudiar cómo un LoRA concreto modifica el comportamiento del modelo base `karpo-decision-31B`, comparando salidas con y sin adaptador en un mismo prompt.
-- Reproducción de experimentos internos: si el equipo que publicó el repositorio dispone de la configuración de entrenamiento, los adaptadores permiten restaurar el estado ajustado sin redistribuir el modelo completo de 31B.
-- Evaluación de la cadena de carga LoRA: sirve como caso de prueba para validar pipelines de carga de adaptadores en frameworks como PEFT, vLLM o TGI antes de desplegar adaptadores propios.
-- Fine-tuning incremental sobre el mismo base: al ser un delta de bajo rango, puede combinarse con otros adaptadores o servir de punto de partida para nuevos ajustes sobre `karpo-decision-31B`.
-- Auditoría de licencias y gating: útil para verificar el flujo de acceso restringido de Hugging Face y las condiciones de uso asociadas a un modelo base con licencia Apache 2.0.
-- Docencia sobre adaptadores: ejemplo práctico para explicar cómo se estructura un repositorio LoRA, qué metadatos debería incluir una model card completa y por qué la ausencia de estos dificulta la reproducibilidad.
+- Evaluacion de ajuste fino sobre `karpo-decision-31B`: un equipo que ya utilice el modelo base puede cargar estos adaptadores con librerias como PEFT y comparar el rendimiento antes y despues del ajuste en sus tareas de decision.
+- Experimentacion academica con LoRA: el repositorio sirve como ejemplo practico de adaptadores de bajo rango aplicados a un modelo de 31B, util para estudiar el impacto del ajuste fino parametrizado eficiente.
+- Prototipado rapido de variantes: al ocupar solo 2,9 GB, los adaptadores permiten intercambiar configuraciones de ajuste sin duplicar el modelo base completo en disco.
+- Integracion en pipelines de investigacion: si el modelo base encaja en un flujo de toma de decisiones automatizada, los adaptadores pueden aplicarse en tiempo de carga con PEFT sin modificar el pipeline existente.
+- Reproduccion de experimentos: investigadores que necesiten reproducir resultados de ajuste fino sobre este modelo base pueden descargar los adaptadores (previa aceptacion de condiciones) y aplicarlos con los mismos hiperparametros.
+- Base para nuevos ajustes incrementales: los adaptadores pueden servir como punto de partida para entrenar variantes adicionales sobre el mismo modelo base sin partir de cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones específicas del adaptador o del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; el modelo base de 31B requiere, en fp16, aproximadamente 62 GB de VRAM solo para pesos, más overhead de activaciones y KV cache.
-- En cuantización de 8 bits, el base de 31B necesitaría del orden de 31 GB; en 4 bits, alrededor de 16-18 GB, estimaciones genéricas que no se confirman para este modelo concreto.
-- GPU recomendadas: para el modelo base en fp16, A100 80 GB, H100 80 GB o múltiples GPU; en cuantización 4 bits podría caber en una RTX 4090 (24 GB) o RTX 3090 (24 GB), sin confirmación oficial.
-- Despliegue: el adaptador LoRA puede cargarse con PEFT, vLLM (soporte de LoRA), TGI o frameworks equivalentes; llama.cpp y Ollama requerirían conversión a GGUF del modelo base fusionado, no documentada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del modelo base de 31B. En cuantizacion de 4 bits se estiman aproximadamente 18-20 GB de VRAM; en precision completa (FP16/BF16) se requeririan alrededor de 62 GB. Los adaptadores LoRA anaden una sobrecarga minima (del orden de unos pocos GB en memoria).
+- GPU recomendadas: para el modelo base en precision completa, A100 80GB o H100; para cuantizacion 4/8 bits, RTX 4090 (24 GB) o A6000 (48 GB) pueden ser suficientes.
+- Cabe en GPU de consumo: si, en configuraciones cuantizadas de 4 bits sobre RTX 4090 o GPUs con 24 GB o mas, siempre que el modelo base se cuantice adecuadamente.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI para el modelo base; PEFT para cargar y aplicar los adaptadores LoRA. La combinacion concreta de LoRA y motor de inferencia no esta documentada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen adaptadores comparables publicados sobre `MachinePulseAI/karpo-decision-31B` ni se dispone de datos de rendimiento que permitan una comparación rigurosa con otros LoRA de la misma categoría.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| `danyloooah/reax-r2-rgh-adapters` | Adaptador sobre base 31B | No disponible | Apache 2.0 | Gated |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+| `danyloooah/reax-r2-rgh-adapters` (LoRA sobre karpo-decision-31B) | 31B (base) + adaptadores | No disponible | Apache 2.0 | Gated en Hugging Face |
+| `MachinePulseAI/karpo-decision-31B` (modelo base) | 31B | No disponible | No disponible | No disponible |
+| Otros adaptadores LoRA publicos sobre modelos de 30B+ | Variable | Variable | Variable | Publicos en Hugging Face |
+
+No se dispone de datos suficientes para establecer una comparativa tecnica rigurosa con alternativas concretas, ya que faltan especificaciones del modelo base y de los propios adaptadores.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción de datos, hiperparámetros ni propósito, lo que impide evaluar sesgos y calidad.
-- Riesgo de alucinación: no evaluado; depende del modelo base, sin datos publicados.
-- Idiomas soportados no declarados: no se puede garantizar un comportamiento correcto en castellano ni en otros idiomas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la distribución.
-- Licencia Apache 2.0 declarada para el adaptador, pero conviene verificar la licencia del modelo base antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni señales de uso en producción.
-- Tamaño de 2,4 GB sin formato confirmado: posible ambigüedad entre pesos fp16 y bf16; verificar antes de cargar.
-- No apto para producción sin una evaluación previa sobre el modelo base y una revisión de las condiciones de acceso.
+- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, capacidades ni limitaciones.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Dependencia del modelo base: los adaptadores no son autonomos; sin `MachinePulseAI/karpo-decision-31B` no pueden utilizarse.
+- Riesgo de alucinacion: no evaluado ni documentado.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto o idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 en el repositorio de adaptadores, pero deben verificarse las condiciones del modelo base y de la aceptacion gated antes de uso comercial.
+- Caveat para produccion: sin benchmarks ni documentacion tecnica, no se recomienda su uso en entornos productivos sin una evaluacion previa exhaustiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/danyloooah/reax-r2-rgh-adapters
+- Repositorio Hugging Face: https://huggingface.co/danyloooah/reax-r2-rgh-adapters
 - Modelo base: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

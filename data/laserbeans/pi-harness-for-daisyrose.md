@@ -2,100 +2,112 @@
 
 ## Resumen
 
-El repositorio `laserbeans/pi-harness-for-daisyrose` no contiene un modelo completo, sino un par de adaptadores LoRA experimentales en formato GGUF pensados para cargarse sobre `RadixArk/DaisyRose-27B`, un fine-tune de pesos completos de `Qwen/Qwen3.8-27B`. El autor, `laserbeans`, empaqueta aquí únicamente el LoRA denominado "PI-harness", originalmente entrenado para la arquitectura Qwen3.8-27B (fuente: `harness-hub/Qwen3.8-27B-pi-adapted`), y lo transfiere a DaisyRose aprovechando que ambos comparten arquitectura y tokenizador. No es un modelo autónomo: es un artefacto de adaptación.
+`laserbeans/pi-harness-for-daisyrose` es un repositorio experimental que contiene adaptadores LoRA en formato GGUF, no un modelo completo. Lo publica el usuario `laserbeans` y su proposito es transferir el adaptador PI-harness, originalmente entrenado para la arquitectura Qwen3.8-27B, sobre el modelo afinado `RadixArk/DaisyRose-27B`, del que se indica que comparte arquitectura y tokenizador con Qwen3.8-27B.
 
-El interés técnico del experimento es doble. Por un lado, se extrae un delta de rango 32 mediante SVD para aproximar la diferencia de pesos entre DaisyRose y Qwen3.8-27B, una aproximación con pérdida que retiene en torno al 11 % de la energía cuadrática media del delta (con un error de reconstrucción de Frobenius relativo medio de ~94,3 %). Por otro lado, ese delta se concatena en rango con el LoRA PI-harness para producir un adaptador combinado de 400 pares de tensores, de los cuales 224 se representan a rango 64. El merge combinado es un artefacto del experimento y no se distribuye en este repositorio.
+El repositorio incluye unicamente la LoRA PI-harness empaquetada para DaisyRose, en dos cuantizaciones (F16 y Q8_0), con rango 32 y alpha 32 sobre 256 pares de tensores. La model card documenta tambien un experimento adicional de extraccion del delta de pesos entre Qwen3.8-27B y DaisyRose mediante SVD de rango 32, y su concatenacion sin perdida con la LoRA PI-harness, aunque ese artefacto combinado no se distribuye en este repositorio.
 
-La relevancia es metodológica más que práctica: documenta con métricas de fidelidad de serialización y de reconstrucción cómo se comportan los adaptadores GGUF cuantizados (F16 y Q8_0) cuando se transfieren entre modelos de la misma familia. No hay benchmarks de tarea ni evaluación conductual sobre DaisyRose, y el propio autor lo advierte. Las pruebas de humo realizadas usaron `Ternary Bonsai 2 27B`, no DaisyRose-27B.
+Su relevancia es metodologica: sirve como banco de pruebas para estudiar la transferencia de adaptadores entre modelos derivados por fine-tuning completo y para medir la fidelidad de serializacion y cuantizacion de LoRAs en GGUF. No es un modelo listo para produccion ni cuenta con evaluaciones de calidad publicadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rank 32, alpha 32) sobre arquitectura Qwen3.8-27B; 256 pares de tensores |
-| Parametros totales | 159.383.552 (según metadatos del repo, safetensors); el adaptador en sí ocupa 304,03 MiB en F16 y 161,53 MiB en Q8_0 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base DaisyRose-27B, no declarada en la información) |
-| Tipos de cuantizacion | F16 y Q8_0 (GGUF); el adaptador combinado del experimento también se serializó en F16 y Q8_0 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (adaptadores LoRA; no son `adapter_model.safetensors` de PEFT) |
+| Arquitectura | Adaptador LoRA sobre un transformer de la familia Qwen3.8 (modelo base: RadixArk/DaisyRose-27B) |
+| Parametros totales | No disponible (el repositorio contiene adaptadores, no pesos completos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16 y Q8_0 (solo para los ficheros de adaptador) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (adaptadores LoRA; no son pesos PEFT `adapter_model.safetensors`) |
+
+Ficheros incluidos:
+
+| Fichero | Formato | Tamano | Pares de tensores | Rango | Alpha |
+|---|---|---:|---:|---:|---:|
+| `PI-Harness-for-DaisyRose-F16.gguf` | F16 | 304,03 MiB | 256 | 32 | 32 |
+| `PI-Harness-for-DaisyRose-Q8_0.gguf` | Q8_0 | 161,53 MiB | 256 | 32 | 32 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador de bajo rango (LoRA) con rank 32 y alpha 32 sobre 256 pares de tensores, empaquetado en GGUF. El LoRA PI-harness se entrenó originalmente contra la arquitectura Qwen3.8-27B en `harness-hub/Qwen3.8-27B-pi-adapted` y aquí se transfiere a DaisyRose sin reentrenamiento sobre los pesos finales de DaisyRose. El autor es explícito: los metadatos describen la base prevista, no una compatibilidad validada ni un entrenamiento específico para DaisyRose.
+El artefacto es una LoRA de rango 32 con alpha 32 aplicada sobre 256 pares de tensores del modelo base. La model card indica que la LoRA PI-harness se creo originalmente para la arquitectura Qwen3.8-27B (fuente: `harness-hub/Qwen3.8-27B-pi-adapted`) y se transfiere a DaisyRose por compatibilidad arquitectonica, sin haber sido entrenada contra los pesos finales de DaisyRose. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO para esta LoRA.
 
-El método del experimento asociado incluye una extracción SVD de rango 32 para aproximar `DaisyRose - Qwen3.8-27B`, con retención de ~11 % de la energía cuadrática media del delta y ~94,3 % de error de Frobenius relativo medio por tensor. La combinación con el LoRA PI se hizo por concatenación de rango sin pérdida sobre tensores compartidos: 400 pares totales (224 compartidos, 32 solo PI, 144 solo delta DaisyRose), con los 224 compartidos a rango 64 y el resto a rango 32. El merge combinado representa un delta respecto a Qwen3.8-27B y no debe aplicarse sobre DaisyRose, ya que duplicaría el cambio de DaisyRose.
-
-La verificación de serialización reportada es de fidelidad de factores, no de calidad de tarea: el F16 del adaptador PI alcanza coseno medio 1,000000 y error relativo medio 0,00024; el Q8_0, coseno medio 0,999977 y error relativo medio 0,00684, sin tensores F16 de respaldo. El merge combinado F16 (707,05 MiB) da coseno medio y mínimo 1,000000 con error relativo 0,00031; el Q8_0 (375,65 MiB) da coseno medio 0,999971, mínimo 0,999962 y error relativo 0,00763.
+El experimento de fondo descrito en la model card es la extraccion de un adaptador SVD de rango 32 que aproxima la diferencia de pesos `DaisyRose - Qwen3.8`. Segun el autor, la extraccion retuvo aproximadamente el 11 % de la energia cuadratica media del delta, con un error de reconstruccion relativo de Frobenius medio por tensor del 94,3 %. Esas cifras miden la reconstruccion del delta de pesos, no la calidad de las respuestas. El delta extraido se combino despues con la LoRA PI-harness mediante concatenacion de rango sin perdida sobre tensores compartidos: 400 pares de tensores en total (224 compartidos, 32 solo de PI, 144 solo del delta de DaisyRose), con los 224 compartidos a rango 64 y el resto a rango 32. Ese adaptador combinado representa un delta respecto a Qwen3.8-27B y no debe aplicarse sobre DaisyRose, ya que duplicaria el cambio de DaisyRose; ademas, no forma parte de los ficheros publicados en este repositorio.
 
 ## Capacidades
 
-- Adaptación de estilo o comportamiento sobre DaisyRose-27B mediante LoRA, no generación autónoma: el adaptador no funciona como modelo independiente.
-- Transferencia de un LoRA entrenado para Qwen3.8-27B a un fine-tune de la misma arquitectura (DaisyRose), apoyándose en tokenizador y arquitectura compartidos.
-- Serialización y cuantización de adaptadores a GGUF en F16 y Q8_0 con verificación de fidelidad de factores.
-- Aproximación de deltas de pesos entre modelos de la misma familia mediante SVD de rango bajo (experimento asociado, no incluido como fichero).
-- Concatenación de rango sin pérdida de dos adaptadores sobre tensores compartidos (artefacto combinado del experimento).
-- Tool calling, agentes, visión, audio, modo thinking o capacidades multilingües: no disponible en la información proporcionada; dependerían del modelo base DaisyRose-27B, no del adaptador.
+- No se han documentado capacidades especificas del adaptador en la informacion disponible.
+- El modelo base declarado es de generacion de texto (`text-generation`), por lo que la capacidad esperada es la del propio modelo base, no verificada para este adaptador.
+- No hay evidencia publicada de soporte de tool calling, function calling ni uso en agentes para este adaptador.
+- No hay evidencia publicada de capacidades multilingues, vision, audio ni modo de razonamiento extendido.
+- Las unicas comprobaciones realizadas por el autor son pruebas de coherencia basicas (smoke tests) con Ternary Bonsai 2 27B, no con DaisyRose-27B: prompts de aritmetica, Python y Blender con el delta de DaisyRose, y una prueba de los 30 primeros numeros de Fibonacci en las condiciones base, solo PI y fusionada. El propio autor advierte que estas pruebas no demuestran capacidad de tarea ni mejora atribuible al adaptador.
 
 ## Casos de uso
 
-- Investigación sobre transferencia de adaptadores entre fine-tunes de la misma familia: cargar el LoRA PI sobre DaisyRose-27B y comparar con la línea base sin adaptador usando prompts repetibles y puntuación específica de tarea, tal como propone el autor en sus próximos pasos.
-- Auditoría de fidelidad de serialización GGUF: usar las métricas de coseno y error relativo reportadas para validar pipelines propios de conversión de LoRA a GGUF F16/Q8_0 antes de desplegar adaptadores en producción.
-- Estudio de aproximación de deltas de pesos con SVD de rango bajo: reproducir la extracción de rango 32 entre un fine-tune y su base para medir cuánta energía del delta se retiene y con qué error de Frobenius, útil para decidir si merece la pena distribuir deltas en lugar de pesos completos.
-- Experimentos de concatenación de rango: combinar dos adaptadores sobre tensores compartidos y verificar que el merge resultante conserva los factores originales (coseno ~1,0 en F16) antes de evaluar comportamiento.
-- Pruebas de humo de regresión gruesa: el propio autor usa prompts como los primeros 30 números de Fibonacci para detectar regresiones evidentes al aplicar adaptadores; sirve como test mínimo en CI de adaptadores, aunque no como evaluación de capacidad.
-- Docencia y divulgación sobre LoRA y GGUF: el repositorio documenta con cifras concretas el flujo completo (extracción SVD, concatenación de rango, serialización, cuantización y verificación), lo que lo hace útil como material de referencia para quienes aprenden el formato.
+- Investigacion sobre transferencia de LoRA entre modelos derivados: el repositorio permite estudiar como se comporta un adaptador entrenado para Qwen3.8-27B al aplicarse sobre un fine-tune completo de ese mismo modelo, comparando con la linea base sin adaptador.
+- Validacion de fidelidad de serializacion GGUF: los datos de verificacion (similitud coseno media de 1,000000 en F16 y 0,999977 en Q8_0, con error relativo medio de 0,00024 y 0,00684 respectivamente) sirven como referencia para pipelines de conversion de LoRA a GGUF.
+- Estudio de cuantizacion de adaptadores: la comparacion entre F16 (304,03 MiB) y Q8_0 (161,53 MiB) permite medir el impacto de la cuantizacion en el tamano y la fidelidad de factores, sin fallbacks F16 en el fichero Q8_0.
+- Reproduccion de experimentos de aproximacion de deltas de pesos: el metodo SVD de rango 32 descrito puede replicarse para analizar cuanto de un fine-tune completo es capturable por un adaptador de bajo rango.
+- Pruebas de concatenacion de rango de adaptadores: el esquema de fusion (224 tensores compartidos a rango 64, resto a rango 32) es un caso practico para validar herramientas de merge de LoRAs.
+- Evaluacion comparativa de adaptadores en entornos de investigacion: el autor propone evaluar la LoRA PI-only sobre DaisyRose frente a una linea base sin adaptador con prompts repetibles y puntuacion especifica de tarea, lo que constituye un caso de uso directo para quien quiera completar ese trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las únicas métricas reportadas son de fidelidad de serialización y de reconstrucción del delta de pesos, no de calidad de modelo:
+No se han publicado resultados de benchmarks en la informacion disponible. Las unicas metricas reportadas son de fidelidad de serializacion y cuantizacion, no de calidad de tarea:
 
-| Artefacto | Tamano | Coseno medio | Coseno minimo | Error relativo medio | Fallbacks F16 |
-|---|---:|---:|---:|---:|---:|
-| Adaptador PI F16 | 304,03 MiB | 1,000000 | no disponible | 0,00024 | no disponible |
-| Adaptador PI Q8_0 | 161,53 MiB | 0,999977 | no disponible | 0,00684 | 0 |
-| Merge combinado F16 | 707,05 MiB | 1,000000 | 1,000000 | 0,00031 | 0 |
-| Merge combinado Q8_0 | 375,65 MiB | 0,999971 | 0,999962 | 0,00763 | 0 |
+| Metrica | F16 | Q8_0 |
+|---|---:|---:|
+| Similitud coseno media frente a la LoRA fuente | 1,000000 | 0,999977 |
+| Error relativo medio | 0,00024 | 0,00684 |
+| Tensores con fallback F16 | No aplica | 0 |
 
-Las pruebas de humo conductuales se hicieron con `Ternary Bonsai 2 27B`, no con DaisyRose-27B, y no constituyen benchmark: el delta DaisyRose produjo salidas coherentes en aritmética, Python y Blender, pero un prompt de Python base frente a adaptador fue casi idéntico, sin mejora medible; el merge PI + delta DaisyRose devolvió los primeros 30 números de Fibonacci exactos en las condiciones base, solo PI y merge.
+Para el artefacto combinado (no incluido en el repositorio) el autor reporta:
+
+| Metrica | F16 | Q8_0 |
+|---|---:|---:|
+| Similitud coseno media | 1,000000 | 0,999971 |
+| Similitud coseno minima | 1,000000 | 0,999962 |
+| Error relativo medio | 0,00031 | 0,00763 |
+| Fallbacks F16 | 0 | 0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: 304,03 MiB en F16 y 161,53 MiB en Q8_0, adicionales a la memoria del modelo base DaisyRose-27B, que no se detalla en la información disponible.
-- GPU recomendadas: no disponible en la información proporcionada; dependerán del modelo base de 27B sobre el que se cargue el adaptador.
-- ¿Cabe en GPU de consumo? El adaptador en sí ocupa menos de 0,5 GB, pero el modelo base de 27B condiciona el requisito total; no hay datos para afirmarlo.
-- Opciones de despliegue: cualquier runtime compatible con GGUF que soporte adaptadores LoRA; cargar un solo fichero de cuantización a la vez y no usarlo como modelo independiente.
-- Escala de adaptador recomendada: empezar en 1.0.
-- Latencia y throughput estimados: no disponible.
+- Los ficheros del repositorio son adaptadores, no modelos completos: el requisito de VRAM viene determinado por el modelo base `RadixArk/DaisyRose-27B`, cuyo tamano de pesos y requisitos no se detallan en la informacion disponible.
+- El tamano del repositorio es de 0,5 GB, coherente con adaptadores de 304,03 MiB (F16) y 161,53 MiB (Q8_0).
+- Se requiere un runtime GGUF con soporte de adaptadores LoRA; la model card no especifica runtimes concretos ni recomienda vLLM, llama.cpp, Ollama o TGI de forma explicita.
+- La model card indica cargar un solo fichero de cuantizacion a la vez, empezar con escala de adaptador 1,0 y no cargar ninguno como modelo independiente.
+- No hay datos de latencia ni throughput publicados.
+- No hay datos publicados sobre si el modelo base cabe en GPU de consumo; el recuento de parametros del repositorio aparece marcado como no verificado y no debe usarse para inferir VRAM.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| `laserbeans/pi-harness-for-daisyrose` | Adaptador LoRA GGUF (rank 32) | 159.383.552 (adaptador) | no disponible | no disponible | Hugging Face, 0 descargas |
-| `harness-hub/Qwen3.8-27B-pi-adapted` | LoRA original para Qwen3.8-27B | no disponible | no disponible | no disponible | Hugging Face |
-| `laserbeans/DaisyRose-27B-Experimental-LoRA-gguf` | LoRA experimental sin merge PI | no disponible | no disponible | no disponible | Hugging Face |
-| `RadixArk/DaisyRose-27B` | Modelo base fine-tune de pesos completos | 27B (según nombre) | no disponible | no disponible | Hugging Face |
+|---|---|---|---|---|---|
+| `laserbeans/pi-harness-for-daisyrose` | Adaptador LoRA GGUF (rango 32) | No disponible (adaptador) | No disponible | No disponible | Hugging Face, 113 descargas, 0 likes |
+| `RadixArk/DaisyRose-27B` | Modelo base completo (fine-tune de Qwen3.8-27B) | No disponible | No disponible | No disponible | Hugging Face |
+| `harness-hub/Qwen3.8-27B-pi-adapted` | LoRA PI-harness original para Qwen3.8-27B | No disponible | No disponible | No disponible | Hugging Face |
+| `laserbeans/DaisyRose-27B-Experimental-LoRA-gguf` | LoRA experimental de DaisyRose sin fusion con PI-harness | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo: cargarlo como modelo independiente es un error de uso; debe aplicarse sobre `RadixArk/DaisyRose-27B`.
-- El LoRA PI no se entrenó contra los pesos finales de DaisyRose; la compatibilidad es por arquitectura compartida, no validada empíricamente.
-- No se ha completado ninguna evaluación dedicada del adaptador PI sobre DaisyRose frente a una línea base sin adaptador.
-- La aproximación SVD del delta DaisyRose es con pérdida: retiene ~11 % de la energía cuadrática media y presenta ~94,3 % de error de Frobenius relativo medio. Estas cifras miden reconstrucción de pesos, no calidad de respuesta.
-- El merge combinado del experimento representa un delta respecto a Qwen3.8-27B y no debe aplicarse sobre DaisyRose, ya que duplicaría el cambio de DaisyRose.
-- Las pruebas de humo se hicieron con otro modelo (`Ternary Bonsai 2 27B`) y con prompts demasiado fáciles (Fibonacci) para atribuir mejoras al adaptador.
-- Licencia no disponible: no hay base declarada para uso comercial; conviene verificar la licencia del modelo base antes de cualquier despliegue en producción.
-- Idiomas soportados no disponibles; dependen del modelo base.
-- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado el 2026-11-21: artefacto experimental sin adopción ni validación comunitaria.
+- El repositorio no contiene un modelo completo: son adaptadores GGUF que deben cargarse sobre `RadixArk/DaisyRose-27B` con un runtime compatible con LoRA; cargarlos como modelo independiente no es valido.
+- La LoRA PI-harness no se entreno contra los pesos finales de DaisyRose; la compatibilidad se asume por compartir arquitectura con Qwen3.8-27B y no esta validada.
+- No se ha completado ninguna evaluacion dedicada de la LoRA PI-only sobre DaisyRose frente a una linea base sin adaptador.
+- Las pruebas realizadas por el autor se hicieron con Ternary Bonsai 2 27B, no con DaisyRose-27B, y son comprobaciones de coherencia basica, no benchmarks.
+- En una prueba de Python, la salida con y sin adaptador fue coherente en ambos casos y practicamente identica, por lo que no se demostro mejora medible.
+- La aproximacion SVD del delta de DaisyRose es con perdida: retuvo aproximadamente el 11 % de la energia cuadratica media del delta y presenta un error relativo de Frobenius medio por tensor del 94,3 %; estas cifras no miden calidad de respuestas.
+- El adaptador combinado (PI + delta de DaisyRose) no se distribuye en este repositorio y, si se usara, representa un delta respecto a Qwen3.8-27B: aplicarlo sobre DaisyRose duplicaria el cambio de DaisyRose.
+- No se dispone de licencia declarada, lo que impide verificar si el uso comercial esta permitido.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto.
+- El propio autor recomienda ampliar las pruebas antes de hacer afirmaciones de calidad o mejora, y evaluar el adaptador combinado por separado si su comportamiento interesa.
+- El repositorio contiene GGUF, no pesos PEFT `adapter_model.safetensors`, por lo que no es directamente compatible con flujos PEFT estandar sin conversion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/laserbeans/pi-harness-for-daisyrose
-- Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- LoRA PI original: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
-- LoRA experimental DaisyRose sin merge PI: https://huggingface.co/laserbeans/DaisyRose-27B-Experimental-LoRA-gguf/tree/main
+- Modelo base DaisyRose-27B: https://huggingface.co/RadixArk/DaisyRose-27B
+- LoRA PI-harness original para Qwen3.8-27B: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
+- LoRA experimental de DaisyRose sin fusion con PI-harness: https://huggingface.co/laserbeans/DaisyRose-27B-Experimental-LoRA-gguf/tree/main
+- Modelo Qwen3.8-27B (referenciado en la model card como `Qwen/Qwen3.8-27B`): no disponible como enlace verificado en la informacion proporcionada

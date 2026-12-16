@@ -2,88 +2,102 @@
 
 ## Resumen
 
-DeepSeek V4.1 Flash GGUF es una distribución de cuantizaciones del modelo `deepseek-ai/DeepSeek-V4.1-Flash`, publicada por Salvatore Sanfilippo (antirez) bajo el identificador `antirez/deepseek-v4.1-flash-gguf`. No se trata de un modelo nuevo, sino de pesos calibrados específicamente para la implementación Metal del motor de inferencia DwarfStar, desarrollada en la rama `ds4.1flash` del repositorio del autor. El modelo base es un transformer de gran escala con 754.638.867.584 parámetros totales (según los datos de safetensors) y una arquitectura que incorpora tablas Engram nativas en FP8, un componente diferenciador frente a las arquitecturas transformer convencionales.
+DeepSeek V4.1 Flash GGUF es una colección de cuantizaciones en formato GGUF del modelo DeepSeek V4.1 Flash, publicada por el desarrollador antirez para su runtime DwarfStar (ds4), orientado a inferencia local en Apple Silicon con Metal. El paquete ofrece tres variantes (Q2, Q4 y MXFP4) derivadas de distintos checkpoints del modelo base (lanzamiento original, 1017 y 1214), junto con encoders de visión de 0,90 GiB que habilitan entrada multimodal en Metal.
 
-La relevancia de esta publicación es doble. Por un lado, ofrece dos variantes cuantizadas (Q2 y Q4) pensadas para ejecutarse en hardware Apple Silicon mediante streaming desde SSD, lo que permite desplegar un modelo de más de 750.000 millones de parámetros en un único Mac de 128 GB de memoria unificada. Por otro, el autor advierte explícitamente de que estos pesos no son intercambiables con los de DeepSeek V4 Flash ni con su drafter DSpark, lo que subraya que se trata de un artefacto de inferencia específico y no de una conversión genérica.
+El modelo base es un transformer de DeepSeek con arquitectura MoE (mezcla de expertos) y tablas Engram nativas en FP8 de 188,83 GiB que DwarfStar lee desde disco bajo demanda sin mantenerlas residentes en memoria. La relevancia de esta publicación radica en que permite ejecutar un modelo de gran escala en un único Mac de 128 GB mediante streaming desde SSD, o en configuraciones de mayor memoria con residencia completa, algo poco habitual para modelos de este tamaño.
 
-El repositorio acumula 812.846 descargas y 93 likes desde su creación el 11 de septiembre de 2026, con licencia MIT heredada del modelo base. El tamaño total del repo es de 2118,3 GB, lo que refleja la magnitud de los pesos originales en FP8 y las dos cuantizaciones publicadas. La ficha se limita a lo documentado en la model card y en los metadatos de Hugging Face; cualquier dato no presente se marca como no disponible.
+El repo ocupa 2.987,6 GB y acumula 308.716 descargas y 87 likes, lo que indica una adopción significativa en la comunidad de inferencia local. La licencia es MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con tablas Engram nativas en FP8 (según model card); detalles internos no disponibles |
-| Parámetros totales | 754.638.867.584 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (ejemplo de ejecución con `--ctx 32768`); máximo no disponible |
-| Tipos de cuantización | IQ2_XXS (expertos gate/up enrutados), Q2_K (expertos down), Q4_K (expertos enrutados); Q8 en proyecciones de atención, expertos compartidos y salida; F16/F32 en el resto; Engram nativo FP8 sin modificar |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con tablas Engram nativas en FP8 (modelo base DeepSeek V4.1 Flash) |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible de forma oficial; el ejemplo de ejecucion usa `--ctx 32768` |
+| Tipos de cuantizacion | Q2 (IQ2_XXS en gate/up enrutados + Q2_K en down), Q4 (Q4_K en todos los expertos enrutados), MXFP4 (pesos originales de expertos enrutados); Q8 en proyecciones de atencion, expertos compartidos y salida; F16/F32 en el resto; Engram en FP8 nativo |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (Q2 y Q4 en partes binarias para Q4; visión en GGUF separado) |
+| Formato de pesos | GGUF (con encoder de vision GGUF separado de 0,90 GiB) |
+
+Tamano de cada variante segun la model card:
+
+| Descarga | Tamano de archivo | Pesos principales |
+|---|---:|---:|
+| `ds41f-q2` | 340,60 GiB | 151,77 GiB |
+| `ds41f-q4` | 482,98 GiB | 294,15 GiB |
+| `ds41f-mxfp4` | 467 GiB | 278 GiB |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base como un transformer con tablas Engram nativas en FP8, un componente que en esta distribución se mantiene sin recuantizar: cada GGUF de lenguaje incluye 188,83 GiB de tablas Engram en FP8 que DwarfStar lee directamente desde disco sin mantenerlas residentes en memoria. Esta decisión de diseño es la que permite que el modelo funcione en máquinas con memoria unificada limitada, a costa de exigir un SSD local rápido. El checkpoint de origen es `deepseek-ai/DeepSeek-V4.1-Flash` en el commit `df42c109f1defefcbfcedbe7d905718a12266e40`.
+El modelo base es un transformer con arquitectura MoE (mezcla de expertos) que emplea expertos enrutados (gate/up/down) y expertos compartidos. Una particularidad destacable son las tablas Engram nativas en FP8, de 188,83 GiB por GGUF de lenguaje: DwarfStar lee directamente desde disco las filas necesarias y nunca mantiene la tabla completa residente, lo que reduce drásticamente la huella de memoria en inferencia local.
 
-Las cuantizaciones Q2 y Q4 se generaron de forma independiente a partir del checkpoint original, no como recuantización de un GGUF a otro, y ambas usan la misma imatrix de activaciones de 8.192 tokens. Q2 combina IQ2_XXS en expertos gate/up enrutados con Q2_K en expertos down; Q4 emplea Q4_K en todos los expertos enrutados. En ambos casos se conservan en Q8 las proyecciones de atención, los expertos compartidos y la capa de salida, con tensores F16/F32 en el resto. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Las cuantizaciones aplican estrategias diferenciadas: Q2 usa IQ2_XXS en los expertos enrutados de gate/up y Q2_K en los de down; Q4 usa Q4_K en todos los expertos enrutados; MXFP4 preserva los pesos originales de los expertos enrutados. En todas las variantes se retienen en Q8 las proyecciones de atencion, los expertos compartidos y la salida, con tensores F16/F32 en el resto. Los archivos Q2 y Q4 originales se calibraron con la misma muestra de 8.192 tokens. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados del modelo base DeepSeek V4.1 Flash.
-- Procesamiento de imágenes mediante un encoder de visión separado (`ds41f-vision`, 0,90 GiB), que se activa con `--vision gguf/DeepSeek-V4.1-Flash-Vision.gguf`.
-- Ejecución en modo agente y servidor: la model card indica que las mismas opciones de modelo y memoria funcionan con `ds4-agent` y `ds4-server`.
-- Streaming desde SSD con `--ssd-streaming`, que permite cargar solo las filas necesarias de las tablas Engram.
-- Tensor parallelism residente con RDMA entre dos Macs de 128 GB para la variante Q2.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento (modelo de lenguaje de gran escala).
+- Capacidad multimodal de vision mediante encoder GGUF separado de 0,90 GiB, con soporte en CLI (`/read image.png`), en `ds4-agent` y en `ds4-server`.
+- Ejecucion con streaming desde SSD (`--ssd-streaming`) para modelos que exceden la memoria disponible.
+- Paralelismo tensorial con RDMA entre dos Macs de 128 GB (Q2 en modo residente).
+- Contexto configurable en tiempo de ejecucion (ejemplo con 32.768 tokens).
+- No se dispone de informacion sobre tool calling, function calling, modo thinking, capacidades de audio ni soporte multilingue especifico.
 
 ## Casos de uso
 
-- Inferencia local de gran escala en Apple Silicon: un Mac de 128 GB puede ejecutar la variante Q2 con streaming desde SSD y contexto de 32.768 tokens, lo que permite disponer de un modelo de 754.000 millones de parámetros en hardware de escritorio sin GPU dedicada.
-- Despliegue en clúster de dos estaciones: la variante Q2 cabe residente en tensor parallelism con RDMA entre dos Macs de 128 GB, útil para equipos de investigación que quieran servir el modelo con baja latencia sin adquirir hardware de centro de datos.
-- Procesamiento de documentos con imágenes: combinando el GGUF de lenguaje con el encoder de visión, se pueden analizar capturas, diagramas o documentos escaneados en flujos locales, manteniendo los datos fuera de servicios en la nube.
-- Servicio de API interno: mediante `ds4-server`, el modelo puede exponerse como endpoint HTTP para aplicaciones internas que requieran razonamiento de contexto largo, aprovechando los 32.768 tokens de ventana.
-- Automatización agéntica: `ds4-agent` permite construir flujos multi-paso sobre el modelo, adecuado para tareas de investigación o análisis que requieran varias llamadas encadenadas.
-- Experimentación con arquitecturas Engram: el hecho de que las tablas Engram se mantengan en FP8 nativo y se lean desde disco convierte este repo en un banco de pruebas para estudiar el comportamiento de modelos con memoria externa en entornos de recursos limitados.
-- Estaciones de trabajo con 512 GB de memoria unificada: la variante Q4 está pensada para residencia completa en un Mac de 512 GB, orientada a equipos que necesiten la máxima calidad de cuantización disponible en esta distribución.
+- Inferencia local en un unico Mac de 128 GB: con `--ssd-streaming` y la variante Q2, el modelo se ejecuta leyendo pesos y tablas Engram desde un SSD local rapido, lo que permite trabajar con un modelo de gran escala sin GPU dedicada.
+- Despliegue distribuido en dos Macs de 128 GB: la variante Q2 cabe en paralelismo tensorial residente con RDMA, adecuada para equipos que quieran mayor rendimiento sin un servidor de gran memoria.
+- Estacion de trabajo con 512 GB de memoria: la variante Q4 esta pensada para residencia completa en un Mac de 512 GB, ofreciendo mayor fidelidad de pesos que Q2.
+- Analisis de imagenes en local: combinando el GGUF de lenguaje con el encoder de vision de 0,90 GiB se pueden procesar imagenes desde la CLI, `ds4-agent` o `ds4-server`, util para tareas de descripcion, extraccion o razonamiento visual sin salida a la nube.
+- Servidor de inferencia propio: `ds4-server` permite exponer el modelo con vision habilitada mediante `--vision`, integrable en flujos internos de una organizacion.
+- Agentes locales: `ds4-agent` con vision y contexto configurable facilita flujos de agente de multiples pasos sobre documentos e imagenes en entornos con requisitos de privacidad.
+- Experimentacion e investigacion: al estar bajo licencia MIT, el paquete es apto para pruebas de cuantizacion, comparativas de calidad entre Q2/Q4/MXFP4 y validacion de runtime Metal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: Q2 requiere streaming desde SSD en un Mac de 128 GB; los pesos principales ocupan 151,77 GiB y el archivo completo 340,60 GiB. Q4 requiere streaming en Macs pequeños y residencia completa en un Mac de 512 GB; pesos principales de 294,15 GiB y archivo de 482,98 GiB.
-- GPU recomendadas: Apple Silicon con memoria unificada de 128 GB (Q2 con streaming), 512 GB (Q4 residente) o dos Macs de 128 GB con RDMA para Q2 en tensor parallelism. No se documentan GPU NVIDIA o AMD.
-- ¿Cabe en GPU consumer? No se documenta soporte para GPU consumer tipo RTX 4090; el motor DwarfStar es una implementación Metal.
-- Opciones de despliegue: DwarfStar (`ds4`, `ds4-agent`, `ds4-server`) con soporte V4.1; scripts `download_model.sh` para obtener `ds41f-q2`, `ds41f-q4` y `ds41f-vision`.
-- Almacenamiento: se requiere un SSD local rápido para el streaming de las tablas Engram; para Q4 se necesitan 37 GiB adicionales de espacio libre durante el ensamblado de las dos partes binarias.
+- VRAM/memoria estimada: los pesos principales ocupan 151,77 GiB (Q2), 278 GiB (MXFP4) y 294,15 GiB (Q4), sin contar contexto ni buffers de runtime. Ademas, cada GGUF de lenguaje incluye 188,83 GiB de tablas Engram FP8 que DwarfStar lee desde disco sin residencia completa.
+- Mac de 128 GB: Q2 funciona con `--ssd-streaming` en un unico equipo; tambien cabe en paralelismo tensorial residente entre dos Macs de 128 GB con RDMA.
+- Mac de 512 GB: objetivo de residencia completa para Q4; en Macs mas pequenos Q4 requiere streaming desde SSD.
+- Almacenamiento: se recomienda SSD local rapido para el streaming; Q4 se distribuye en dos partes binarias que el descargador une en `DeepSeek-V4.1-Flash-Q4.gguf`, requiriendo 37 GiB adicionales libres durante el proceso.
+- GPU dedicadas (A100, H100, RTX 4090): no disponible en la informacion proporcionada; el paquete esta orientado a Metal en Apple Silicon.
+- Opciones de despliegue: runtime DwarfStar (`./ds4`, `ds4-agent`, `ds4-server`) con soporte V4.1 y, para vision, una build con emparejamiento de checkpoints.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek V4.1 Flash GGUF (este repo) | 754.638.867.584 | 32.768 (ejemplo documentado) | MIT | GGUF (Q2/Q4) + encoder visión | Hugging Face, 812.846 descargas |
-| DeepSeek V4.1 Flash (modelo base) | no disponible en esta información | no disponible | MIT (según repo derivado) | safetensors (presumiblemente) | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash`) |
-| DeepSeek V4 Flash | no disponible | no disponible | no disponible | no disponible | Referenciado en la model card como no intercambiable |
+No se dispone de datos de rendimiento ni de especificaciones comparables en la informacion proporcionada para construir una comparativa fiable. Como referencia estructural, el propio autor advierte que estos pesos no son intercambiables con los de DeepSeek V4 Flash ni con su drafter DSpark, por lo que no deben tratarse como equivalentes.
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y formato.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| DeepSeek V4.1 Flash GGUF (este) | No disponible | No disponible (ejemplo 32.768) | MIT | GGUF |
+| DeepSeek V4 Flash | No disponible | No disponible | No disponible | No disponible |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los pesos no son intercambiables con DeepSeek V4 Flash ni con su drafter DSpark; usarlos con el motor o el modelo equivocado producirá resultados incorrectos.
-- El modelo está calibrado para la implementación Metal de DwarfStar en la rama `ds4.1flash`; no se garantiza su funcionamiento en otros motores de inferencia (llama.cpp, vLLM, TGI, Ollama).
-- El streaming desde SSD exige almacenamiento local rápido; un SSD lento degradará gravemente la latencia.
-- Las tablas Engram en FP8 (188,83 GiB) se leen desde disco, lo que introduce dependencia de E/S y puede afectar al throughput en cargas concurrentes.
-- La variante Q4 se distribuye en dos partes binarias que no son GGUFs ejecutables por sí solas; requieren ensamblado con el descargador y 37 GiB adicionales de espacio libre.
-- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
-- La licencia MIT se hereda del modelo base; conviene verificar las condiciones del checkpoint original antes de uso comercial a gran escala.
-- No hay datos publicados de benchmarks que permitan validar la calidad de las cuantizaciones Q2 y Q4 frente al modelo en FP8.
+- El recuento de parametros no esta verificado; no deben inferirse tamano de pesos ni requisitos de VRAM a partir de el.
+- Los pesos no son intercambiables con DeepSeek V4 Flash ni con el drafter DSpark; mezclarlos produce fallos.
+- El emparejamiento de checkpoints entre GGUF de lenguaje y encoder de vision es obligatorio: la fecha del nombre del encoder debe coincidir con la del archivo de lenguaje (1214, 1017 u original).
+- Las partes individuales de Q4 no son GGUFs ejecutables hasta que el descargador las une y verifica.
+- El streaming desde SSD exige almacenamiento local rapido; un SSD lento degradara notablemente la latencia.
+- Los tamanos de pesos indicados no incluyen contexto ni buffers de runtime, por lo que el consumo real de memoria es mayor.
+- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni evaluaciones de calidad de las cuantizaciones.
+- La licencia MIT permite uso comercial, pero se recomienda revisar la licencia MIT upstream incluida en el paquete.
+- El soporte de vision requiere una build de DwarfStar con emparejamiento de checkpoints; versiones anteriores no funcionaran.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/antirez/deepseek-v4.1-flash-gguf
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Motor DwarfStar: https://github.com/antirez/ds4
-- Rama de desarrollo: `ds4.1flash` en el repositorio DwarfStar
+- Runtime DwarfStar: https://github.com/antirez/ds4
+- Pull request de emparejamiento de checkpoints: https://github.com/antirez/ds4/pull/1225
+- Encoder de vision 1214: https://huggingface.co/antirez/deepseek-v4.1-flash-gguf/resolve/main/DeepSeek-V4.1-Flash-1214-Vision.gguf
+- Encoder de vision 1017: https://huggingface.co/antirez/deepseek-v4.1-flash-gguf/resolve/main/DeepSeek-V4.1-Flash-1017-Vision.gguf
+- Encoder de vision original: https://huggingface.co/antirez/deepseek-v4.1-flash-gguf/resolve/main/DeepSeek-V4.1-Flash-Vision.gguf
+- Modelo base DeepSeek V4.1 Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Checkpoint 1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
+- Checkpoint 1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/1bae0e1088993b9b82de08f59de5be5a34e42170

@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "mymadhavyadav07/shiprs-yolo26m-obb",
+  "slug": "mymadhavyadav07-shiprs-yolo26m-obb",
+  "author": "mymadhavyadav07",
+  "url": "https://huggingface.co/mymadhavyadav07/shiprs-yolo26m-obb",
+  "created_at": "2026-12-16T04:44:50.000Z",
+  "updated_at": "2026-12-16T04:45:37.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "yolo",
+    "yolo26",
+    "obb",
+    "oriented-object-detection",
+    "remote-sensing",
+    "satellite-imagery",
+    "ship-detection",
+    "object-detection",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 133138902,
+  "storage_human": "133 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Oriented object detection",
+      "dataset": "ShipRSImageNet V1.1, test split",
+      "metric": "mAP50",
+      "value": 0.794
+    },
+    {
+      "task": "Oriented object detection",
+      "dataset": "ShipRSImageNet V1.1, test split",
+      "metric": "mAP50-95",
+      "value": 0.63
+    },
+    {
+      "task": "Oriented object detection",
+      "dataset": "ShipRSImageNet V1.1, test split",
+      "metric": "Precision",
+      "value": 0.812
+    },
+    {
+      "task": "Oriented object detection",
+      "dataset": "ShipRSImageNet V1.1, test split",
+      "metric": "Recall",
+      "value": 0.779
+    }
+  ],
+  "sources": []
+}

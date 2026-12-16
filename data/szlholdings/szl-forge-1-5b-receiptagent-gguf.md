@@ -1,86 +1,77 @@
 # SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-GGUF
 
 ## Resumen
+SZL-Forge-1.5B-ReceiptAgent-GGUF es una cuantización en formato GGUF (Q4_K_M) del modelo base SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent, publicado por el autor SZLHOLDINGS. El modelo tiene 1.543.714.304 parámetros (aproximadamente 1,5B) y está orientado a generación de texto conversacional, según los metadatos del Hub. Su licencia es Apache 2.0 y el repositorio ocupa 1,0 GB.
 
-SZL-Forge-1.5B-ReceiptAgent-GGUF es la version cuantizada en formato GGUF (Q4_K_M) del modelo base SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent, publicada por el colectivo SZLHOLDINGS. Se trata de un modelo de generacion de texto de tipo conversacional con 1.543.714.304 parametros totales, derivado de una familia denominada "Forge" y orientada, segun el nombre, a tareas de agente sobre recibos y documentacion financiera.
+La model card es muy escueta: se limita a indicar que la cuantización se realizó el 2 de diciembre de 2026 a partir del modelo original, en un entorno de GPUs A6000, y a enlazar el repositorio de código fuente y diversa documentación de procedencia ("receipts") del denominado "SZL estate". No se aportan detalles sobre arquitectura, datos de entrenamiento, idiomas ni capacidades concretas más allá de la etiqueta `conversational` y `text-generation`.
 
-El modelo se distribuye bajo licencia Apache 2.0 y esta empaquetado para inferencia local con llama.cpp y derivados (Ollama, LM Studio, etc.), lo que lo situa en el segmento de modelos pequenos ejecutables en hardware de consumo. El repositorio ocupa aproximadamente 1,0 GB, coherente con una cuantizacion de 4 bits sobre un modelo de 1,5B parametros.
-
-La model card es extremadamente escueta y de caracter burocratico: se limita a declarar el origen de la cuantizacion (realizada el 2026-12-02 sobre GPUs A6000 en el marco de una "estate acceleration campaign") y a enlazar registros de procedencia internos del colectivo. No aporta informacion sobre arquitectura, datos de entrenamiento, idiomas ni capacidades, por lo que buena parte de esta ficha debe marcarse como no disponible.
+Su relevancia es limitada pero práctica: al ser una versión GGUF Q4_K_M de un modelo de 1,5B, puede ejecutarse en hardware modesto (CPU o GPUs de consumo) mediante llama.cpp u Ollama, lo que facilita su despliegue en entornos locales. La ausencia de documentación técnica detallada obliga a tratar cualquier afirmación de capacidades con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
+| Tipos de cuantizacion | GGUF Q4_K_M (versión publicada); no se detallan otras |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizado Q4_K_M); el modelo original se distribuye en formato no especificado |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura en la documentación disponible. Los metadatos del Hub indican `pipeline_tag: text-generation`, 1.543.714.304 parámetros y una etiqueta `conversational`, pero no se especifica si se trata de un transformer denso, un modelo MoE, un híbrido SSM o de otra familia. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-No se dispone de informacion sobre la arquitectura interna del modelo base. Por el tamano (1,5B parametros) y el pipeline declarado (text-generation, conversacional), lo mas probable es que se trate de un transformer decoder-only de escala pequena, pero el autor no lo confirma en la model card. Tampoco se detalla si emplea atencion agrupada (GQA), atencion lineal, mezcla de expertos u otra innovacion.
-
-Respecto al entrenamiento, la model card no indica numero de tokens, composicion del dataset, ni si hubo fases de RLHF, DPO o instruccion supervisada. El nombre "ReceiptAgent" sugiere un ajuste fino orientado a tareas de extraccion y procesamiento de recibos, pero se trata de una inferencia a partir del nombre y no de un dato documentado. La unica informacion tecnica verificable es el proceso de cuantizacion: Q4_K_M generado a partir del modelo original mediante llama.cpp en GPUs A6000.
+La única información técnica concreta es el proceso de cuantización: la versión GGUF Q4_K_M se generó el 2 de diciembre de 2026 a partir del modelo SZL-Forge-1.5B-ReceiptAgent original, en una campaña denominada "estate acceleration campaign 1" sobre GPUs A6000. La model card declara explícitamente "facts only; no capability claims", es decir, no realiza afirmaciones sobre capacidades del modelo.
 
 ## Capacidades
-
-- Generacion de texto conversacional (pipeline declarado: text-generation, tag conversational).
-- Presunta especializacion en tareas de agente sobre recibos y documentos financieros, segun el nombre del modelo; no confirmado en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto conversacional, según la etiqueta `conversational` y el pipeline `text-generation`.
+- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión o audio.
+- No se indica soporte de tool calling ni function calling.
+- No se indica soporte de agentes ni de razonamiento multi-paso.
+- No se especifican capacidades multilingües ni idiomas soportados.
+- No se mencionan modos especiales (thinking, visión, audio) en la información disponible.
 
 ## Casos de uso
-
-- Extraccion de campos de recibos y facturas: el modelo podria emplearse para estructurar importes, fechas, comercios e impuestos a partir de texto OCR, dado su nombre y su ajuste presumiblemente orientado a esta tarea.
-- Clasificacion de gastos en flujos contables: integrado en un pipeline que reciba texto de recibos y devuelva categorias normalizadas para sistemas de contabilidad.
-- Procesamiento local en dispositivos con recursos limitados: al ser un GGUF de 1,5B en Q4_K_M (aprox. 1 GB), puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, util para prototipos offline.
-- Automatizacion de atencion al cliente en dominios financieros acotados: con contexto suficiente (no documentado) podria gestionar conversaciones multi-turno sobre consultas de recibos y reembolsos.
-- Asistente de validacion documental en back-office: como primer filtro para detectar recibos incompletos o inconsistentes antes de la revision humana.
-- Despliegue en entornos con requisitos de privacidad: al poder ejecutarse localmente, permite procesar documentacion sensible sin enviar datos a APIs externas.
+- Asistente conversacional local: al ser un modelo de 1,5B en GGUF Q4_K_M, puede desplegarse en un portátil o en una GPU de consumo mediante llama.cpp u Ollama para mantener conversaciones de texto sin depender de la nube.
+- Prototipado rápido de chatbots: su tamaño reducido permite iterar sobre prompts y flujos conversacionales en cuestión de segundos, aunque las capacidades reales no estén documentadas.
+- Procesamiento de recibos y documentos simples: el nombre del modelo ("ReceiptAgent") sugiere un uso orientado a tareas de extracción o gestión de recibos, aunque no hay documentación que lo confirme; conviene validarlo empíricamente antes de usarlo en producción.
+- Entornos con recursos limitados: despliegue en dispositivos edge, contenedores pequeños o máquinas sin GPU dedicada, aprovechando la cuantización Q4_K_M de 1,0 GB.
+- Filtrado o clasificación de texto conversacional: uso como componente ligero en pipelines donde se requiera generar respuestas breves o etiquetas a partir de texto.
+- Evaluación comparativa de modelos pequeños: útil como referencia de línea base en experimentos internos sobre modelos de ~1,5B en formato GGUF.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 1,0-1,5 GB para el fichero Q4_K_M; en la practica, 2-3 GB de RAM/VRAM considerando contexto y overhead de llama.cpp.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; vLLM y TGI solo si se convierte a safetensors (no incluido en este repo).
-- Latencia y throughput: no disponibles; por tamano, se espera decodificacion de decenas de tokens por segundo en GPU consumer y de varios tokens por segundo en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,0 GB para el archivo GGUF Q4_K_M, más overhead de contexto (variable según la longitud de contexto, no documentada).
+- GPU recomendadas: no se especifican; por el tamaño, cualquier GPU con al menos 2 GB de VRAM debería poder ejecutarlo.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con 2 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060), aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: llama.cpp, Ollama, y otros runners compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints del Hub.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento ni de especificaciones detalladas (contexto, arquitectura) que permitan una comparativa rigurosa con alternativas de la misma categoría. Como referencia estructural, existen modelos de ~1,5B en GGUF como Qwen2.5-1.5B-Instruct o Llama-3.2-1B-Instruct, pero no se han encontrado datos en la información proporcionada para compararlos con SZL-Forge-1.5B-ReceiptAgent-GGUF.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| SZL-Forge-1.5B-ReceiptAgent-GGUF | 1,5B | no disponible | Apache 2.0 | GGUF | Especializado (presuntamente) en recibos |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Modelo generalista con benchmarks publicados |
-| Llama-3.2-1B-Instruct | 1,2B | 128.000 tokens | Llama 3.2 Community | safetensors, GGUF | Generalista, requiere aceptacion de licencia |
-| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Generalista ligero con benchmarks publicados |
-
-La comparacion es aproximada: no hay datos de rendimiento del modelo SZL que permitan contrastarlo objetivamente con estas alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SZL-Forge-1.5B-ReceiptAgent-GGUF | ~1,5B | no disponible | Apache 2.0 | GGUF en Hugging Face |
+| Alternativas de ~1,5B | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Ausencia casi total de documentacion: la model card no describe arquitectura, entrenamiento, idiomas ni capacidades, lo que dificulta evaluar su idoneidad para produccion.
-- Riesgo de alucinacion: inherente a modelos de 1,5B parametros; en tareas de extraccion de datos financieros requiere validacion posterior.
-- Sesgos: no documentados; al no conocerse el dataset de entrenamiento no es posible evaluar sesgos linguisticos o culturales.
-- Limitaciones de contexto e idioma: no disponibles; no se puede confirmar el soporte de castellano ni la ventana maxima.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad recae en el integrador.
-- Procedencia opaca: la model card remite a registros internos del colectivo SZLHOLDINGS y no a documentacion tecnica estandar (paper, dataset card del corpus de entrenamiento).
-- Nombre potencialmente enganoso: "ReceiptAgent" sugiere una especializacion no verificada; conviene probar el modelo en la tarea concreta antes de adoptarlo.
+- Documentación muy escasa: no se detallan arquitectura, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad para producción.
+- La model card declara explícitamente que no realiza afirmaciones de capacidades ("no capability claims"); cualquier uso debe validarse empíricamente.
+- Riesgo de alucinación: no evaluado ni documentado.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto o idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos del repositorio de código fuente y de la documentación de procedencia enlazada.
+- La información de procedencia ("receipts") es interna del "SZL estate" y no aporta garantías técnicas sobre el modelo.
+- El nombre "ReceiptAgent" sugiere un dominio específico, pero no hay evidencia documentada de que el modelo esté especializado en esa tarea.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-GGUF
-- Modelo base: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
-- Registro de procedencia (dataset): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
-- Repositorio de recibos del colectivo: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts
+- Hugging Face (modelo GGUF): https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-GGUF
+- Modelo original: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
+- Repositorio de código fuente: https://github.com/szl-holdings/szl-forge
+- Ledger de procedencia (dataset): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
+- Receipts del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts

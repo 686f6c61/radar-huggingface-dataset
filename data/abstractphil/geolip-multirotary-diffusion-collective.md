@@ -1,75 +1,86 @@
 # AbstractPhil/geolip-multirotary-diffusion-collective
 
 ## Resumen
-geolip-multirotary-diffusion-collective es un repositorio de investigación de AbstractPhil que contiene prototipos de un denoiser de difusión construido como un "colectivo": un cuerpo compartido, un ancla espectral en forma cerrada y un conjunto de miembros (expertos) con propósito y dirección declarados. No es un modelo publicado ni una versión lista para producción, sino un registro de experimentos pequeños y rápidos que prueban mecanismos de forma aislada, con pesos, logs de entrenamiento y hojas de muestras.
 
-El modelo emplea flow matching con formulación `z_t = (1 - t) * noise + t * picture` y un objetivo `picture - noise`. La innovación central es la descomposición del error en celdas disjuntas (banda de frecuencia x etapa de ruido), lo que permite medir, eliminar, añadir y entrenar cada miembro de forma independiente. Los experimentos se realizan sobre tres "beds": campos gaussianos de 16x16 tokens, CIFAR-10 a 32 px en parches de 2x2 píxeles (16x16 tokens de 12 números) y una variante con espectro de latentes.
+`geolip-multirotary-diffusion-collective` es un repositorio de investigación publicado por el usuario AbstractPhil en Hugging Face, etiquetado con `diffusers`, `safetensors`, `diffusion`, `flow-matching`, `mixture-of-experts` y `rotary-position-embedding`. No es un modelo entrenado y listo para producción, sino un registro experimental de prototipos de denoisers de difusión construidos como un "colectivo": un tronco compartido, un ancla espectral en forma cerrada y varios miembros (expertos) con dirección y propósito declarados. El propio autor indica explícitamente que "no es un modelo publicado".
 
-El repositorio tiene un tamaño de 72,3 GB, lo que sugiere que incluye pesos de múltiples experimentos, aunque no se especifica el número de parámetros de ninguno de ellos. La licencia no está declarada y no se proporcionan idiomas soportados ni pipeline de Hugging Face.
+La model card documenta hallazgos empíricos sobre mecanismos de arquitectura: dónde debe ubicarse la profundidad (tronco compartido frente a miembros paralelos), si las tablas rotatorias bastan para repartir el trabajo entre miembros (concluye que no, que hace falta filtrar la salida por banda), cuándo ayuda el ancla espectral y cómo añadir expansiones en el tronco. El entrenamiento emplea flow matching en todo el sistema, con el objetivo `picture - noise` y `t = 0` como ruido puro.
+
+El repositorio ocupa 81,0 GB y su model card incluye además un aviso del autor sobre una deriva del proyecto atribuida a asistentes de código, indicando que la línea de investigación está en pausa. No hay licencia declarada, ni idiomas, ni pipeline asignado, ni resultados de benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con flow matching, mezcla de expertos (MoE) por bandas de frecuencia y etapas de ruido, rotary position embedding multi-escala |
+| Arquitectura | Denoiser de difusión con flow matching; tronco compartido (body) + ancla espectral en forma cerrada + miembros/ expertos con dirección (bandas de frecuencia, ventanas de ruido, grupos de clase) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (trabaja sobre rejillas de 16x16 tokens) |
+| Parametros activos | no disponible (la model card describe miembros con gate por dirección, pero no cuantifica parámetros) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repo contiene pesos de experimentos, formato no especificado) |
+| Formato de pesos | safetensors (etiqueta del repositorio); tamaño del repo 81,0 GB |
+
+Otros metadatos del repositorio: ID `AbstractPhil/geolip-multirotary-diffusion-collective`, librería `diffusers`, creado el 2026-11-21, actualizado el 2026-11-28, 0 descargas y 0 likes.
 
 ## Arquitectura y entrenamiento
-La arquitectura se describe mediante una fórmula: `a = anchor(z_t, t)` (ancla espectral en forma cerrada, sin parámetros entrenados), `h = body(embed([z_t, a]), t, class)` (cuerpo compartido que lee los tokens ruidosos y la respuesta del ancla) y `v_hat = a + body_out(h) + sum_m gate_m(t, class) * keep_band_m[member_m(h, t, class)]`. Los miembros se dividen en tres tipos: miembros de frecuencia (una banda de longitudes de onda, con atención que lleva un "peldaño" de una escalera rotatoria y salida filtrada a su banda), miembros de ruido (una etapa del nivel de ruido, activos solo dentro de su ventana) y miembros de contenido (un grupo de clases). Las compuertas se calculan solo a partir de la dirección, sin comparar candidatos.
 
-El ancla espectral se deriva en forma cerrada del espectro de potencia medido: su ganancia por frecuencia es `g(S, t) = (t * S - (1 - t)) / (t^2 * S + (1 - t)^2)`, con cambio de signo donde `S = (1 - t) / t`. Las bandas son filtros disjuntos en la rejilla de tokens y las ventanas de ruido son disjuntas, de modo que el error cuadrático es una suma sobre celdas (banda x etapa de ruido). Esto permite que cada miembro solo altere el error de su propia celda, habilitando medición, eliminación, adición, entrenamiento aislado y fusión.
+La formulación descrita en la model card es:
 
-Los experimentos usan tres beds: campos gaussianos de 16x16 tokens de 4 números con espectro de potencia medido sobre latentes de imagen (pendiente 1,225), CIFAR-10 a 32 px con parches de 2x2 píxeles y la clase como caption de un token, y una variante con espectro de latentes. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+- `a = anchor(z_t, t)`: ancla espectral en forma cerrada, sin ningún parámetro entrenado, calculada a partir del espectro de potencia medido.
+- `h = body(embed([z_t, a]), t, class)`: el tronco lee tanto los tokens ruidosos como la respuesta del ancla.
+- `v_hat = a + body_out(h) + Σ_m gate_m(t, class) * keep_band_m[ member_m(h, t, class) ]`: la salida suma el ancla, la salida del tronco y la contribución de cada miembro filtrada a su banda y ponderada por un gate calculado a partir de la dirección.
+
+El entrenamiento usa flow matching con interpolación `z_t = (1 - t) * noise + t * picture`, objetivo `picture - noise` y `t = 0` como ruido puro. Los miembros se clasifican por dirección: miembros de frecuencia (una banda de longitudes de onda, con atención que porta un peldaño de una escalera rotatoria y salida filtrada a su banda), miembros de ruido (activos dentro de su ventana de `t`, exactamente cero fuera) y miembros de contenido (un grupo de clase). Las expansiones se añaden a un colectivo ya entrenado y se entrenan en solitario sobre una celda (banda x etapa).
+
+Hallazgos reportados por el autor: la profundidad rinde mejor en un tronco compartido (0,3605 en fila, 0,3632 como tronco profundo con miembros de banda como última capa fina, 0,3712 como tronco superficial con miembros paralelos de dos bloques, que pierde incluso frente a cuatro bloques simples); el tronco profundo colectivo se queda un 0,8 % por detrás del modelo simple tras cuadruplicar el entrenamiento. Las tablas rotatorias por sí solas no reparten el trabajo: hace falta filtrar la salida por banda, y con ese filtrado apagar todos los miembros cuesta exactamente la suma de apagar cada uno (1,0000000), con un 0,7 % de pérdida en un tronco profundo. El ancla en forma cerrada aporta el 81,5 % de la ganancia de un modelo entrenado frente a no predecir nada, pero solo ayuda si el modelo la lee; añadida a la salida sin ser vista perjudicó al colectivo. Una expansión de tres bloques en el tronco, silenciosa al nacer, gana 1,7 veces lo que nueve miembros de banda añadidos en paralelo, y puede retirarse exactamente. La incertidumbre se estima con seis semillas de la base y una desviación estándar de 0,0014; el autor califica varias diferencias pequeñas (0,001 a 0,003) como sugerentes y no concluyentes.
 
 ## Capacidades
-- Generación de imágenes mediante difusión con flow matching (denoising sobre campos y parches de píxeles).
-- Descomposición espectral del error por bandas de frecuencia y etapas de ruido.
-- Mezcla de expertos con direccionamiento explícito por banda, etapa de ruido y clase.
-- Ancla espectral en forma cerrada que proporciona una respuesta lineal óptima por frecuencia y nivel de ruido.
-- Expansión controlada: añadir bloques al tronco de un modelo congelado y eliminarlos exactamente.
-- Entrenamiento y fusión de miembros de forma aislada gracias a la disjunción de celdas.
-- No se documentan capacidades de texto, código, matemáticas, tool calling, agentes, multilingüismo, visión general, audio ni modo thinking.
+
+- Generación de imágenes mediante difusión con flow matching (denoising de un campo ruidoso condicionado por clase y nivel de ruido).
+- Condicionamiento por clase y por nivel de ruido `t`, con miembros de contenido y miembros de ruido direccionables.
+- Descomposición espectral por bandas de frecuencia mediante miembros de frecuencia con atención rotatoria y filtrado de salida por banda.
+- Gates deterministas calculados a partir de la dirección, con apagado exacto fuera de la dirección asignada.
+- Ancla espectral en forma cerrada sin parámetros entrenados, que actúa como línea base física del colectivo.
+- Expansión modular: añadir bloques al tronco o miembros nuevos y entrenarlos de forma aislada, con posibilidad de retirarlos exactamente.
+- No se documentan capacidades de texto, código, matemáticas, tool calling, agentes, multilingüismo, visión ni audio.
 
 ## Casos de uso
-- Investigación en arquitecturas de difusión: el repositorio sirve como banco de pruebas para validar hipótesis sobre dónde debe residir la profundidad (tronco compartido frente a miembros paralelos) con métricas reproducibles y desviaciones estándar de 0,0014 sobre seis semillas.
-- Estudio de mezcla de expertos por frecuencia: permite medir el coste exacto de desactivar cada miembro (suma exacta 1,0000000) y verificar que el filtrado de salida, no la tabla rotatoria, es lo que hace que los miembros dividan el trabajo.
-- Desarrollo de anclas analíticas para difusión: el ancla espectral en forma cerrada puede evaluarse como línea base y medir cuánto añade el aprendizaje sobre ella (81,5% de la ganancia de un modelo entrenado cuando se lee sola).
-- Experimentación con crecimiento de modelos: la expansión en el tronco (tres bloques, uno por ventana de ruido, silenciosos al nacer) permite añadir capacidad a un modelo congelado y retirarla exactamente, con una ganancia 1,7 veces superior a nueve miembros laterales.
-- Reproducción de experimentos de flow matching: los beds de campos gaussianos y CIFAR-10 permiten replicar hallazgos sobre etapas de ruido, crossfade y ventanas duras.
-- Formación e investigación académica: el repositorio incluye informes como `reports/08_how_sure.md` que documentan la incertidumbre estadística de cada hallazgo, útil para cursos o artículos sobre difusión y MoE.
+
+- Investigación sobre arquitecturas de difusión: el repositorio sirve como banco de pruebas reproducible para comparar dónde ubicar la profundidad (tronco compartido frente a miembros paralelos) antes de escalar un modelo de generación de imágenes.
+- Estudio de mezclas de expertos con dirección: los miembros de banda, ruido y contenido permiten medir la contribución marginal de cada experto apagándolo y comparando la pérdida, útil para diseñar sistemas MoE interpretables.
+- Análisis de atención rotatoria: los experimentos con escaleras rotatorias y filtrado por banda sirven para evaluar si las tablas rotatorias reparten el trabajo entre cabezas o si hace falta filtrar la salida.
+- Línea base física para denoising: el ancla espectral en forma cerrada puede usarse como referencia cuantitativa (81,5 % de la ganancia de un modelo entrenado) al evaluar nuevos denoisers.
+- Crecimiento modular de modelos: la técnica de expansión en el tronco (tres bloques silenciosos al nacer, retirables exactamente) es aplicable a experimentos de crecimiento de capacidad sin reentrenar desde cero.
+- Reproducción de resultados experimentales: los ficheros de resultados, logs de entrenamiento y hojas de muestras del repositorio permiten replicar los hallazgos sobre forma del tronco, ancla y expansiones.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos numéricos son métricas internas de los experimentos (pérdidas como 0,3605, 0,3632, 0,3712; desviación estándar de 0,0014 sobre seis semillas; ganancias relativas como 81,5% o 1,7x), que no son comparables con MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de pérdida de los experimentos (por ejemplo, 0,3605 / 0,3632 / 0,3712 según la forma del tronco, y una desviación estándar de 0,0014 sobre seis semillas), sin comparación con modelos públicos de difusión.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible (no se especifica el número de parámetros de ningún experimento).
+
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 81,0 GB, lo que sugiere pesos de gran tamaño, pero no se detalla el desglose por checkpoint ni el tamaño de cada experimento.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponible.
-- Nota: el repositorio ocupa 72,3 GB, lo que sugiere que los pesos de todos los experimentos juntos requieren un almacenamiento considerable, pero no se indica la huella de un modelo individual.
+- Opciones de despliegue: el repositorio está etiquetado con la librería `diffusers` y formato `safetensors`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un denoiser de difusión).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-No disponible. No se han proporcionado modelos comparables de la misma categoría (denoisers de difusión con MoE espectral) ni datos de rendimiento que permitan una comparación rigurosa.
+
+No disponible. La model card no compara el sistema con modelos públicos de difusión ni con arquitecturas MoE de referencia; las únicas comparaciones son internas (tronco profundo frente a tronco superficial, miembros de banda frente a bloques simples, ancla sola frente a modelo entrenado).
 
 ## Limitaciones y advertencias
-- No es un modelo publicado: el propio autor lo describe como un registro de investigación con prototipos pequeños y rápidos, no como una versión lista para usar.
-- Licencia no declarada: no se especifican condiciones de uso comercial, lo que impide evaluar su viabilidad en producción.
-- Idiomas no disponibles: no se documenta soporte multilingüe ni de texto en general.
-- Sesgos conocidos: no documentados.
-- Riesgo de alucinación: no aplica de forma directa al ser un modelo de difusión de imágenes, pero no se documenta comportamiento fuera de distribución.
-- Limitaciones de contexto: los experimentos operan sobre rejillas de 16x16 tokens, muy alejadas de las resoluciones de producción.
-- Los hallazgos con diferencias pequeñas (0,001 a 0,003) se describen como "sugerentes más que concluyentes" y los resultados de exactitud son igualdades al redondeo, no estadísticas.
-- El ancla espectral añadida a la salida sin ser leída por el cuerpo perjudicó al colectivo, lo que indica una dependencia delicada de la integración.
-- No hay pipeline de Hugging Face ni demo disponible.
+
+- No es un modelo publicado: el autor lo describe como un registro de investigación con prototipos pequeños y rápidos, no apto para uso en producción.
+- Licencia no declarada: sin licencia explícita no hay autorización clara para uso comercial ni para redistribución.
+- Sin idiomas ni pipeline declarados: no hay información sobre entradas, salidas o modalidades soportadas más allá de la descripción de difusión.
+- El proyecto está en pausa según la model card, y el autor advierte de una deriva de la línea de investigación atribuida a asistentes de código, con partes del sistema multirotatorio y de direccionamiento eliminadas en redirecciones sucesivas.
+- Varios hallazgos son de magnitud pequeña (diferencias de 0,001 a 0,003) y el propio autor los califica como sugerentes y no concluyentes; las igualdades de exactitud son igualdades hasta redondeo, no estadística.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de sobreinterpretar resultados experimentales preliminares.
+- No hay datos de sesgos, cobertura lingüística ni evaluación externa.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/AbstractPhil/geolip-multirotary-diffusion-collective
-- Informe de incertidumbre: `reports/08_how_sure.md` (referenciado en la model card, dentro del repositorio)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

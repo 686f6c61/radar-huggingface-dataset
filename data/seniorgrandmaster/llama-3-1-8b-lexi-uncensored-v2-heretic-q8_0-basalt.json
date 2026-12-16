@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SelimKeskin/Llama-3.1-8B-Lexi-Uncensored-V2-Heretic-Q8_0-Basalt",
+  "renamed_at": "2026-12-16T06:31:51.151Z",
   "benchmarks": [],
   "sources": []
 }

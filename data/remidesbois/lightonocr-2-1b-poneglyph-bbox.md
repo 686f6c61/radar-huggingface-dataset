@@ -2,105 +2,116 @@
 
 ## Resumen
 
-Remidesbois/LightonOCR-2-1b-poneglyph-bbox es un modelo de visión y lenguaje (image-text-to-text) creado por Remidesbois mediante ajuste fino (fine-tune) del modelo base `lightonai/LightOnOCR-2-1B-bbox-base`. Está especializado en el reconocimiento óptico de caracteres (OCR) de páginas completas de manga en francés, con detección simultánea de las zonas de texto mediante cajas delimitadoras (bounding boxes). El caso de uso original es el dataset «Poneglyph», inspirado en el manga One Piece, pero el modelo sirve como ejemplo práctico de OCR estructurado para cómics.
+Poneglyph · LightOnOCR-2 1B es un ajuste fino (fine-tune) del modelo vision-language `lightonai/LightOnOCR-2-1B-bbox-base` especializado en OCR de paginas completas de manga en frances, con deteccion simultanea de zonas de texto y sus cajas delimitadoras (bounding boxes). Lo desarrolla el usuario Remidesbois y esta pensado para digitalizar mangas en frances leyendo una pagina entera en una sola pasada: recibe unicamente la imagen y devuelve, linea a linea, el texto exacto junto a su bbox normalizada en `[0,1000]`, respetando el orden de lectura japones.
 
-El modelo recibe únicamente una imagen y genera una línea por zona de texto con la transcripción literal y las coordenadas normalizadas entre 0 y 1000. Es una arquitectura de tipo vision-language model con alrededor de 1.005 millones de parámetros (1B). Aunque el autor no publica la longitud de contexto, el modelo está diseñado para procesar imágenes de hasta 1.500 píxeles en el lado mayor y generar hasta 1.280 tokens. La licencia es Apache 2.0, lo que permite su uso comercial y su redistribución. La relevancia actual radica en la creciente demanda de OCR especializado en cómics y manga con salida estructurada, útil para traducción, reedicción e indexación automática.
+El modelo tiene 1.005.647.872 parametros (~1B), pesa 10,1 GB en el repositorio del Hub y se distribuye en formato safetensors bajo licencia Apache 2.0. Su relevancia practica radica en que sustituye pipelines clasicos de deteccion + reconocimiento por un unico modelo generativo end-to-end, con resultados medidos sobre un conjunto de test retenido de 221 paginas y 1.920 zonas anotadas: 79,62 % F1 a IoU 0,5, 4,48 % CER ponderado por caracteres y 90,63 % de coincidencia exacta de texto en bocadillos, a 6,18 s por pagina.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language Model (LightOnOCR-2) |
-| Parametros totales | 1.005.647.872 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Vision-language model (`LightOnOcrForConditionalGeneration`), variante bbox de LightOnOCR-2 |
+| Parametros totales | 1.005.647.872 (~1B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | francés (texto extraído en francés, orientado a manga) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el entrenamiento uso BF16 + TF32) |
+| Idiomas soportados | frances (`fr`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
+| Modelo base | `lightonai/LightOnOCR-2-1B-bbox-base` |
+| Pipeline | image-text-to-text |
+| Resolucion de entrada | borde mas largo de 1.500 px, manteniendo relacion de aspecto |
+| Formato de salida | `Texto exacto [x1,y1,x2,y2]` por linea, coordenadas enteras en `[0,1000]` |
+| Tamano del repositorio | 10,1 GB |
+| Descargas / likes | 36 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del modelo base `lightonai/LightOnOCR-2-1B-bbox-base` publicado por LightOnAI. Pertenece a la familia LightOnOCR, de la que no se detalla en la información disponible el diseño interno completo (número de capas, tipo de atención, etc.). Por los nombres de los módulos sobre los que se aplica LoRA (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) se puede inferir que usa mecanismos de atención estándar en bloques transformadores. Incorpora ademas un módulo de proyección de visión (`vision_projection`) que actúa como puente entre el codificador visual y el modelo de lenguaje.
+El modelo es un vision-language transformer de ~1B parametros en la variante bbox de LightOnOCR-2. El condicionamiento es exclusivamente visual: no hay prompt textual de usuario; la imagen se procesa con un borde mas largo de 1.500 px y el modelo genera directamente las zonas de texto con su transcripcion y bbox. Se aplico un ajuste fino con adaptadores rsLoRA (`r=128`, `alpha=256`, dropout 0) sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` tanto en la torre de vision como en el modelo de lenguaje, entrenando ademas de forma completa el puente `vision_projection` (159.384.576 parametros entrenables, ~13,68 % del total). Los adaptadores LoRA se fusionaron en los pesos finales publicados.
 
-El entrenamiento se realizó en una NVIDIA GeForce RTX 5090 de 32 GB durante 3 épocas, con 291 pasos de optimizador, learning rate `1e-5`, scheduler coseno con 15 pasos de warmup, optimizador fused AdamW y weight decay `0.01`. Se utilizó precisión BF16 + TF32 con batches físicos de 1 y gradiente acumulado de 8 (batch efectivo de 8). Se aplicó rsLoRA con r=128, alpha=256 y dropout=0 sobre los proyectos de atención y de las capas MLP en visión y lenguaje, y se entrenó completamente el puente `vision_projection`. Los parámetros entrenables fueron 159.384.576, un 13,68% del total, y el pico de VRAM durante la calibración fue de 26,68 GiB. Los adaptadores LoRA se fusionaron en los pesos finales publicados.
-
-El dataset «Poneglyph» consta de 1.107 páginas completas de manga validadas por humanos y 9.890 zonas de texto anotadas. Se dividió en entrenamiento (775 páginas, 6.962 zonas), validación (111 páginas, 1.008 zonas) y prueba (221 páginas, 1.920 zonas). Las imágenes se normalizan a un lado mayor de 1.500 píxeles manteniendo la relación de aspecto, y las cajas delimitadoras se normalizan a [0,1000]. El modelo está entrenado para preservar el orden de lectura japonés/manga y para no producir JSON, Markdown, prefijos ni comentarios; solo texto plano seguido de las coordenadas.
+El entrenamiento se realizo en local sobre una NVIDIA GeForce RTX 5090 de 32 GB: 3 epocas, 291 pasos de optimizador, learning rate `1e-5` con scheduler coseno y 15 pasos de warmup, optimizador fused AdamW con weight decay `0.01`, precision BF16 + TF32, batch fisico 1 con acumulacion de gradientes 8 (batch efectivo 8) y gradient checkpointing desactivado. El pico de VRAM durante la calibracion fue de 26,68 GiB. El dataset Poneglyph de paginas completas de manga en frances, validado por humanos, se dividio por pagina: 775 paginas de entrenamiento (6.962 zonas), 111 de validacion (1.008 zonas) y 221 de test (1.920 zonas), para un total de 1.107 paginas y 9.890 zonas anotadas.
 
 ## Capacidades
 
-- Extracción de texto de páginas completas de manga, generando una línea por zona de texto con el formato `Texto exacto [x1,y1,x2,y2]`.
-- Coordenadas enteras normalizadas a [0,1000] en el sistema de referencia de la imagen.
-- Preservación del orden de lectura japonés/manga en la secuencia de salida.
-- Entrada solo de imagen, sin necesidad de prompt textual adicional; el conditioning se realiza directamente con el contenido visual.
-- Salida sin JSON, Markdown ni metadatos, lo que facilita el parseo posterior en pipelines.
-- Funcionamiento con `transformers` mediante `LightOnOcrProcessor` y `LightOnOcrForConditionalGeneration`.
-- Compatibilidad con generación autónoma: `model.generate()` con `do_sample=False` para decodificación determinista.
-- Etiquetado como conversacional en el registro de Hugging Face, aunque el uso recomendado no incluye prompts de texto.
+- OCR de pagina completa de manga en frances en una sola pasada, sin recortes previos de bocadillos.
+- Deteccion de zonas de texto con bounding boxes normalizadas en `[0,1000]` en el marco de referencia de la imagen.
+- Salida estructurada linea a linea con formato `Texto exacto [x1,y1,x2,y2]`, sin JSON, Markdown, prefijos ni comentarios.
+- Preservacion del orden de lectura japones del manga.
+- Procesamiento de imagenes con relacion de aspecto variable, redimensionadas a 1.500 px de borde mas largo.
+- Condicionamiento solo por imagen: no requiere prompt textual.
+- Generacion conversacional declarada en los tags del modelo (`conversational`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros idiomas distintos del frances.
 
 ## Casos de uso
 
-- Digitalización de colecciones de manga: el modelo puede procesar escaneos de páginas completas y devolver texto y posiciones de burbujas, lo que permite reconstruir el contenido editorial en formato texto plano para reeditores o archivos digitales.
-- Localización y traducción asistida: al extraer el texto de cada burbuja con sus coordenadas, un equipo de traducción puede sustituir el texto original en francés por un nuevo idioma manteniendo la geometría exacta de cada zona, acelerando el trabajo de maquetación.
-- Accesibilidad para lectores con discapacidad visual: mediante la generación de texto y cajas, se puede alimentar un lector de pantalla que narre el diálogo de la página y la posición de las burbujas, mejorando la experiencia de lectura de cómics.
-- Indexación y búsqueda en bibliotecas de manga: el texto extraído puede usarse para crear bases de datos de frases y hacer búsquedas de contenido semántico o literal en grandes colecciones de obras.
-- Automatización de fan-subs o scanlation: el modelo permite extraer automáticamente los diálogos de páginas escaneadas y sus cajas, reduciendo el tiempo de preparación para posteriores traducciones o re-escaneos.
-- Verificación de calidad en reimpresiones: comparar el texto OCR con el texto esperado de una edición original para detectar errores de escaneo, recorte o degradación de las letras.
-- Investigación en minería de textos de cómics: usado en estudios de estilos de diálogo o análisis narrativos, el modelo puede convertir páginas completas en datos estructurados (texto + geometría) listos para análisis estadístico.
+- Digitalizacion de bibliotecas de manga en frances: el modelo procesa cada pagina completa en una pasada y devuelve texto y bboxes, lo que permite construir un pipeline de escaneo a texto estructurado sin un detector de bocadillos independiente.
+- Traduccion automatica asistida de manga: las bboxes normalizadas permiten superponer el texto traducido sobre la imagen original respetando la posicion de cada bocadillo y el orden de lectura japones.
+- Creacion de corpus de investigacion en OCR: con 90,63 % de coincidencia exacta de texto en bocadillos y 1,15 % de CER ponderado en texto de bocadillo, es adecuado para generar transcripciones de referencia con anotacion de zonas.
+- Indexacion y busqueda de contenido en mangas: las transcripciones por zona permiten indexar dialogos y narracion para busqueda full-text sobre la obra digitalizada.
+- Control de calidad editorial: la comparacion de bboxes y texto generados frente a ediciones existentes permite detectar omisiones o erratas en digitalizaciones previas.
+- Extraccion de dialogos para analisis narrativo: al separar el texto por zona y mantener el orden de lectura, se pueden reconstruir secuencias de dialogo por personaje o escena para estudios literarios o de personajes.
+- Prototipado en local: con ~1B parametros y pesos safetensors, se puede desplegar en una GPU de consumo para experimentos de OCR de manga sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-El autor presenta una evaluación final sobre el conjunto de prueba hold-out de 221 páginas y 1.920 zonas anotadas. El modelo generó 1.903 zonas (99,11% del número de zonas GT). Las métricas globales corregidas son las siguientes:
+Resultados sobre el split de test retenido completo (221 paginas, 1.920 zonas anotadas; el modelo genero 1.903 zonas, 99,11 % del recuento de referencia):
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Corrected combined score | 0.8257 |
-| Page CER, macro | 5.61% |
-| Page CER, character-weighted | 4.48% |
-| Global mean IoU | 65.00% |
-| F1 @ IoU 0.3, micro | 91.29% |
-| F1 @ IoU 0.5, micro | 79.62% |
-| Precision @ IoU 0.5, micro | 79.98% |
-| Recall @ IoU 0.5, micro | 79.27% |
-| F1 @ IoU 0.75, micro | 41.75% |
-| F1 @ IoU 0.9, micro | 4.71% |
-| Exact bubble text | 90.63% |
-| Bubble-text CER, character-weighted | 1.15% |
-| Average generation time | 6.18 s/page |
+| Puntuacion combinada corregida | 0,8257 |
+| Page CER, macro | 5,61 % |
+| Page CER, ponderado por caracteres | 4,48 % |
+| Global mean IoU | 65,00 % |
+| F1 @ IoU 0,3 (micro) | 91,29 % |
+| F1 @ IoU 0,5 (micro) | 79,62 % |
+| Precision @ IoU 0,5 (micro) | 79,98 % |
+| Recall @ IoU 0,5 (micro) | 79,27 % |
+| F1 @ IoU 0,75 (micro) | 41,75 % |
+| F1 @ IoU 0,9 (micro) | 4,71 % |
+| Coincidencia exacta de texto en bocadillo | 90,63 % |
+| Bubble-text CER, ponderado por caracteres | 1,15 % |
+| Tiempo medio de generacion | 6,18 s/pagina |
 
-El “corrected combined score” se calcula como `0.4 * (1 - Page_CER_macro) + 0.3 * F1@0.5_micro + 0.2 * Global_Mean_IoU + 0.1 * Recall@0.5_micro`, obteniendo 0.8257147803. El autor indica que existen metadatos adicionales en `benchmark_lighton_bbox.json` y `benchmark_lighton_bbox_corrected.json` dentro del repositorio para reproducibilidad. No se han publicado comparaciones con otros modelos en la información disponible.
+La puntuacion combinada corregida se define como `0,4 * (1 - Page_CER_macro) + 0,3 * F1@0.5_micro + 0,2 * Global_Mean_IoU + 0,1 * Recall@0.5_micro = 0,8257147803`. El repositorio incluye tambien un artefacto de comparacion anterior (`test/output/metrics_comparison.json`) frente a una linea base etiquetada como `gemma`, pero corresponde a un conjunto de evaluacion distinto y no se dispone de sus cifras completas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 ocupan aproximadamente 2 GB, pero el procesamiento de imágenes de 1.500 píxeles y la generación de hasta 1.280 tokens requieren memoria adicional para activaciones. En la práctica se puede ejecutar en una GPU de consumo con 8 GB o más de VRAM. El pico de VRAM reportado durante la calibración fue de 26,68 GiB, pero corresponde al proceso de entrenamiento.
-- GPU recomendadas: NVIDIA GeForce RTX 3090, RTX 4090, RTX 5090 o cualquier GPU moderna con capacidad de cómputo BF16 y al menos 8 GB de VRAM. El entrenamiento se realizó en una RTX 5090 de 32 GB.
-- Compatibilidad con GPUs de consumo: sí, modelos como RTX 3060 Ti (8 GB), RTX 4070 (12 GB) o similares pueden ejecutar inferencia si se usa BF16 o una cuantización posterior.
-- Opciones de despliegue: `transformers` (PyTorch) de forma nativa, modelos servidos mediante Hugging Face Inference Endpoints (el tag `endpoints_compatible` está presente). No se documenta integración con vLLM, TGI ni Ollama.
-- Latencia: el benchmark reporta un tiempo medio de generación de 6,18 segundos por página en la GPU de evaluación.
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, el entrenamiento con LoRA y gradient checkpointing desactivado alcanzo 26,68 GiB de pico en una RTX 5090 de 32 GB con batch fisico 1.
+- GPU recomendadas: NVIDIA GeForce RTX 5090 (32 GB) es la GPU usada en el entrenamiento; para inferencia en BF16 de un modelo de ~1B se espera que quepa en GPUs de consumo de gama alta, aunque no se publican cifras de VRAM de inferencia.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs de 16-24 GB en BF16 y en GPUs de 8-12 GB con cuantizacion, aunque no hay datos publicados que lo confirmen.
+- Opciones de despliegue: transformers (libreria declarada); el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 6,18 s por pagina en el entorno de evaluacion del autor; no se especifica la GPU usada para esa medicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks | Licencia |
-|---|---|---|---|---|
-| lightonai/LightOnOCR-2-1B-bbox-base | 1 B (aprox.) | no disponible | no disponible | Apache 2.0 |
-| Remidesbois/LightonOCR-2-1b-poneglyph-bbox | 1.005.647.872 | no disponible | Ver tabla de benchmarks (test Poneglyph) | Apache 2.0 |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Poneglyph · LightOnOCR-2 1B bbox (este modelo) | ~1B | no disponible | OCR pagina completa manga frances con bboxes | apache-2.0 | Hugging Face |
+| Poneglyph LightOnOCR-2 1B bubble-fr | no disponible | no disponible | OCR por recorte de bocadillo en frances | no disponible | Hugging Face (`Remidesbois/poneglyph-lightonocr2-1b-bubble-fr`) |
+| Poneglyph LightOnOCR-3 page-fr | no disponible | no disponible | OCR de pagina completa con LightOnOCR-3 | no disponible | Hugging Face (`Remidesbois/poneglyph-lightonocr3-page-fr`) |
+| LightOnOCR-2-1B-bbox-base | ~1B | no disponible | Modelo base vision-language con bboxes | no disponible | Hugging Face (`lightonai/LightOnOCR-2-1B-bbox-base`) |
 
-El modelo base `lightonai/LightOnOCR-2-1B-bbox-base` es la versión sin ajuste fino; el autor no publica benchmarks para la versión base en la información proporcionada. No se dispone de comparativas con modelos OCR genéricos (Tesseract, PaddleOCR, TrOCR, Donut) ni con otros modelos de visión-lenguaje del mismo tamaño.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo fue entrenado únicamente con páginas de manga del dataset Poneglyph (One Piece). Su rendimiento fuera de este estilo (documentos, facturas, pantallas, cómics de otros trazos) no está garantizado.
-- Idioma único: la salida de texto produce transcripciones en francés. El modelo no está entrenado para transcribir directamente el japonés original ni para devolver texto en otros idiomas.
-- Dependencia del procesado de imagen: las imágenes se normalizan a 1.500 píxeles en el lado mayor; texto muy pequeño o fondos complejos pueden degradar el OCR y las cajas delimitadoras.
-- Métricas no estándar: los benchmarks provienen de un conjunto de prueba propio del autor, no de competidores ni de evaluaciones públicas comparables. Los resultados pueden no replicarse en otros dominios.
-- Riesgo de alucinación: si la imagen es ambigua, borrosa o de baja calidad, el modelo puede generar texto inventado o cajas que no corresponden a zonas reales.
-- Restricciones del dataset: aunque la licencia del modelo es Apache 2.0, no se especifica la licencia del dataset Poneglyph; es necesario verificar la licencia de los datos antes de cualquier uso comercial.
-- Adopción reducida: el repositorio tiene 18 descargas y 0 likes en el momento de la extracción de datos, lo que indica falta de validación por parte de la comunidad y posibles problemas no reportados.
-- Formato de salida rígido: el modelo no produce JSON ni estructuras jerárquicas; cualquier cambio en el formato solicitado requeriría un nuevo ajuste fino.
+- Entrenado exclusivamente en frances: no hay evidencia de soporte para otros idiomas, incluido el espanol.
+- Dominio muy especifico (manga en frances, paginas completas): el rendimiento fuera de ese dominio (documentos, comics de otro estilo, texto impreso general) no esta evaluado.
+- Riesgo de alucinacion en la transcripcion: el modelo es generativo y puede producir texto plausible no presente en la imagen; el CER de pagina macro (5,61 %) y el F1 a IoU 0,75 (41,75 %) indican que la localizacion precisa de bboxes y la fidelidad del texto no son perfectas.
+- El F1 a IoU 0,9 es de solo 4,71 %, lo que refleja baja precision en la delimitacion fina de cajas.
+- El modelo no devuelve JSON ni Markdown por diseno; cualquier integracion debe parsear el formato `Texto exacto [x1,y1,x2,y2]` linea a linea.
+- No hay prompt textual: no se puede guiar la salida con instrucciones en lenguaje natural.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales que conviene verificar antes de produccion.
+- El modelo tiene un uso muy reducido en el Hub (36 descargas, 1 like) y un unico autor, por lo que no cuenta con validacion externa amplia.
+- No se documentan longitudes de contexto ni opciones de cuantizacion, lo que limita la planificacion de despliegue en entornos con restricciones de memoria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: [https://huggingface.co/Remidesbois/LightonOCR-2-1b-poneglyph-bbox](https://huggingface.co/Remidesbois/LightonOCR-2-1b-poneglyph-bbox)
-- Modelo base: [https://huggingface.co/lightonai/LightOnOCR-2-1B-bbox-base](https://huggingface.co/lightonai/LightOnOCR-2-1B-bbox-base)
-- Paper arxiv: [https://arxiv.org/abs/2601.14251](https://arxiv.org/abs/2601.14251)
-- Archivos de métricas del benchmark: `benchmark_lighton_bbox.json` y `benchmark_lighton_bbox_corrected.json` (incluidos en el repositorio del modelo)
+- Hugging Face: https://huggingface.co/Remidesbois/LightonOCR-2-1b-poneglyph-bbox
+- Modelo base: https://huggingface.co/lightonai/LightOnOCR-2-1B-bbox-base
+- Modelo relacionado (bubble-crop OCR): https://huggingface.co/Remidesbois/poneglyph-lightonocr2-1b-bubble-fr
+- Modelo relacionado (LightOnOCR-3 full-page): https://huggingface.co/Remidesbois/poneglyph-lightonocr3-page-fr
+- Benchmark (predicciones crudas): https://huggingface.co/Remidesbois/poneglyph-lightonocr2-1b-page-fr/blob/main/benchmark_lighton_bbox.json
+- Benchmark (metricas corregidas): https://huggingface.co/Remidesbois/poneglyph-lightonocr2-1b-page-fr/blob/main/benchmark_lighton_bbox_corrected.json
+- Comparacion con linea base `gemma`: https://huggingface.co/Remidesbois/poneglyph-lightonocr2-1b-page-fr/blob/main/test/output/metrics_comparison.json
+- Paper referenciado en los tags: arXiv:2601.14251 (no se dispone de URL directa en la informacion proporcionada)

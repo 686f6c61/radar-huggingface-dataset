@@ -2,97 +2,82 @@
 
 ## Resumen
 
-`zokizuan/satori-cbm-extractors` no es un modelo de lenguaje: es un paquete extendido de módulos WebAssembly que el proyecto Satori utiliza para la extracción de símbolos en código fuente. Cada módulo es el extractor de definiciones de [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) (fijado en el commit `11b662f9f7fba92012b872dd4fcaef7ee0c1300d`) compilado con Emscripten 3.1.64 junto con la gramática de tree-sitter de cada lenguaje, vendorizada en ese mismo proyecto.
+`zokizuan/satori-cbm-extractors` es un paquete de módulos WebAssembly por lenguaje que utiliza la herramienta Satori para la extracción de símbolos (definiciones, referencias y spans de código) mediante gramáticas de tree-sitter compiladas con Emscripten. No es un modelo de lenguaje ni una red neuronal: es un conjunto de binarios de análisis estático de código empaquetados como repositorio de Hugging Face, publicado por el autor `zokizuan`.
 
-El repositorio contiene 101 módulos que constituyen el "extended pack"; los 39 módulos centrales viajan dentro del paquete npm de Satori. La función de `satori install` es descargar este pack en una revisión fijada y verificar cada archivo contra el sha256 registrado en `packages/core/assets/cbm-extractor/manifest.json`, lo que convierte al repositorio en un artefacto de distribución con integridad verificable más que en un modelo entrenado.
+El paquete corresponde al "extended pack" de Satori: 101 módulos (120,16 MiB) que se suman a los 39 módulos core (51,46 MiB) incluidos en el paquete npm. Cada módulo compila el extractor de definiciones del proyecto `codebase-memory-mcp` (fijado en el commit `1111d9a9e1380a0429ef2250f63223706af6289a`) junto con la gramática tree-sitter del lenguaje correspondiente. El repositorio ocupa 0,5 GB.
 
-Su relevancia es de infraestructura: permite que herramientas de análisis de código ejecuten extracción de símbolos multilingüe dentro de un runtime WebAssembly, sin necesidad de compilar gramáticas nativas por lenguaje ni de depender de binarios específicos de cada plataforma. El repositorio tiene 0 descargas y 0 likes, un tamaño de 0,1 GB y fue creado el 28 de septiembre de 2026 según los metadatos de Hugging Face.
+Su relevancia es práctica para pipelines de indexación de código y memoria de base de código: `satori install` descarga este pack en una revisión fijada y verifica cada archivo contra el sha256 registrado en `packages/core/assets/cbm-extractor/manifest.json`, lo que permite reproducibilidad y verificación de integridad en entornos de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modulos WebAssembly compilados con Emscripten 3.1.64; cada modulo encapsula el extractor de definiciones de codebase-memory-mcp y una gramatica tree-sitter vendorizada |
-| Parametros totales | no aplica (no es un modelo neuronal) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | 101 lenguajes de programacion en el extended pack (la lista concreta no esta disponible en la informacion proporcionada) |
-| Licencia | MIT para el extractor (`LICENSE-codebase-memory-mcp`); cada gramatica conserva su licencia upstream tal como la vendoriza codebase-memory-mcp |
-| Formato de pesos | Modulos `.wasm` (WebAssembly) distribuidos junto a un `manifest.json` con hashes sha256 |
-| Autor | zokizuan |
-| Pipeline declarado | no disponible |
-| Tamano del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-28 |
-| Ultima actualizacion | 2026-09-29 |
+| Arquitectura | No aplica (no es un modelo neuronal; módulos WebAssembly de extracción de símbolos con gramáticas tree-sitter) |
+| Parametros totales | No disponible (no es un modelo de parámetros) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponibles (el paquete cubre múltiples lenguajes de programación vía gramáticas tree-sitter, sin listado explícito) |
+| Licencia | MIT (extractor); cada gramática conserva su licencia upstream |
+| Formato de pesos | Módulos WebAssembly (`.wasm`) compilados con Emscripten 3.1.64 |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento. El artefacto se produce por compilacion cruzada: el extractor de definiciones de codebase-memory-mcp, escrito en C/C++ y fijado en un commit concreto, se compila con Emscripten 3.1.64 junto con la gramatica tree-sitter vendorizada de cada lenguaje, generando un modulo WebAssembly por lenguaje. El resultado es un conjunto de binarios portables que exponen la misma logica de extraccion de simbolos que la version nativa, ejecutables en cualquier runtime compatible con WebAssembly.
+No hay entrenamiento ni arquitectura de red neuronal. Cada módulo es un binario WebAssembly que integra el extractor de definiciones de `codebase-memory-mcp` con la gramática tree-sitter vendorizada del lenguaje. La compilación se realizó con Emscripten 3.1.64 y flags `-ffunction-sections -fdata-sections -Wl,--gc-sections` para reducir el tamaño del binario eliminando secciones no referenciadas.
 
-La innovacion tecnica relevante es la de distribucion y verificacion de integridad: los modulos se publican como un pack versionado, Satori los descarga en una revision fijada y valida cada archivo contra el sha256 registrado en su manifiesto. Esto elimina la necesidad de compilar gramaticas nativas en la maquina del usuario y garantiza reproducibilidad de la cadena de analisis. El repositorio aloja el extended pack (101 modulos); los 39 modulos core se distribuyen dentro del paquete npm.
+Sobre el extractor original se aplicaron parches específicos de Satori: spans de bytes (`byte-span`) y un parche de span `function_body` para Dart con hermanos. También se eliminaron las fuentes no utilizadas `test_conventions` y `yyjson`. El paquete se distribuye como extended pack (101 módulos, 120,16 MiB) complementario a los 39 módulos core (51,46 MiB) que ya viajan en el paquete npm.
 
 ## Capacidades
 
-- Extraccion de simbolos y definiciones de codigo fuente mediante gramaticas tree-sitter, un modulo por lenguaje.
-- Analisis de codigo en 101 lenguajes de programacion del extended pack, sumados a los 39 lenguajes del pack core incluido en el paquete npm.
-- Ejecucion portable en cualquier runtime WebAssembly (navegador, Node.js, entornos embebidos) sin recompilacion por plataforma.
-- Verificacion de integridad por hash sha256 de cada modulo durante la instalacion mediante `satori install`.
-- Integracion en la cadena de herramientas de Satori para construir memoria de base de codigo a partir de simbolos extraidos.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni tool calling: no es un modelo generativo.
-- No dispone de soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingues en el sentido de cobertura de lenguajes de programacion; no hay soporte de lenguajes naturales declarado.
+- Extracción de símbolos y definiciones de código por lenguaje mediante gramáticas tree-sitter.
+- Cálculo de spans de bytes y spans de cuerpo de función (incluido soporte específico para Dart).
+- Ejecución en WebAssembly, lo que permite integrarlo en entornos Node.js, navegador o sandboxes sin dependencias nativas.
+- Verificación de integridad por sha256 contra el manifiesto de Satori.
+- Instalación reproducible mediante `satori install` con revisión fijada.
+- No dispone de generación de texto, razonamiento, visión, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Indexacion de repositorios poliglotas: un pipeline que procese un monorepo con codigo en varios lenguajes puede cargar los modulos `.wasm` correspondientes y extraer definiciones de forma homogenea, sin mantener toolchains de compilacion por lenguaje.
-- Herramientas de analisis en el navegador: al ser WebAssembly, los modulos permiten construir visores o exploradores de codigo que extraigan simbolos en el cliente, sin enviar el codigo fuente a un servidor.
-- Servidores MCP de memoria de codigo: integracion directa con codebase-memory-mcp para alimentar indices de definiciones que despues consumen asistentes y agentes de programacion.
-- Integracion en CI/CD: verificacion de que el pack descargado coincide con los hashes esperados antes de ejecutar tareas de analisis estatico o generacion de documentacion de API.
-- Generacion de documentacion tecnica: extraccion de la lista de funciones, clases y tipos de un proyecto para producir referencias de API de forma automatizada.
-- Entornos con restricciones de despliegue: plataformas donde no se permite instalar compiladores ni binarios nativos pueden ejecutar la extraccion apoyandose unicamente en el runtime WebAssembly disponible.
-- Analisis de dependencias y navegacion de codigo: uso de los simbolos extraidos para construir grafos de definicion y referencia en editores e IDEs.
+- Indexación de repositorios en pipelines de memoria de base de código: Satori carga los módulos `.wasm` para extraer definiciones y referencias de cada archivo, alimentando un índice de símbolos consultable.
+- Integración en herramientas de análisis estático en Node.js: al ser WebAssembly, los módulos se ejecutan sin compilación nativa y sin dependencias del sistema, lo que simplifica el despliegue en CI.
+- Soporte multi-lenguaje en editores y LSP ligeros: los módulos permiten obtener spans de definiciones y cuerpos de función para resaltado, navegación y extracción de contexto.
+- Verificación de integridad en entornos regulados: el manifiesto sha256 permite auditar que los binarios descargados coinciden con la revisión fijada antes de ejecutarlos.
+- Análisis de proyectos Dart/Flutter: el parche específico de `function_body` para Dart con hermanos mejora la delimitación de cuerpos de función frente al extractor original.
+- Empaquetado offline de herramientas de análisis: el pack extended se puede predescargar y servir desde un espejo interno para entornos sin acceso a red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de latencia, throughput ni cobertura de extraccion por lenguaje, y los resultados de busqueda web obtenidos no guardan relacion con este repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el artefacto son modulos WebAssembly con soporte de CPU.
-- No requiere VRAM; el consumo relevante es memoria RAM del runtime WebAssembly durante el analisis.
-- Huella en disco: el repositorio ocupa 0,1 GB, a lo que hay que sumar los 39 modulos core incluidos en el paquete npm de Satori.
-- CPU: cualquier procesador capaz de ejecutar un runtime WebAssembly moderno (Node.js, navegadores actuales); no hay requisitos especificos publicados.
-- Opciones de despliegue: runtime WebAssembly del entorno anfitrion (Node.js o navegador) a traves de la CLI de Satori y de `satori install`; no se contemplan vLLM, llama.cpp, Ollama ni TGI, que son runners de modelos de lenguaje y no aplican a este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- No requiere GPU: los módulos son WebAssembly y se ejecutan en CPU.
+- Memoria: el pack extended ocupa 120,16 MiB en disco y el repositorio completo 0,5 GB; el consumo en ejecución depende del lenguaje y del tamaño de los archivos analizados.
+- Compatible con cualquier máquina capaz de ejecutar un runtime WebAssembly (Node.js, navegador, Wasmtime, etc.).
+- Despliegue: mediante `satori install` con descarga del pack y verificación sha256; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Naturaleza | Cobertura de lenguajes | Licencia | Disponibilidad |
+| Herramienta | Tipo | Cobertura | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| zokizuan/satori-cbm-extractors (este repositorio) | Modulos WebAssembly con gramaticas tree-sitter | 101 modulos en el extended pack, mas 39 core en el paquete npm | MIT para el extractor; licencias upstream por gramatica | Publicado en Hugging Face, 0 descargas |
-| codebase-memory-mcp (upstream) | Extractor de definiciones en C/C++ con gramaticas vendorizadas | 39 modulos core citados en la model card | MIT | Repositorio GitHub de DeusData |
-| Gramaticas tree-sitter nativas | Bibliotecas compiladas por lenguaje | Depende del conjunto instalado | Licencia de cada gramatica | Ecosistema tree-sitter |
-| Binarios de analisis estatico nativos | Ejecutables por plataforma | Variable | Variable | Requiere compilacion o distribucion por plataforma |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+| `zokizuan/satori-cbm-extractors` | Módulos Wasm de extracción de símbolos | 101 módulos extended + 39 core | MIT (extractor) y licencias upstream de gramáticas | Hugging Face y npm vía Satori |
+| `codebase-memory-mcp` | Extractor de definiciones original | Base del extractor, sin empaquetado Wasm por lenguaje | No disponible en la información | GitHub |
+| Gramáticas tree-sitter sueltas | Gramáticas de parsing | Una por lenguaje, sin extractor de símbolos | Licencias upstream variables | npm, crates, GitHub |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
-- La lista concreta de los 101 lenguajes del extended pack no esta disponible en la informacion proporcionada; hay que consultar el manifiesto del proyecto para conocerla.
-- Licencias mixtas: aunque el extractor es MIT, cada gramatica tree-sitter conserva su licencia upstream. Es necesario revisar la licencia de cada gramatica vendorizada antes de un uso comercial o de redistribucion.
-- La licencia MIT del extractor facilita el uso comercial, pero no cubre necesariamente las gramaticas de terceros incluidas en el pack.
-- Riesgo de dependencia de version: el extractor esta fijado al commit `11b662f9f7fba92012b872dd4fcaef7ee0c1300d` y compilado con Emscripten 3.1.64; cambios en Satori o en las gramaticas pueden requerir regenerar el pack.
-- La verificacion por sha256 depende de la disponibilidad del manifiesto en el paquete npm; si el manifiesto y el pack descargado divergen, la instalacion fallara.
-- Cobertura y precision de extraccion por lenguaje: no disponibles en la informacion proporcionada.
-- Repositorio sin adopcion registrada (0 descargas, 0 likes) y con fechas de creacion y actualizacion fuera del rango habitual (2026), lo que conviene verificar antes de integrarlo en produccion.
-- No hay resultados de busqueda web relevantes: las busquedas devolvieron exclusivamente sitios de una asociacion francesa de material educativo de matematicas, sin relacion con este artefacto.
+- No es un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval ni similares.
+- La lista exacta de lenguajes cubiertos por los 101 módulos extended no está publicada en la información disponible.
+- Las gramáticas conservan sus licencias upstream, que pueden imponer restricciones distintas a la MIT del extractor; es necesario revisar cada una antes de uso comercial.
+- El extractor está fijado a un commit concreto de `codebase-memory-mcp`; actualizaciones del proyecto original no se reflejan automáticamente.
+- El parche de spans de Satori (byte-span y `function_body` para Dart) puede divergir del comportamiento del extractor original.
+- La verificación sha256 depende del manifiesto de Satori; si el manifiesto se altera, la garantía de integridad se pierde.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia pública de uso en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zokizuan/satori-cbm-extractors
-- Proyecto Satori: https://github.com/zokizuan/satori
-- codebase-memory-mcp: https://github.com/DeusData/codebase-memory-mcp
-- Commit de referencia del extractor: `11b662f9f7fba92012b872dd4fcaef7ee0c1300d`
-- Enlaces adicionales relevantes: no disponible (la busqueda web no devolvio resultados relacionados con el modelo)
+- Hugging Face: https://huggingface.co/zokizuan/satori-cbm-extractors
+- Repositorio Satori: https://github.com/zokizuan/satori
+- Extractor original codebase-memory-mcp: https://github.com/DeusData/codebase-memory-mcp
+- Commit fijado del extractor: `1111d9a9e1380a0429ef2250f63223706af6289a`

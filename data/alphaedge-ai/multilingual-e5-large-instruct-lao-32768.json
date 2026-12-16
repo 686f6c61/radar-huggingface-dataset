@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/multilingual-e5-large-instruct-lao-32768",
   "created_at": "2026-02-11T09:56:31.000Z",
-  "updated_at": "2026-11-18T10:08:17.000Z",
+  "updated_at": "2026-12-14T13:08:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 337442816,
   "parameters_human": "337.4M",

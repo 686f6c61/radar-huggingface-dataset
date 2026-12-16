@@ -5,7 +5,7 @@
   "author": "bench-labs",
   "url": "https://huggingface.co/bench-labs/tinctura-v1",
   "created_at": "2026-09-23T05:53:54.000Z",
-  "updated_at": "2026-09-24T05:08:29.000Z",
+  "updated_at": "2026-12-16T05:09:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 11,
-  "downloads_30d": 75,
+  "downloads_30d": 70,
   "trending_score": 11,
   "parameters": 96200064,
   "parameters_human": "96.2M",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vêtements d'athlétisme à la mode pour femmes, hommes ... - Bench",
-      "url": "https://bench.shop/fr",
-      "snippet": "Magasinez des articles sportifs, élégants et confortables avec nos t-shirts, leggings, sweat-shirts à capuche, survêtements, shorts, et …Read more"
-    },
-    {
-      "title": "Jackets, Coats, Vests, Parkas, Puffers, Bombers - Bench",
-      "url": "https://bench.shop/fr/collections/womens-jackets-and-coats",
-      "snippet": "Shop the season's best women's outerwear styles from Bench. Free shipping $99+ and a 60 day return period."
-    },
-    {
-      "title": "Bench | Dernière collection en ligne sur Zalando",
-      "url": "https://www.zalando.fr/bench/",
-      "snippet": "Bench a été créée en 1989 à Manchester, Royaume-Uni, dans un environnement marqué par la musique et la culture street. Ses …"
-    },
-    {
-      "title": "Femmes | Hoodies, t-shirts, vestes zippées, robes, manteaux ... - Bench",
-      "url": "https://bench.ca/fr/collections/femmes",
-      "snippet": "Magasinez les essentiels du quotidien de Bench. Livraison gratuite à partir de 99 $ et période de retour de 60 jours."
-    },
-    {
-      "title": "Bench (entreprise) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Bench_(entreprise)",
-      "snippet": "Au fil des ans, Bench est devenue une marque mondiale de lifestyle. Elle vend des vêtements pour hommes et pour femmes 1, y …"
-    }
-  ]
+  "sources": []
 }

@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,9 +50,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "抖音国际版去水印 - 吾爱破解 - 52pojie.cn",
-      "url": "https://www.52pojie.cn/thread-1237289-1-1.html",
-      "snippet": "Aug 3, 2020 · 抖音国际版去水印 吾爱破解 - 52pojie.cn » 网站 › 【 软件安全 】 › 『悬赏问答区』 › old_thread › 抖音国际版去水印"
+      "title": "MEV-Resistant DeFi Trading 2026: RPCs, Intents & Tool Setup",
+      "url": "https://www.cryptochainblog.com/defi-guides/mev-resistant-defi-trading-2026-rpcs-intents-tool-setup",
+      "snippet": "Dec 2, 2026 · Introduction to MEV-Resistant Trading in 2026 Maximal Extractable Value (MEV) remains a persistent challenge for …Read more"
+    },
+    {
+      "title": "List of 11 MEV tools (2026) | Alchemy",
+      "url": "https://www.alchemy.com/dapps/best/mev-tools",
+      "snippet": "List of MEV tools Discover 11 MEV tools across the most popular web3 ecosystems with Alchemy's Dapp Store. Also explore related …Read more"
+    },
+    {
+      "title": "MEV Bot Protection Setup: 5 Chains, 10 Steps [2026]",
+      "url": "https://shattered.io/mev-bot-protection-setup-2026/",
+      "snippet": "Nov 7, 2026 · Stop MEV bots from sandwiching your trades. Set up Flashbots Protect, Polygon Private Mempool, and GetBlock MEV …Read more"
+    },
+    {
+      "title": "Better than Yesterday #42: Understanding MEV Protection (Part 2)",
+      "url": "https://bscs.substack.com/p/better-than-yesterday-42-understanding",
+      "snippet": "Oct 2, 2024 · MEV Protection Tools for Users While developers work to reduce MEV at the protocol level, there are tools and …Read more"
+    },
+    {
+      "title": "Protecting Users from Sandwich Attacks: BNB Chain Introduces MEV ...",
+      "url": "https://www.bnbchain.org/en/blog/protecting-users-from-sandwich-attacks-bnb-chain-introduces-mev-protection-with-several-wallets",
+      "snippet": "Feb 10, 2025 · How to Enable MEV Protection Using Trust Wallet as an example, users will need to: Download Trust Wallet Create …Read more"
     }
   ]
 }

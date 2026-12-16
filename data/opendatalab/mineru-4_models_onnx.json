@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "opendatalab/MinerU-4_models_onnx",
+  "slug": "opendatalab-mineru-4_models_onnx",
+  "author": "opendatalab",
+  "url": "https://huggingface.co/opendatalab/MinerU-4_models_onnx",
+  "created_at": "2026-09-10T12:13:30.000Z",
+  "updated_at": "2026-12-16T10:42:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "mineru",
+    "document-parsing",
+    "ocr",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1652209339,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

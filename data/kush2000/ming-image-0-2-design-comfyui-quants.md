@@ -2,91 +2,115 @@
 
 ## Resumen
 
-Ming-Image-0.2-Design-ComfyUI-Quants es un conjunto de cuantizaciones del modelo de generación de imágenes a partir de texto inclusionAI/Ming-Image-0.2-Design, empaquetadas específicamente para ComfyUI por el usuario kush2000. El modelo base está orientado a diseño gráfico y renderizado de texto en imágenes, e incorpora un text encoder de tipo MoE (Ling Mini 2.0) junto con un transformer de difusión (DiT) de 202 capas lineales. La aportación de este repositorio no es un modelo nuevo, sino una redistribución de pesos en formatos W4A8 y W3A8 que reduce drásticamente los requisitos de VRAM.
+Ming-Image-0.2-Design-ComfyUI-Quants es un paquete de cuantizaciones nativas para ComfyUI del modelo de generacion de imagenes inclusionAI/Ming-Image-0.2-Design, un difusor de texto a imagen especializado en diseno grafico, renderizado de tipografia y salida con canal alfa (RGBA). Lo publica el usuario kush2000 en Hugging Face y su proposito es reducir drasticamente los requisitos de VRAM del modelo original: el stack completo pasa de 49,24 GB en BF16 y 25,94 GB en INT8 a un minimo de 12,00 GB totales en las variantes mas agresivas, un factor de reduccion de 4,1x respecto a BF16.
 
-El paquete completo pasa de 49,24 GB en BF16 o 25,94 GB en INT8 a tan solo 12,00 GB en su configuración más ligera, lo que permite ejecutar el pipeline en GPUs de consumo de 8 a 16 GB. Las cuantizaciones usan los kernels nativos `comfy_kitchen` de ComfyUI (asym_w4a8_int8, w3a8_int8, int8_tensorwise ConvRot), por lo que no requieren nodos personalizados y funcionan tanto en NVIDIA como en AMD ROCm.
+La relevancia actual del paquete radica en que no requiere nodos personalizados: funciona de forma nativa con ComfyUI `comfy_kitchen` en versiones >= v0.46.0 tanto en NVIDIA como en AMD ROCm, lo que permite ejecutar un modelo de generacion de imagenes de alta resolucion (hasta 2K) en GPUs de consumo de 16 GB. Las cuantizaciones disponibles son W4A8 (pesos de 4 bits, activaciones de 8 bits) y W3A8, con variantes adicionales de ultra-bajo VRAM.
 
-Es relevante ahora porque democratiza el acceso a un modelo de generación de imágenes de gama alta con capacidades de diseño gráfico y renderizado tipográfico, que de otro modo exigiría hardware de centro de datos. El repositorio incluye además flujos de trabajo listos para arrastrar y soltar en ComfyUI, segmentados por presupuesto de VRAM.
+No se dispone de informacion sobre el numero de parametros del modelo base, la arquitectura interna del difusor ni los datos de entrenamiento en la informacion proporcionada; esta ficha se centra en las caracteristicas del paquete de cuantizacion y en los datos de rendimiento publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline text-to-image con text encoder MoE (Ling Mini 2.0) y DiT de 202 capas lineales |
+| Arquitectura | no disponible (modelo de difusion texto-a-imagen; el paquete contiene cuantizaciones del DiT y del text encoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (el text encoder usa 38 bancos de expertos MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A8 (4 bits pesos, 8 bits activaciones), W3A8 (3 bits pesos, 8 bits activaciones), INT8 tensorwise |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | W4A8, W3A8, INT8, BF16 (referencia); variantes de ultra-bajo VRAM |
+| Idiomas soportados | no disponibles (la generacion de texto en imagen incluye tipografia, no se declaran idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compatible con diffusers y ComfyUI) |
+| Formato de pesos | safetensors (estructura de ComfyUI: `models/text_encoders/` y `models/diffusion_models/`, mas VAE de 0,25 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ming-Image-0.2-Design emplea una arquitectura de difusión con un transformer (DiT) como generador principal, compuesto por 202 capas lineales cuantizadas en este repositorio. El componente de codificación de texto es Ling Mini 2.0, un modelo de mezcla de expertos (MoE) con 38 bancos de expertos; en las variantes cuantizadas solo se comprimen estos bancos, dejando intactas las capas de atención, el conector, la visión y los embeddings en la versión W4A8 estándar. La variante ultra-low-VRAM aplica además W4A8 a 297 capas lineales del conector y del thinker, e INT8 a visión y embeddings.
+El paquete no incluye informacion sobre la arquitectura del modelo base inclusionAI/Ming-Image-0.2-Design (derivado a su vez de Comfy-Org/Ming-Image). Los tags indican que se trata de un modelo de difusion texto-a-imagen con capacidad de renderizado de texto y salida RGBA, pero no se especifica si el backbone es un transformer de difusion (DiT), U-Net u otra variante, ni el numero de parametros.
 
-Las cuantizaciones utilizan cuantización por grupos (group size 16) con técnica Lloyd-Max asimétrica y ConvRot de 256, implementadas en los kernels `comfy_kitchen` de ComfyUI. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. El VAE se mantiene en BF16 (0,25 GB) y se toma del repositorio oficial Comfy-Org/Ming-Image.
+La innovacion tecnica del paquete es la cuantizacion nativa mediante `comfy_kitchen`, el sistema de cuantizacion integrado en ComfyUI. Las variantes W4A8 y W3A8 combinan pesos de 4 o 3 bits con activaciones de 8 bits, lo que reduce el consumo de memoria del text encoder (de 19,51 GB en INT8 a 12,81 GB en W4A8) y del DiT (de 6,18 GB en INT8 a 3,49 GB en W4A8). El autor reporta que las cuantizaciones mantienen "100% zero-typo 2K typography", es decir, que la calidad del texto renderizado en imagenes de 2048x2048 no se degrada de forma apreciable con la cuantizacion. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) con soporte para resolución de hasta 2048×2048 en la configuración de 16 GB.
-- Diseño gráfico: el modelo base está especializado en composiciones de diseño, lo que incluye layout, tipografía y elementos gráficos.
-- Renderizado de texto en imágenes (text rendering), una capacidad poco habitual en modelos de difusión.
-- Soporte de canal alfa (RGBA), según las etiquetas del repositorio.
-- Ejecución nativa en ComfyUI sin nodos personalizados, usando CLIPLoader (type="qwen_image") y UNETLoader.
-- Compatibilidad con GPUs NVIDIA y AMD ROCm mediante kernels comfy_kitchen.
-- Flujos de trabajo preconfigurados para tres presupuestos de VRAM (16 GB, 12 GB y 8 GB) con VAE tiled en los modos de menor memoria.
-- No se ha documentado soporte de tool calling, agentes ni razonamiento multi-paso, al tratarse de un modelo generativo de imágenes.
+- Generacion de imagenes texto-a-imagen de alta resolucion, hasta 2048x2048 (2K) y formatos como 1536x2048.
+- Renderizado de tipografia y texto en imagen con calidad declarada de "cero erratas" en 2K.
+- Diseno grafico: carteles editoriales, posters, composiciones de estilo suizo.
+- Salida con canal alfa real (RGBA, canal 0-255) para imagenes con transparencia.
+- Fotografia realista, retrato, macro de piel y textura, anime detallado y anime de accion.
+- Ilustracion artistica: fantasia oscura, ciencia ficcion, isometrico 3D.
+- Ejecucion nativa en ComfyUI `comfy_kitchen` sin nodos personalizados, compatible con NVIDIA y AMD ROCm en ComfyUI >= v0.46.0.
+- No se declaran capacidades de tool calling, agentes, vision ni audio (es un modelo de generacion de imagenes, no un LLM).
 
 ## Casos de uso
 
-- Generación de creatividades publicitarias: el modelo puede producir piezas gráficas con texto integrado (titulares, claims, logotipos) en resoluciones de hasta 2048×2048, adecuado para banners y posts de redes sociales sin necesidad de postprocesado tipográfico.
-- Diseño de mockups de producto: gracias a su especialización en diseño gráfico, permite generar envases, etiquetas y packaging con texto legible, útil en fases de ideación rápida.
-- Prototipado de interfaces y material de marca: equipos de diseño pueden iterar sobre paletas, composiciones y tipografías en local con una GPU de 12-16 GB, sin depender de servicios en la nube.
-- Generación de imágenes con transparencia (RGBA): la salida con canal alfa facilita la integración directa de assets en pipelines de composición (After Effects, Figma, web) sin recorte manual.
-- Estaciones de trabajo con VRAM limitada: la variante de 8 GB (encoder de 9,03 GB en CPU + DiT W3A8 de 2,72 GB) permite ejecutar el pipeline completo en GPUs de consumo como RTX 3060 o RTX 4060, habilitando flujos de generación local para estudios pequeños.
-- Automatización de contenido editorial: integrado en ComfyUI mediante sus workflows JSON, se puede encadenar con otros nodos para generar ilustraciones de artículos, portadas o thumbnails de forma batch.
-- Investigación en cuantización de modelos de difusión: el repositorio sirve como referencia reproducible de esquemas W4A8/W3A8 con Lloyd-Max y ConvRot sobre un pipeline text-to-image complejo con componente MoE.
+- Diseno de carteles y material editorial: el modelo genera posters de estilo editorial suizo a 2048x2048 con texto legible y sin erratas, adecuado para prototipado rapido de piezas graficas antes de su retoque final en herramientas vectoriales.
+- Produccion de assets con transparencia: la salida RGBA con canal alfa real (0-255) permite generar sneakers, logos o elementos graficos directamente listos para composicion en capas sin recorte manual.
+- Generacion de imagenes para publicidad y e-commerce: la capacidad de fotografia realista (retratos, macro de piel y textura) a 2K permite crear imagenes de producto y lifestyle en GPUs de 16 GB, reduciendo la dependencia de estudios fotograficos.
+- Ilustracion para videojuegos y animacion: los ejemplos de anime detallado y anime de accion (sakuga) a 2K sirven para concept art y keyframes en pipelines de preproduccion.
+- Prototipado en equipos con hardware limitado: las cuantizaciones W4A8 y W3A8 permiten ejecutar el stack completo en 12-16,55 GB de VRAM, habilitando el uso en estaciones de trabajo con AMD RX 7800 XT (16 GB) o GPUs NVIDIA de 16 GB.
+- Generacion de posters de cine y ciencia ficcion: el ejemplo de poster IMAX a 1536x2048 con "zero typos" demuestra su uso para maquetas de carteleria cinematografica.
+- Integracion en flujos de ComfyUI existentes: al no requerir nodos personalizados, los equipos pueden sustituir el modelo base por las cuantizaciones en workflows ya montados sin reescribir la grafica de nodos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las comparaciones visuales lado a lado y los números de benchmark están en proceso de subida, pero no se incluyen datos numéricos en el momento de redactar esta ficha.
+El autor publica comparativas de rendimiento en una misma maquina (AMD RX 7800 XT 16 GB VRAM / 16 GB RAM) con las mismas prompts y semilla 42. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, FID, CLIP score) en la informacion disponible.
+
+Comparativa entre modelos (tiempo, resolucion y VRAM):
+
+| Escenario | Ming-Image 0.2 W4A8 (12 pasos) | MiniMax H3 Image W4A8 (6 pasos) | MOSS-Image SFT INT8 (25 pasos) | FLUX.3 Klein Base INT8 (50 pasos) |
+|---|---|---|---|---|
+| S1: retrato realista | 2K, 101,5 s, 12,9 GB VRAM | 2K, 48,2 s, 13,6 GB VRAM | 1K, 68,2 s, 11,7 GB VRAM | 1K, 98,3 s, 10,7 GB VRAM |
+| S2: anime detallado | 2K, 103,2 s, 13,6 GB VRAM | 2K, 42,7 s, 13,3 GB VRAM | 1K, 56,3 s, 11,5 GB VRAM | 1K, 88,2 s, 10,5 GB VRAM |
+| S4: anime de accion | 2K, 103,8 s, 13,9 GB VRAM | 2K, 42,6 s, 13,4 GB VRAM | 1K, 54,6 s, 11,6 GB VRAM | 1K, 88,2 s, 10,5 GB VRAM |
+
+Datos de generacion de la galeria de ejemplos (Ming-Image 0.2 W4A8, 2048x2048 salvo indicacion):
+
+| Ejemplo | Resolucion | Tiempo | VRAM |
+|---|---|---|---|
+| Bazar de especias antiguo | 2048x2048 | 107,2 s | 11,6 GB |
+| Retrato de anciano himalayo | 2048x2048 | 103,9 s | 13,5 GB |
+| Ciudadela fantastica en acantilado | 2048x2048 | 101,8 s | 13,6 GB |
+| Ruinas bioluminiscentes | 2048x2048 | 101,7 s | 12,9 GB |
+| Dragon de fantasia oscura | 2048x2048 | 105,8 s | 12,5 GB |
+| Superdeportivo cyberpunk | 2048x2048 | 102,4 s | 13,6 GB |
+| Tren cielo-oceano | 2048x2048 | 101,6 s | 15,5 GB |
+| Ramen isometrico 3D | 2048x2048 | 102,7 s | 12,9 GB |
+| Poster sci-fi IMAX | 1536x2048 | 76,6 s | 12,8 GB |
+| Sneaker cyberpunk RGBA | 1536x1536 | 69,6 s | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada según configuración:
-  - Calidad máxima (16 GB): encoder W4A8 de 12,81 GB + DiT INT8, workflow a 2048×2048. Requiere 16 GB de VRAM y 16 GB de RAM.
-  - Equilibrada (12 GB): encoder W3A8 de 10,90 GB + DiT W4A8 de 3,49 GB, con VAE tiled. Requiere 12 GB de VRAM y 16 GB de RAM.
-  - Ultra-low-VRAM (8 GB): encoder W3A8 ultra de 9,03 GB en CPU + DiT W3A8 de 2,72 GB, con VAE tiled. Requiere 8-12 GB de VRAM y 12-16 GB de RAM.
-- GPUs recomendadas: RTX 4090, RTX 4080, A100 o H100 para la configuración de 16 GB; RTX 4070 Ti, RTX 3080 o RTX 4070 para 12 GB; RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4060 8 GB para la configuración ultra-low-VRAM.
-- Cabe en GPU de consumo: sí, desde 8 GB de VRAM en la variante ultra-low-VRAM, y desde 12-16 GB para las variantes de mayor calidad.
-- Opciones de despliegue: ComfyUI nativo (versión >= 0.46.0) con CLIPLoader y UNETLoader; compatible con diffusers por el formato safetensors; los kernels comfy_kitchen soportan NVIDIA y AMD ROCm. No se mencionan vLLM, llama.cpp ni TGI, que no aplican a un modelo de difusión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el stack completo cabe en 12,00 GB en las variantes mas agresivas (W3A8/ultra-bajo VRAM), 16,55-19,24 GB en la configuracion recomendada de 16 GB (text encoder W4A8 de 12,81 GB + DiT INT8 de 6,18 GB o W4A8 de 3,49 GB), y 19,24-25,94 GB en configuraciones de 24 GB o mas.
+- GPU recomendadas: el autor valida en AMD RX 7800 XT (16 GB VRAM), con soporte declarado para NVIDIA y AMD ROCm. No se especifican modelos NVIDIA concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en GPU de consumo: si, en GPUs de 16 GB (la RX 7800 XT es el caso validado) y en configuraciones de 24 GB o mas.
+- Opciones de despliegue: ComfyUI >= v0.46.0 con `comfy_kitchen` (nativo, sin nodos personalizados); el paquete tambien se publica con libreria `diffusers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput estimados: 101,5-107,2 s por imagen 2048x2048 con 12 pasos en RX 7800 XT 16 GB; 69,6-76,6 s para 1536x1536 y 1536x2048.
+- Almacenamiento: el repo ocupa 39,5 GB; el autor indica que el stack de trabajo requiere 16,55-25,94 GB en disco segun configuracion, mas 0,25 GB de VAE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Resolucion | Tiempo (S1, misma maquina) | VRAM (S1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ming-Image-0.2-Design-ComfyUI-Quants (este) | no disponible | no disponible | MIT | Hugging Face | Cuantizaciones W4A8/W3A8 para ComfyUI, 12 GB mínimo |
-| inclusionAI/Ming-Image-0.2-Design (base) | no disponible | no disponible | MIT | Hugging Face | Pesos BF16 originales, 49,24 GB |
-| Comfy-Org/Ming-Image | no disponible | no disponible | MIT | Hugging Face | Repackaging INT8 oficial, 25,94 GB |
-| Modelos de difusión con renderizado de texto (p. ej. Qwen-Image, FLUX) | no disponible | no disponible | variable | Hugging Face | No se dispone de datos comparativos verificados en la información proporcionada |
+| Ming-Image 0.2 W4A8 (este paquete) | 2K | 101,5 s (12 pasos) | 12,9 GB | MIT | Hugging Face (kush2000) |
+| MiniMax H3 Image W4A8 | 2K | 48,2 s (6 pasos) | 13,6 GB | no disponible | no disponible |
+| MOSS-Image SFT INT8 | 1K | 68,2 s (25 pasos) | 11,7 GB | no disponible | no disponible |
+| FLUX.3 Klein Base INT8 | 1K | 98,3 s (50 pasos) | 10,7 GB | no disponible | no disponible |
+
+Ming-Image 0.2 W4A8 es el unico de los cuatro que genera a 2K con 12 pasos en la comparativa del autor; MiniMax H3 Image es mas rapido (6 pasos, 48,2 s) pero con mayor consumo de VRAM (13,6 GB). MOSS-Image SFT y FLUX.3 Klein Base generan a 1K en la misma prueba. No se dispone de datos de parametros ni de licencias de los modelos comparados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es una cuantización, no un modelo entrenado desde cero: hereda íntegramente los sesgos y limitaciones del modelo base inclusionAI/Ming-Image-0.2-Design.
-- Las cuantizaciones W3A8 y la variante ultra-low-VRAM introducen pérdida de calidad respecto a BF16; la model card no cuantifica esa degradación con métricas objetivas.
-- La variante ultra-low-VRAM mueve el encoder de 9,03 GB a CPU, lo que incrementa la latencia de forma notable en comparación con las configuraciones que caben íntegramente en VRAM.
-- Riesgo de alucinación visual y de errores en el renderizado de texto: no se han publicado evaluaciones sobre fidelidad tipográfica ni sobre tasas de error en texto generado.
-- No se dispone de información sobre idiomas soportados, por lo que el rendimiento multilingüe en el texto renderizado es desconocido.
-- Requiere ComfyUI >= 0.46.0 para cargar los kernels comfy_kitchen; versiones anteriores no podrán usar estos pesos de forma nativa.
-- La licencia MIT del modelo base y del repackaging permite uso comercial, pero conviene verificar las condiciones del modelo original inclusionAI/Ming-Image-0.2-Design antes de desplegarlo en producción.
-- El repositorio tenía 0 descargas y 0 likes en el momento de la consulta, y la subida de pesos estaba en curso según la model card: verificar la integridad de los archivos antes de usarlos.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre su comportamiento en prompts sensibles.
+- Riesgo de alucinacion: no aplica en el sentido de LLM, pero no hay datos sobre fidelidad de composicion o errores en prompts complejos mas alla de la afirmacion del autor sobre tipografia sin erratas.
+- La calidad de la cuantizacion W3A8 y de las variantes de ultra-bajo VRAM no esta cuantificada con metricas objetivas (FID, CLIP score); solo hay comparativas visuales.
+- La licencia MIT del paquete de cuantizacion no implica necesariamente que el modelo base inclusionAI/Ming-Image-0.2-Design tenga la misma licencia; se debe verificar la licencia del modelo base antes de uso comercial.
+- El paquete tiene 0 descargas y 7 likes en el momento de la consulta; es un artefacto reciente (creado el 26 de noviembre de 2026) sin validacion comunitaria amplia.
+- Los benchmarks publicados son del propio autor, en una unica maquina (AMD RX 7800 XT) y con una sola semilla; no son resultados reproducidos de forma independiente.
+- Requiere ComfyUI >= v0.46.0 con `comfy_kitchen`; versiones anteriores no son compatibles.
+- No se declaran idiomas soportados para el texto renderizado en imagen; la calidad tipografica multilingue no esta verificada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kush2000/Ming-Image-0.2-Design-ComfyUI-Quants
+- Repositorio en Hugging Face: https://huggingface.co/kush2000/Ming-Image-0.2-Design-ComfyUI-Quants
 - Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
-- Repackaging INT8 de Comfy-Org: https://huggingface.co/Comfy-Org/Ming-Image
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
-- Diffusers: https://github.com/huggingface/diffusers
+- Modelo derivado de Comfy-Org: https://huggingface.co/Comfy-Org/Ming-Image
+- Workflow recomendado para 16 GB: workflows/ming02_16gb_w4a8_quality.json (dentro del repositorio)
+- Imagen de portada: https://huggingface.co/kush2000/Ming-Image-0.2-Design-ComfyUI-Quants/resolve/main/comparisons/hero_showcase.png
+- No se han encontrado papers, blogs ni demos adicionales en la busqueda web proporcionada (el unico resultado de busqueda es una noticia sobre criptomonedas sin relacion con el modelo).

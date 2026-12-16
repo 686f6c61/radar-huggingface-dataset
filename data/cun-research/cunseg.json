@@ -5,7 +5,7 @@
   "author": "cun-research",
   "url": "https://huggingface.co/cun-research/CunSeg",
   "created_at": "2026-12-13T02:57:26.000Z",
-  "updated_at": "2026-12-15T04:19:40.000Z",
+  "updated_at": "2026-12-15T12:31:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

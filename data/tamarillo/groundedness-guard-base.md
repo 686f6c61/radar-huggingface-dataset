@@ -2,110 +2,103 @@
 
 ## Resumen
 
-Tamarillo/groundedness-guard-base es un modelo de clasificación de tokens especializado en detectar alucinaciones y medir la fidelidad (groundedness) de respuestas generadas por LLM respecto a un contexto de referencia. Lo desarrolla Tamarillo y se construye sobre el backbone multilingüe jhu-clsp/mmBERT-base, con 307.531.778 parámetros. Su función no es generar texto, sino señalar qué fragmentos de una respuesta no están respaldados por el contexto aportado, un problema central en sistemas RAG y en agentes que encadenan pasos de razonamiento.
+Tamarillo/groundedness-guard-base es un modelo de clasificación de tokens (token-classification) especializado en detectar alucinaciones y medir la fidelidad (groundedness) de respuestas generadas por sistemas RAG y agentes de IA respecto a un contexto de referencia. Lo desarrolla Tamarillo y se construye sobre el backbone multilingüe jhu-clsp/mmBERT-base, con 307,5 millones de parámetros y soporte para 15 idiomas. Su función es doble: localizar a nivel de token y de span exactamente qué fragmentos de una respuesta no están respaldados por el contexto, y emitir una puntuación calibrada de groundedness a nivel de documento o afirmación.
 
-La versión v2 del modelo emite dos salidas complementarias: localización exacta a nivel de token y span de caracteres (etiquetas 0 para soportado y 1 para alucinado) y una puntuación calibrada de groundedness a nivel de documento o afirmación mediante una agregación Top-6 LME. Es compatible de forma directa con KRLabsOrg/lettucedect-v2-mmbert-base, lo que permite sustituirlo en pipelines existentes sin cambios de código.
-
-Es relevante por su equilibrio entre tamaño contenido, cobertura de 14 idiomas (incluido el español) y despliegue sin trust_remote_code bajo licencia Apache-2.0, con pesos ONNX verificados para inferencia en CPU y en navegador mediante transformers.js. Frente a la v1, mejora el rendimiento fuera de distribución de forma estricta y amplía la retención de contexto hasta 3.584 tokens de entrenamiento y 4.096 de evaluación sobre un backbone de 8K.
+La relevancia del modelo radica en que cubre una necesidad operativa concreta en pipelines de generación aumentada por recuperación: la verificación automática de fidelidad sin depender de un LLM juez, con coste de inferencia bajo y sin `trust_remote_code`. Está diseñado para integrarse como capa de guardrails y observabilidad, con salida compatible con KRLabsOrg/lettucedect-v2-mmbert-base, lo que facilita su adopción en sistemas existentes. La versión v3 amplía la cobertura a 15 idiomas (incluido japonés), entrena hasta 3.584 tokens y evalúa hasta 4.096 sobre un backbone de 8K, con pesos ONNX verificados en paridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, backbone jhu-clsp/mmBERT-base) con cabeza de clasificación de tokens |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT-base) para token-classification |
 | Parametros totales | 307.531.778 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | Entrenado hasta 3.584 tokens; evaluado hasta 4.096 tokens sobre backbone de 8K |
-| Tipos de cuantizacion | ONNX FP32 (1.173,7 MB); otras cuantizaciones no disponibles |
-| Idiomas soportados | en, ar, ca, cs, de, es, eu, fa, fi, fr, hi, it, sv, zh (14 idiomas) |
+| Tipos de cuantizacion | ONNX (paridad verificada); no se detallan otros formatos cuantizados |
+| Idiomas soportados | 15: en, ar, ca, cs, de, es, eu, fa, fi, fr, hi, it, ja, sv, zh |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-base, un encoder ModernBERT multilingüe, y le añade una cabeza de token classification con dos etiquetas (supported y hallucinated). No emplea decodificación autoregresiva ni generación: procesa pares (contexto, respuesta) y emite logits por token, de los que se derivan tanto los spans de caracteres alucinados como la puntuación de consistencia mediante sigmoid y agregación log-mean-exp con beta 2.0 sobre los seis tokens más anómalos.
+El modelo emplea un encoder transformer de la familia ModernBERT (mmBERT-base) configurado como clasificador de tokens con dos etiquetas: `0` para fragmentos respaldados por el contexto y `1` para fragmentos alucinados. La salida permite dos modos de uso: localización exacta de spans alucinados a nivel de token/carácter, y puntuación calibrada de groundedness a nivel de documento o afirmación mediante `1 - sigmoid(Top-6 LME)` o `1 - max P(hallucinated)`.
 
-El entrenamiento combina múltiples conjuntos orientados a detección de alucinaciones y fidelidad: ParticleMedia/RAGTruth, MoritzLaurer/synthetic_zeroshot_mixtral_v0.1, alisawuffles/WANLI, nyu-mll/multi_nli, McGill-NLP/FaithDial, lytang/C2D-and-D2C-MiniCheck, Salesforce/summedits y s-nlp/PsiloQA. La model card no detalla el número exacto de tokens de entrenamiento ni la composición porcentual del dataset, ni confirma el uso de RLHF o DPO, por lo que esos datos se consideran no disponibles. La innovación destacable es la doble salida (span-level y document-level) con calibración mediante Top-6 LME, pensada para resistir el ruido de tokens aislados.
+El entrenamiento combina múltiples conjuntos de datos: Tamarillo/rag-hallucination-spans-2026 (propio, 8 idiomas), ParticleMedia/RAGTruth, s-nlp/PsiloQA, lytang/C2D-and-D2C-MiniCheck, Salesforce/summedits, alisawuffles/WANLI, MoritzLaurer/synthetic_zeroshot_mixtral_v0.1 y nyu-mll/multi_nli. No se detallan en la información disponible el número exacto de tokens de entrenamiento ni si hubo fases de RLHF o DPO. La v3 incorpora japonés y mejora la localización de spans en 13 idiomas no ingleses.
 
 ## Capacidades
 
-- Detección de alucinaciones a nivel de token y de span de caracteres, con etiquetas supported y hallucinated.
-- Puntuación calibrada de groundedness a nivel de documento o afirmación (1 menos sigmoid del Top-6 LME, o 1 menos la probabilidad máxima de alucinación).
-- Verificación de fidelidad en pipelines RAG: comprobar si la respuesta está respaldada por los documentos recuperados.
-- Forensia de agentes: localizar en qué paso de una cadena de razonamiento se introduce información no soportada.
-- Cobertura multilingüe en 14 idiomas, con evaluación específica en PsiloQA para 13 idiomas no ingleses.
-- Compatibilidad drop-in con KRLabsOrg/lettucedect-v2-mmbert-base.
-- Inferencia sin trust_remote_code, con pesos ONNX para CPU y para navegador vía transformers.js.
-- No soporta tool calling, function calling ni generación de texto: es un clasificador, no un LLM generativo.
+- Detección de alucinaciones a nivel de token y de span de carácter en respuestas generadas frente a un contexto.
+- Puntuación calibrada de groundedness a nivel de documento o afirmación.
+- Localización exacta de fragmentos no respaldados, con salida compatible con KRLabsOrg/lettucedect-v2-mmbert-base.
+- Soporte multilingüe en 15 idiomas (incluidos español, catalán, euskera, árabe, persa, hindi, japonés y chino).
+- Evaluación en contextos largos (hasta 4.096 tokens evaluados).
+- Integración sin `trust_remote_code` con transformers, ONNX y transformers.js.
+- Orientado a guardrails, forense de agentes y observabilidad en pipelines RAG.
 
 ## Casos de uso
 
-- Verificación de respuestas en RAG: dado un contexto recuperado y la respuesta del LLM, el modelo devuelve una puntuación de consistencia y resalta los fragmentos no soportados, lo que permite bloquear o reescribir respuestas antes de mostrarlas al usuario.
-- Guardarraíl en producción para asistentes: integrado como paso previo a la entrega, filtra respuestas con baja puntuación de groundedness y activa una respuesta de fallback o una segunda pasada de recuperación.
-- Forensia de agentes multi-paso: al analizar la traza de un agente, el detector localiza el span exacto donde se introdujo una afirmación no respaldada, lo que facilita depurar cadenas de razonamiento largas.
-- Evaluación de calidad de resúmenes: con contextos de hasta 3.584 tokens, mide si cada afirmación del resumen está soportada por el documento fuente, útil en pipelines de sumarización automática.
-- Moderación de contenido generado en atención al cliente: comprueba que las respuestas sobre políticas o productos se ciñen a la documentación oficial y no inventan condiciones.
-- Análisis de fidelidad en múltiples idiomas: al cubrir 14 idiomas, permite auditar respuestas generadas en español, catalán, euskera, francés o alemán con el mismo modelo, sin fragmentar el stack por lengua.
-- Observabilidad en CI/CD de LLM: ejecutar el detector sobre un conjunto de regresión para detectar degradaciones de fidelidad tras cambios de prompt o de modelo generador.
+- Verificación de fidelidad en pipelines RAG: el modelo compara la respuesta generada con los documentos recuperados y marca los spans no respaldados, permitiendo bloquear o corregir respuestas antes de mostrarlas al usuario.
+- Guardrails en producción para asistentes conversacionales: como capa previa a la entrega, filtra respuestas con alta probabilidad de alucinación usando el score calibrado de groundedness.
+- Forense y auditoría de agentes: registra qué fragmentos de las respuestas de un agente no tenían respaldo en las fuentes, útil para depurar fallos multi-paso y trazar incidentes.
+- Observabilidad de sistemas LLM: monitoriza en continuo la tasa de spans alucinados por idioma y por tipo de consulta para detectar regresiones tras cambios de modelo o de recuperador.
+- Evaluación automática de resúmenes y respuestas: sustituye o complementa a jueces LLM en la evaluación de faithfulness sobre datasets como SummEval o FRANK, con coste de inferencia mucho menor.
+- Moderación de contenido generado en 15 idiomas: aplica el detector en flujos multilingües donde no hay un modelo juez específico por idioma.
+- Integración en el navegador con transformers.js/ONNX: permite resaltar spans alucinados en demos interactivas sin enviar datos a un servidor.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado v2 |
+Datos declarados por el autor del modelo (no verificados de forma independiente):
+
+| Tarea / dataset | Metrica | Valor |
 |---|---|---|
-| RAGTruth_test (ID) | AUC | 0,893 |
-| RAGTruth_test (ID) | Hal F1 | 0,754 |
-| SummEval (0-shot OOD) | AUC | 0,808 |
-| FRANK (0-shot OOD) | AUC | 0,930 |
-| WikiBio-GPT3 (0-shot OOD) | AUC | 0,782 |
-| Media 3 suites OOD | AUC | 0,840 |
-| Media 4 núcleos | AUC | 0,853 |
-| PsiloQA (ID) EN | AUC | 0,943 |
-| PsiloQA (ID) 13 idiomas no EN | AUC | 0,848 |
-| Char-Span F1 EN | F1 | 0,605 |
-| Char-Span F1 14 idiomas | F1 | 0,416 |
-| Retención 250 a 3.200 tokens | Delta AUC | +0,008 |
+| SummEval + FRANK + WikiBio-GPT3 (3-Suite Strictly OOD Mean) | ROC-AUC | 0,8422 |
+| SummEval (OOD) | ROC-AUC | 0,8076 |
+| FRANK (OOD) | ROC-AUC | 0,9292 |
+| WikiBio-GPT3 (OOD) | ROC-AUC | 0,7897 |
+| RAGTruth_test (ID) | ROC-AUC | 0,9014 |
+| RAGTruth_test (ID) | Hallucination F1 (@0,50) | 0,7670 |
+| PsiloQA Test (14 idiomas, ID) | EN Char-Span F1 (@0,50) | 0,6623 |
+| PsiloQA Test (14 idiomas, ID) | 13-Lang Non-EN Char-Span F1 (@0,50) | 0,4536 |
+| PsiloQA Test (14 idiomas, ID) | 14-Lang Overall Char-Span F1 (@0,50) | 0,5122 |
+| Tamarillo/rag-hallucination-spans-2026 (Phi-4-mini OOD, 8 idiomas) | ROC-AUC | 0,9310 |
+| Tamarillo/rag-hallucination-spans-2026 (Phi-4-mini OOD, 8 idiomas) | Hallucination F1 (@0,50) | 0,8561 |
 
-Mejoras v1 a v2: RAGTruth_test de 0,782 a 0,893; SummEval de 0,797 a 0,808; FRANK de 0,916 a 0,930; WikiBio-GPT3 de 0,755 a 0,782; media 3 OOD de 0,823 a 0,840; Char-Span F1 EN de 0,537 a 0,605.
-
-Latencia CPU ONNX FP32: 56,2 ms a 64 tokens, 406,9 ms a 512 tokens, 3.439,7 ms a 2.048 tokens.
+Mejoras declaradas de v2 a v3: PsiloQA 14-Lang Overall Char-Span F1 de 0,4158 a 0,5122 (+0,0964); 13-Lang Non-EN de 0,3365 a 0,4536 (+0,1171); EN de 0,6045 a 0,6623; Phi-4-mini RAG-2026 OOD ROC-AUC de 0,9137 a 0,9310 y Hal-F1 de 0,8266 a 0,8561; RAGTruth_test ROC-AUC de 0,8931 a 0,9014. Retención en contexto largo (4-Depth LC Needle): +0,000 AUC, 0,9619 a 3,2K tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo en FP32 ocupa aproximadamente 1,2 GB en ONNX (1.173,7 MB); en safetensors FP32 son unos 1,23 GB (307,5M parámetros por 4 bytes), por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100 o H100; en la práctica cualquier GPU con 2 GB o más de VRAM es suficiente para inferencia en FP32.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers con AutoModelForTokenClassification, ONNX Runtime, transformers.js en navegador, y el SDK Python ONNX tamarillo-guardrails con integraciones NeMo y MCP.
-- Latencia y throughput: en CPU ONNX FP32, 56,2 ms a 64 tokens, 406,9 ms a 512 tokens y 3.439,7 ms a 2.048 tokens. No se han publicado cifras de throughput en GPU en la información disponible.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,2 GB solo de pesos (307,5M parámetros); en FP16/BF16 alrededor de 0,6 GB; en cuantización de 8 bits, en torno a 0,3 GB. No se publican cifras oficiales de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en FP16; el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 y similares.
+- Cabe en GPU de consumo y en CPU para cargas moderadas, dado el tamaño del modelo.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (paridad verificada), transformers.js para el navegador. No se mencionan vLLM, llama.cpp ni Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Idiomas |
-|---|---|---|---|---|---|
-| Tamarillo/groundedness-guard-base | 307,5M | 3.584 entrenamiento / 4.096 evaluación | Detección de alucinaciones span y documento | Apache-2.0 | 14 |
-| Tamarillo/groundedness-guard-small | 140,6M | No disponible | Detección de groundedness | Apache-2.0 | 14 |
-| Tamarillo/groundedness-guard-tiny-en | 32,0M | No disponible | Detección de groundedness en inglés | Apache-2.0 | en |
-| KRLabsOrg/lettucedect-v2-mmbert-base | No disponible | No disponible | Detección de alucinaciones compatible a nivel de etiquetas | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Tamarillo/groundedness-guard-base | 307,5M | Entrenado 3.584 / evaluado 4.096 tok | Token-span + score calibrado, 15 idiomas | Apache-2.0 |
+| Tamarillo/groundedness-guard-small | 140,6M | No disponible | Token-span + score, 15 idiomas | Apache-2.0 |
+| Tamarillo/groundedness-guard-tiny-en | 32,0M | No disponible | Token-span, solo inglés | Apache-2.0 |
+| KRLabsOrg/lettucedect-v2-mmbert-base | No disponible | No disponible | Detección de spans, salida compatible | No disponible |
 
-La comparativa con modelos externos a la familia Tamarillo no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que no se incluyen cifras comparativas de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, solo etiquetas y puntuaciones; no debe esperarse tool calling ni razonamiento propio.
-- Riesgo de falsos positivos y negativos en la detección de spans: el Char-Span F1 en 14 idiomas es 0,416 frente a 0,605 en inglés, por lo que la localización precisa en lenguas no inglesas es menos fiable.
-- La puntuación de groundedness agregada puede verse afectada por contextos muy largos o por respuestas con muchas afirmaciones independientes; el modelo se entrenó hasta 3.584 tokens.
-- Sesgos conocidos: no se detallan en la model card; al derivar de mmBERT-base y de datasets como MultiNLI y WANLI, puede heredar sesgos de esos corpus.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la calibración de la puntuación puede desviarse en dominios muy alejados de los datos de entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento si se redistribuye el modelo.
-- El pipeline por defecto token-classification de Hugging Face acepta solo cadenas simples; es necesario usar el helper de pares (contexto, respuesta) que documenta la model card.
-- La información disponible no detalla el número de tokens de entrenamiento ni el proceso de alineación, lo que limita la reproducibilidad completa.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- El rendimiento en idiomas distintos del inglés es notablemente inferior: Char-Span F1 de 0,4536 en 13 idiomas no ingleses frente a 0,6623 en inglés.
+- Requiere un contexto de referencia explícito; no detecta alucinaciones en respuestas sin fuente asociada.
+- La detección se limita a la ventana de contexto del backbone (8K), aunque el entrenamiento y la evaluación se realizan hasta 3.584 y 4.096 tokens respectivamente.
+- Riesgo de falsos positivos y negativos en dominios muy alejados de los datos de entrenamiento; los resultados OOD son inferiores a los ID (por ejemplo, WikiBio-GPT3 ROC-AUC 0,7897 frente a RAGTruth ID 0,9014).
+- Licencia Apache-2.0 permite uso comercial, pero no se detallan restricciones adicionales de los datasets de entrenamiento.
+- No se documentan sesgos específicos ni comportamiento en dominios sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tamarillo/groundedness-guard-base
-- Demo interactivo en navegador: https://huggingface.co/spaces/Tamarillo/groundedness-guard-demo
-- Suite de guardarraíles de agentes (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
-- SDK Python ONNX e integraciones NeMo/MCP: https://github.com/duoi-bt/tamarillo-guardrails
-- Modelo tiny en inglés: https://huggingface.co/Tamarillo/groundedness-guard-tiny-en
-- Modelo small multilingüe: https://huggingface.co/Tamarillo/groundedness-guard-small
-- Backbone mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Modelo compatible lettucedect-v2-mmbert-base: https://huggingface.co/KRLabsOrg/lettucedect-v2-mmbert-base
+- Hugging Face: https://huggingface.co/Tamarillo/groundedness-guard-base
+- Modelo pequeño: https://huggingface.co/Tamarillo/groundedness-guard-small
+- Modelo tiny (inglés): https://huggingface.co/Tamarillo/groundedness-guard-tiny-en
+- Demo interactiva (ONNX en navegador): https://huggingface.co/spaces/Tamarillo/groundedness-guard-demo
+- Dataset complementario: https://huggingface.co/datasets/Tamarillo/rag-hallucination-spans-2026
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base

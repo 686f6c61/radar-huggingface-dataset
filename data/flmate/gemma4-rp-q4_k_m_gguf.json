@@ -5,7 +5,7 @@
   "author": "flmate",
   "url": "https://huggingface.co/flmate/gemma4-rp-Q4_K_M_GGUF",
   "created_at": "2026-12-15T05:48:10.000Z",
-  "updated_at": "2026-12-15T06:18:38.000Z",
+  "updated_at": "2026-12-15T07:47:26.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,6 +14,7 @@
     "zh"
   ],
   "tags": [
+    "gguf",
     "roleplay",
     "rp",
     "chinese",
@@ -31,15 +32,17 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "parameters": 65568768,
+  "parameters_human": "65.6M",
+  "storage_bytes": 7512564736,
+  "storage_human": "7.5 GB",
   "context_length": null,
   "base_model": "coder3101/gemma-4-12B-it-qat-q4_0-unquantized-heretic",
-  "formats": [],
+  "formats": [
+    "gguf"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

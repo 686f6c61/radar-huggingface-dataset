@@ -2,77 +2,78 @@
 
 ## Resumen
 
-Match Analysis AR Model es un repositorio publicado en Hugging Face por el usuario Hani-al bajo el identificador `Hani-al/match-analysis-ar-model`. A pesar de la denominación "model", la propia model card aclara explícitamente que se trata de un repositorio de documentación y operación que **no contiene pesos de aprendizaje automático entrenados**. Su función es servir de tarjeta de entrega asociada a una aplicación interactiva de análisis de estadísticas deportivas, disponible como Space en Hugging Face.
+Hani-al/match-analysis-ar-model es un repositorio de Hugging Face publicado por el usuario Hani-al que, segun su propia model card, funciona como tarjeta de documentacion y ejecucion para un proyecto de analisis de resultados y estadisticas de partidos en arabe. El autor indica explicitamente que el repositorio no contiene pesos de aprendizaje automatico entrenados, sino un cuaderno de Colab que lee un CSV real publicado en un dataset asociado, muestra muestras, examina tipos, valores nulos y duplicados, y genera estadisticas descriptivas.
 
-El repositorio está etiquetado como `custom`, con idioma declarado `ar` (árabe) y pipeline `other`. No se especifica arquitectura, número de parámetros, longitud de contexto ni ningún dato técnico propio de un modelo de lenguaje. La model card describe el propósito del sistema como la síntesis de estadísticas deportivas, con la advertencia de que no representa una predicción garantizada.
+El proyecto se enmarca en un pipeline de tipo "other" con libreria "custom" y etiquetas como Arabic, interactive-demo, application-model, tested y colab. La model card aclara que los resultados son sinteticos y educativos, no un rendimiento de produccion, y que el objetivo es analizar resultados y estadisticas de partidos, no realizar predicciones garantizadas.
 
-Su relevancia actual es limitada desde el punto de vista de la investigación en IA: no hay artefactos de modelo que evaluar, ni benchmarks, ni pesos descargables. Resulta útil únicamente como referencia de una aplicación de demostración en árabe orientada al análisis de partidos, y como ejemplo de repositorio documental vinculado a un Space interactivo.
+Su relevancia actual es limitada como modelo de IA: no se trata de un modelo de lenguaje con pesos publicados, sino de un artefacto de documentacion y demostracion interactiva orientado a un caso de uso concreto en arabe. Resulta util como ejemplo de estructura de proyecto reproducible (dataset + cuaderno + Space) pero no es evaluable como modelo generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos de modelo) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de aprendizaje automatico entrenados) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | árabe (`ar`) |
+| Idiomas soportados | arabe (ar) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (sin pesos; repositorio de documentación/operación) |
+| Formato de pesos | no disponible (el repositorio contiene un cuaderno de Colab, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre arquitectura, datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación (RLHF, DPO u otros). La model card indica de forma explícita que el repositorio es de tipo documental/operativo y que no aloja pesos de aprendizaje automático entrenados, por lo que no procede describir una arquitectura de red neuronal.
+No se ha publicado informacion sobre arquitectura de red neuronal, datos de entrenamiento, numero de tokens, composicion del dataset de entrenamiento ni procesos de RLHF o DPO. La model card afirma de forma explicita que el repositorio es una tarjeta de ejecucion y documentacion y que no contiene pesos de aprendizaje automatico entrenados.
 
-La única información técnica disponible se refiere al proceso de verificación de la aplicación asociada: se comprobó el enlace del Space, el estado HTTP, los campos de entrada, los botones, la validación de entradas, las alertas, el resultado y las funciones de guardado o exportación cuando estaban disponibles. No se documenta ninguna innovación técnica de modelado.
+El componente tecnico descrito es un cuaderno de Colab que lee un CSV real del dataset asociado, presenta una muestra, inspecciona tipos de datos, valores faltantes y duplicados, y calcula estadisticas descriptivas. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
 
 ## Capacidades
 
-- Síntesis de estadísticas deportivas dentro de la aplicación interactiva asociada.
-- Interacción mediante formulario web: campos de entrada, botones, validación de entradas y mensajes de alerta.
-- Guardado o exportación de resultados cuando la aplicación lo permite.
-- Idioma de interfaz y contenido: árabe.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- No se documentan capacidades multilingües más allá del árabe.
+- Analisis descriptivo de datos de partidos a partir de un CSV: muestra de filas, tipos de columna, valores nulos, duplicados y estadisticas descriptivas.
+- Ejecucion interactiva mediante un cuaderno de Colab enlazado en el repositorio.
+- Demostracion publicada como Space de Hugging Face (aplicacion interactiva).
+- Idioma de trabajo: arabe.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, modo de pensamiento ni audio.
 
 ## Casos de uso
 
-- Demostración educativa de una aplicación de análisis de partidos en árabe: el Space permite introducir datos y obtener una síntesis de estadísticas, útil para ilustrar flujos de interfaz y validación de entradas en un contexto deportivo.
-- Prototipado de interfaces de análisis estadístico: sirve como referencia de estructura de formularios, botones y mensajes de alerta para desarrolladores que construyan herramientas similares en árabe.
-- Evaluación de UX en aplicaciones de demostración: al estar verificados enlace, estado HTTP y comportamiento de los controles, puede usarse como caso de prueba de interacción web.
-- Material de formación sobre limitaciones de sistemas de análisis deportivo: la propia tarjeta advierte que las salidas no constituyen una decisión profesional, lo que lo hace útil para discutir buenas prácticas de comunicación de incertidumbre.
-- Referencia de documentación de entrega: el repositorio ejemplifica cómo acompañar un Space con una tarjeta que describa alcance, pruebas realizadas y límites de uso.
-- Base para un piloto interno de análisis de partidos: siempre que se añadan, según la propia tarjeta, autenticación, base de datos, pruebas automatizadas y monitorización de errores antes de cualquier uso en producción.
+- Analisis exploratorio de resultados de partidos: el cuaderno permite cargar un CSV de partidos y obtener un perfil inicial de calidad de datos (nulos, duplicados, tipos) antes de cualquier analisis posterior.
+- Verificacion de integridad de un dataset deportivo: el script comprueba valores faltantes y duplicados, lo que sirve como control previo a la publicacion o al uso del dataset en otros proyectos.
+- Docencia y reproduccion en Colab: al estar todo el flujo en un cuaderno enlazado, se puede usar como ejemplo practico de analisis de datos en arabe para estudiantes.
+- Prototipado de una demo interactiva: el Space asociado sirve como base para mostrar resultados de analisis de partidos a usuarios no tecnicos.
+- Documentacion reproducible de un proyecto: el repositorio actua como tarjeta de ejecucion que enlaza dataset, datos crudos, cuaderno y demo, facilitando la trazabilidad.
+- Punto de partida para ampliar a un modelo predictivo: aunque el autor aclara que no hay prediccion garantizada, el pipeline de datos puede reutilizarse como base para entrenar modelos posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos de modelo ni métricas de evaluación; la model card solo menciona comprobaciones funcionales de la aplicación (enlace, estado HTTP, entradas, botones, alertas, resultado y guardado/exportación).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos de modelo que cargar.
-- GPU recomendadas: no aplica para el repositorio; la aplicación se ejecuta como Space alojado en Hugging Face.
-- Compatibilidad con GPU de consumo: no aplica, al no haber artefactos de inferencia local.
-- Opciones de despliegue: el propio Space interactivo en Hugging Face (`Hani-al/match-analysis-ar`); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos de modelo.
+- GPU recomendadas: no aplica para inferencia de modelo; el cuaderno de Colab puede ejecutarse en CPU o en la GPU gratuita de Colab para el analisis de datos.
+- Cabe en GPU consumer: no aplica.
+- Opciones de despliegue: ejecucion del cuaderno en Google Colab y uso del Space asociado en Hugging Face Spaces; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no tratarse de un modelo con pesos ni de una arquitectura publicada, no es posible establecer una comparación técnica con modelos de lenguaje de tamaño o tarea comparable.
+No disponible. El repositorio no contiene pesos de modelo y no se han identificado alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de aprendizaje automático entrenados; no puede descargarse ni ejecutarse como modelo.
-- La model card advierte que las salidas médicas, inmobiliarias y deportivas no constituyen una decisión profesional.
-- Los datos de prueba no demuestran precisión en el mundo real, según la propia tarjeta.
-- Para uso en producción se requiere autenticación, base de datos, pruebas automatizadas y monitorización de errores, tal como indica el autor.
-- No se especifica licencia, por lo que el uso comercial queda sin marco legal definido y debe consultarse con el autor.
-- Idioma limitado al árabe según las etiquetas declaradas; no se documentan capacidades multilingües.
-- No hay información sobre sesgos, riesgo de alucinación medido ni evaluaciones de robustez.
-- Fechas de creación y actualización del repositorio (2026) resultan anómalas y conviene verificarlas antes de citarlas.
+- El autor declara explicitamente que el repositorio no contiene pesos de aprendizaje automatico entrenados; no debe tratarse como un modelo desplegable.
+- Los resultados descritos son sinteticos y educativos, no rendimiento de produccion.
+- La model card indica que el proyecto analiza resultados y estadisticas de partidos y no constituye una prediccion garantizada.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial.
+- Idioma limitado al arabe segun las etiquetas del repositorio.
+- Sin datos de arquitectura, parametros, contexto ni cuantizacion, no es posible evaluar sesgos, riesgo de alucinacion ni comportamiento en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Hani-al/match-analysis-ar-model
-- Aplicación interactiva (Space): https://huggingface.co/spaces/Hani-al/match-analysis-ar
+- Cuaderno de Colab: https://huggingface.co/Hani-al/match-analysis-ar-model/blob/main/colab_match-analysis-ar.ipynb
+- Aplicacion (Space): https://huggingface.co/spaces/Hani-al/match-analysis-ar
+- Dataset: https://huggingface.co/datasets/Hani-al/match-analysis-ar-dataset
+- Datos crudos: https://huggingface.co/datasets/Hani-al/match-analysis-ar-dataset/tree/main/data

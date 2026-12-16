@@ -2,52 +2,46 @@
 
 ## Resumen
 
-Cathy-AMDEC-12B-v2 es un modelo de lenguaje publicado en Hugging Face por el usuario Jeandl bajo licencia Apache 2.0. Por el nombre se deduce que se trata de un modelo de aproximadamente 12.000 millones de parametros y que la denominacion "v2" indica una segunda iteracion de una familia previa ("Cathy-AMDEC"). No obstante, la model card publicada no contiene ninguna descripcion tecnica: se reduce a la declaracion de licencia, sin informacion sobre arquitectura, datos de entrenamiento, idiomas o capacidades.
+Cathy-AMDEC-12B-v2 es un modelo de lenguaje de 12.247.782.400 parametros publicado por el usuario Jeandl en Hugging Face, obtenido mediante ajuste fino (fine-tuning) del modelo base mistralai/Mistral-Nemo-Instruct-2407. Su nombre y sus etiquetas (amdec, fmeca) indican que esta especializado en analisis de modos de fallo, efectos y criticidad (AMDEC, del frances "Analyse des Modes de Defaillance, de leurs Effets et de leur Criticite") y en FMECA (Failure Mode, Effects and Criticality Analysis), metodologias de ingenieria de fiabilidad.
 
-El repositorio presenta cero descargas y cero "likes" en el momento de la consulta, y fue creado y actualizado en la misma marca temporal (2026-12-13T08:15:57Z), lo que sugiere una publicacion sin mantenimiento posterior ni validacion por parte de la comunidad. No se dispone de pipeline declarado ni de etiquetas que indiquen la tarea (text-generation, conversational, etc.).
-
-Dada la ausencia total de documentacion tecnica, esta ficha se limita a reflejar los metadatos disponibles y marca explicitamente como "no disponible" cualquier dato que no pueda verificarse. Cualquier evaluacion de sus capacidades reales requeriria descargar los pesos y ejecutar pruebas propias.
+El modelo se distribuye en formato safetensors bajo licencia Apache 2.0, con un tamano de repositorio de 24,5 GB, y esta orientado a generacion de texto conversacional en frances (idioma declarado en la model card). Su relevancia radica en ser un ajuste de dominio muy especifico sobre un modelo instructivo moderno de 12B, lo que permite abordar tareas de analisis de riesgos y fiabilidad con un modelo abierto y desplegable en infraestructura propia. El modelo cuenta con 94 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 12B (inferido del nombre; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (derivada de Mistral-Nemo-Instruct-2407) |
+| Parametros totales | 12.247.782.400 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Mistral-Nemo-Instruct-2407 soporta hasta 128.000 tokens, pero no se confirma para este ajuste) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | frances (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan archivos en la informacion proporcionada) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o ajuste supervisado, ni innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
+La arquitectura corresponde a la del modelo base Mistral-Nemo-Instruct-2407, un transformer decoder-only de 12.247.782.400 parametros. No se dispone de informacion en la model card sobre el proceso de ajuste fino: no se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT supervisado. Tampoco se documentan innovaciones tecnicas especificas del ajuste.
 
-El unico dato estructural inferible es el tamano de 12B que aparece en el identificador del repositorio, y que la version "v2" implica una revision respecto a una entrega anterior. Se desconoce si esa revision afecta a los datos de entrenamiento, al ajuste fino o a la configuracion de inferencia.
+Las etiquetas del repositorio (amdec, fmeca, mistral-nemo) y el nombre del modelo sugieren que el ajuste se realizo sobre datos de dominio de analisis de fallos y criticidad, pero se trata de una inferencia a partir de los metadatos, no de un dato confirmado por el autor. No hay informacion sobre el regimen de entrenamiento, hiperparametros ni evaluacion intermedia.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad especifica en la model card.
-- Se desconoce si soporta generacion de texto general, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas concretos.
-- No se mencionan modos especiales (thinking mode, vision, audio, etiquetas think).
+- Generacion de texto conversacional en frances, orientada a tareas de analisis de modos de fallo y criticidad (AMDEC/FMECA) segun las etiquetas del repositorio.
+- Hereda las capacidades generales del modelo base Mistral-Nemo-Instruct-2407 (razonamiento, codigo, matematicas, instrucciones), aunque no hay evaluacion publicada que confirme su preservacion tras el ajuste.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara frances; el modelo base es multilingue, pero no se confirma para este ajuste.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica ni resultados de evaluacion. Los siguientes escenarios son planteamientos genericos condicionados a que las pruebas propias confirmen las capacidades del modelo:
-
-- Experimentacion e investigacion: serviria como base para estudiar el comportamiento de un modelo de 12B sin documentar, comparando sus salidas con las de modelos de referencia de tamano similar bajo la misma licencia permisiva.
-- Ajuste fino especifico de dominio: al estar bajo Apache 2.0, podria emplearse como punto de partida para fine-tuning supervisado en tareas acotadas, siempre que la calidad base del modelo se valide previamente.
-- Generacion de texto asistida en prototipos: integrable en demos internas para redaccion o resumen, sujeto a una evaluacion manual de calidad y a la medicion de alucinaciones.
-- Evaluacion comparativa de modelos: util como candidato adicional en pruebas de benchmark internas frente a modelos de 12B-13B conocidos.
-- Destilacion o generacion de datos sinteticos: podria explorarse como generador de datos para entrenar modelos mas pequenos, condicionado a la calidad verificada de sus salidas.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su uso comercial, aunque la falta de documentacion obliga a auditorias propias antes de llevarlo a produccion.
-
-En todos los casos, la ausencia de model card, de benchmarks y de validacion por la comunidad implica que cualquier uso en produccion requeriria una evaluacion exhaustiva previa por parte del equipo adoptante.
+- Analisis AMDEC/FMECA asistido: el modelo puede generar borradores de tablas de modos de fallo, efectos, causas, criticidad y acciones correctoras a partir de la descripcion de un sistema o proceso, aprovechando su ajuste de dominio.
+- Documentacion de ingenieria de fiabilidad en frances: redaccion de informes y fichas de analisis de riesgos para equipos industriales, con terminologia especifica del sector.
+- Asistencia en revision de planes de mantenimiento: el modelo puede proponer modos de fallo candidatos y preguntas de verificacion para que un ingeniero los valide.
+- Formacion interna: generacion de ejercicios y explicaciones sobre metodologia AMDEC para personal tecnico, en frances.
+- Apoyo a la cumplimentacion de formularios de criticidad: el modelo puede estructurar respuestas a partir de datos de entrada en texto libre.
+- Prototipado de asistentes conversacionales de dominio: integracion via transformers o text-generation-inference para pruebas internas de un asistente de fiabilidad.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +49,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 12B, en FP16 se requeririan aproximadamente 24 GB de VRAM solo para los pesos, mas el espacio para el KV cache; en cuantizacion de 8 bits, alrededor de 12-13 GB; en 4 bits, alrededor de 7-8 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponibles. Para FP16 serian necesarias GPUs de clase A100 40 GB, H100 o similares, o bien varias consumer de gama alta.
-- Cabe en GPU consumer: probablemente en RTX 3090/4090 (24 GB) con cuantizacion de 8 o 4 bits, si el formato de pesos lo permite; no confirmado.
-- Opciones de despliegue: no disponibles. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni se listan formatos GGUF o safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 24-25 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 32 GB.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 12-13 GB; en 4 bits: aproximadamente 7-8 GB (estimaciones teoricas, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para fp16 con contexto moderado; GPUs consumer de 16 GB o menos requeririan cuantizacion.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en fp16 con contexto limitado, o en GPUs de 12-16 GB con cuantizacion.
+- Opciones de despliegue: transformers, text-generation-inference (la model card incluye la etiqueta text-generation-inference y endpoints_compatible); no se publican versiones GGUF para llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin datos de arquitectura, contexto ni rendimiento del modelo. Como referencia de categoria, se listan modelos de tamano comparable, pero la comparacion con Cathy-AMDEC-12B-v2 queda pendiente de evaluacion propia:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cathy-AMDEC-12B-v2 | 12,25B | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face (94 descargas) |
+| mistralai/Mistral-Nemo-Instruct-2407 | 12,25B | 128.000 tokens | benchmarks publicados por Mistral | Apache 2.0 | Hugging Face |
+| Mistral-7B-Instruct-v0.3 | 7,25B | 32.000 tokens | benchmarks publicados | Apache 2.0 | Hugging Face |
+| Qwen2.5-14B-Instruct | 14,7B | 128.000 tokens | benchmarks publicados | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Cathy-AMDEC-12B-v2 | 12B (inferido) | no disponible | Apache 2.0 | Practicamente inexistente |
-| Mistral-Nemo-Base-2407 | 12B | 128k | Apache 2.0 | Completa |
-| Gemma 2 9B | 9B | 8k | Gemma license | Completa |
-| Qwen2.5-14B | 14B | 128k | Apache 2.0 (mayoria de variantes) | Completa |
-
-Los datos de los modelos de referencia corresponden a sus model cards publicas; no se dispone de resultados de Cathy-AMDEC-12B-v2 para comparar rendimiento.
+La comparativa se limita a modelos de tamano y licencia similares; no se dispone de benchmarks del modelo ajustado que permitan comparar rendimiento real frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, idiomas ni limitaciones conocidas.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluaciones publicadas ni validacion por la comunidad.
-- Cero descargas y cero interacciones: el modelo no ha sido probado de forma publica, por lo que no hay evidencia de calidad.
-- Sesgos desconocidos: al no detallarse la composicion del dataset, no es posible anticipar sesgos de genero, idioma, cultura o dominio.
-- Idiomas no declarados: se desconoce si el modelo funciona correctamente en castellano o en otros idiomas distintos del ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el adoptante asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de sus salidas.
-- Fecha de publicacion futura en los metadatos (2026-12-13), lo que puede indicar un error de marcado o una publicacion programada; conviene verificar la integridad del repositorio antes de descargar pesos.
-- Antes de cualquier uso en produccion seria imprescindible auditar los pesos, verificar su procedencia y ejecutar una bateria propia de evaluaciones de calidad, seguridad y sesgo.
+- Sesgos conocidos: no disponible; no hay evaluacion de sesgos publicada.
+- Riesgo de alucinacion: no cuantificado; en tareas de analisis de fallos, cualquier salida debe ser revisada por un ingeniero cualificado antes de su uso.
+- Limitaciones de contexto o idioma: solo se declara frances; no se confirma la longitud de contexto efectiva tras el ajuste.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Mistral-Nemo-Instruct-2407.
+- Caveats para produccion: el modelo tiene 94 descargas y 0 likes, sin benchmarks ni evaluacion independiente; no se publican versiones cuantizadas ni documentacion del proceso de entrenamiento; el autor no detalla el dataset, lo que impide evaluar riesgos de contaminacion o sesgo de dominio.
+- Al ser un ajuste de dominio muy especifico, es probable que degrade capacidades generales del modelo base; no hay datos que lo confirmen o desmientan.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Jeandl/Cathy-AMDEC-12B-v2
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/Jeandl/Cathy-AMDEC-12B-v2
+- Modelo base: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407

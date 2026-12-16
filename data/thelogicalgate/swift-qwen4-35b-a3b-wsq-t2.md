@@ -2,108 +2,115 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-WSQ-T2 es una cuantizacion del modelo multimodal ukisai/Swift-Qwen4-35B-A3B, publicada por el usuario thelogicalgate. No se trata de un modelo entrenado desde cero, sino de una compresion agresiva de los pesos originales mediante una tecnica propietaria denominada WSQ (tier T2), disenada especificamente para ejecutar el modelo en Macs con Apple Silicon a traves de la libreria MLX y del servidor MLX-Serve. El modelo base es un Mixture-of-Experts (MoE) con capacidades de vision (pipeline image-text-to-text) y una cabeza de decodificacion especulativa MTP (Multi-Token Prediction).
+Swift-Qwen4-35B-A3B-WSQ-T2 es una cuantización WSQ de nivel T2 del modelo base ukisai/Swift-Qwen4-35B-A3B, publicada por el usuario thelogicalgate. Se trata de un modelo multimodal de arquitectura Mixture of Experts (MoE) con capacidad de vision, empaquetado en formato MLX para su ejecución en Apple Silicon mediante MLX-Serve. El objetivo es ofrecer una versión de bajo consumo de memoria (19,5 GiB de RAM activa con contexto de 64K) manteniendo la calidad del modelo original en BF16.
 
-La relevancia de esta publicacion radica en que comprime un MoE de gran tamano hasta 31,5 GB en disco con un consumo de RAM activa de aproximadamente 19,5 GiB a contexto de 64K, manteniendo segun el autor el 100,1 % de la calidad de una cuantizacion MLX de 8 bits a la mitad de RAM. Esto permite ejecutar un modelo multimodal MoE en equipos de consumo con 24-32 GB de memoria unificada, un escenario historicamente reservado a GPUs de datacenter.
+La cuantización combina precisión de 3,15 bits en los bancos de expertos MoE enrutados con 8 bits (g64) en capas densas, atención, GDN, expertos compartidos, lm_head y la cabeza de borrador MTP nativa. El codificador de visión se mantiene en BF16 completo (0,89 GB). El repositorio ocupa 31,5 GB en disco, de los cuales 12,8 GB corresponden a una tabla n-gram de 4 bits mapeada en CPU bajo demanda.
 
-El dato de parametros totales reportado en los safetensors es de 7.779.592.971 (unos 7,8 mil millones), que no coincide con la denominacion comercial "35B-A3B" del modelo base; esta discrepancia debe tenerse en cuenta al planificar el despliegue. La licencia es Apache-2.0.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de 35B parámetros totales en Macs de 24-32 GB de RAM con un rendimiento declarado de 157-233 tok/s en decodificación y 2.872 t/s en prefill de 16K, lo que lo sitúa como una alternativa práctica para desarrollo local en Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal con vision encoder Qwen3-VL ViT y cabeza MTP de decodificacion especulativa |
-| Parametros totales | 7.779.592.971 segun safetensors (la denominacion comercial del modelo base es 35B-A3B; discrepancia no aclarada) |
-| Parametros activos | no disponible (el nombre del modelo base sugiere ~3B activos, sin confirmar) |
-| Longitud de contexto | 64K (contexto de referencia usado en las mediciones de RAM) |
-| Tipos de cuantizacion | WSQ-T2: 3,15 bits en bancos MoE enrutados, 8 bits g64 en capas densas/atencion/MTP, BF16 en vision, embeddings, routers y normas, 4 bits g32 en tabla n-gram |
+| Arquitectura | MoE (Mixture of Experts) multimodal con vision encoder Qwen3-VL ViT y cabeza MTP nativa |
+| Parametros totales | 35B (según nomenclatura del modelo; recuento sin verificar) |
+| Parametros activos | 3B (según nomenclatura A3B; recuento sin verificar) |
+| Longitud de contexto | 64K (contexto de referencia en las métricas de RAM activa) |
+| Tipos de cuantizacion | WSQ-T2: 3,15-bit MoE enrutado, 8-bit g64 denso/atención/MTP, BF16 visión/embeddings/routers/norms, 4-bit g32 tabla n-gram |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria MLX) |
+| Formato de pesos | safetensors (MLX), con tabla n-gram en formato binario propio (ngram_table.bin) |
+| Tamano en disco | 31,5 GB (17,8 GB trunk LM + 0,89 GB visión BF16 + 12,8 GB tabla n-gram 4-bit) |
+| Biblioteca | mlx |
+| Pipeline | image-text-to-text |
+| Modelo base | ukisai/Swift-Qwen4-35B-A3B |
+| Relación con modelo base | quantized |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con 120 bancos de expertos enrutados, capas densas de atencion, modulos GDN (Gated Delta Network) y expertos compartidos. Incluye un encoder de vision BF16 basado en Qwen3-VL ViT y una cabeza MTP nativa de 8 bits para decodificacion especulativa exacta en MLX-Serve. La cuantizacion WSQ-T2 aplica precision variable por tipo de capa: los expertos MoE se comprimen a 3,15 bits, mientras que las capas sensibles (atencion densa, GDN, expertos compartidos, lm_head, MTP) se mantienen a 8 bits con grupo de 64, y la vision, embeddings, routers y normas se preservan en BF16 exacto. Adicionalmente se incluye una tabla n-gram de 4 bits (12,8 GB) mapeada en CPU bajo demanda.
+El modelo base es un transformer MoE multimodal de 35B parámetros totales con 3B activos, que incluye un codificador de visión Qwen3-VL ViT en BF16 y una cabeza de borrador MTP (Multi-Token Prediction) nativa de 8 bits g64 para decodificación especulativa exacta en MLX-Serve. La cuantización WSQ-T2 preserva en alta precisión las capas sensibles (atención densa, GDN, expertos compartidos, lm_head, MTP, embeddings, routers y norms) y comprime los 120 bancos de expertos MoE enrutados a 3,15 bits. La tabla n-gram de 4 bits (12,8 GB) se mapea en CPU bajo demanda, sin ocupar VRAM de GPU salvo que se active PLE en GPU.
 
-No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ya que la model card solo documenta la cuantizacion. La innovacion tecnica destacable es el esquema de cuantizacion por capas WSQ con tres tiers (T0, T1, T2) y la integracion de una cabeza MTP para decodificacion especulativa, que segun el autor alcanza 205-233 tok/s en generacion de codigo con GPU PLE en un M5 Max de 40 GPU.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica destacable de esta ficha es el esquema de cuantización WSQ (Weight-Shared Quantization) con niveles T0/T1/T2, que permite ajustar el compromiso entre memoria y calidad, junto con la decodificación especulativa mediante la cabeza MTP incluida.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (image-text-to-text) mediante el encoder de vision Qwen3-VL BF16.
-- Generacion de codigo, con throughput medido de 205-233 tok/s en modo GPU PLE.
-- Decodificacion especulativa nativa mediante cabeza MTP de 8 bits.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-turno con contexto de hasta 64K tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el codificador de visión Qwen3-VL ViT en BF16.
+- Decodificación especulativa nativa mediante la cabeza MTP incluida en 8 bits g64.
+- Soporte de cuantización WSQ con tres niveles (T0, T1, T2) para adaptar el consumo de memoria.
+- Ejecución en Apple Silicon mediante MLX-Serve con plugin wsq.dylib.
+- Capacidad de desactivar el codificador de visión (--no-vision) para liberar 0,83 GiB de RAM activa.
+- Tabla n-gram de 4 bits con mapeo en CPU bajo demanda (opción --ple-gpu para GPU).
+- No se dispone de información sobre soporte de tool calling, function calling, agentes o capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: el modelo puede integrarse en MLX-Serve como servidor local de generacion de codigo, aprovechando el throughput de 205-233 tok/s con GPU PLE y el contexto de 64K para trabajar sobre repositorios medianos sin salir del equipo.
-- Analisis de documentos con imagenes en equipos de consumo: gracias al encoder de vision BF16 y la ventana de 64K, permite procesar capturas, diagramas o paginas escaneadas junto con texto en un Mac de 24-32 GB.
-- Prototipado de agentes multimodales: la cabeza MTP y el soporte de MLX-Serve permiten construir pipelines de razonamiento multi-paso localmente, aunque el soporte explicito de tool calling no esta documentado.
-- Investigacion sobre cuantizacion extrema: el esquema WSQ-T2 con precision variable por capa sirve como caso de estudio para analizar el impacto de comprimir expertos MoE a 3,15 bits manteniendo capas sensibles en 8 bits.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse integramente en local sobre Apple Silicon, es adecuado para procesar datos sensibles sin enviarlos a la nube.
-- Evaluacion comparativa de tiers de cuantizacion: los tres tiers (T0, T1, T2) permiten a un equipo medir el compromiso entre RAM activa, velocidad y calidad retenida (98,9 % a 100,1 %) para elegir el adecuado a su hardware.
-- Servidor de inferencia personal con contexto largo: el prefill de 2.872 t/s a 16K y la RAM activa de 19,5 GiB a 64K lo hacen viable como backend local para aplicaciones de chat con historial extenso.
+- Desarrollo local en Mac con Apple Silicon: el modelo cabe en Macs de 24-32 GB de RAM con 19,5 GiB de RAM activa a 64K de contexto, lo que permite ejecutar un MoE de 35B en hardware de consumo sin GPU dedicada.
+- Asistente multimodal en escritorio: al incluir el codificador de visión BF16, puede procesar imágenes y texto en conversaciones multi-turno con contexto de 64K, adecuado para análisis de capturas, documentos escaneados o diagramas.
+- Generación de código en local: con 205-233 tok/s en decodificación usando PLE en GPU, es viable para autocompletado y generación de código en entornos de desarrollo sin conexión a servicios en la nube.
+- Prototipado de agentes con decodificación especulativa: la cabeza MTP nativa permite acelerar la generación en MLX-Serve, útil para pipelines de razonamiento multi-paso donde la latencia por token es crítica.
+- Evaluación de cuantizaciones en investigación: al ofrecer variantes T0/T1/T2 con métricas de calidad retenida (98,9%-100,1% frente a MLX 8-bit), sirve para estudiar el impacto de la cuantización en modelos MoE multimodales.
+- Despliegue en entornos con restricciones de memoria: el nivel T2 con 19,5 GiB activos y la opción --no-vision permiten ejecutar el modelo en Macs de 24 GB, mientras que T0 (15,4 GiB) lo acerca a Macs de 16 GB.
+- Servicio de inferencia local con MLX-Serve: el prefill de 2.872 t/s a 16K permite manejar prompts largos en aplicaciones de resumen o análisis de documentos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones del autor sobre hardware Apple Silicon (M5 Max 40-GPU), no benchmarks academicos estandar:
+Los datos disponibles son métricas internas del autor de la cuantización, no benchmarks estándar (MMLU, HumanEval, GSM8K):
 
-| Metrica | WSQ-T2 | WSQ-T1 | WSQ-T0 | MLX 8-bit (referencia) |
-|---|---|---|---|---|
-| Precision MoE | 3,15 bits | 2,65 bits | 2,15 bits | 8 bits |
-| bpw efectivo del tronco | 4,05 | 3,59 | 3,13 | no disponible |
-| Tamano en disco | 31,5 GB | 29,5 GB | 27,4 GB | no disponible |
-| RAM activa a 64K | 19,5 GiB | 18,7 GiB | 15,4 GiB | 38,6 GiB |
-| Calidad retenida (376 items) | 100,1 % | 98,9 % | 98,9 % | 100 % (base) |
-| Decodificacion 1 slot | 157 tok/s (233 con GPU PLE) | 154 tok/s (243 con GPU PLE) | 150 tok/s (245 con GPU PLE) | no disponible |
-| Prefill 16K | 2.872 t/s | 2.861 t/s | 2.649 t/s | no disponible |
+| Metrica | Valor |
+|---|---|
+| Calidad retenida (376 items, vs MLX 8-bit) | 100,1% (+0,1 pp) |
+| Decodificación 1-slot (CPU-PLE) | 157 tok/s |
+| Decodificación 1-slot (GPU PLE) | 205-233 tok/s |
+| Prefill 16K | 2.872 t/s |
+| RAM activa @ 64K (sin visión) | 19,5 GiB |
+| RAM activa @ 64K (con visión) | +0,83 GiB adicionales |
+| Hardware de referencia | M5 Max 40-GPU |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- RAM activa estimada: 19,5 GiB a contexto de 64K sin vision; anadir 0,83 GiB si se carga el encoder de vision BF16.
-- Hardware objetivo: Macs con Apple Silicon. El tier T2 se recomienda para 24-32 GB o mas de memoria unificada; T1 para 24 GB; T0 para 16-24 GB.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas, el formato es MLX y requiere Apple Silicon.
-- Cabe en GPU de consumo: si, en Macs de gama alta con memoria unificada de 24 GB o superior.
-- Opciones de despliegue: MLX-Serve v26.12.2 con el plugin nativo wsq.dylib (obligatorio, binario precompilado de codigo cerrado). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 157 tok/s en decodificacion de un slot (233 tok/s con GPU PLE en codigo) y 2.872 t/s de prefill a 16K, medidos en un M5 Max de 40 GPU.
-- La tabla n-gram de 4 bits (12,8 GB) se mapea en CPU bajo demanda y no consume VRAM salvo que se active GPU PLE.
+- RAM activa estimada: 19,5 GiB a 64K de contexto sin visión; 20,3 GiB con visión BF16 activada.
+- Hardware recomendado por el autor: Macs de 24-32 GB o superiores para el nivel T2; Macs de 16-24 GB para T0 (15,4 GiB activos); Macs de 24 GB para T1 (17,4-18,7 GiB activos).
+- GPU dedicadas (A100, H100, RTX 4090): no aplica, el modelo está empaquetado en formato MLX para Apple Silicon.
+- Opciones de despliegue: MLX-Serve v26.12.4 o v26.12.2 con el plugin nativo wsq.dylib v1.0.3 (binario precompilado de código cerrado, instalación bajo responsabilidad del usuario).
+- Latencia y throughput: 157 tok/s en decodificación con CPU-PLE; 205-233 tok/s con GPU PLE; 2.872 t/s en prefill de 16K, medidos en M5 Max 40-GPU.
+- La tabla n-gram de 12,8 GB se mapea en CPU bajo demanda (0 VRAM de GPU salvo que se active --ple-gpu).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-WSQ-T2 | 7,78B reportados (denominacion 35B-A3B) | 64K | MLX / Apple Silicon | Apache-2.0 | Hugging Face |
-| Swift-Qwen4-35B-A3B-WSQ-T1 | mismo base | 64K | MLX / Apple Silicon | Apache-2.0 | Hugging Face |
-| Swift-Qwen4-35B-A3B-WSQ-T0 | mismo base | 64K | MLX / Apple Silicon | Apache-2.0 | Hugging Face |
-| ukisai/Swift-Qwen4-35B-A3B (base) | no disponible | no disponible | BF16 / safetensors | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Calidad vs MLX 8-bit | RAM activa @ 64K | Disco | Licencia |
+|---|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-WSQ-T2 | 35B totales / 3B activos | 64K | 100,1% | 19,5 GiB | 31,5 GB | Apache-2.0 |
+| Swift-Qwen4-35B-A3B-WSQ-T1 | 35B totales / 3B activos | 64K | 98,9% | 18,7 GiB | 29,5 GB | Apache-2.0 |
+| Swift-Qwen4-35B-A3B-WSQ-T0 | 35B totales / 3B activos | 64K | 98,9% | 15,4 GiB | 27,4 GB | Apache-2.0 |
+| Swift-Qwen4-35B-A3B-WSQ-Cal-T2 | 35B totales / 3B activos | 64K | no disponible (16,9% menor KL en held-out) | no disponible | no disponible | Apache-2.0 |
+| MLX 8-bit (referencia del autor) | 35B totales / 3B activos | 64K | 100% (referencia) | 38,6 GiB | no disponible | Apache-2.0 |
 
-No se dispone de datos de benchmarks academicos que permitan comparar con modelos de otras familias; la comparativa disponible se limita a los tiers del mismo autor y al modelo base.
+No se dispone de comparativas con modelos de otras familias (Llama, Mistral, etc.) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere un plugin nativo de codigo cerrado (wsq.dylib) distribuido como binario precompilado; el autor advierte explicitamente de que se instala y ejecuta bajo responsabilidad del usuario. Verificar el SHA-256 indicado (78f805b8...) y las librerias enlazadas antes de usarlo.
-- Solo funciona en Apple Silicon con MLX-Serve v26.12.2; no hay soporte para GPUs NVIDIA, AMD ni para frameworks estandar de inferencia.
-- La cuantizacion a 3,15 bits en expertos MoE puede degradar tareas no cubiertas por la evaluacion del autor (376 items), especialmente razonamiento matematico o codigo complejo; la cifra de calidad retenida es una medicion propia, no un benchmark independiente.
-- Discrepancia entre el nombre comercial (35B-A3B) y los parametros reales reportados en safetensors (7,78B); conviene verificar el modelo base antes de asumir capacidades.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de sesgo ni de robustez.
-- Idiomas soportados no documentados; no se garantiza un rendimiento adecuado en castellano.
-- Aunque la licencia es Apache-2.0, el uso comercial depende tambien de la licencia del binario wsq.dylib, cuya licencia no se especifica en la informacion disponible.
-- La tabla n-gram de 4 bits (12,8 GB) anade complejidad operativa y espacio en disco; su desactivacion puede afectar al rendimiento.
+- El plugin wsq.dylib es un binario nativo precompilado de código cerrado, no construido desde fuentes; el autor recomienda verificar su SHA-256, librerías enlazadas e importaciones antes de habilitarlo. Su instalación conlleva riesgo asumido por el usuario.
+- Sin el plugin wsq.dylib v1.0.3 correspondiente a la versión de MLX-Serve, el modelo no puede decodificar los bancos de expertos WSQ MoE.
+- La cuantización a 3,15 bits en los expertos MoE puede introducir degradación en tareas sensibles a la precisión numérica; el autor reporta 100,1% de calidad retenida frente a MLX 8-bit en 376 items, pero no hay benchmarks estándar publicados.
+- El modelo está restringido a Apple Silicon con MLX; no es ejecutable en GPUs NVIDIA ni en entornos Linux estándar con vLLM o llama.cpp.
+- El tamaño del repositorio (31,5 GB) y la tabla n-gram (12,8 GB) requieren espacio en disco considerable.
+- No se dispone de información sobre idiomas soportados, sesgos conocidos ni riesgos de alucinación específicos.
+- La licencia Apache-2.0 permite uso comercial, pero la dependencia de un plugin binario cerrado puede plantear dudas de auditoría en entornos de producción.
+- Las métricas de rendimiento (157-233 tok/s, 2.872 t/s) se midieron en un M5 Max 40-GPU; en hardware inferior el rendimiento será menor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thelogicalgate/Swift-Qwen4-35B-A3B-WSQ-T2
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Variante calibrada WSQ-Cal-T2: https://huggingface.co/thelogicalgate/Swift-Qwen4-35B-A3B-WSQ-Cal-T2
 - Variante WSQ-T1: https://huggingface.co/thelogicalgate/Swift-Qwen4-35B-A3B-WSQ-T1
 - Variante WSQ-T0: https://huggingface.co/thelogicalgate/Swift-Qwen4-35B-A3B-WSQ-T0
 - Repositorio del plugin wsq-mlx-serve: https://github.com/thelogicalgate/wsq-mlx-serve
-- Release del binario wsq.dylib: https://github.com/thelogicalgate/wsq-mlx-serve/releases/tag/v1.0.0-mlx-serve-26.12.2
-- Guia de instalacion para agentes: https://github.com/thelogicalgate/wsq-mlx-serve/blob/main/AGENT_INSTALL.md
+- Release v26.12.4: https://github.com/thelogicalgate/wsq-mlx-serve/releases/tag/v1.0.3-mlx-serve-26.12.4
+- Release v26.12.2: https://github.com/thelogicalgate/wsq-mlx-serve/releases/tag/v1.0.3-mlx-serve-26.12.2
+- Guía de instalación para agentes: https://github.com/thelogicalgate/wsq-mlx-serve/blob/main/AGENT_INSTALL.md
 - MLX-Serve: https://github.com/ddalcu/mlx-serve
-- Verificacion VirusTotal del binario: https://www.virustotal.com/gui/file/78f805b8476de41a19bdf8fe527afc3cdcfb3cc464ce355aa42ffb4362ab1c15
+- Informe VirusTotal del plugin v1.0.0: https://www.virustotal.com/gui/file/78f805b8476de41a19bdf8fe527afc3cdcfb3cc464ce355aa42ffb4362ab1c15

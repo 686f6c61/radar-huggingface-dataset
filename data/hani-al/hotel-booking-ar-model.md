@@ -2,78 +2,80 @@
 
 ## Resumen
 
-El repositorio `Hani-al/hotel-booking-ar-model` no contiene un modelo de aprendizaje automatico entrenado, sino un repositorio documental y operativo asociado a una aplicacion de demostracion de reserva de hoteles en arabe. La model card del autor lo describe explicitamente como una "tarjeta de entrega" del modelo vinculado a la aplicacion de reserva hotelera, y aclara que no incluye pesos de aprendizaje automatico entrenados. Por tanto, no nos encontramos ante un LLM, un modelo de vision ni un sistema de recomendacion con parametros entrenados, sino ante un artefacto de documentacion que acompana a un Space interactivo.
+Hotel Booking AR Model es un repositorio publicado por el usuario Hani-al en Hugging Face que se presenta como un modelo de aplicación para el análisis de reservas hoteleras y el cálculo de costes en árabe. A diferencia de un modelo de lenguaje convencional, la model card indica explícitamente que el repositorio es una "tarjeta de ejecución y documentación" y que no contiene pesos de aprendizaje automático entrenados.
 
-El Space asociado (`Hani-al/hotel-booking-ar`) implementa un calculo de coste de reserva con fines de demostracion. El propio autor advierte que el calculo de coste es de prueba y que, para produccion, se requeririan precios en tiempo real, autenticacion, base de datos, pruebas automatizadas y monitorizacion de errores. El repositorio esta etiquetado con `pipeline_tag: other` y `library_name: custom`, lo que confirma que no se ajusta a ninguna arquitectura estandar del ecosistema Transformers.
+El proyecto incluye un cuaderno de Colab, un enlace a una Space interactiva y un dataset asociado con datos CSV de reservas hoteleras. El objetivo declarado es leer el CSV real publicado para el proyecto, mostrar una muestra, inspeccionar tipos, valores ausentes y duplicados, y generar estadísticas descriptivas.
 
-Su relevancia actual es limitada desde el punto de vista tecnico: se trata de una demo educativa en arabe, sin descargas ni interacciones registradas en Hugging Face, y sin licencia declarada. Resulta util como ejemplo de publicacion de una aplicacion interactiva minima en el Hub, pero no como componente reutilizable en pipelines de IA.
+Su relevancia es limitada en el contexto de evaluación de modelos: se trata de una demo educativa con resultados sintéticos, no de un modelo con arquitectura o pesos publicados. Resulta útil únicamente como referencia de aplicación de procesamiento de datos en árabe, no como modelo base para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor indica que no contiene pesos de aprendizaje automatico entrenados) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de modelo entrenado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (ar) |
+| Idiomas soportados | árabe (ar) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio documental/operativo, sin pesos) |
+| Formato de pesos | no disponible (sin pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de red neuronal en la informacion disponible. El autor indica de forma explicita que el repositorio es de tipo documental/operativo y que no contiene pesos de aprendizaje automatico entrenados. La unica logica funcional descrita es el calculo del coste de una reserva de hotel dentro de un Space interactivo, con campos, botones, validacion de entradas y generacion de un resultado.
+No se ha publicado información sobre arquitectura de red neuronal, número de parámetros, datos de entrenamiento ni proceso de ajuste (RLHF, DPO u otros). La model card describe el repositorio como una "tarjeta de ejecución y documentación" que no contiene pesos de aprendizaje automático entrenados.
 
-No hay datos sobre volumen de entrenamiento, composicion del corpus, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El autor senala ademas que los datos de prueba no demuestran precision en el mundo real, lo que descarta cualquier evaluacion de calidad empirica.
+El componente técnico documentado es un cuaderno de Colab que carga un archivo CSV real del dataset asociado, muestra una muestra de datos, examina tipos de columna, valores ausentes y duplicados, y produce estadísticas descriptivas. La model card advierte que los resultados son "sintéticos y educativos, no rendimiento de producción".
 
 ## Capacidades
 
-- Interfaz interactiva de reserva de hotel en arabe, con campos de entrada y botones para el calculo de costes.
-- Validacion de entradas y presentacion de alertas ante datos incorrectos, segun la descripcion de las pruebas realizadas por el autor.
-- Generacion de un resultado de coste de reserva con fines de demostracion.
-- Guardado o exportacion del resultado cuando la aplicacion lo permite.
-- No se documentan capacidades de generacion de texto libre, razonamiento, codigo, matematicas, vision, audio ni tool calling.
-- No se documenta soporte de agentes, razonamiento multi-paso ni modo de pensamiento extendido.
-- Capacidades multilingues: solo arabe.
+- Análisis de reservas hoteleras y cálculo de costes sobre datos tabulares en árabe.
+- Inspección de datos: tipos de columna, valores ausentes y duplicados.
+- Generación de estadísticas descriptivas a partir de un CSV.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo árabe declarado.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Demostracion educativa de una interfaz de reserva hotelera en arabe: el Space permite mostrar a estudiantes o evaluadores como se estructura un formulario de calculo de coste con validacion de entradas y presentacion de resultados.
-- Prototipo de validacion de experiencia de usuario (UX): sirve para probar flujos de interaccion, etiquetas y mensajes de alerta en arabe antes de invertir en un backend real.
-- Material de referencia para publicar aplicaciones en Hugging Face Spaces: el repositorio ilustra la estructura de una model card de entrega con enlace al Space, seccion de pruebas y limites de uso.
-- Base para una prueba de concepto de calculo de tarifas: el calculo de coste de demostracion puede servir como esqueleto inicial que se sustituya por una logica de precios dinamica con datos reales.
-- Formacion sobre advertencias de uso responsable: la model card incluye de forma explicita que las salidas medicas, inmobiliarias y deportivas no constituyen decision profesional, lo que resulta util como ejemplo de divulgacion de limitaciones.
-- Evaluacion de infraestructura de Spaces: permite comprobar el despliegue, el estado HTTP, la interaccion con botones y la exportacion de resultados en un entorno alojado, antes de migrar a un entorno de produccion con autenticacion y base de datos.
+- Exploración inicial de datos de reservas: el cuaderno de Colab permite cargar el CSV del proyecto y obtener una muestra, tipos y valores ausentes antes de construir un pipeline de análisis, lo que resulta adecuado para fases de perfilado rápido de datos.
+- Limpieza y control de calidad de datos tabulares: la inspección de duplicados y valores ausentes descrita en la model card sirve como paso previo a cualquier carga en base de datos o entrenamiento posterior.
+- Documentación reproducible de un proyecto de análisis: el repositorio actúa como tarjeta de ejecución y documentación, útil para que otros investigadores reproduzcan el flujo en Colab.
+- Demo interactiva de reservas hoteleras: la Space enlazada (hani-al/hotel-booking-ar) permite mostrar el flujo de análisis a usuarios no técnicos en árabe.
+- Generación de estadísticas descriptivas para informes: a partir del CSV de reservas se pueden producir resúmenes numéricos para informes internos.
+- Punto de partida para modelos de aplicación en árabe: el dataset asociado puede reutilizarse como base para entrenar o evaluar modelos de extracción de información en reservas hoteleras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta metricas de precision, latencia ni throughput, y advierte que los datos de prueba no demuestran precision en el mundo real.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte que los resultados del cuaderno son sintéticos y educativos, no rendimiento de producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica, el repositorio no contiene pesos de modelo.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: el artefacto se ejecuta como Space interactivo en Hugging Face; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; dependen de la logica de la aplicacion y de la infraestructura del Space, no de un modelo de IA.
+- VRAM estimada para inferencia: no disponible (no hay pesos de modelo publicados).
+- GPU recomendadas: no disponible; el flujo documentado se ejecuta en un cuaderno de Colab, por lo que puede funcionar en CPU o en la GPU gratuita de Colab.
+- Compatibilidad con GPU de consumo: no aplica, al no existir inferencia de un modelo entrenado.
+- Opciones de despliegue: ejecución del cuaderno en Google Colab y demo en Hugging Face Spaces; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, dado que el repositorio no contiene un modelo de aprendizaje automatico entrenado y se limita a una aplicacion de demostracion en arabe.
+No disponible. El repositorio no contiene pesos de modelo entrenado, por lo que no es comparable con modelos de lenguaje u otros modelos de aplicación de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de aprendizaje automatico entrenados; no puede utilizarse como modelo de inferencia.
-- El calculo de coste de reserva es de demostracion; para produccion se requieren precios en tiempo real, autenticacion, base de datos, pruebas automatizadas y monitorizacion de errores, segun el propio autor.
-- Los datos de prueba no demuestran precision en el mundo real.
-- Las salidas relacionadas con medicina, sector inmobiliario o deporte no constituyen decision profesional.
-- Solo cubre el idioma arabe.
-- No se declara licencia, por lo que el uso comercial queda sin marco juridico explicito.
-- Sin descargas ni interacciones registradas en el Hub en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en dominios fuera del calculo de reservas.
+- El repositorio no contiene pesos de aprendizaje automático entrenados; no puede usarse como modelo para inferencia.
+- Los resultados descritos en la model card son sintéticos y educativos, no rendimiento de producción.
+- La model card indica que el análisis de reservas y el cálculo de costes "necesitan precios en vivo para producción", por lo que el flujo no es apto para uso productivo tal cual.
+- Licencia no disponible: no se especifican condiciones de uso comercial.
+- Idioma limitado al árabe (ar) según los metadatos.
+- Riesgo de sesgo y alucinación: no evaluado; al no existir modelo generativo, no aplica en el sentido habitual, pero el dataset puede contener sesgos no documentados.
+- Sin resultados de benchmarks ni métricas de calidad publicadas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Hani-al/hotel-booking-ar-model
-- Aplicacion interactiva (Space): https://huggingface.co/spaces/Hani-al/hotel-booking-ar
+- Modelo en Hugging Face: https://huggingface.co/Hani-al/hotel-booking-ar-model
+- Cuaderno de Colab: https://huggingface.co/Hani-al/hotel-booking-ar-model/blob/main/colab_hotel-booking-ar.ipynb
+- Aplicación (Space): https://huggingface.co/spaces/Hani-al/hotel-booking-ar
+- Dataset: https://huggingface.co/datasets/Hani-al/hotel-booking-ar-dataset
+- Datos crudos: https://huggingface.co/datasets/Hani-al/hotel-booking-ar-dataset/tree/main/data

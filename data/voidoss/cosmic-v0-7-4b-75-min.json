@@ -5,7 +5,7 @@
   "author": "VoidOSS",
   "url": "https://huggingface.co/VoidOSS/Cosmic-v0.7-4B-75-min",
   "created_at": "2026-12-03T20:38:59.000Z",
-  "updated_at": "2026-12-03T20:58:43.000Z",
+  "updated_at": "2026-12-14T17:22:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "VoidOSS/Cosmic-v0.7-4B-75-min-Legacy",
+  "renamed_at": "2026-12-16T07:15:34.345Z",
   "benchmarks": [],
   "sources": []
 }

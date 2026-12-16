@@ -2,49 +2,49 @@
 
 ## Resumen
 
-P-Q-Image-2.1-DWD-Comfy es un modelo de generación y edición de imágenes texto-a-imagen publicado por PrunaAI, un derivado del modelo base PrunaAI/P-Q-Image-2.1-DWD del que este repositorio constituye un fine-tune. Se distribuye empaquetado para su uso en ComfyUI y se apoya en la familia Qwen-Image, como indican las etiquetas del repositorio y la referencia a "qwen" y "qwen-image". La innovación principal que declara el autor es su naturaleza "decoder-free" y "vae-free" (sin decodificador y sin VAE), lo que en la práctica implica una arquitectura de generación que evita el decodificador latente convencional.
+P-Q-Image-2.1-DWD-Comfy es un modelo de difusion para generacion y edicion de imagenes a partir de texto, distribuido por PrunaAI como un unico archivo compatible con ComfyUI. Se trata de una variante optimizada ("P-Q", presumiblemente podada y cuantizada por PrunaAI) del modelo base P-Q-Image-2.1-DWD, que a su vez deriva de la familia Qwen-Image. El modelo emplea una arquitectura "decoder-free" y "VAE-free" con un componente denominado DWD, lo que implica que no necesita un decodificador VAE independiente para producir la imagen final.
 
-El modelo está orientado a la generación de imágenes a partir de descripciones textuales y a la edición de imágenes existentes, según las etiquetas del repositorio. Su tamaño de repositorio es de 2,0 GB, lo que sugiere un conjunto de pesos relativamente compacto para una tarea de difusión texto-a-imagen, aunque el autor no detalla el número de parámetros ni la longitud de contexto en la información disponible.
+La relevancia de esta ficha radica en que PrunaAI publica una version lista para usar en ComfyUI en un unico archivo de aproximadamente 2,0 GB, lo que reduce considerablemente los requisitos de memoria frente a los pipelines de difusion tradicionales con VAE y text encoder separados. El modelo esta etiquetado para ingles y se publica bajo licencia qwen-research, lo que condiciona su uso comercial.
 
-Es relevante ahora porque representa una línea de trabajo centrada en eliminar componentes costosos del pipeline de generación (el VAE o decodificador) y en ofrecer un formato listo para ComfyUI, lo que facilita su integración en flujos de trabajo de generación de imágenes en producción. La licencia es "qwen-research", lo que condiciona su uso a fines de investigación.
+No se dispone de informacion detallada sobre el numero de parametros, la longitud de contexto textual ni los datos exactos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusión texto-a-imagen, decoder-free / vae-free, basado en Qwen-Image) |
+| Arquitectura | Difusion decoder-free y VAE-free (componente DWD); derivada de Qwen-Image |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | qwen-research (licencia "other" con nombre qwen-research) |
-| Formato de pesos | no disponible (repositorio de 2,0 GB, empaquetado para ComfyUI) |
+| Tipos de cuantizacion | no disponible (el repo ocupa 2,0 GB en un unico archivo, lo que sugiere pesos ya comprimidos, pero no se especifica el esquema) |
+| Idiomas soportados | en (ingles) |
+| Licencia | qwen-research (etiquetada como "other") |
+| Formato de pesos | diffusion-single-file (archivo unico para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un sistema de generación texto-a-imagen "decoder-free" y "vae-free", lo que indica que la síntesis de la imagen no depende del decodificador VAE habitual en los modelos de difusión latente. La etiqueta "dwd" (presumiblemente un acrónimo del método empleado) aparece tanto en el nombre del modelo como en el del modelo base, pero el autor no describe en la información disponible en qué consiste exactamente dicha técnica.
+El modelo se presenta como una variante "decoder-free" y "VAE-free" con un componente llamado DWD, lo que indica que la generacion de la imagen no pasa por un VAE convencional ni por un decodificador separado. La libreria declarada es `diffusion-single-file`, y el paquete esta empaquetado para su carga directa en ComfyUI. El modelo base declarado es `PrunaAI/P-Q-Image-2.1-DWD`, y la familia de referencia es Qwen-Image, segun las etiquetas del repositorio.
 
-Se trata de un fine-tune del modelo PrunaAI/P-Q-Image-2.1-DWD, que a su vez se apoya en la familia Qwen-Image. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otros ajustes por preferencias. Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas mas alla de la propia arquitectura decoder-free/VAE-free. Tampoco se detalla el proceso de poda o cuantizacion aplicado por PrunaAI para llegar a la variante "P-Q".
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) en inglés.
-- Edición de imágenes (image-editing), según las etiquetas del repositorio.
-- Integración nativa con ComfyUI, lo que permite encadenar nodos de generación y edición en flujos visuales.
-- Funcionamiento sin VAE ni decodificador, lo que simplifica el pipeline de inferencia.
-- Soporte de un único idioma declarado: inglés.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio en la información disponible.
+- Generacion de imagenes a partir de texto (text-to-image), segun el pipeline declarado.
+- Edicion de imagenes (etiqueta `image-editing`), lo que sugiere soporte para instrucciones de edicion sobre una imagen de entrada.
+- Integracion directa con ComfyUI mediante un unico archivo de difusion.
+- Funcionamiento sin VAE ni decodificador externo (decoder-free, VAE-free).
+- Soporte de prompt en ingles (unico idioma declarado).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generación de ilustraciones para prototipos de producto: el modelo permite crear imágenes a partir de descripciones textuales en inglés dentro de ComfyUI, lo que agiliza la iteración de conceptos visuales sin salir del entorno de nodos.
-- Edición de imágenes en flujos de diseño gráfico: gracias a su capacidad de image-editing, se puede integrar en un pipeline de ComfyUI para modificar imágenes existentes y generar variantes.
-- Creación de assets para videojuegos y entornos 3D: la generación texto-a-imagen permite producir texturas o conceptos preliminares de forma rápida, con la ventaja de no requerir un VAE separado en el pipeline.
-- Automatización de contenido visual para marketing: el modelo puede generar imágenes de campaña a partir de prompts, integrándose en un flujo de ComfyUI que automatice la producción por lotes.
-- Investigación en arquitecturas sin decodificador: al ser decoder-free y vae-free, resulta útil para estudiar y comparar pipelines de generación que prescinden del VAE, con fines académicos bajo licencia qwen-research.
-- Docencia y experimentación en generación de imágenes: su tamaño de repositorio de 2,0 GB y su empaquetado para ComfyUI lo hacen manejable para entornos de laboratorio y pruebas educativas.
-- Edición asistida de fotografías en flujos creativos: la combinación de generación y edición permite retocar o transformar imágenes dentro del mismo grafo de ComfyUI.
+- Generacion rapida de ilustraciones en flujos de ComfyUI: al ser un unico archivo de 2,0 GB sin VAE separado, se puede cargar en un grafo de ComfyUI y generar imagenes en un equipo con VRAM moderada, lo que simplifica el prototipado de pipelines creativos.
+- Edicion de imagenes por instrucciones: la etiqueta `image-editing` permite usar el modelo para retoques guiados por texto (cambio de estilo, modificacion de objetos) dentro de una interfaz ComfyUI, sin necesidad de encadenar un VAE adicional.
+- Prototipado de productos visuales: equipos de diseno pueden generar variaciones de conceptos a partir de prompts en ingles y refinar iterativamente, aprovechando el bajo peso del archivo para iterar rapido en local.
+- Generacion de assets para videojuegos o interfaces: el modelo puede producir iconos, fondos y sprites preliminares a partir de descripciones textuales, integrandose en un pipeline de ComfyUI con nodos de postprocesado.
+- Investigacion en modelos de difusion sin VAE: al ser decoder-free y VAE-free, resulta util como referencia experimental para estudiar alternativas a los pipelines clasicos de difusion con VAE.
+- Evaluacion comparativa de variantes optimizadas: la version "P-Q" de PrunaAI permite medir el impacto de la poda/cuantizacion frente al modelo base `P-Q-Image-2.1-DWD` en terminos de calidad y requisitos de memoria.
+- Automatizacion de generacion de imagenes en lote: al cargarse como archivo unico en ComfyUI, se puede orquestar mediante scripts que invocan la API de ComfyUI para producir lotes de imagenes a partir de una lista de prompts.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 2,0 GB, lo que da una orientación del peso de los artefactos, pero no de la VRAM necesaria en ejecución.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio (2,0 GB) sugiere que podría caber en GPU de consumo, pero el autor no lo confirma.
-- Opciones de despliegue: ComfyUI (empaquetado específico); no se documentan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de imagen.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 2,0 GB, por lo que los pesos caben en GPU de gama media, pero la VRAM total depende de la resolucion de salida y del resto de nodos del grafo de ComfyUI.
+- GPU recomendadas: no disponible; por el tamano del archivo (2,0 GB) es razonable esperar que funcione en GPU consumer con 8-12 GB de VRAM, aunque no hay confirmacion en la informacion proporcionada.
+- Cabe en GPU consumer: probablemente si, dado el tamano del archivo, pero no se especifica en la model card.
+- Opciones de despliegue: ComfyUI (soporte nativo declarado mediante `diffusion-single-file`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A continuación se indica lo que sí se conoce de este modelo frente a la categoría:
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| P-Q-Image-2.1-DWD-Comfy | no disponible | no disponible | qwen-research | diffusion-single-file (ComfyUI) | Variante optimizada, decoder-free y VAE-free, 2,0 GB |
+| P-Q-Image-2.1-DWD (base) | no disponible | no disponible | qwen-research | no disponible | Modelo base del que deriva esta variante |
+| Qwen-Image (familia) | no disponible | no disponible | no disponible | no disponible | Familia de referencia segun las etiquetas del repo |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| P-Q-Image-2.1-DWD-Comfy | no disponible | no disponible | qwen-research | no disponible (ComfyUI) |
-| Alternativas de la misma categoría (texto-a-imagen) | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes en la informacion proporcionada para comparar parametros, contexto ni rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research: restringe el uso a fines de investigación; no se garantiza uso comercial sin revisar los términos del archivo LICENSE del repositorio.
-- Idioma limitado al inglés: los prompts en otros idiomas pueden degradar la calidad de la generación.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir imágenes incoherentes o no fieles al prompt.
-- Sesgos conocidos: no documentados por el autor; cabe esperar los sesgos presentes en los datos de entrenamiento del modelo base Qwen-Image.
-- Falta de documentación técnica: no se detallan parámetros, contexto, cuantizaciones ni composición del dataset, lo que dificulta la evaluación rigurosa.
-- Ausencia de benchmarks publicados: no hay métricas objetivas de calidad (FID, CLIP score, etc.) en la información disponible.
-- Dependencia de ComfyUI: el empaquetado está orientado a ese entorno, lo que puede limitar su uso en otros frameworks sin conversión adicional.
-- Modelo derivado: al ser un fine-tune de PrunaAI/P-Q-Image-2.1-DWD, hereda las limitaciones y la licencia del modelo base.
+- Licencia `qwen-research`: restringe el uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en produccion.
+- Idioma: solo se declara soporte para ingles, por lo que los prompts en castellano pueden degradar la calidad de generacion.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagen, puede producir contenido incoherente o no solicitado; no se documentan filtros de seguridad en la informacion disponible.
+- Sesgos: no se documentan sesgos conocidos en la model card; al derivar de Qwen-Image, hereda los sesgos del modelo base, que no se detallan.
+- Ausencia de benchmarks: no hay datos publicados de calidad (FID, CLIP score, etc.) en la informacion disponible, lo que dificulta evaluar el impacto de la optimizacion "P-Q" frente al modelo base.
+- Dependencia de ComfyUI: el formato `diffusion-single-file` esta pensado para ComfyUI; usarlo en otros frameworks puede requerir conversion.
+- Falta de especificaciones: no se detallan parametros, cuantizacion ni requisitos minimos de VRAM, lo que obliga a validar el despliegue empiricamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PrunaAI/P-Q-Image-2.1-DWD-Comfy
 - Modelo base: https://huggingface.co/PrunaAI/P-Q-Image-2.1-DWD
 - GitHub de PrunaAI: https://github.com/PrunaAI/pruna
-- Twitter/X: https://twitter.com/PrunaAI
-- LinkedIn: https://www.linkedin.com/company/pruna-ai
-- Discord: https://discord.com/invite/JFQmtFKCjd
+- Twitter/X de PrunaAI: https://twitter.com/PrunaAI
+- LinkedIn de PrunaAI: https://www.linkedin.com/company/pruna-ai
+- Discord de PrunaAI: https://discord.com/invite/JFQmtFKCjd
 - Dashboard de PrunaAI: https://dashboard.pruna.ai/login
-- Paper referenciado (arxiv:2611.22287): https://arxiv.org/abs/2611.22287
+- arXiv referenciado en tags: arxiv:2611.22287 (no se proporciona URL directa en la informacion disponible)

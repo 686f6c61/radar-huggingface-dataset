@@ -2,84 +2,85 @@
 
 ## Resumen
 
-blz-1 es un modelo de lenguaje especializado en ciberseguridad y threat intelligence desarrollado por beelzebub-labs. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen3.8-27B, orientado a tareas de investigación de seguridad, análisis de amenazas y uso de herramientas (tool use). El modelo está disponible en formatos GGUF y safetensors, con acceso restringido que requiere aceptar las condiciones de la licencia en Hugging Face.
+blz-1 es un modelo de lenguaje de 26.896 millones de parametros (26,9 B) desarrollado por beelzebub-labs, obtenido mediante ajuste fino (fine-tune) del modelo base Qwen/Qwen3.8-27B. Esta especializado en ciberseguridad, investigacion de seguridad y threat intelligence, con capacidades de tool use y generacion de texto conversacional. El modelo se distribuye en formatos GGUF y safetensors, con un repositorio de 99,3 GB que incluye multiples cuantizaciones.
 
-El modelo declara soporte para cinco idiomas (italiano, inglés, alemán, francés y español) y está etiquetado como compatible con endpoints conversacionales. Su enfoque en ciberseguridad lo posiciona como una herramienta para equipos de seguridad que necesitan automatizar análisis de amenazas, clasificación de incidentes o generación de informes técnicos.
+El modelo cubre cinco idiomas (italiano, ingles, aleman, frances y espanol) y esta disenado para tareas de analisis de amenazas, asistencia en investigacion de seguridad y flujos de trabajo con llamadas a herramientas. Su relevancia actual radica en la escasez de modelos abiertos especializados en ciberseguridad con soporte multilingue y compatibilidad con endpoints estandar, lo que facilita su integracion en pipelines de seguridad.
 
-La información pública disponible es limitada: no se han publicado detalles sobre el proceso de entrenamiento, la composición del dataset, los resultados de benchmarks ni las innovaciones técnicas específicas del ajuste. Esta ficha recoge únicamente los datos verificables de la model card y los metadatos del repositorio.
+El acceso esta restringido (gated) en Hugging Face y requiere aceptar las condiciones de la licencia blz-1-license antes de la descarga. El modelo registra 146 descargas y 9 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.8-27B) |
-| Parametros totales | 1.924.404.480 (según safetensors); el modelo base declara 27B |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.8-27B); detalles internos no disponibles |
+| Parametros totales | 26.895.998.464 (26,9 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (disponible en el repo); otras cuantizaciones no especificadas |
-| Idiomas soportados | it, en, de, fr, es |
-| Licencia | blz-1-license (licencia propia, acceso restringido) |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantizacion | GGUF (multiples cuantizaciones en el repo); safetensors |
+| Idiomas soportados | Italiano (it), ingles (en), aleman (de), frances (fr), espanol (es) |
+| Licencia | blz-1-license (categoria "other"); acceso restringido (gated) |
+| Formato de pesos | GGUF y safetensors |
 
 ## Arquitectura y entrenamiento
 
-blz-1 se presenta como un finetune del modelo Qwen/Qwen3.8-27B, por lo que hereda la arquitectura transformer del modelo base. No se dispone de información pública sobre el número de tokens utilizados en el ajuste, la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF, DPO u otras metodologías de alineación.
+blz-1 es un ajuste fino del modelo Qwen/Qwen3.8-27B, por lo que hereda la arquitectura transformer del modelo base. No se dispone de informacion detallada sobre la arquitectura interna (numero de capas, dimensiones de atencion, tipo de atencion) ni sobre si se aplicaron tecnicas como atencion lineal o decodificacion especulativa.
 
-Las etiquetas del repositorio indican un enfoque en ciberseguridad, investigación de seguridad y threat intelligence, además de soporte para tool use. Sin embargo, no se detallan las innovaciones técnicas específicas del ajuste ni las modificaciones realizadas sobre el modelo base. La discrepancia entre el número de parámetros declarado en safetensors (1.924.404.480) y el tamaño del modelo base (27B) no está explicada en la información disponible.
+Respecto al entrenamiento, la informacion disponible no especifica el numero de tokens utilizados, la composicion del dataset de ajuste fino ni si se emplearon tecnicas de RLHF o DPO. Los tags del repositorio indican que el ajuste se orienta a ciberseguridad, investigacion de seguridad y threat intelligence, con enfasis en tool use. El modelo base Qwen3.8-27B aporta las capacidades generales de generacion de texto y razonamiento sobre las que se ha especializado el fine-tune.
 
 ## Capacidades
 
-- Generación de texto conversacional en italiano, inglés, alemán, francés y español.
-- Especialización declarada en ciberseguridad, investigación de seguridad y threat intelligence.
-- Soporte de tool use / function calling (según etiquetas del repositorio).
-- Compatibilidad con endpoints conversacionales.
-- Capacidades de razonamiento multilingüe heredadas del modelo base Qwen.
-- No se especifican capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto conversacional en cinco idiomas (it, en, de, fr, es).
+- Especializacion en ciberseguridad: analisis de amenazas, threat intelligence e investigacion de seguridad.
+- Soporte de tool use / function calling, segun los tags del repositorio.
+- Capacidades de razonamiento y generacion de codigo heredadas del modelo base Qwen3.8-27B (no se detallan nivel ni benchmarks).
+- Compatibilidad con endpoints estandar (tag "endpoints_compatible"), lo que facilita el despliegue via APIs compatibles.
+- Capacidades multilingues limitadas a los cinco idiomas declarados.
+- No se indica soporte de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de amenazas: el modelo puede procesar descripciones de incidentes y generar resúmenes técnicos o clasificaciones de threat intelligence, aprovechando su ajuste específico en seguridad.
-- Generación de informes de seguridad: útil para redactar documentación técnica de incidentes, informes de vulnerabilidades o notas de análisis en varios idiomas.
-- Asistencia en triaje de alertas: integrado en pipelines de SOC, puede ayudar a priorizar alertas y sugerir pasos de investigación mediante tool calling.
-- Automatización de consultas a fuentes de threat intelligence: con soporte de function calling, puede conectarse a APIs de inteligencia y sintetizar resultados.
-- Formación y concienciación en seguridad: generación de escenarios, explicaciones de conceptos y material formativo multilingüe.
-- Análisis de código con fines de seguridad: revisión asistida de fragmentos de código para identificar patrones sospechosos, aunque sin garantías de detección exhaustiva.
-- Soporte multilingüe en equipos internacionales: atención y documentación en cinco idiomas europeos.
+- Analisis de threat intelligence: el modelo puede procesar informes de amenazas y resumir indicadores de compromiso (IoC), tecnicas TTP y actores relevantes, aprovechando su ajuste especifico en seguridad y su soporte de tool use para consultar fuentes estructuradas.
+- Asistencia en investigacion de vulnerabilidades: generacion de hipotesis de explotacion, explicacion de CVE y redaccion de notas tecnicas de seguridad en varios idiomas, util para equipos de respuesta a incidentes.
+- Automatizacion de triaje de alertas SOC: integracion mediante function calling para enriquecer alertas con contexto, clasificar severidad y sugerir acciones de contencion en pipelines de seguridad.
+- Generacion de reglas y firmas de deteccion: redaccion asistida de reglas SIEM, firmas YARA o consultas de deteccion, con el modelo actuando como copiloto para analistas.
+- Documentacion de seguridad multilingue: traduccion y adaptacion de politicas, informes y guias de seguridad entre italiano, ingles, aleman, frances y espanol.
+- Chatbot de soporte para equipos de seguridad: conversaciones multi-turno con contexto tecnico especializado, desplegable via endpoints compatibles con APIs estandar.
+- Analisis de codigo con foco en seguridad: revision asistida de fragmentos de codigo para detectar patrones inseguros, apoyandose en las capacidades de codigo del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. El tamaño del repo (99,3 GB) sugiere que el modelo completo en precisión alta requiere múltiples GPU; las versiones GGUF permiten cuantizaciones que reducen el requisito.
-- GPU recomendadas: no especificadas. Para el modelo base de 27B se requerirían GPU de clase A100/H100 en precisión completa; las cuantizaciones GGUF podrían ejecutarse en GPUs consumer de gama alta (RTX 4090, 3090) según el nivel de cuantización.
-- Despliegue: compatible con llama.cpp y Ollama por el formato GGUF; vLLM y TGI para safetensors, aunque no se confirma soporte oficial.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 26,9 B en GGUF: aproximadamente 16-18 GB en cuantizacion Q4, 20-24 GB en Q5/Q6 y 28-30 GB en Q8; en safetensors a precision completa (FP16/BF16) se requeririan del orden de 54 GB.
+- GPU recomendadas: no especificadas por el autor. Para cuantizaciones Q4/Q5, GPUs consumer de gama alta con 24 GB (RTX 3090, RTX 4090) serian suficientes; para precision completa o cuantizaciones altas, A100 80 GB o H100.
+- Cabe en GPU consumer: si, en cuantizaciones GGUF de 4-5 bits en GPUs de 24 GB; no en precision completa.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM, TGI o endpoints compatibles para safetensors (el tag "endpoints_compatible" sugiere compatibilidad con APIs estandar).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|
-| blz-1 | 27B (base) / 1,92B (safetensors declarado) | no disponible | blz-1-license | Restringido (gated) |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | según Qwen | Público |
-| Alternativas especializadas en ciberseguridad | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| blz-1 | 26,9 B | no disponible | Ciberseguridad, threat intelligence | blz-1-license (gated) | Hugging Face, acceso restringido |
+| Qwen/Qwen3.8-27B (modelo base) | ~27 B | no disponible | Proposito general | no disponible en esta ficha | Hugging Face |
+| Alternativas especializadas en seguridad de tamano similar | no disponible | no disponible | Seguridad | no disponible | no disponible |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con otros modelos especializados en ciberseguridad.
+No se dispone de datos de rendimiento comparativo ni de modelos alternativos concretos en la informacion proporcionada. La comparativa mas directa es con su modelo base Qwen/Qwen3.8-27B, del que hereda arquitectura y capacidades generales, con la diferencia de la especializacion en seguridad y el acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato y su reproducibilidad.
-- Licencia propia (blz-1-license): es necesario revisar los términos para uso comercial; no se detallan restricciones en la información disponible.
-- Discrepancia de parámetros: el dato de safetensors (1,92B) no coincide con el tamaño del modelo base (27B), lo que genera incertidumbre sobre el artefacto real.
-- Riesgo de alucinación: como todo modelo generativo, puede producir información incorrecta, especialmente crítico en contextos de seguridad donde los falsos positivos o negativos tienen consecuencias.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su rendimiento frente al modelo base ni frente a alternativas.
-- Idiomas limitados a cinco (it, en, de, fr, es); no se declara soporte para otros.
-- No se especifican sesgos conocidos ni evaluaciones de seguridad del modelo.
-- Uso en producción: la falta de documentación sobre entrenamiento y evaluación desaconseja su despliegue sin validación propia.
+- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia blz-1-license en Hugging Face antes de descargar el modelo.
+- Licencia "other" (blz-1-license): las restricciones de uso comercial no estan detalladas en la informacion disponible; es imprescindible revisar el texto completo de la licencia antes de cualquier uso en produccion.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar informacion tecnica incorrecta en contextos de seguridad; los resultados deben validarse por analistas humanos.
+- Contexto maximo no disponible: se desconoce la ventana de contexto efectiva, lo que limita la planificacion de cargas con documentos largos.
+- Cobertura idiomatica limitada a cinco idiomas; no se garantiza rendimiento en otros.
+- Especializacion en ciberseguridad: el ajuste fino puede degradar capacidades generales respecto al modelo base en dominios ajenos a la seguridad.
+- No se han publicado benchmarks que permitan verificar el rendimiento real del ajuste.
+- El repositorio ocupa 99,3 GB, lo que implica requisitos significativos de almacenamiento para descargar todas las cuantizaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/beelzebub-labs/blz-1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

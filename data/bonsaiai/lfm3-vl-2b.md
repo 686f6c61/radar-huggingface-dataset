@@ -2,86 +2,89 @@
 
 ## Resumen
 
-LFM3-VL-2B es un modelo multimodal de tipo image-text-to-text desarrollado originalmente por Liquid AI, que combina un modelo de lenguaje LFM3 de 2.000 millones de parametros con un codificador de vision capaz de procesar imagenes de 512x512. El repositorio aqui descrito, publicado por bonsaiai, no contiene los pesos originales en formato transformers, sino una conversion cuantizada del modelo base (commit `23387beda43c60310348e83e25f78f33c3140d3a` de `LiquidAI/LFM3-VL-2B`) empaquetada especificamente para ejecutarse en unidades de procesamiento neuronal (NPU) de tres familias de hardware: AMD XDNA2 (Ryzen AI, Strix Point y posteriores), Apple Neural Engine (todos los Mac con Core AI) y Qualcomm Hexagon (Snapdragon X y X2).
+LFM3-VL-2B es un modelo multimodal de tipo image-text-to-text de 2B parámetros desarrollado originalmente por Liquid AI, del que bonsaiai publica una conversión cuantizada y empaquetada para su ejecución directa en NPUs (unidades de procesamiento neuronal) de AMD, Apple y Qualcomm. El repositorio no contiene los pesos en formato estándar de transformers, llama.cpp u ONNX, sino artefactos propietarios del runtime bonsaiai listos para ejecutarse sin conversión previa en el dispositivo.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo vision-lenguaje de 2B en NPUs de consumo sin necesidad de conversion previa por parte del usuario. El paquete incluye exportaciones especificas por arquitectura de acelerador, tablas de embeddings compartidas y tokenizer, con tamanos de descarga que oscilan entre 1,75 GB y 4,46 GB segun la plataforma. El modelo de texto se almacena en tablas de 8 bits y el modelo requiere un minimo de 8 GB de memoria en la maquina destino.
+El modelo base (LiquidAI/LFM3-VL-2B) combina un modelo de lenguaje de Liquid AI con un codificador de visión que procesa imágenes de 512x512. Esta versión de bonsaiai almacena las tablas del modelo de texto en 8 bits y ofrece carpetas específicas por plataforma: `amd-xdna2` para Ryzen AI (Strix Point y posteriores), `coreai` para Apple Neural Engine en macOS 27+, y `qnn-v73`/`qnn-v81` más `ggml-hexagon` para NPUs Hexagon de Qualcomm en Windows on Arm.
 
-Es importante subrayar que estos ficheros solo funcionan con la libreria bonsaiai (https://github.com/shibukawa/bonsaiai); no son compatibles con transformers, llama.cpp ni ONNX, y el `config.json` incluido es la lista de contenidos de bonsaiai, no una configuracion de transformers.
+La relevancia de esta ficha radica en que muestra un patrón emergente: distribuciones de modelos pensadas exclusivamente para inferencia local en NPU, con requisitos de memoria reducidos (2,6-4,1 GB en ejecución) y descargas entre 2,65 y 5,69 GB según plataforma. Es una alternativa orientada a portátiles y equipos de escritorio con NPU integrada, no a servidores GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje LFM3 (Liquid AI) con codificador de vision; empaquetado para NPU |
-| Parametros totales | 2B (segun nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Tablas de 8 bits (texto); exportaciones q4 para AMD NPU; q8/q128 para Core AI |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle (modelo base Liquid AI con codificador de visión; el repositorio solo publica artefactos de despliegue) |
+| Parámetros totales | 1.728.801.600 (~1,73B) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Tablas de texto en 8 bits (q8); exportaciones específicas por NPU (q4 en AMD XDNA2, q8-q128 en Core AI) |
+| Idiomas soportados | No disponibles |
 | Licencia | lfm-open-1.0 (uso comercial solo por debajo de 10 millones USD de ingresos anuales del grupo) |
-| Formato de pesos | Exportaciones propietarias bonsaiai: `amd-npu2-q4`, `coreai`, `qnn-v73`, `qnn-v81`, tablas safetensors |
+| Formato de pesos | Artefactos propietarios bonsaiai (no safetensors estándar, no GGUF estándar salvo `ggml-hexagon`, no ONNX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LFM3-VL-2B de Liquid AI, que combina un modelo de lenguaje LFM3 con un codificador de vision para tareas image-text-to-text. La informacion disponible no detalla la arquitectura interna del transformer, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base emplea un enfoque de codificador de vision acoplado a un modelo de lenguaje de 2.000 millones de parametros, con entrada de imagen fijada en 512x512 pixeles en esta conversion.
+El repositorio no documenta la arquitectura interna del modelo base ni sus datos de entrenamiento; remite expresamente a la model card de LiquidAI/LFM3-VL-2B. Lo que sí detalla es la estructura de despliegue: un codificador de visión que trabaja con imágenes de 512x512 (export `lfm3-vision-r1-512x512.coreai`, 0,38 GB) y un modelo de texto con tablas cuantizadas a 8 bits (`any/tables.safetensors`, 0,52 GB) más tokenizador (0,01 GB).
 
-La innovacion tecnica de este repositorio no reside en el modelo en si, sino en el pipeline de conversion a formatos nativos de NPU. La exportacion para AMD usa IRON (formato de AMD para su NPU), la de Apple usa Core AI con compilacion anticipada por chip (`coreai-h13g` para M1, `h14g` para M2, `h15g` para M3, `h16g` para M4, `h17g` para M5 y sus variantes c/s/d), y las de Qualcomm usan contextos precompilados por el driver del HTP (v73 para Snapdragon X, v81 para Snapdragon X2). El modelo de texto se almacena en tablas de 8 bits, y la exportacion Core AI usa una cuantizacion agrupada q8 con q128 en la ultima capa. No se dispone de informacion sobre el proceso de entrenamiento del modelo original.
+Las exportaciones por plataforma son: `amd-xdna2/LFM3-VL-2B.amd-npu2-q4/v6` (3,01 GB, export IRON para NPU de AMD, igual en Linux y Windows), `coreai` (1,75 GB, compilado en el Mac la primera vez o precompilado por chip: h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d), `qnn-v73` y `qnn-v81` (4,46 GB cada uno, contextos precompilados por el driver del HTP de Qualcomm) y `ggml-hexagon/chat/v2` (1,48 GB, paquete ggml-hexagon). No se dispone de información sobre tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes (image-text-to-text): el modelo acepta entradas de imagen de 512x512 junto con texto.
-- Razonamiento multimodal: al combinar codificador de vision y modelo de lenguaje, puede responder preguntas sobre el contenido de imagenes.
-- Ejecucion en NPU de consumo: disenado para correr en AMD Ryzen AI, Apple Neural Engine y Qualcomm Hexagon sin GPU dedicada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, audio): no disponible en la informacion proporcionada.
+- Generación de texto conversacional (pipeline `image-text-to-text`, tag `conversational`).
+- Comprensión de imágenes: el codificador de visión procesa entradas de 512x512 píxeles.
+- Ejecución en NPU sin conversión previa mediante el runtime bonsaiai (`bonsaiai-chat -m LFM3-VL-2B`).
+- Descarga selectiva por plataforma: bonsaiai detecta la NPU de la máquina y descarga solo la carpeta correspondiente.
+- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistencia visual en portatiles con NPU: un portatil con Ryzen AI (Strix Point o posterior) puede ejecutar el modelo de forma local para describir imagenes o responder preguntas sobre capturas de pantalla, aprovechando la NPU y liberando la GPU y la CPU.
-- Procesamiento de documentos escaneados en Mac: en equipos con Apple Silicon (M1 a M5), la exportacion Core AI permite extraer informacion de imagenes de documentos de 512x512 sin conexion a la nube, con una descarga de 2,65 GB y 2,7 GB de memoria en ejecucion.
-- Clasificacion y descripcion de imagenes en entornos Windows on Arm: en dispositivos con Snapdragon X o X2, los paquetes qnn-v73 y qnn-v81 permiten ejecutar el modelo con 2,76 GB de descarga y 2,7 GB de memoria, util para aplicaciones de accesibilidad que describan imagenes en tiempo real.
-- Prototipado de aplicaciones multimodal en el borde (edge): desarrolladores que quieran validar flujos image-text-to-text en hardware de consumo sin depender de APIs en la nube pueden usar `bonsaiai-chat -m LFM3-VL-2B` como punto de partida.
-- Analisis de imagenes medicas o tecnicas de baja resolucion: con entrada fija de 512x512, el modelo es adecuado para tareas donde la resolucion no es critica, como inspeccion visual basica o verificacion de presencia de objetos.
-- Integracion en asistentes de escritorio locales: al ejecutarse en la NPU, el modelo puede formar parte de asistentes que procesen imagenes del escritorio o de la camara sin enviar datos a servidores externos, relevante por privacidad.
+- Asistentes locales en portátiles con NPU: el modelo se ejecuta en Ryzen AI (Strix Point o posterior), Apple Neural Engine (macOS 27+) o Snapdragon X/X2 con solo 2,6-4,1 GB de memoria en ejecución, lo que permite un asistente multimodal sin GPU dedicada.
+- Descripción y etiquetado de imágenes en el dispositivo: el codificador de visión a 512x512 permite clasificar, describir o extraer información de capturas, fotos o documentos escaneados sin enviar datos a la nube.
+- Automatización de flujos de trabajo en Windows on Arm: mediante los paquetes `qnn-v73`/`qnn-v81` o `ggml-hexagon`, se integra en aplicaciones nativas de portátiles Snapdragon para tareas de visión por computador en tiempo real.
+- Prototipado de aplicaciones de visión en macOS: la exportación Core AI precompilada por chip (M1-M5) reduce el arranque en frío y facilita demos locales de image-to-text.
+- Evaluación de modelos multimodales pequeños en entornos de investigación con recursos limitados: 1,73B parámetros y cuantización de 8 bits permiten experimentar con un VLM real en hardware de consumo.
+- Aplicaciones de privacidad por diseño: al ejecutarse íntegramente en NPU local, es adecuado para escenarios donde las imágenes no pueden salir del dispositivo (sanidad, legal, documentación interna).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la card del modelo original (`LiquidAI/LFM3-VL-2B`) para conocer que hace el modelo y con que calidad, pero no incluye cifras en este repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria minima de maquina: 8 GB en todas las plataformas soportadas (AMD, Apple, Qualcomm).
-- Memoria en ejecucion: 2,6 GB en AMD XDNA2, 2,7 GB en Apple Neural Engine, 2,7 GB en Qualcomm Hexagon.
-- Descarga necesaria: 2,76 GB en AMD, 2,65 GB en Apple, 2,76 GB en Qualcomm.
-- AMD: NPU Ryzen AI XDNA2 (Strix Point y posteriores); Linux verificado, Windows mediante XRT aun no verificado. Exportacion IRON de 3,01 GB.
-- Apple: todos los Mac con Core AI y macOS 27 o posterior. Exportacion Core AI de 1,75 GB (texto) y 0,38 GB (vision); compilacion en el primer uso si no existe carpeta `coreai-<chip>` para el chip concreto.
-- Qualcomm: NPU Hexagon qnn-v73 (Snapdragon X) y qnn-v81 (Snapdragon X2) en Windows on Arm. Paquetes de 4,46 GB cada uno, con contextos precompilados por el driver del HTP.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; estos ficheros estan pensados exclusivamente para NPU y no son compatibles con transformers, llama.cpp ni ONNX.
-- Opciones de despliegue: unicamente la libreria bonsaiai (https://github.com/shibukawa/bonsaiai); descarga manual posible con `hf download bonsaiai/LFM3-VL-2B --include "amd-xdna2/*"`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria en ejecución: 2,6 GB en AMD Ryzen AI (XDNA2), 2,7 GB en Apple Neural Engine, 4,1 GB en Qualcomm Hexagon (tanto QNN como ggml-hexagon).
+- Memoria mínima de máquina asumida por bonsaiai: 8 GB en todas las plataformas.
+- Descarga por plataforma: 2,76 GB (AMD XDNA2), 2,65 GB (Apple Core AI), 5,69 GB (Qualcomm QNN y ggml-hexagon).
+- NPUs soportadas: AMD Ryzen AI XDNA2 (Strix Point y posteriores), Apple Neural Engine (todos los Mac con Core AI, macOS 27+), Qualcomm Hexagon qnn-v73 (Snapdragon X) y qnn-v81 (Snapdragon X2), y cualquier HTP vía ggml-hexagon.
+- Sistemas operativos: Linux verificado en AMD; Windows mediante XRT no verificado aún; macOS 27+ en Apple; Windows on Arm en Qualcomm.
+- Opciones de despliegue: únicamente el runtime bonsaiai (`bonsaiai-chat -m LFM3-VL-2B`); no es compatible con vLLM, llama.cpp, TGI, Ollama ni transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni de modelos comparables de la misma categoria (modelos vision-lenguaje de 2B empaquetados para NPU). El unico punto de referencia citado es el modelo base `LiquidAI/LFM3-VL-2B`, del que este repositorio es una conversion cuantizada.
+| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| bonsaiai/LFM3-VL-2B | ~1,73B | No disponible | lfm-open-1.0 (comercial <10M USD) | Solo NPU vía bonsaiai | Conversión cuantizada del base LiquidAI/LFM3-VL-2B |
+| LiquidAI/LFM3-VL-2B (base) | ~1,73B | No disponible | lfm-open-1.0 | Transformers y otros runtimes estándar | Modelo original; el repositorio de bonsaiai solo redistribuye artefactos de NPU |
+| Otros VLM de ~2B (p. ej. familia Qwen2-VL-2B, SmolVLM) | ~2B | No disponible en esta búsqueda | Variables (Apache 2.0 en varios casos) | GPU/CPU vía transformers, llama.cpp, vLLM | No comparados directamente por falta de datos de benchmarks en la información disponible |
+
+La comparativa directa con alternativas queda limitada porque no se han publicado métricas de rendimiento en la información proporcionada y porque el repositorio de bonsaiai no es un formato estándar, sino un paquete específico de NPU.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los ficheros solo funcionan con la libreria bonsaiai; no son cargables con transformers, llama.cpp ni ONNX, y el `config.json` no es una configuracion de transformers.
-- Resolucion de imagen fija: la entrada de vision esta limitada a 512x512 pixeles, lo que puede ser insuficiente para tareas que requieran detalle fino.
-- Licencia restrictiva: lfm-open-1.0 permite uso comercial solo si los ingresos anuales del grupo son inferiores a 10 millones USD; por encima de ese umbral se requiere licencia adicional de Liquid AI.
-- Plataformas verificadas de forma desigual: en AMD solo Linux esta comprobado (Windows via XRT no verificado); en Apple se requiere macOS 27 o posterior; en Qualcomm solo Windows on Arm.
-- Compilacion en primer uso en Apple: si el Mac no dispone de carpeta `coreai-<chip>`, la exportacion `coreai` se compila la primera vez, lo que anade latencia inicial.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo general de los modelos generativos multimodales.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- Contexto: no disponible; se desconoce la ventana de contexto del modelo base en esta conversion.
-- Deriva de pesos: al ser una cuantizacion (tablas de 8 bits, q4 en AMD), puede haber degradacion de calidad respecto al modelo original en tareas sensibles.
+- El repositorio solo funciona con el runtime bonsaiai; no es cargable en transformers, llama.cpp ni ONNX, y `config.json` no es un config de transformers.
+- Licencia lfm-open-1.0: el uso comercial está restringido a grupos con ingresos anuales inferiores a 10 millones de USD.
+- Los artefactos derivan de pesos cuantizados y heredan la misma licencia.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
+- Longitud de contexto no disponible; no se recomienda para tareas que requieran ventanas largas sin verificar antes.
+- El codificador de visión está fijado a 512x512; imágenes de mayor resolución requerirán redimensionado previo.
+- Soporte de Windows en AMD mediante XRT marcado como "not checked yet" por el autor.
+- Al ser una cuantización del modelo base, puede haber degradación de calidad frente a los pesos originales, especialmente en tareas de razonamiento o generación larga.
+- No hay datos de benchmarks que permitan estimar fiabilidad ni riesgo de alucinación en producción.
+- El repositorio tiene 254 descargas y 0 likes en el momento de la consulta; es un proyecto reciente (creado el 8 de diciembre de 2026) con poca validación comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bonsaiai/LFM3-VL-2B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/LICENSE
-- Libreria bonsaiai: https://github.com/shibukawa/bonsaiai
+- Licencia: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/LICENSE
+- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai

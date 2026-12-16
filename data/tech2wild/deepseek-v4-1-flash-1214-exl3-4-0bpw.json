@@ -5,7 +5,7 @@
   "author": "Tech2wild",
   "url": "https://huggingface.co/Tech2wild/DeepSeek-V4.1-Flash-1214-EXL3-4.0bpw",
   "created_at": "2026-12-15T14:10:59.000Z",
-  "updated_at": "2026-12-15T14:57:35.000Z",
+  "updated_at": "2026-12-15T15:26:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 144188066642,

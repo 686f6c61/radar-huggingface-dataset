@@ -2,95 +2,100 @@
 
 ## Resumen
 
-GLM-5.3-FITQ-3bpw es una cuantizacion del modelo GLM-5.3 en formato FITQ (Fused Integer Tensor Quantization) con una precision efectiva de aproximadamente 3,17 bits por peso. Lo publica el usuario mountains11 sobre el checkpoint base zai-org/GLM-5.3-FP8, desarrollado por Zhipu AI (Z.ai). Se trata de un empaquetado listo para servir en vLLM, no de un modelo entrenado desde cero: el autor no modifica ni ablitera los pesos, solo los comprime y los reorganiza en el formato nativo fragmentado `fitq-index/1`.
+GLM-5.3-FITQ-3bpw es una cuantización de precisión mixta (~3,17 bits por peso) del modelo completo GLM-5.3 en formato FP8, publicada por el usuario mountains11 sobre el checkpoint base zai-org/GLM-5.3-FP8. Se trata de un transformer MoE con 78 capas (`GlmMoeDsaForCausalLM`) empaquetado en el formato nativo `fitq-index/1`, que vLLM carga directamente sin conversión previa. El repositorio ocupa 299,5 GB y los pesos pesan 279 GiB repartidos en 7 shards de hasta 42 GiB cada uno.
 
-El modelo conserva la arquitectura completa de GLM-5.3: 78 capas, clase `GlmMoeDsaForCausalLM`, es decir, un transformer con mezcla de expertos (MoE) y atencion dispersa (DSA, Deep Sparse Attention). La cuantizacion reduce el peso total a 279 GiB repartidos en 7 fragmentos de como maximo 42 GiB cada uno, lo que permite cargarlo en mallas multi-GPU heterogeneas sin necesidad de convertir a otros formatos.
+La relevancia de esta ficha radica en que reduce el peso de un modelo de gran escala a ~3,17 bpw mediante una asignación de precisión por capa y por tipo de tensor: los expertos MoE base van a 3,0 bpw, los expertos calientes a 3,5 bpw, las proyecciones sensibles (`o_proj`, `q_a`, `q_b`, `kv_a`, `kv_b`, `down_proj` compartido) a 5 y 6 bpw, y las normas, gates y sesgos se mantienen exactos. El autor verifica una ventana de contexto de 196.608 tokens sobre un mesh de 352 GiB (`1× 96 GiB + 4× 64 GiB`, `PP=5`), e incluye soporte completo de tool calling y parser de razonamiento `glm47`.
 
-Su relevancia practica esta en que hace viable servir un modelo de esta escala con una ventana de contexto verificada de 192K tokens en un mesh de 5 GPUs (1x96 GiB + 4x64 GiB) con paralelismo de pipeline, y con soporte completo de tool calling y parser de razonamiento. La licencia MIT facilita su uso comercial, aunque las condiciones del modelo base deben verificarse por separado.
+El modelo está pensado para despliegues de inferencia con vLLM sobre hardware heterogéneo (sm_80 y sm_120), con decodificación especulativa mediante el drafter oficial GLM-5.3-DFlash2. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa (DSA); clase `GlmMoeDsaForCausalLM`, 78 capas |
-| Parametros totales | no disponible (el repo no declara el recuento; el peso cuantizado es de 279 GiB a ~3,17 bpw) |
+| Arquitectura | Transformer MoE (`GlmMoeDsaForCausalLM`), 78 capas |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 196.608 tokens (192K) verificados; 131K con 207.488 tokens KV |
-| Tipos de cuantizacion | FITQ mixto, ~3,17 bpw efectivos (formato nativo `fitq-index/1`) |
+| Longitud de contexto | 196.608 tokens (192K) verificados |
+| Tipos de cuantizacion | FITQ v1 mixta (~3,17 bpw efectivos): t3 (3,0 bpw), t3p5 (3,5 bpw), t4 (4,0 bpw), t5 (5,0 bpw), t6 (6,0 bpw), int8row, exact |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | FITQ fragmentado (7 shards `.fitq` + `.sha256`), indice `model.fitq.index.json`; no safetensors ni GGUF |
+| Formato de pesos | FITQ v1 sharded (`fitq-index/1`, 7 shards `.fitq`, 279 GiB) |
+| Modelo base | zai-org/GLM-5.3-FP8 |
+| Libreria | vLLM |
+| Tamano del repo | 299,5 GB |
+| Drafter especulativo recomendado | GLM-5.3-DFlash2 (`num_speculative_tokens=7`, `draft_sample_method="probabilistic"`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es GLM-5.3 de Zhipu AI, un modelo de mezcla de expertos con atencion dispersa (DSA) de 78 capas. Esta publicacion no entrena ni afina el modelo: aplica cuantizacion FITQ de precision mixta sobre los pesos FP8 originales, alcanzando unos 3,17 bits por peso efectivos con 59.110 entradas en el manifiesto FITQ. El resultado se empaqueta en el formato fragmentado nativo que vLLM carga directamente, con `config.json` preconfigurado con `"quantization_config": {"quant_method": "fitq"}`.
+La arquitectura es un transformer MoE de 78 capas identificado como `GlmMoeDsaForCausalLM`, con atención de tipo MLA (multi-head latent attention) y enrutamiento disperso de expertos. El checkpoint no ha sido entrenado desde cero: es una conversión del modelo base zai-org/GLM-5.3-FP8 realizada con `fitq 1.0.0` (commit del conversor `pkg-992ba3246578`), que aplica una asignación de bits por tensor según su sensibilidad. El desglose de precisión mixta es el siguiente: 36.962 tensores a 3,0 bpw (`pmfast32`, `keep=128`, expertos MoE base), 1.276 a 3,5 bpw (`keep=512`, expertos `down` calientes), 283 a 4,0 bpw (expertos compartidos `gate/up` y expertos sensibles), 62 a 5,0 bpw (`o_proj`), 61 a 6,0 bpw (`q_a`, `q_b`, `kv_a`, `kv_b`, `down_proj` de experto compartido), 1 tensor `int8row` (`embed_tokens`/`lm_head`), 949 tensores exactos (normas, gates, sesgos) y 19.516 vectores de signo Hadamard.
 
-La innovacion tecnica del paquete es de despliegue, no de entrenamiento: incluye parches para arquitecturas `sm_80` y `sm_120`, un kernel Union Sparse MLA (`_fitq_C`) y una receta de servicio con decodificacion especulativa mediante el drafter oficial GLM-5.3-DFlash2 (`num_speculative_tokens=7`, `draft_sample_method="probabilistic"`). No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada.
+La calibración se realizó con 1.024 filas de 2.048 tokens (`fitq.text.ingest`), 768 filas de cobertura y Hessianos `hout` por capa en las 78 capas. El autor indica que reconvertir el mismo checkpoint a ~3,17 bpw con `fitq v1.0.4+` mantendría el mismo consumo de VRAM y velocidad de decodificación pero reduciría el KLD en cargas agenticas, tool-call y contexto largo, gracias a un corpus de calibración de 7 dominios (`2.332 × 2.048` filas), medición aislada de subcapas de atención y MLP, y un pase de enrutamiento de sensibilidad para expertos fríos. El `config.json` ya incluye `"quantization_config": {"quant_method": "fitq"}`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) soportado por el parser de razonamiento `glm47`.
-- Generacion y edicion de codigo, incluida la edicion sobre contextos largos.
-- Tool calling y function calling completos, expuestos tanto en `/v1/chat/completions` como en `/v1/messages`.
-- Razonamiento multi-paso y flujos de agente gracias a la ventana de 192K tokens.
-- Decodificacion especulativa con el drafter DFlash2 para acelerar la generacion.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en modo thinking (etiquetas think), con parser de razonamiento `glm47`.
+- Generación de código, con rendimiento medido en cargas de razonamiento más código y edición de código de contexto largo.
+- Tool calling y function calling completos mediante los endpoints `/v1/chat/completions` y `/v1/messages`.
+- Flujos agenticos multi-paso, con decodificación especulativa DFlash2 (`k=7`, `probabilistic`).
+- Contexto largo verificado hasta 196.608 tokens (197.440 tokens KV a 192K, 207.488 a 131K).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Edicion de codigo sobre repositorios grandes: con 192K tokens de contexto verificados, el modelo puede cargar varios ficheros y aplicar cambios coherentes entre ellos, apoyandose en el modo de alta aceptacion del drafter para alcanzar 56-65 tok/s.
-- Asistentes de razonamiento tecnico: el parser de razonamiento y el modo think permiten separar el razonamiento interno de la respuesta final en tareas de analisis complejo, con 36-38 tok/s a concurrencia 1.
-- Agentes con tool calling: la integracion nativa con `/v1/chat/completions` y `/v1/messages` facilita conectar herramientas externas en pipelines de automatizacion multi-paso.
-- Servicio de chat concurrente: con `temp=0.7` y concurrencia 2 el mesh reporta 57-70 tok/s agregados, adecuado para atencion a usuarios en entornos de baja concurrencia.
-- Procesamiento de documentos extensos: la ventana de 192K permite resumir o extraer informacion de contratos, informes o expedientes largos en una sola pasada.
-- Despliegue en infraestructura heterogenea: los parches `sm_80` y `sm_120` permiten mezclar GPUs de distintas generaciones (por ejemplo A100 con RTX 40/50) en un mismo mesh PP=5, reduciendo el coste de hardware frente a un nodo homogeneo de gama alta.
-- Evaluacion e investigacion de cuantizacion: sirve como referencia para medir la perdida de calidad de FITQ a 3 bpw frente al checkpoint FP8 original en tareas de codigo y razonamiento.
+- Asistente de código en producción: el modelo puede integrarse en pipelines de CI/CD para revisión de parches y generación de tests, con tool calling nativo sobre `/v1/chat/completions` y contexto de 192K para mantener archivos completos y diffs en la ventana.
+- Edición de código de contexto largo: con 196.608 tokens verificados y decodificación especulativa DFlash2 (`Mean acc ~5.0–5.7` en cargas de alta aceptación), es adecuado para refactorizaciones que abarcan múltiples ficheros de un mismo repositorio.
+- Agentes autónomos multi-paso: el soporte de tool calling y parser de razonamiento `glm47` permite orquestar bucles de planificación-acción-observación sobre endpoints compatibles con OpenAI.
+- Atención al cliente automatizada: conversaciones multi-turno con contexto largo gracias a la ventana de 192K, con temperatura 0,7 y concurrencia 2 medida en ~57–70 tok/s agregados.
+- Razonamiento técnico y matemático: el modo thinking con `temp=0.0` y `--async-scheduling` rinde ~41 tok/s con `Mean acc ~3.4`, adecuado para consultas de análisis o resolución de problemas con traza de razonamiento.
+- Despliegue en clúster heterogéneo: el mesh de referencia combina una GPU sm_120 (96 GiB) con cuatro sm_80 (64 GiB) sobre PCIe Gen2 x4 con `PP=5`, lo que permite servir el modelo en infraestructura mixta sin GPUs homogéneas.
+- Evaluación de cuantizaciones FITQ: útil como referencia para comparar el impacto de precisión mixta a ~3,17 bpw frente a FP8 en cargas agenticas y de contexto largo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son de throughput del autor, medidos en un mesh PP=5 heterogeneo (`sm_120` + 4x `sm_80`, PCIe Gen2 x4), no de calidad de modelo:
+Los únicos datos publicados en la información disponible son mediciones de throughput y aceptación especulativa sobre un mesh `PP=5` heterogéneo (`sm_120` + `4× sm_80`, PCIe Gen2 x4):
 
-| Carga de trabajo | Concurrencia | Aceptacion media | Throughput |
+| Carga de trabajo | Concurrencia | DFlash2 (`k=7`, `probabilistic`) | Throughput |
 |---|---|---|---|
-| Razonamiento (think) + codigo, `temp=0.0` | c=1 | ~3,2-3,5 | 36-38 tok/s |
-| Codigo de alta aceptacion / edicion de contexto largo | c=1 | ~4,9-5,7 | 56-65 tok/s |
-| Trafico concurrente mixto, `temp=0.7` | c=2 | ~3,4-4,0 | 57-70 tok/s agregados |
+| Razonamiento (etiquetas think) + código (`temp=0.0`, `--async-scheduling` + `GLUON`) | `c=1` | `Mean acc ~3.4` (`12.0 steps/s`) | ~41 tok/s |
+| Código de alta aceptación / ediciones de contexto largo | `c=1` | `Mean acc ~5.0–5.7` | 60–69 tok/s |
+| Tráfico concurrente mixto (`temp=0.7`) | `c=2` | `Mean acc ~3.4–4.0` | 57–70 tok/s agregados |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso total del checkpoint: 279 GiB en 7 fragmentos de hasta 42 GiB; requiere almacenamiento local suficiente antes de cargar.
-- VRAM: el autor verifica el servicio en un mesh de 352 GiB totales (1x96 GiB + 4x64 GiB) con PP=5 para 192K de contexto. No se documenta una configuracion menor.
-- GPUs recomendadas: combinacion de una GPU de 96 GiB (H100/H200 o similar) con cuatro de 64 GiB (A100 64GB, por ejemplo), o mezcla `sm_80`/`sm_120` segun los parches incluidos.
-- Consumer GPU: no cabe en una sola GPU de consumo; el checkpoint exige reparto multi-GPU por su tamano.
-- Despliegue: vLLM con el launcher `serve.sh` del repo caseylamm/glm53-fitq-vllm-mesh; drafter DFlash2 para decodificacion especulativa. No hay soporte documentado para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: los indicados en la tabla de benchmarks (36-70 tok/s segun carga), medidos sobre PCIe Gen2 x4, por lo que un interconnect mejor deberia mejorar las cifras.
+- VRAM estimada para inferencia: ~279 GiB de pesos en formato FITQ v1; el autor reporta un mesh de 352 GiB (`1× 96 GiB + 4× 64 GiB`) para servir hasta 192K tokens con `PP=5`.
+- GPU recomendadas: el mesh de referencia combina una GPU `sm_120` de 96 GiB con cuatro `sm_80` de 64 GiB; el repositorio de soporte incluye parches para `sm_80` y `sm_120`.
+- Consumer GPU: no cabe en una GPU de consumo; el checkpoint requiere un despliegue multi-GPU por el tamaño de los pesos (279 GiB) y el contexto KV.
+- Opciones de despliegue: vLLM nativo con `fitq-index/1`, kernel Union Sparse MLA (`_fitq_C`) y el launcher `serve.sh` del repositorio `CaseyMountains/glm53-fitq-vllm-mesh`. No se mencionan soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~41 tok/s en `c=1` con razonamiento y código a `temp=0.0`; 60–69 tok/s en código de alta aceptación; 57–70 tok/s agregados con `c=2` y `temp=0.7`. El drafter DFlash2 alcanza 12,0 steps/s con `Mean acc ~3.4`.
+- Descarga: `hf download mountains11/GLM-5.3-FITQ-3bpw --local-dir ./GLM-5.3-FITQ-3bpw`, seguido de `MODEL_DIR=./GLM-5.3-FITQ-3bpw DRAFT_MODEL_DIR=./GLM-5.3-DFlash2 ./serve.sh`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-FITQ-3bpw | no disponible (78 capas MoE) | 192K | FITQ ~3,17 bpw | MIT | FITQ fragmentado (vLLM) |
-| GLM-5.3-FP8 (base) | mismo modelo | no disponible | FP8 | verificar en zai-org | safetensors/FP8 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-5.3-FITQ-3bpw (este) | no disponible (MoE, 78 capas) | 196.608 tokens | FITQ v1 mixta ~3,17 bpw, 279 GiB | MIT | Hugging Face, vLLM |
+| zai-org/GLM-5.3-FP8 (base) | no disponible | no disponible en la informacion | FP8 | no disponible en la informacion | Hugging Face |
+| GLM-5.3-DFlash2 | no disponible (drafter especulativo) | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks de calidad ni de otros modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
+No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks de calidad publicados: se desconoce la degradacion real frente al checkpoint FP8 a 3,17 bpw en razonamiento, codigo y matematicas.
-- La licencia MIT del empaquetado no sustituye necesariamente las condiciones del modelo base zai-org/GLM-5.3-FP8; conviene verificar la licencia del checkpoint original antes de uso comercial.
-- El despliegue depende de parches y kernels no oficiales (`_fitq_C`, parches `sm_80`/`sm_120`) mantenidos por un tercero; riesgo de incompatibilidad con futuras versiones de vLLM.
-- Requiere infraestructura multi-GPU de gran tamano (352 GiB de VRAM verificados); no es viable en entornos de una sola GPU ni en consumer.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente nula.
-- No se documentan idiomas soportados ni capacidades multimodales; no asumir multilingueismo sin verificar contra el modelo base.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no hay evaluaciones de sesgo publicadas para esta cuantizacion.
-- El rendimiento medido se obtuvo sobre PCIe Gen2 x4, lo que probablemente infravalora el throughput en interconnects modernos (NVLink, PCIe Gen4/5).
+- Cuantización agresiva (~3,17 bpw): el propio autor advierte de mayor KLD en cargas agenticas, tool-call y contexto largo frente a reconvertir con `fitq v1.0.4+`, que mejora la calidad sin cambiar el consumo de VRAM.
+- Cobertura de expertos fríos: la calibración con `fitq 1.0.0` tiene menor cobertura Hessiana en expertos raramente enrutados, lo que puede producir picos de error en la cola y reducir la aceptación de DFlash2.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni tasas de alucinación en la información disponible.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
+- Restricciones de licencia: MIT, sin restricciones conocidas para uso comercial, aunque el modelo base zai-org/GLM-5.3-FP8 no incluye su licencia en la información proporcionada y conviene verificarla.
+- Requisitos de despliegue: no es viable en GPU de consumo; necesita un mesh multi-GPU de ~352 GiB para el contexto completo de 192K y parches específicos para `sm_80`/`sm_120`.
+- Dependencia de kernel y receta: el rendimiento reportado depende del kernel `_fitq_C`, de `--async-scheduling` con `GLUON` y del drafter DFlash2; sin ellos las cifras de throughput no son extrapolables.
+- El repositorio tiene solo 73 descargas y 2 likes, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mountains11/GLM-5.3-FITQ-3bpw
+- Hugging Face: https://huggingface.co/mountains11/GLM-5.3-FITQ-3bpw
+- Repositorio de receta de servicio y parches vLLM: https://github.com/CaseyMountains/glm53-fitq-vllm-mesh
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-FP8
-- Receta de servicio y parches vLLM: https://github.com/caseylamm/glm53-fitq-vllm-mesh
+- Drafter especulativo recomendado: GLM-5.3-DFlash2 (referenciado en la model card, sin URL directa en la información disponible)

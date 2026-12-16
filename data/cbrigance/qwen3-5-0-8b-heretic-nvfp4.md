@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-heretic-NVFP4 es una cuantizacion en formato NVFP4 (FP4 de NVIDIA con escalado por bloques) del modelo Qwen3.5-0.8B, un modelo multimodal de tipo image-text-to-text de la familia Qwen 3.5 desarrollada por Alibaba. La version aqui descrita esta publicada por el usuario cbrigance en Hugging Face y aplica una tecnica de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) combinada con cuantizacion a 4 bits mediante NVIDIA ModelOpt, lo que da lugar a un modelo de vision-lenguaje de muy bajo peso (852.985.920 parametros, repositorio de 1,0 GB) orientado a inferencia eficiente en GPU Blackwell.
+Qwen3.5-0.8B-heretic-NVFP4 es una cuantizacion NVFP4 del modelo Qwen3.5-0.8B, un modelo multimodal de vision-lenguaje de 0,8 mil millones de parametros desarrollado originalmente por el equipo Qwen de Alibaba. La version publicada por el usuario cbrigance aplica una tecnica de "abliteration" (eliminacion de mecanismos de rechazo) sobre el modelo base y lo comprime a 4 bits en formato NVFP4 mediante NVIDIA ModelOpt, reduciendo el peso del repositorio a aproximadamente 1 GB.
 
-El modelo resuelve el problema de desplegar un VLM compacto con capacidad conversacional y de imagen a texto en entornos con recursos limitados, manteniendo el pipeline `image-text-to-text` de la familia Qwen. La etiqueta "heretic" y "abliterated" indica que se ha eliminado parcialmente el comportamiento de rechazo alineado del modelo base, por lo que la ficha lo clasifica como `not-for-all-audiences`. Es relevante ahora porque combina tres tendencias recientes: cuantizacion FP4 nativa de hardware, modelos multimodales de menos de mil millones de parametros y variantes "desalineadas" de uso comunitario.
+El modelo resuelve tareas de generacion de texto e interpretacion de imagenes en un formato extremadamente compacto, pensado para despliegue en hardware con recursos limitados o en GPUs NVIDIA con soporte nativo de NVFP4. Su relevancia radica en combinar multimodalidad, cuantizacion agresiva y una modificacion de alineacion que elimina las negativas del modelo, algo relevante para investigacion sobre seguridad y para casos de uso donde el modelo base rechaza peticiones legitimas.
 
-El acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia declarada es Apache 2.0, heredada del modelo base Qwen/Qwen3.5-0.8B.
+La ficha se elabora a partir de la informacion disponible en la model card y los metadatos de Hugging Face. No hay datos publicados sobre arquitectura interna, entrenamiento, benchmarks ni requisitos de hardware especificos, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), familia Qwen 3.5; tag `qwen3_5` |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base Qwen3.5-0.8B, multimodal image-text-to-text) |
+| Parametros totales | no disponible (el ID sugiere 0,8B, sin verificar) |
+| Parametros activos | no disponible (no se indica si es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 con escalado por bloques, NVIDIA ModelOpt); tag 8-bit; pesos cuantizados |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | NVFP4 (4 bits), etiqueta 8-bit y modelopt en metadatos |
+| Idiomas soportados | ingles (en); el modelo base Qwen3.5 soporta multilingue, pero la card solo declara ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B pertenece a la familia Qwen 3.5 y se presenta como un modelo multimodal de tipo image-text-to-text, es decir, un transformer con un codificador de vision acoplado a un decodificador de lenguaje que acepta imagenes y texto como entrada y genera texto. El tag `qwen3_5` confirma la arquitectura de la familia, aunque no se dispone de detalles sobre el numero de capas, dimension oculta, atencion (estandar o lineal) ni sobre el encoder visual en la informacion proporcionada.
+No se proporciona informacion sobre la arquitectura interna del modelo base Qwen3.5-0.8B ni sobre el proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). La model card solo indica que el modelo es multimodal de tipo image-text-to-text y que la version publicada aplica cuantizacion NVFP4 mediante NVIDIA ModelOpt.
 
-El proceso de esta variante concreta consta de dos transformaciones sobre el modelo base: por un lado, una cuantizacion a NVFP4 realizada con NVIDIA ModelOpt (tag `modelopt`), que reduce los pesos a 4 bits con escalas por bloque para preservar precision; por otro, una abliteration ("heretic") que elimina las direcciones de activacion asociadas al rechazo, modificando el comportamiento alineado del modelo. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base. El tag `arxiv:2406.11717` apunta a una referencia bibliografica, pero su contenido no se detalla en la informacion disponible.
+La modificacion "heretic" corresponde a una tecnica de abliteration: se identifica la direccion de rechazo en el espacio de activaciones y se elimina del modelo, de modo que este deja de negarse a responder peticiones que el modelo original rechazaria. El proceso de cuantizacion NVFP4 comprime los pesos a 4 bits, con el objetivo de reducir el uso de memoria y acelerar la inferencia en GPUs NVIDIA compatibles. No hay detalles publicados sobre calibracion, perdida de calidad o metodologia concreta de abliteration.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Comprension de imagenes y generacion de texto a partir de ellas (pipeline image-text-to-text).
-- Razonamiento multimodal basico derivado del modelo base Qwen3.5-0.8B.
-- Comportamiento "abliterated": se ha reducido el rechazo alineado, lo que amplia el rango de respuestas generadas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el tag de idioma.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Comprension de imagenes y respuesta a preguntas sobre ellas (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo: no confirmado en la card, pero plausible dado el modelo base Qwen3.5.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: la card declara solo ingles; el modelo base Qwen3.5 es multilingue, pero la cuantizacion y abliteration no garantizan el mismo rendimiento.
+- Modo "thinking": no confirmado en la card.
+- Eliminacion de rechazos (abliterated): el modelo no aplica las negativas de seguridad del modelo base, lo que constituye una capacidad diferencial y a la vez un riesgo.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales en local: el modelo cabe en 1,0 GB de repositorio y 852 millones de parametros, lo que permite iterar rapidamente en una unica GPU consumer con soporte FP4, sin depender de APIs externas.
-- Descripcion automatica de imagenes en pipelines de catalogacion: al ser un modelo image-text-to-text, puede generar descripciones textuales de imagenes para metadatos, aunque su tamano reducido limita la profundidad de las descripciones.
-- Experimentacion en investigacion sobre alineacion y abliteration: la variante "heretic" es util para estudiar como la eliminacion de direcciones de rechazo afecta al comportamiento del modelo en tareas de vision-lenguaje.
-- Inferencia de bajo coste en GPUs Blackwell: la cuantizacion NVFP4 esta disenada para aprovechar los tensor cores FP4 de esta generacion, lo que permite desplegar el modelo con throughput alto y huella de memoria minima.
-- Base para fine-tuning ligero: con menos de mil millones de parametros y licencia Apache 2.0, sirve como punto de partida para adaptaciones a dominios concretos con LoRA.
-- Evaluacion comparativa de tecnicas de cuantizacion: permite medir la perdida de calidad de NVFP4 frente a FP16/BF16 en un VLM pequeno, especialmente en tareas de percepcion visual.
-- Chat multimodal en ingles para entornos con restricciones de memoria: el modelo puede ejecutarse en GPUs de gama media-baja con cuantizacion FP4, aunque la calidad sera inferior a la de modelos mayores.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar como la abliteration afecta a la tasa de rechazos, la calidad de las respuestas y la tendencia a generar contenido sensible, comparando directamente con el modelo base sin modificar.
+- Clasificacion y descripcion de imagenes en entornos con recursos limitados: con aproximadamente 1 GB de pesos en NVFP4, puede desplegarse en GPUs de gama media o en nodos edge para etiquetado automatico de imagenes o generacion de alt-text.
+- Prototipado rapido de asistentes conversacionales en ingles: el tamano reducido permite iterar rapidamente en local antes de escalar a modelos mayores.
+- Evaluacion de cuantizacion NVFP4: sirve como caso de estudio para medir la perdida de calidad de la cuantizacion de 4 bits frente al modelo en precision completa en tareas de vision-lenguaje.
+- Generacion de respuestas sobre documentos con imagenes en pipelines de investigacion: el modelo puede procesar capturas, diagramas o figuras y producir texto descriptivo, siempre que la tarea no requiera el filtrado de seguridad del modelo original.
+- Filtrado y moderacion de contenido con criterio propio: al no aplicar las negativas del modelo base, puede utilizarse para analizar contenido que otros modelos rechazan, siempre bajo responsabilidad del operador y con las salvaguardas adecuadas.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de NVFP4 (4 bits) con 852.985.920 parametros, los pesos ocupan aproximadamente 0,43 GB; con overhead de activaciones, KV cache y encoder visual, se estima un consumo de 1-2 GB, aunque no se dispone de mediciones oficiales.
-- GPU recomendadas: GPUs NVIDIA Blackwell (serie RTX 50, B100/B200) por el soporte nativo de FP4; en arquitecturas anteriores (Ampere, Ada) la cuantizacion NVFP4 puede requerir emulacion o no ser compatible.
-- Cabe en GPU consumer: si, en principio en cualquier GPU con soporte FP4 y al menos 2 GB de VRAM; en GPUs sin soporte FP4 la viabilidad no esta confirmada.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa aproximadamente 1 GB en NVFP4, por lo que la VRAM necesaria para los pesos es del orden de 1 GB; a ello hay que sumar el coste de activaciones y el procesador de vision, no cuantificado en la card.
+- GPU recomendadas: no disponibles. NVFP4 es un formato nativo de las GPUs NVIDIA Blackwell (serie RTX 50 y B200); en generaciones anteriores puede requerir emulacion o no ser soportado.
+- Cabe en GPU consumer: previsiblemente si, en GPUs NVIDIA compatibles con NVFP4; no hay confirmacion oficial.
+- Opciones de despliegue: transformers (libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI. El tag endpoints_compatible sugiere compatibilidad con Hugging Face Inference Endpoints.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| cbrigance/Qwen3.5-0.8B-heretic-NVFP4 | 852.985.920 | no disponible | Si (image-text-to-text) | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | no disponible | no disponible | Si (image-text-to-text) | Apache 2.0 | Publico en Hugging Face |
-| Otros VLM <1B (p. ej. SmolVLM, Qwen2-VL-2B) | no disponible | no disponible | Si | variable | Publicos |
+| cbrigance/Qwen3.5-0.8B-heretic-NVFP4 | no disponible (ID sugiere 0,8B) | no disponible | texto e imagen | Apache 2.0 | Abliterated, cuantizado NVFP4, acceso restringido |
+| Qwen/Qwen3.5-0.8B (base) | no disponible (ID sugiere 0,8B) | no disponible | texto e imagen | Apache 2.0 | Modelo original con alineacion de seguridad intacta |
+| Otros modelos Qwen3.5 cuantizados | no disponible | no disponible | texto e imagen | Apache 2.0 | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa con alternativas de la misma categoria no puede completarse con datos verificados en la informacion proporcionada; los modelos citados como referencia no forman parte de la busqueda realizada.
+La comparativa se limita al modelo base y a variantes del mismo, ya que no se han proporcionado datos de modelos alternativos de la misma categoria. No disponible informacion sobre rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": la eliminacion de direcciones de rechazo puede generar contenido inapropiado, ofensivo o danino; el repositorio esta marcado como `not-for-all-audiences`.
-- Riesgo de alucinacion elevado: con menos de mil millones de parametros, la fidelidad factual y la coherencia en tareas complejas son limitadas en comparacion con modelos mayores.
-- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
-- Contexto: no se dispone de la longitud de contexto, por lo que no puede recomendarse para tareas de contexto largo sin verificacion previa.
-- Licencia: Apache 2.0 permite uso comercial, pero la modificacion de alineacion puede entrar en conflicto con las politicas de uso responsable del modelo base; conviene revisar los terminos de Qwen.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones, lo que anade friccion al despliegue automatizado.
-- Compatibilidad hardware: NVFP4 requiere GPUs con soporte FP4; en otras arquitecturas el modelo puede no funcionar o degradar su rendimiento.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de la calidad tras la cuantizacion y la abliteration.
+- La abliteration elimina los mecanismos de rechazo del modelo base, por lo que puede generar contenido que el modelo original bloquearia. No es apto para aplicaciones de cara al publico sin salvaguardas adicionales.
+- Etiquetado como not-for-all-audiences: puede producir contenido sensible o inapropiado.
+- Riesgo de alucinacion: no cuantificado en la card; los modelos de 0,8B suelen tener mayor propension a inventar informacion.
+- La cuantizacion NVFP4 puede degradar la calidad respecto al modelo en precision completa; no hay evaluaciones publicadas.
+- La card declara solo ingles; el rendimiento en otros idiomas no esta garantizado.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- Licencia Apache 2.0 permite uso comercial, pero el operador asume la responsabilidad sobre el contenido generado por un modelo sin alineacion de seguridad.
+- No hay informacion sobre longitud de contexto, por lo que no se puede garantizar el manejo de conversaciones largas.
+- El recuento de parametros no esta verificado; el tamano de pesos no debe inferirse del ID del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cbrigance/Qwen3.5-0.8B-heretic-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Referencia bibliografica citada en los tags: https://arxiv.org/abs/2406.11717
+- Paper referenciado en tags: https://arxiv.org/abs/2406.11717

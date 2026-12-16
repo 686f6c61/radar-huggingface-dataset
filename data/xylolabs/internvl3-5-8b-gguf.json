@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/InternVL3.5-8B-GGUF",
   "created_at": "2026-12-03T15:50:24.000Z",
-  "updated_at": "2026-12-14T03:57:11.000Z",
+  "updated_at": "2026-12-16T02:04:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

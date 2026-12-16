@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Xylolabs/Qwen3.6-35B-A3B-NVFP4 es una cuantizacion de precision mixta del modelo multimodal Qwen/Qwen3.6-35B-A3B, publicada por Xylolabs. No se trata de un modelo nuevo entrenado desde cero, sino de un checkpoint cuantizado con la herramienta ModelOpt en formato `MIXED_PRECISION` que combina pesos NVFP4 (W4) y FP8 sobre las proyecciones lineales del transformer, manteniendo en BF16 exacto el codificador visual y los modulos de prediccion multi-token (MTP) nativos.
+Qwen3.6-35B-A3B-NVFP4 es una version cuantizada del modelo Qwen/Qwen3.6-35B-A3B, publicada por Xylolabs. Se trata de un checkpoint de precision mixta NVFP4 (W4A16) generado con ModelOpt y GPTQ/OBS, disenado para reducir el peso en disco y en memoria del modelo original manteniendo una fidelidad alta frente a la version en BF16. El modelo base es un MoE de Qwen con arquitectura `qwen3_5_moe` y capacidad image-text-to-text, lo que indica soporte multimodal.
 
-El objetivo es reducir el peso del modelo de los aproximadamente 72 GB en BF16 a 23,4 GB, permitiendo su despliegue en GPUs con menos memoria sin degradar de forma significativa la calidad. Segun la model card, la cuantizacion aplica Full-Hessian Block-OBS combinado con GPTQ intra-bloque, reajuste de escalas E4M3 y descenso por coordenadas, logrando una reduccion del 72,00 % en el error cuadratico medio (MSE) frente a una cuantizacion RTN del mismo tamano.
+La cuantizacion aplica NVFP4 (W4A16) a los expertos MoE enrutados y compartidos y a `lm_head`, FP8 a las proyecciones de atencion, y mantiene en BF16 la torre de vision (`model.visual.*`), el modulo MTP nativo (`mtp.*`), los embeddings, los routers y las normalizaciones. El resultado es un repositorio de 23.5 GB con licencia Apache-2.0, compatible con `transformers` y con endpoints, orientado a despliegues en GPU NVIDIA que soporten NVFP4.
 
-El modelo base es un transformer MoE (mezcla de expertos) de 35.951.822.704 parametros totales con arquitectura `qwen3_5_moe` y pipeline `image-text-to-text`, es decir, acepta imagenes y texto como entrada y genera texto. La licencia es Apache-2.0, lo que permite uso comercial. Es relevante para quienes necesitan desplegar un modelo multimodal de ~36B en hardware limitado manteniendo buena fidelidad respecto al BF16 original.
+Su relevancia radica en que permite servir un modelo MoE multimodal de gran tamano con un footprint de memoria notablemente menor que BF16, con una perdida medida de calidad (KL) muy baja frente al modelo original en WikiText-2, chat y texto retenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (`qwen3_5_moe`), con codificador visual y modulos MTP |
-| Parametros totales | 35.951.822.704 |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (qwen3_5_moe), multimodal image-text-to-text |
+| Parametros totales | 35B (segun nombre del modelo base; recuento sin verificar) |
+| Parametros activos | 3B (segun nombre del modelo base; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4) en 30.841 proyecciones lineales de expertos enrutados, expertos compartidos y `lm_head`; FP8 E4M3 en 130 proyecciones de atencion; BF16 exacto en vision (333/333), MTP (19/19), embeddings, routers y norms. Solo W4A16 (activaciones BF16) |
-| Idiomas soportados | no disponible (la model card menciona evaluacion multilingue pero no lista idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (5 shards, 124.468 tensores, 23,424 GB), layout ModelOpt `MIXED_PRECISION` con `quantization_config` y `hf_quant_config.json` |
+| Tipos de cuantizacion | NVFP4 (W4A16) en expertos MoE y lm_head; FP8 en proyecciones de atencion; BF16 en vision, MTP, embeddings, routers y norms |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) con 40 capas, segun se deduce de la descripcion de las proyecciones cuantizadas ("40-layer routed MoE experts"). Incorpora expertos enrutados y expertos compartidos, ademas de un codificador visual para entrada de imagenes y modulos nativos de prediccion multi-token (MTP). La cuantizacion se aplico sobre el checkpoint upstream en la revision `345d467b117d1fd5eda9b879a5988de9ae5f47a7`.
+El checkpoint deriva del modelo base Qwen/Qwen3.6-35B-A3B (revision `345d467b117d1fd5eda9b879a5988de9ae5f47a7`), un transformer MoE con arquitectura `qwen3_5_moe` y pipeline `image-text-to-text`, es decir, con capacidad de procesar imagen y texto. El nombre indica 35B parametros totales y 3B activos por token, aunque el recuento de parametros de la ficha de Hugging Face figura como no verificado.
 
-La innovacion tecnica de esta release es el metodo de cuantizacion: Full-Hessian Block-OBS con GPTQ intra-bloque, reajuste de escalas E4M3 y descenso por coordenadas. Se preservan en BF16 exacto el codificador visual (333 de 333 tensores `model.visual.*`) y los modulos MTP (19 de 19 tensores `mtp.*`), asi como embeddings, routers y normas. Las proyecciones de expertos y `lm_head` usan NVFP4 con escalas FP8 E4M3 y `weight_scale_2` FP32; las 130 proyecciones de atencion usan FP8. No se ofrecen datos sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
+La cuantizacion se realizo con ModelOpt en modo `MIXED_PRECISION` y con GPTQ/OBS. Los expertos MoE (enrutados y compartidos) y `lm_head` se cuantizaron a NVFP4 en formato W4A16; las proyecciones de atencion pasaron a FP8; y se preservaron en BF16 la torre de vision, el modulo MTP nativo, los embeddings, los routers y las normalizaciones. No se dispone de informacion sobre el proceso de entrenamiento original del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational`).
-- Procesamiento de imagen y texto como entrada (`image-text-to-text`), con codificador visual en BF16 exacto.
-- Razonamiento multi-paso y prediccion multi-token nativa (modulos MTP preservados).
-- Capacidades multilingues: la model card menciona evaluacion sobre un conjunto "multilingual/code/prose", lo que sugiere soporte de varios idiomas, aunque no se detallan cuales.
-- Generacion de codigo: el conjunto de evaluacion held-out incluye codigo.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Modo thinking: la model card no menciona etiquetas think para esta release.
-- Ejecucion W4A16 unicamente (pesos NVFP4/FP8 dequantizados, activaciones BF16); no se ofrece ejecucion con activaciones FP4 (W4A4).
+- Generacion de texto y conversacion multi-turno (tag `conversational`).
+- Procesamiento multimodal image-text-to-text, con torre de vision conservada en BF16.
+- Razonamiento y generacion de codigo, heredados del modelo base Qwen3.6 (no se detallan capacidades especificas en la informacion disponible).
+- Soporte de decodificacion con MTP nativo (`mtp.*`), preservado en BF16.
+- Compatibilidad con endpoints (`endpoints_compatible`) y con la libreria `transformers`.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue multimodal en GPUs de 24-48 GB: con 23,4 GB de pesos, el checkpoint cabe en una RTX 4090 (24 GB) o A6000 (48 GB) para inferencia W4A16, permitiendo procesar imagenes y texto sin recurrir a un A100/H100 de 80 GB que requeriria la version BF16.
-- Asistentes conversacionales con entrada visual: el codificador visual en BF16 exacto permite tareas de descripcion de imagenes, respuesta a preguntas sobre documentos escaneados o analisis de capturas, manteniendo la fidelidad del modelo original en la rama visual.
-- Generacion de codigo en pipelines: al conservar calidad en el conjunto held-out de codigo (KL 0,043316, top-1 92,65 %), es adecuado para autocompletado y generacion en entornos con memoria limitada.
-- Investigacion sobre cuantizacion: util como referencia reproducible para comparar metodos de cuantizacion NVFP4 frente a RTN o `llama.cpp` Q4_K_M (la model card reporta 0,83x el KL de este ultimo).
-- Procesamiento de documentos multilingues: la evaluacion sobre prosa y codigo multilingue sugiere uso en extraccion y resumen de documentos en varios idiomas, aunque no se listan idiomas concretos.
-- Prototipado rapido en una sola GPU: el formato de 5 shards y 23,4 GB facilita cargar el modelo en notebooks o estaciones de trabajo con una unica GPU para experimentacion con razonamiento multi-paso.
+- Despliegue multimodal en produccion: al conservar la torre de vision en BF16 y las proyecciones de atencion en FP8, el modelo puede atender consultas sobre imagenes y texto con un footprint de 23.5 GB, adecuado para servidores con GPU NVIDIA que soporten NVFP4.
+- Atencion al cliente con contexto conversacional: el tag `conversational` y la naturaleza MoE con 3B parametros activos permiten gestionar dialogos multi-turno con coste computacional por token reducido frente a un modelo denso de 35B.
+- Generacion de codigo asistida: el modelo base Qwen3.6 esta orientado a tareas de codigo y razonamiento; la version NVFP4 reduce el coste de servir este tipo de cargas en pipelines de desarrollo.
+- Analisis de documentos con imagenes: la combinacion de vision y texto permite extraer informacion de capturas, diagramas o documentos escaneados dentro de un flujo de automatizacion.
+- Evaluacion comparativa de cuantizaciones: el checkpoint incluye metricas de KL y top-1 frente a BF16, util para equipos que comparan estrategias de cuantizacion (NVFP4 frente a Q4_K_M de llama.cpp) antes de adoptar una.
+- Investigacion en eficiencia de inferencia: el uso de precision mixta (NVFP4 + FP8 + BF16 selectivo) sirve como referencia para estudiar el impacto de la cuantizacion en modelos MoE multimodales.
+- Servicio en endpoints compatibles: al estar marcado como `endpoints_compatible`, puede integrarse en infraestructuras de inferencia gestionada sin cambios de API.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una NVIDIA H200 (SM90) con PyTorch y `transformers 5.27.0`, con pesos NVFP4/FP8 dequantizados y activaciones BF16 (W4A16), frente a la referencia BF16 completa en PyTorch:
+Metricas publicadas por el autor del checkpoint, medidas en NVIDIA H200 con PyTorch y `transformers 5.27.0` (W4A16) frente a BF16:
 
-| Conjunto | KL | top-1 |
-|---|---:|---:|
-| WikiText-2 (80x512) | 0,026132 | 92,57 % |
-| Chat (40x512) | 0,040305 | 93,74 % |
-| Held-out multilingue/codigo/prosa (40x512) | 0,043316 | 92,65 % |
+| Metrica | Valor |
+|---|---|
+| Tamano del checkpoint | 23.424 GB |
+| WikiText-2 KL | 0.026132 |
+| WikiText-2 top-1 | 92.57% |
+| Chat KL | 0.040305 |
+| Chat top-1 | 93.74% |
+| Held-out KL | 0.043316 |
+| Held-out top-1 | 92.65% |
+| Answer check | 40/40 |
 
-- KL medio en 3 conjuntos de texto (W4A16): 0,036585, equivalente a 0,83x el de `llama.cpp` Q4_K_M de serie.
-- Verificacion de respuestas `33 + 7`: 40/40 frente a 39/40 del BF16, con 0 regresiones.
-- Reduccion del 72,00 % en MSE (Full-H) frente a RTN del mismo tamano.
-- Control de auto-KL del BF16: 0,000000 con 100,00 % top-1.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor indica ademas una comparacion `33 + 7` answer check frente a BF16 (39/40) y una comparacion con el baseline `Q4_K_M` de llama.cpp estandar (`0.83x`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 23,4 GB solo para pesos; con cache KV y overhead de activaciones BF16 se recomienda al menos 28-32 GB para contextos moderados.
-- GPU recomendadas: NVIDIA H200 (usada para las mediciones), H100, A100 80 GB para margen amplio; A6000/L40S (48 GB) para produccion comoda.
-- GPU de consumo: cabe en RTX 4090 (24 GB) solo para pesos, con contexto corto; en RTX 3090 (24 GB) igualmente ajustado. No cabe en GPUs de 16 GB o menos.
-- Opciones de despliegue: `transformers` con ModelOpt (formato nativo de esta release); no se reclama ejecucion en motores de servicio externos (vLLM, TGI, llama.cpp) en la model card. El formato NVFP4 requiere soporte de ModelOpt y kernels compatibles; no es un GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: esta release es solo W4A16; no se ofrece ejecucion W4A4 (activaciones FP4).
+- VRAM estimada para inferencia: el checkpoint ocupa 23.424 GB en disco; en memoria se requiere espacio adicional para el contexto KV y overhead de runtime, por lo que se recomienda una GPU con al menos 24-32 GB de VRAM (estimacion orientativa, no confirmada en la informacion proporcionada).
+- GPU recomendadas: NVIDIA H200 (utilizada por el autor para las mediciones). El formato NVFP4 requiere GPU NVIDIA que soporten esta precision (generacion Blackwell o posterior); no se garantiza funcionamiento en arquitecturas anteriores.
+- Cabe en consumer GPU: no disponible; el soporte NVFP4 en tarjetas de consumo no esta confirmado en la informacion proporcionada.
+- Opciones de despliegue: `transformers` (libreria declarada), endpoints compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3.6-35B-A3B-NVFP4 | 35,95B | no disponible | safetensors NVFP4+FP8 (W4A16), 23,4 GB | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,95B | no disponible | safetensors BF16 (~72 GB) | Apache-2.0 | Hugging Face |
-| `llama.cpp` Q4_K_M del mismo base | 35,95B | no disponible | GGUF Q4_K_M | Apache-2.0 | via llama.cpp |
+| Xylolabs/Qwen3.6-35B-A3B-NVFP4 | 35B totales / 3B activos (sin verificar) | no disponible | NVFP4 W4A16 + FP8 + BF16 selectivo | apache-2.0 | Hugging Face (63 descargas) |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos (sin verificar) | no disponible | BF16 | apache-2.0 | Hugging Face |
+| Baseline Q4_K_M de llama.cpp (mencionado por el autor) | 35B totales / 3B activos | no disponible | Q4_K_M | apache-2.0 | llama.cpp |
 
-Frente al base BF16, esta release reduce el peso a un tercio con KL de 0,026-0,043 y top-1 del 92-94 %. Frente a `llama.cpp` Q4_K_M, la model card reporta 0,83x el KL medio, es decir, menor divergencia. No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
+El autor reporta que el checkpoint NVFP4 obtiene una comparacion de `0.83x` frente al baseline `Q4_K_M` de llama.cpp estandar. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo W4A16: no se ofrece ejecucion con activaciones FP4 (W4A4); el rendimiento en motores de servicio externos no esta verificado por el autor.
-- Requiere soporte de ModelOpt y `transformers` reciente; no es compatible con llama.cpp ni con formatos GGUF directamente.
-- Degradacion medible aunque pequena: top-1 del 92,57-93,74 % frente a BF16, con KL no nulo en todos los conjuntos.
-- Riesgo de alucinacion: no evaluado en la model card; aplican los riesgos del modelo base.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no listados explicitamente; la evaluacion multilingue no especifica que lenguas cubre.
-- Longitud de contexto: no disponible; el rendimiento con contextos largos no esta medido.
-- Uso comercial: permitido por Apache-2.0, pero conviene revisar LICENSE y NOTICE del repositorio.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria independiente.
+- La cuantizacion NVFP4 introduce perdida de calidad medible (KL de 0.026-0.043 y top-1 de 92.57-93.74% frente a BF16); no es equivalente al modelo original en precision completa.
+- El formato NVFP4 depende de GPU NVIDIA compatibles; no hay confirmacion de soporte en hardware consumer ni en aceleradores no NVIDIA.
+- El recuento de parametros (35B totales / 3B activos) proviene del nombre del modelo y figura como no verificado en la ficha de Hugging Face.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto.
+- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones especificas para esta version cuantizada.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar `LICENSE` y `NOTICE` del repositorio.
+- El checkpoint tiene muy poca traccion (63 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de validacion por terceros.
+- Las metricas de accuracy fueron medidas por el propio autor en H200; no se han replicado de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-NVFP4/blob/main/accuracy-by-size.csv
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md (relativo al repo del modelo): https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv (relativo al repo del modelo): https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-NVFP4/blob/main/accuracy-by-size.csv
